@@ -90,8 +90,11 @@ def guarded(handler):
     return wrapper
 
 
-def body():
+def body(required=True):
+    """The JSON object the browser sent. Anything else (a list, a number, text) is a 400, never a crash."""
     value = request.get_json(silent=True)
+    if value is None and not required:
+        return {}
     if not isinstance(value, dict):
         raise ValueError('Expected a JSON object')
     return value
@@ -141,7 +144,7 @@ def refresh():
 @guarded
 def update_global(sid):
     store, _ = local()
-    value = request.get_json(silent=True) or {}
+    value = body(False)
     targets = value.get('targets', 'both')
     if targets not in ('ats', 'companion', 'both'):
         raise ValueError('Choose ats, companion or both')
@@ -317,7 +320,7 @@ def alerts_test():
     notify = ats('ats_notify')
     channel = body().get('channel')
     config = notify.load(store)
-    if channel not in config['enabled']:
+    if not isinstance(channel, str) or channel not in config['enabled']:
         raise ValueError('Choose ntfy, telegram or webhook')
     config['enabled'] = {key: key == channel for key in config['enabled']}
     try:
@@ -347,7 +350,7 @@ def backup_status():
 def backup_now():
     store, _ = local()
     backups = ats('ats_registry_backup')
-    passphrase = (request.get_json(silent=True) or {}).get('passphrase') or None
+    passphrase = body(False).get('passphrase') or None
     if passphrase is not None and (not isinstance(passphrase, str) or len(passphrase) < 8):
         raise ValueError('The passphrase must be at least 8 characters')
     made = offload(backups.create, store, None, passphrase)
@@ -365,7 +368,7 @@ def backup_offsite():
     backups = ats('ats_registry_backup')
     if not hasattr(backups, 'push_offsite'):
         raise Unavailable('Update ATS on this Local server (git pull, then restart ATS) to use this feature.')
-    passphrase = (request.get_json(silent=True) or {}).get('passphrase') or None
+    passphrase = body(False).get('passphrase') or None
     if passphrase is not None and (not isinstance(passphrase, str) or len(passphrase) < 8):
         raise ValueError('The passphrase must be at least 8 characters')
     results = offload(backups.push_offsite, store, passphrase)
