@@ -37,7 +37,8 @@ async function call(method, path, json) {
         if (r.status === 401) { window.location.href = '/login'; return { ok: false, error: 'Signed out', code: 'unauthorized' }; }
         const d = await r.json().catch(() => null);
         if (!d) return { ok: false, error: 'Unexpected response (HTTP ' + r.status + ')', code: 'http', status: r.status };
-        if (!r.ok || d.ok === false) return { ...d, ok: false, status: r.status, error: d.error || 'HTTP ' + r.status };
+        // Every ATS answer is {ok: true, data} or {ok: false, error}; anything else (an older server, a proxy page) is an error, not success.
+        if (!r.ok || d.ok !== true) return { ...d, ok: false, status: r.status, error: d.error || (r.ok ? 'Unexpected response from the server.' : 'HTTP ' + r.status) };
         return { ok: true, data: d.data, status: r.status };
     } catch {
         return { ok: false, error: 'The monitor did not respond (network error)', code: 'network' };
@@ -1889,6 +1890,8 @@ async function openSettings(tab = 'general') {
     renderGeneral();
 }
 
+// settings.js (General -> "Cloudflare settings") opens this dialog on a given tab; the function lives in this file's private scope.
+window.openSettings = openSettings;
 function setSettingsTab(tab) {
     S.tab = tab;
     qsa('[data-st]', $('mgSettings')).forEach(b => { const on = b.dataset.st === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
@@ -2048,7 +2051,7 @@ async function loadCloudflare() {
     const r = await GET('/cloudflare');
     if (!$('mgs-cf')) return;
     if (!r.ok) { $('mgs-cf').innerHTML = errBlock(r, 'cf-retry'); return; }
-    S.cf = r.data;
+    S.cf = Object.assign({ missing: [], orphans: [], routes: [] }, r.data);      // an older or partial answer must not crash the panel
     renderCloudflare();
 }
 
