@@ -10,7 +10,7 @@
     color-scheme: dark;
     --bg: #101010; --bg-2: #161615; --surface: #1a1a18; --surface-2: #21211f;
     --line: #2b2b28; --line-2: #3a3a36;
-    --text-1: #ecebe5; --text-2: #aeaca3; --text-3: #8b8981; --text-4: #55544e;
+    --text-1: #ecebe5; --text-2: #aeaca3; --text-3: #94928b; --text-4: #55544e;
     --accent: #ff6b2c; --accent-ink: #120a05; --accent-soft: rgba(255,107,44,0.12);
     --ok: #62c48a; --ok-soft: rgba(98,196,138,0.12);
     --warn: #e6b23c; --warn-soft: rgba(230,178,60,0.12);
@@ -22,8 +22,8 @@
     --bg: #f1efe9; --bg-2: #e8e5dd; --surface: #fbfaf6; --surface-2: #f4f2ec;
     --line: #d8d4c8; --line-2: #bdb8a9;
     --text-1: #1c1b18; --text-2: #46443d; --text-3: #67655f; --text-4: #aaa79d;
-    --accent: #bb3909; --accent-ink: #ffffff; --accent-soft: rgba(212,64,10,0.09);
-    --ok: #297448; --ok-soft: rgba(43,122,75,0.10);
+    --accent: #b43709; --accent-ink: #ffffff; --accent-soft: rgba(212,64,10,0.09);
+    --ok: #276f45; --ok-soft: rgba(43,122,75,0.10);
     --warn: #895f05; --warn-soft: rgba(154,106,6,0.11);
     --bad: #b3261e; --bad-soft: rgba(179,38,30,0.09);
     --term-bg: #fbfaf6;
@@ -32,7 +32,7 @@
     color-scheme: dark;
     --bg: #0b0d12; --bg-2: #10131a; --surface: #141821; --surface-2: #1a1f2a;
     --line: #242a37; --line-2: #343c4d;
-    --text-1: #e7eaf1; --text-2: #a3abbb; --text-3: #7f8899; --text-4: #4a5163;
+    --text-1: #e7eaf1; --text-2: #a3abbb; --text-3: #8992a1; --text-4: #4a5163;
     --accent: #6ea4ff; --accent-ink: #06101f; --accent-soft: rgba(110,164,255,0.12);
     --ok: #5fcf9a; --ok-soft: rgba(95,207,154,0.12);
     --warn: #ecbf55; --warn-soft: rgba(236,191,85,0.12);
@@ -268,6 +268,7 @@ button { font-family: inherit; color: inherit; }
 .svc-badge.offline { color: var(--bad); } .svc-badge.offline::before { background: var(--bad); }
 .svc-link { font-family: var(--mono); font-size: 0.8125rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px dotted var(--line-2); align-self: flex-start; max-width: 100%; }
 .svc-link:hover { color: var(--accent); border-bottom-color: var(--accent); }
+@media (max-width: 800px) { .svc-link { display: block; width: fit-content; padding: 6px 0; min-height: 32px; box-sizing: border-box; } }   /* a comfortable tap target on phones */
 .svc-footer { display: flex; gap: 1.25rem; font-family: var(--mono); font-size: 0.75rem; margin-top: 0.25rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
 .svc-stat { display: flex; gap: 6px; align-items: baseline; }
 .stat-lbl { color: var(--text-3); }
