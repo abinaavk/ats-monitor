@@ -1536,7 +1536,7 @@ async function loadBackups() {
 }
 
 // ── Git & Webhook ──────────────────────────────────────────
-const RESULT_CLS = { accepted: 'ok', updated: 'ok', rejected_signature: 'bad', failed: 'bad', busy: 'warn', ignored_branch: '', ignored_event: '' };
+const RESULT_CLS = { accepted: 'ok', updated: 'ok', dispatched: 'ok', rejected_signature: 'bad', failed: 'bad', busy: 'warn', skipped: 'warn', interrupted: 'warn', ignored: '', ignored_branch: '', ignored_event: '' };
 
 PANES.hook = {
     init() {
@@ -1556,6 +1556,7 @@ PANES.hook = {
         switch (b.dataset.hk) {
             case 'reveal': P.hookReveal = !P.hookReveal; renderHook(); $('mgHook').querySelector('[data-hk=reveal]')?.focus({ preventScroll: true }); break;
             case 'copy-url': copyText(s.url, 'Webhook URL'); break;
+            case 'copy-central-url': copyText(`https://${P.hookCentral.host}/webhook/${name}`, 'Webhook URL'); break;
             case 'copy-map': copyText(`sudo python3 app.py server map --from-service ${P.name}`, 'Command'); break;
             case 'copy-secret': copyText(s.secret, 'Secret'); break;
             case 'rotate': {
@@ -1594,6 +1595,17 @@ async function loadHook() {
     if (gen !== P.gen || !$('mgHook')) return;
     if (!r.ok) { $('mgHook').innerHTML = errBlock(r, 'hk-retry'); $('mgHook').querySelector('[data-act="hk-retry"]')?.addEventListener('click', loadHook); return; }
     P.hook = r.data;
+    P.hookCentral = null;
+    if (r.data.listener && r.data.listener.centralized) {
+        // The receiver for a service on a Global runs on the Local, so ask the Local (this page's own server) about it.
+        try {
+            const reply = await fetch('/api/servers', { credentials: 'same-origin' });
+            const list = reply.ok ? await reply.json() : null;
+            const target = list && list.servers.find(x => window.atsTarget && x.id === window.atsTarget.id);
+            P.hookCentral = { host: list && list.webhook, mapping: target && (target.mappings || []).find(m => m.service === P.name) || null, known: !!target };
+        } catch { P.hookCentral = { host: null, mapping: null, known: false }; }
+        if (gen !== P.gen || !$('mgHook')) return;
+    }
     renderHook();
 }
 
@@ -1603,19 +1615,31 @@ function renderHook() {
     if (!s) { el.innerHTML = emptyBlock('No webhook for this service', 'ats did not return webhook details for it.'); return; }
     const mask = '&bull;'.repeat(24);
     const ev = s.last_events || [];
-    el.innerHTML = `
-        <section class="mg-hook-sec">
-            <h3 class="mg-hook-title">Webhook connection</h3>
+    const central = l.centralized ? (P.hookCentral || { host: null, mapping: null, known: false }) : null;
+    // A service on a Global has no URL or secret of its own: the Local server receives GitHub's deliveries and forwards them.
+    const centralHtml = central ? `
+            <p class="mg-hint">GitHub's deliveries for a service on this server are received by your <b>Local</b> server, which checks the signature and forwards them here over the signed channel. This server has no URL or secret of its own.</p>
+            <dl class="mg-dl mg-dl-wide">
+                ${central.host ? `<dt>Payload URL</dt><dd class="mg-copyrow"><code>https://${esc(central.host)}/webhook/${esc(P.name)}</code><button class="term-btn" data-hk="copy-central-url" aria-label="Copy webhook URL">Copy</button></dd>` : ''}
+                <dt>Central receiver</dt><dd>${!central.known ? flag('warn', 'could not check') : central.mapping ? flag('ok', 'mapped') + ` <span class="mg-muted">${esc(central.mapping.repository)} (branch ${esc(central.mapping.branch)})</span>` : flag('bad', 'not mapped: deliveries are rejected')}</dd>
+            </dl>
+            ${central.known && !central.mapping ? `<div class="mg-hook-warn" role="note"><b>Not connected to the webhook receiver yet.</b> Open <b>Settings → Servers</b>, find this server's card and use <b>Add a webhook mapping</b>. The secret is shown once, when the mapping is created: paste it into GitHub then.</div>` : ''}` : '';
+    const localHtml = central ? '' : `
             <dl class="mg-dl mg-dl-wide">
                 <dt>Payload URL</dt><dd class="mg-copyrow"><code>${esc(s.url)}</code><button class="term-btn" data-hk="copy-url" aria-label="Copy webhook URL">Copy</button></dd>
-                <dt>Secret</dt><dd class="mg-copyrow"><code id="hkSecret">${P.hookReveal ? esc(s.secret) : mask}</code>
-                    <span class="mg-secret-actions"><button class="term-btn" data-hk="reveal" aria-controls="hkSecret" aria-label="${P.hookReveal ? 'Hide' : 'Reveal'} webhook secret" aria-pressed="${!!P.hookReveal}">${P.hookReveal ? 'Hide' : 'Reveal'}</button><button class="term-btn" data-hk="copy-secret" aria-label="Copy webhook secret">Copy</button><button class="term-btn mg-del" data-hk="rotate">Rotate secret</button></span></dd>
+                <dt>Secret</dt>${s.secret_in_sync === false
+                    ? `<dd class="mg-copyrow"><span class="mg-muted" id="hkSecret">This service's webhook mapping has its own secret, shown once when the mapping was created. To see a secret here, rotate it: that creates a new one for both, then update GitHub.</span>
+                    <span class="mg-secret-actions"><button class="term-btn mg-del" data-hk="rotate">Rotate secret</button></span></dd>`
+                    : `<dd class="mg-copyrow"><code id="hkSecret">${P.hookReveal ? esc(s.secret) : mask}</code>
+                    <span class="mg-secret-actions"><button class="term-btn" data-hk="reveal" aria-controls="hkSecret" aria-label="${P.hookReveal ? 'Hide' : 'Reveal'} webhook secret" aria-pressed="${!!P.hookReveal}">${P.hookReveal ? 'Hide' : 'Reveal'}</button><button class="term-btn" data-hk="copy-secret" aria-label="Copy webhook secret">Copy</button><button class="term-btn mg-del" data-hk="rotate">Rotate secret</button></span></dd>`}
                 ${s.mapped === undefined || s.mapped === null ? '' : `<dt>Central receiver</dt><dd>${s.mapped ? flag('ok', 'mapped') + ` <span class="mg-muted">${esc(s.mapped_repository || '')}</span>` : flag('bad', 'not mapped: deliveries are rejected')}</dd>`}
                 <dt>Listener</dt><dd>${flag(l.active ? 'ok' : 'bad', l.active ? 'active' : 'not running')} <span class="mg-muted">${esc(l.bind || '')}:${esc(l.port || '')}</span>${l.route_present === false ? ' ' + flag('warn', 'no Cloudflare route') : ''}</dd>
             </dl>
-            ${s.mapped === false ? `<div class="mg-hook-warn" role="note"><b>Not connected to the webhook receiver yet.</b> GitHub deliveries for this service are rejected until it is mapped. On this server run
-                <span class="mg-copyrow"><code>sudo python3 app.py server map --from-service ${esc(P.name)}</code><button class="term-btn" data-hk="copy-map" aria-label="Copy the map command">Copy</button></span>
-                It reuses the secret above, so a GitHub webhook that already uses this URL and secret needs no change.</div>` : ''}
+            ${s.mapped === false ? `<div class="mg-hook-warn" role="note"><b>Not connected to the webhook receiver yet.</b> GitHub deliveries for this service are rejected until it is mapped. Either open <b>Settings → Servers</b>, find this server's card and use <b>Add a webhook mapping</b> (it creates a new secret, shown once), or, to keep the secret above so an existing GitHub webhook needs no change, run on this server:
+                <span class="mg-copyrow"><code>sudo python3 app.py server map --from-service ${esc(P.name)}</code><button class="term-btn" data-hk="copy-map" aria-label="Copy the map command">Copy</button></span></div>` : ''}`;
+    el.innerHTML = `
+        <section class="mg-hook-sec">
+            <h3 class="mg-hook-title">Webhook connection</h3>${centralHtml}${localHtml}
             <label class="mg-switch"><input type="checkbox" id="hkAuto" role="switch"${s.auto_update ? ' checked' : ''}><span class="mg-track" aria-hidden="true"></span><span>Automatic updates</span></label>
             <p class="mg-hint">Pushes to <code>${esc(s.branch)}</code> ${s.auto_update ? 'rebuild and restart this service.' : 'are verified and recorded without updating this service.'}</p>
         </section>
@@ -1634,9 +1658,9 @@ function renderHook() {
         <details class="mg-details mg-gh"><summary>GitHub setup</summary>
             <ol>
                 <li>In the repository, open <b>Settings</b>, then <b>Webhooks</b>, then <b>Add webhook</b>.</li>
-                <li>Payload URL: <code>${esc(s.url)}</code></li>
-                <li>Content type: <code>application/json</code></li>
-                <li>Secret: the secret shown above.</li>
+                <li>Payload URL: <code>${esc(central ? (central.host ? `https://${central.host}/webhook/${P.name}` : 'your Local server\'s webhook address') : s.url)}</code></li>
+                <li>Content type: <code>application/json</code> (the form-encoded default also works).</li>
+                <li>${central ? 'Secret: the one shown when the mapping was created (to get a new one, delete the mapping and add it again under Settings → Servers).' : 'Secret: the secret shown above.'}</li>
                 <li>Events: choose <b>Just the push event</b>. Leave SSL verification enabled.</li>
                 <li>Pushes to <code>${esc(s.branch)}</code> ${s.auto_update ? 'update this service' : 'are recorded only (auto-update is off)'}. Pushes to other branches are ignored.</li>
             </ol></details>`;

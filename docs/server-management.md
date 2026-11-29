@@ -65,3 +65,14 @@ sizes, label targets, keyboard expansion/scrolling, and independent card heights
 Use the same environment as `tests/browser_settings.py`; set `DENSE_CAPTURE_DIR`
 to save previews. Optional `DENSE_BASELINE_ASSETS` points to a prior `static/`
 snapshot to record a before comparison without applying the new assertions.
+
+## The Git and webhook tab and webhook mappings
+
+- **A service on this (Local) server:** the tab shows the payload URL, the secret (Reveal / Copy / Rotate), whether the service is mapped, and the recent deliveries.
+  Rotating changes the mapping's secret with the service's, so the new secret is the one to give GitHub. If the mapping was made with its own secret
+  (Settings → Servers → *Add a webhook mapping*) the tab says so instead of showing a secret that deliveries are not checked against; Rotate puts both in step.
+- **A service on a Global:** GitHub's deliveries are received by the Local, so that tab has no URL or secret of its own. It shows the Local's payload URL
+  and whether a mapping exists for the service, and points to Settings → Servers (*Add a webhook mapping* on that server's card). The secret is shown once, when the mapping is created.
+- **Settings → Servers → Add a webhook mapping** works on the Local card too. *Test* sends a signed ping through the receiver's real checks, confirms the public address answers and the service exists, and never deploys.
+- Deliveries that need no action (another branch, an unused event) are answered `200` and are not listed as failures; the receiver records `skipped` when auto-update is off and `interrupted` for a delivery cut short by a restart.
+
