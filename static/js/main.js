@@ -166,6 +166,11 @@ document.querySelectorAll('.nav-link').forEach(btn => {
         btn.classList.add('active');
         btn.setAttribute('aria-current', 'page');
         activeTab = btn.dataset.tab;
+        // Remember the page where it changes (not by watching clicks), so every way of reaching a tab is covered; switching the
+        // target server reloads the page and puts the user back here.
+        try { sessionStorage.setItem('ats.activeTab', activeTab); } catch (_) { /* a convenience only */ }
+        // A #settings/... link must not outlive the Settings tab: left in the address bar it would pull the next reload back into Settings.
+        if (activeTab !== 'settings' && /^#settings\//.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (_) { /* optional */ } }
         const tabEl = document.getElementById('tab-' + activeTab);
         if (tabEl) tabEl.classList.add('active');
         const meta = TAB_META[activeTab];

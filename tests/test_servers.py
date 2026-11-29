@@ -74,6 +74,16 @@ class ServersTests(unittest.TestCase):
         self.assertEqual(self.client.post('/login',data={'password':'password','csrf_token':csrf}).status_code,302)
         self.remote_headers={'X-ATS-Target':self.node['id'],'X-Requested-With':'ats-monitor'}
 
+    def recorded(self,needle,seconds=20):
+        """The operations record written by detached job processes; wait until `needle` appears (they run after the 202)."""
+        import time
+        deadline=time.time()+seconds;text=''
+        while time.time()<deadline:
+            text=(self.root/'operations.jsonl').read_text() if (self.root/'operations.jsonl').exists() else ''
+            if needle in text:break
+            time.sleep(0.1)
+        return text
+
     def test_all_host_reads_use_real_global_http_with_zero_local_calls(self):
         expected={'/api/overview':'global-service','/api/logs':'GLOBAL LOG MARKER','/api/database':'global-service','/api/stats':'global-service','/api/audit':'GLOBAL AUDIT','/api/docker/containers':'global-container','/api/manage/services':'global-service','/api/manage/settings':'global','/api/manage/backups':'global'}
         for path,marker in expected.items():
@@ -87,7 +97,7 @@ class ServersTests(unittest.TestCase):
         self.assertEqual(r.status_code,202,r.get_data(as_text=True));jid=r.json['data']['job_id']
         r=self.client.get('/api/manage/jobs/'+jid,headers=self.remote_headers)
         self.assertEqual(r.status_code,200);self.assertEqual(r.json['data']['name'],'service');self.assertEqual(r.json['data']['server_id'],self.node['id'])
-        calls=(self.root/'operations.jsonl').read_text();self.assertIn('services.action',calls);self.assertIn('"update"',calls)
+        calls=self.recorded('services.action');self.assertIn('services.action',calls);self.assertIn('"update"',calls)
         self.assertEqual(self.local_calls,[])
         local=self.client.get('/api/manage/jobs/'+jid,headers={'X-ATS-Target':self.local['id']})
         self.assertEqual(local.json['target'],'LOCAL SENTINEL')
@@ -100,7 +110,7 @@ class ServersTests(unittest.TestCase):
                 response=self.client.open(path,method=method,json=body,headers=self.remote_headers)
                 self.assertEqual(response.status_code,status,response.get_data(as_text=True))
         self.assertEqual(self.local_calls,[])
-        calls=(self.root/'operations.jsonl').read_text()
+        calls=self.recorded('backups.create')      # a detached job writes its record shortly after the 202
         self.assertIn('settings.set',calls);self.assertIn('backups.create',calls)
 
     def test_disconnected_unknown_missing_target_never_falls_back(self):
@@ -154,6 +164,7 @@ class ServersTests(unittest.TestCase):
         value={'kind':'http','method':'POST','path':'/api/manage/services/service/action','body':{'action':'update'},'delivery':'unique-delivery','repository':'owner/repo','branch':'main'}
         first=remote(server,value);second=remote(server,value)
         self.assertEqual(first['status'],202);self.assertEqual(first,second)
+        self.recorded('"op": "services.action"');import time;time.sleep(0.5)                  # a duplicate, if there were one, would land by now
         self.assertEqual((self.root/'operations.jsonl').read_text().count('"op": "services.action"'),1)
         bad={**value,'delivery':'bad-delivery','repository':'other/repo'}
         with self.assertRaises(ValueError):remote(server,bad)

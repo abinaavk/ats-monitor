@@ -41,6 +41,7 @@ function section(name) {
     });
     message('');
     try { history.replaceState(null,'','#settings/'+name); } catch(_) { /* a convenience only */ }
+    try { sessionStorage.setItem('ats.settingsSection',name); } catch(_) { /* a convenience only */ }     // every way of reaching a section passes through here
     if(name==='devices' || name==='security') loadDevices();
     if(name==='general') loadHost();
     if(name==='account' || name==='security') refreshSession();

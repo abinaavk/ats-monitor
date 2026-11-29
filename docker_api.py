@@ -15,13 +15,14 @@ import os
 import pty
 import re
 import select
-import signal
+import shutil
 import struct
 import subprocess
 import termios
 import threading
 
 from flask import Blueprint, jsonify, request, session
+import ptyutil
 import security
 
 DOCKER_BIN = os.environ.get('DOCKER_BIN', 'docker')
@@ -74,6 +75,16 @@ def _json_lines(out):
 
 def _err(msg, code=400):
     return jsonify({'ok': False, 'error': msg}), code
+
+
+def _body():
+    """The JSON object sent, or {} when there is none; any other JSON (a list, a number) is not a body."""
+    value = request.get_json(silent=True)
+    return value if isinstance(value, dict) else {}
+
+
+def _text(value):
+    return value.strip() if isinstance(value, str) else ''
 
 
 def _ref(value):
@@ -210,20 +221,22 @@ def container_remove(cid):
 
 @bp.route('/containers', methods=['POST'])
 def container_create():
-    body = request.get_json(silent=True) or {}
+    body = _body()
     image = _ref(body.get('image'))
     if not image:
         return _err('a valid image is required (e.g. nginx:latest)')
     args = ['run', '-d']
 
-    name = (body.get('name') or '').strip()
+    name = _text(body.get('name'))
+    if body.get('name') not in (None, '') and not isinstance(body.get('name'), str):
+        return _err('invalid container name')
     if name:
         if not NAME_RE.match(name):
             return _err('invalid container name')
         args += ['--name', name]
 
     policy = body.get('restart') or 'no'
-    if policy not in RESTART_POLICIES:
+    if not isinstance(policy, str) or policy not in RESTART_POLICIES:
         return _err('invalid restart policy')
     if policy != 'no':
         args += ['--restart', policy]
@@ -272,7 +285,7 @@ def images():
 
 @bp.route('/images/pull', methods=['POST'])
 def image_pull():
-    image = _ref((request.get_json(silent=True) or {}).get('image'))
+    image = _ref(_body().get('image'))
     if not image:
         return _err('a valid image reference is required')
     ok, _, err = _docker('pull', image, timeout=600)
@@ -363,6 +376,8 @@ def register_shell(socketio, ns='/docker-shell', app=None):
                     if not data:
                         break
                     socketio.emit('shell_output', data.decode('utf-8', errors='replace'), namespace=ns, room=sid)
+            except BlockingIOError:
+                continue                    # the PTY is non-blocking so writes can never stall the server
             except OSError:
                 break
         s = _shells.pop(sid, None)
@@ -376,11 +391,7 @@ def register_shell(socketio, ns='/docker-shell', app=None):
         except OSError:
             pass
         if pid:
-            try:
-                os.kill(pid, signal.SIGKILL)
-                os.waitpid(pid, 0)  # returns at once after SIGKILL; avoids a zombie
-            except OSError:
-                pass
+            ptyutil.hangup(pid)             # SIGHUP the group first so background jobs end too, force only if ignored
 
     @socketio.on('connect', namespace=ns)
     def _connect():
@@ -405,12 +416,27 @@ def register_shell(socketio, ns='/docker-shell', app=None):
                                    output_event='shell_output', exit_event='shell_exit', authorized=authorized,
                                    target='docker', container=cid)
             return
+        if not shutil.which(DOCKER_BIN):
+            def tell():
+                socketio.emit('shell_output', '\r\n[Docker is not installed on this server]\r\n', namespace=ns, to=sid)
+                socketio.emit('shell_exit', {}, namespace=ns, to=sid)
+            socketio.start_background_task(tell)
+            return
         pid, fd = pty.fork()
         if pid == 0:
-            env = os.environ.copy()
-            env['TERM'] = 'xterm-256color'
-            os.execvpe(DOCKER_BIN, [DOCKER_BIN, 'exec', '-it', cid, 'sh', '-c',
-                                    'command -v bash >/dev/null 2>&1 && exec bash || exec sh'], env)
+            # This is a copy of the whole server. Whatever happens here, it must END: an exception would let the copy go on
+            # running the server's own code (and print its traceback into the user's terminal).
+            try:
+                env = os.environ.copy()
+                env['TERM'] = 'xterm-256color'
+                os.execvpe(DOCKER_BIN, [DOCKER_BIN, 'exec', '-it', cid, 'sh', '-c',
+                                        'command -v bash >/dev/null 2>&1 && exec bash || exec sh'], env)
+            except BaseException:
+                try:
+                    os.write(2, b'Unable to start docker exec.\r\n')
+                finally:
+                    os._exit(127)
+        ptyutil.set_nonblocking(fd)
         _shells[sid] = {'fd': fd, 'pid': pid, 'auth_id': session.get('auth_id')}
         print(f'[docker] shell open {cid}', flush=True)
         threading.Thread(target=_pump, args=(sid, fd), daemon=True).start()
@@ -425,8 +451,10 @@ def register_shell(socketio, ns='/docker-shell', app=None):
             s['relay'].write(str(data.get('input', '')))
             return
         if s and isinstance(data, dict):
+            raw = str(data.get('input', '')).encode()
             try:
-                os.write(s['fd'], str(data.get('input', '')).encode())
+                if ptyutil.write_all(s['fd'], raw) < len(raw):
+                    socketio.emit('shell_output', '\r\n[input dropped: the program is not reading its input]\r\n', namespace=ns, to=request.sid)
             except OSError:
                 pass
 
@@ -444,9 +472,9 @@ def register_shell(socketio, ns='/docker-shell', app=None):
             return
         if s and isinstance(data, dict):
             try:
-                fcntl.ioctl(s['fd'], termios.TIOCSWINSZ,
-                            struct.pack('HHHH', int(data.get('rows', 24)), int(data.get('cols', 80)), 0, 0))
-            except (OSError, ValueError):
+                rows, cols = max(1, min(1000, int(data.get('rows', 24)))), max(1, min(1000, int(data.get('cols', 80))))
+                fcntl.ioctl(s['fd'], termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
+            except (OSError, ValueError, TypeError, OverflowError, struct.error):
                 pass
 
     @socketio.on('disconnect', namespace=ns)

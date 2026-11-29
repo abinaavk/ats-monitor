@@ -76,6 +76,22 @@ try:
     c.disconnect()
     check(wait(lambda: not leftovers(), 15), f'closing the Local tab also ends its background jobs (survivors: {len(leftovers())})')
     for survivor in leftovers(): survivor.kill()
+    # a program that is not reading its input (raw mode, like an editor or `top`) + a big paste must not freeze the Monitor for everyone:
+    # a blocking write used to stall the whole event loop until the program read again
+    def alive():
+        try: return requests.get(url + '/login', timeout=4).status_code == 200
+        except requests.RequestException: return False
+    def flooders(): return [p for p in psutil.process_iter(['cmdline']) if (p.info['cmdline'] or [])[:2] == ['sleep', '309']]
+    c, out, exits = connect('websocket', lid)
+    c.emit('terminal_input', {'input': 'stty raw -echo; sleep 309\r'}, namespace='/terminal')
+    wait(lambda: len(flooders()) == 1)
+    for _ in range(6): c.emit('terminal_input', {'input': 'x' * 200000}, namespace='/terminal')
+    time.sleep(2.5)
+    check(alive(), 'the Monitor still answers other requests while a terminal is flooded with input it is not reading')
+    check(wait(lambda: 'input dropped' in ''.join(out), 10), 'the user is told that input was dropped')
+    c.disconnect()
+    check(wait(lambda: not flooders(), 15), 'closing that terminal still ends its program')
+    for p in flooders(): p.kill()
     # an unknown target must never get a Local shell
     base = len(shells()); c, out, exits = connect('polling', 'f' * 32)
     check(wait(lambda: exits) and 'Unknown server' in ''.join(out) and len(shells()) == base, f'an unknown target is refused and gets no shell: {"".join(out).strip()!r}')
