@@ -454,9 +454,10 @@ const stepLabel = id => STEP_LABELS[id] || id.charAt(0).toUpperCase() + id.slice
 const OP_LABELS = {
     'services.deploy': 'Deploying', 'services.redeploy': 'Redeploying', 'services.delete': 'Deleting', 'services.action': 'Updating',
     'backups.create': 'Backing up', 'backups.restore': 'Restoring', 'webhook.test': 'Testing webhook',
-    'cloudflare.config.set': 'Saving Cloudflare config', 'system.install': 'Installing'
+    'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing'
 };
-const JOB_NOUN = { 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification' };
+const JOB_NOUN = { 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification',
+    'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore' };
 const jobLabel = j => j.label || OP_LABELS[j.op] || j.op;
 
 function trackJob(id, op, name, label) {
@@ -540,8 +541,9 @@ function resultSummary(j) {
         case 'backups.restore': return 'Backup restored and the service started again.';
         case 'webhook.test': return `${d.message || (d.ok ? 'Accepted' : 'Rejected')}${d.status ? ' (HTTP ' + d.status + ')' : ''}`;
         case 'services.delete': return 'Service deleted.';
-        case 'system.install': return d.already ? `${esc(d.name)} was already installed.` : `${d.name} ${d.version ? '(' + d.version + ') ' : ''}was installed.`;
+        case 'system.install': return d.already ? `${d.name} was already installed.` : `${d.name} ${d.version ? '(' + d.version + ') ' : ''}was installed.`;
         case 'cloudflare.config.set': return d.restarted ? 'Saved, and cloudflared restarted with the new config.' : 'Saved. cloudflared was not restarted.';
+        case 'cloudflare.config.restore': return d.restarted ? 'The earlier version was restored, and cloudflared restarted with it.' : 'The earlier version was restored. cloudflared was not restarted.';
         default: return 'Completed';
     }
 }

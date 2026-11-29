@@ -66,6 +66,16 @@ try:
     c, out, exits = connect('websocket', lid); c.emit('terminal_input', {'input': 'echo up-$((1+1))\r'}, namespace='/terminal')
     check(wait(lambda: 'up-2' in ''.join(out)) and len(shells()) == base + 1, f'exactly one shell exists while the tab is open ({len(shells())} found)')
     c.disconnect(); check(wait(lambda: len(shells()) == base, 15), 'closing the tab ends the Local shell (no leftover process)')
+    # background jobs must not outlive the Local terminal (a straight SIGKILL of the shell used to orphan them)
+    def leftovers():
+        try: return [p for p in psutil.process_iter(['cmdline']) if (p.info['cmdline'] or [])[:2] == ['sleep', '307']]
+        except psutil.Error: return []
+    c, out, exits = connect('websocket', lid)
+    c.emit('terminal_input', {'input': 'sleep 307 &\rsleep 307 &\recho jobs-started\r'}, namespace='/terminal')
+    check(wait(lambda: 'jobs-started' in ''.join(out) and len(leftovers()) == 2), f'two background jobs are running ({len(leftovers())})')
+    c.disconnect()
+    check(wait(lambda: not leftovers(), 15), f'closing the Local tab also ends its background jobs (survivors: {len(leftovers())})')
+    for survivor in leftovers(): survivor.kill()
     # an unknown target must never get a Local shell
     base = len(shells()); c, out, exits = connect('polling', 'f' * 32)
     check(wait(lambda: exits) and 'Unknown server' in ''.join(out) and len(shells()) == base, f'an unknown target is refused and gets no shell: {"".join(out).strip()!r}')

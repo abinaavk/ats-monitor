@@ -367,18 +367,33 @@ def _close_terminal(sid):
         os.close(sess['fd'])
     except OSError:
         pass
-    try:
-        os.kill(sess['pid'], signal.SIGKILL)
-    except ProcessLookupError:
-        pass
-    # Reap without blocking the gevent event loop.
-    while True:
+    pid = sess['pid']
+    # Hang the shell's group up first: bash then forwards SIGHUP to its background jobs (`sleep 300 &`, a dev server...),
+    # which a straight SIGKILL would orphan and leave running. Only a shell that ignores the hang-up is forced.
+    # The shell is its own session and group leader (pty.fork), so its pid is the group id.
+    reaped = False
+    for sig, grace in ((signal.SIGHUP, 1.5), (signal.SIGKILL, None)):
         try:
-            if os.waitpid(sess['pid'], os.WNOHANG)[0]:
+            os.killpg(pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+        waited = 0.0
+        while not reaped:
+            # Reap without blocking the gevent event loop.
+            try:
+                reaped = bool(os.waitpid(pid, os.WNOHANG)[0])
+            except ChildProcessError:
+                reaped = True
+            if reaped or (grace is not None and waited >= grace):
                 break
-        except ChildProcessError:
+            socketio.sleep(0.02)
+            waited += 0.02
+        if reaped:
             break
-        socketio.sleep(0.01)
+    try:
+        os.killpg(pid, signal.SIGKILL)       # sweep anything left in the shell's own group
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 def _terminal_authorized(auth_id):
