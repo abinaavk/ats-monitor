@@ -208,6 +208,27 @@ class MappingTests(FleetBase):
         self.assertNotIn('services.action', operations)                           # a ping never starts a deploy
         self.assertEqual(self.primary_seen_count(), 0)                            # and leaves no delivery record behind
 
+    def test_a_mapping_for_a_service_on_the_local_server_can_be_created_and_tested(self):
+        local = self.primary.node()['id']
+        created = self.post(f'/api/servers/{local}/mappings', {'repository': 'Owner/Local', 'service': 'service'})
+        self.assertEqual(created.status_code, 200, created.json)
+        self.assertRegex(created.json['secret'], '^[0-9a-f]{64}$')
+        with patch.object(fleet_api, 'deliver', return_value=200):
+            data = self.post('/api/mappings/owner/local/test').json
+        self.assertTrue(data['ok'], data)
+        steps = {s['name']: s for s in data['steps']}
+        self.assertIn('this server itself', steps['Destination server reachable']['detail'])
+        self.assertTrue(steps['Service exists there']['ok'])
+
+    def test_a_local_mapping_to_a_service_that_does_not_exist_says_so(self):
+        import manage_api
+        local = self.primary.node()['id']
+        self.post(f'/api/servers/{local}/mappings', {'repository': 'Owner/Ghost', 'service': 'ghost'})
+        with patch.object(fleet_api, 'deliver', return_value=200), patch.object(manage_api, 'ats_call', side_effect=manage_api.ApiError('not found', 'notfound')):
+            steps = {s['name']: s for s in self.post('/api/mappings/owner/ghost/test').json['steps']}
+        self.assertFalse(steps['Service exists there']['ok'])
+        self.assertIn('no service named', steps['Service exists there']['detail'])
+
     def primary_seen_count(self):
         with self.primary.db() as db:
             return db.execute("SELECT count(*) FROM seen WHERE scope='webhook'").fetchone()[0]

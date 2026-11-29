@@ -273,14 +273,26 @@ def test_mapping(owner, name):
                              'Check the tunnel route for the webhook host and that ATS is running.')
         return f"https://{node['webhook']}/webhook answered 200."
 
+    target = store.server(row['server_id'])
+
     def reachable():
-        server = store.server(row['server_id'])
-        if not server['connected']:
+        if target['local']:
+            return 'The mapping points at this server itself.'
+        if not target['connected']:
             raise ValueError('That server is disconnected in Monitor; reconnect it first.')
-        remote(server, {'kind': 'health'})
+        remote(target, {'kind': 'health'})
 
     def service_exists():
-        result = remote(store.server(row['server_id']), {'kind': 'http', 'method': 'GET', 'path': '/api/manage/services/' + row['service']})
+        if target['local']:
+            import manage_api
+            try:
+                manage_api.ats_call('services.get', {'name': row['service']})
+            except manage_api.ApiError as exc:
+                if exc.code == 'notfound':
+                    raise ValueError(f"This server has no service named “{row['service']}”. Deliveries would be accepted and then fail.")
+                raise ValueError(str(exc.error)[:200])
+            return
+        result = remote(target, {'kind': 'http', 'method': 'GET', 'path': '/api/manage/services/' + row['service']})
         if result.get('status') == 404:
             raise ValueError(f"That server has no service named “{row['service']}”. Deliveries would be accepted and then fail.")
         if result.get('status') != 200:

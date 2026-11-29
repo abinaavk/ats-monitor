@@ -284,7 +284,8 @@
             });
             li.append(' ', test, ' ', del, result);
         }
-        if (card.dataset.paired !== '1' || card.dataset.local === '1') return;
+        const isLocal = card.dataset.local === '1';
+        if (!isLocal && card.dataset.paired !== '1') return;
         const secretSlot = el('div');
         const form = el('form', 'server-edit'); form.autocomplete = 'off';
         const input = (label, key, placeholder, pattern) => { const wrap = el('label', '', label); const i = el('input'); i.name = key; i.placeholder = placeholder; i.required = key !== 'branch'; i.autocomplete = 'off'; i.spellcheck = false; if (pattern) i.pattern = pattern; wrap.append(i); return wrap; };
@@ -298,8 +299,10 @@
                 say('Mapping created. Copy the secret into GitHub before leaving this page.');
             } catch (error) { say(error.message, true); } finally { submit.disabled = false; }
         });
-        tools.prepend(section('Add a webhook mapping', el('p', 'srv-hint', 'Create the secret here and paste it into the repository\'s GitHub webhook. Pushes then update that service on this server.'), form, secretSlot));
-        if (card.dataset.connected === '1') {
+        tools.prepend(section('Add a webhook mapping', el('p', 'srv-hint', isLocal
+            ? 'Connect a GitHub repository to a service on this server. A new secret is created and shown once; paste it into the repository\'s GitHub webhook. (To keep a service\'s existing secret instead, run "server map --from-service NAME" on this server.)'
+            : 'Create the secret here and paste it into the repository\'s GitHub webhook. Pushes then update that service on this server.'), form, secretSlot));
+        if (!isLocal && card.dataset.connected === '1') {
             const rotate = btn('Rotate key now…', '', async () => {
                 if (!confirm(`Rotate the key for ${name}? A new key is created on that server over the signed channel, checked, and then saved here. The old key keeps working for 10 minutes. Nothing needs to be copied.`)) return;
                 rotate.disabled = true; say('Rotating…');

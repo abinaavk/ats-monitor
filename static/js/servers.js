@@ -141,7 +141,7 @@
                 const details = el('details', 'srv-mappings');
                 details.append(el('summary', '', `${mapped.length} webhook mapping${mapped.length === 1 ? '' : 's'}`), ul);
                 mapValue.append(details);
-            } else mapValue.append(el('span', 'srv-muted', server.local ? 'None mapped. Map a service: server map --from-service NAME' : 'None mapped. On this server: server map --generate-secret'));
+            } else mapValue.append(el('span', 'srv-muted', server.local ? 'None mapped. Use “Add a webhook mapping” below, or run: server map --from-service NAME' : 'None mapped. On this server: server map --generate-secret'));
             for (const row of [addressRow, idRow, mapRow]) row.classList.add('srv-span');
             facts.append(addressRow, idRow, adapterRow, lastRow, mapRow);
             const apply = (state, detail, ms) => {
