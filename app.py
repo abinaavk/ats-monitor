@@ -31,6 +31,7 @@ except ImportError:
 
 app = Flask(__name__)
 import security
+import ptyutil
 security.init_app(app, 'abi@arv')
 
 @app.route('/sw.js')
@@ -89,7 +90,10 @@ def index(): return render_template('index.html')
 @app.route('/api/audit')
 
 def api_audit():
-    n = min(int(request.args.get('n', 200)), 1000)
+    try:
+        n = max(1, min(int(request.args.get('n', 200)), 1000))      # 0 or a negative number would slice the WHOLE file
+    except ValueError:
+        n = 200
     entries = []
     if os.path.exists(AUDIT_FILE):
         try:
@@ -367,33 +371,7 @@ def _close_terminal(sid):
         os.close(sess['fd'])
     except OSError:
         pass
-    pid = sess['pid']
-    # Hang the shell's group up first: bash then forwards SIGHUP to its background jobs (`sleep 300 &`, a dev server...),
-    # which a straight SIGKILL would orphan and leave running. Only a shell that ignores the hang-up is forced.
-    # The shell is its own session and group leader (pty.fork), so its pid is the group id.
-    reaped = False
-    for sig, grace in ((signal.SIGHUP, 1.5), (signal.SIGKILL, None)):
-        try:
-            os.killpg(pid, sig)
-        except (ProcessLookupError, PermissionError):
-            pass
-        waited = 0.0
-        while not reaped:
-            # Reap without blocking the gevent event loop.
-            try:
-                reaped = bool(os.waitpid(pid, os.WNOHANG)[0])
-            except ChildProcessError:
-                reaped = True
-            if reaped or (grace is not None and waited >= grace):
-                break
-            socketio.sleep(0.02)
-            waited += 0.02
-        if reaped:
-            break
-    try:
-        os.killpg(pid, signal.SIGKILL)       # sweep anything left in the shell's own group
-    except (ProcessLookupError, PermissionError):
-        pass
+    ptyutil.hangup(sess['pid'], sleep=socketio.sleep)
 
 
 def _terminal_authorized(auth_id):
@@ -417,7 +395,10 @@ def _read_pty(sid, fd):
                 break
             if not ready:
                 continue
-            data = os.read(fd, 8192)
+            try:
+                data = os.read(fd, 8192)
+            except BlockingIOError:
+                continue                    # the PTY is non-blocking so writes can never stall the server; a spurious wake-up is not an end
             if not data:
                 break
             text = decoder.decode(data)
@@ -474,6 +455,7 @@ def on_term_connect(auth=None):
         except OSError:
             os.write(2, b'Unable to start terminal shell.\r\n')
             os._exit(1)
+    ptyutil.set_nonblocking(fd)
     _term_sessions[sid] = {'fd': fd, 'pid': pid, 'auth_id': session.get('auth_id')}
     socketio.start_background_task(_read_pty, sid, fd)
 
@@ -490,7 +472,8 @@ def on_term_input(data=None):
         return
     if sess and isinstance(value, str):
         try:
-            os.write(sess['fd'], value.encode())
+            if ptyutil.write_all(sess['fd'], value.encode()) < len(value.encode()):
+                emit('terminal_output', '\r\n[input dropped: the program is not reading its input]\r\n')
         except OSError:
             pass
 
@@ -518,4 +501,6 @@ def on_term_disconnect(reason=None):
     _close_terminal(request.sid)
 
 if __name__ == '__main__':
-    socketio.run(app, host='0.0.0.0', port=9998, allow_unsafe_werkzeug=True)
+    from launch import direct_bind
+    _host, _port = direct_bind()
+    socketio.run(app, host=_host, port=_port, allow_unsafe_werkzeug=True)

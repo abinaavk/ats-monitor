@@ -317,10 +317,17 @@
             setStatus(selected.connected?'Checking':'Disconnected', selected.connected?'pending':'attention');
             json(`/api/servers/${id}/health`).then(result=>{setStatus(result.management_ready===false?'API online · Adapter missing':'Online', result.management_ready===false?'attention':'online');}).catch(()=>{setStatus('Offline', 'offline');});
             // Preserve navigation across target changes, never service panels or job dialogs.
-            const tab=sessionStorage.getItem('ats.activeTab');
-            if(tab)document.querySelector(`.nav-link[data-tab="${CSS.escape(tab)}"]`)?.click();
-            const section=sessionStorage.getItem('ats.settingsSection');
-            if(tab==='settings'&&section)document.querySelector(`[data-settings="${CSS.escape(section)}"]`)?.click();
+            // servers.js loads BEFORE main.js, docker.js, manage.js and settings.js, so on a cold cache or a slow connection the server list
+            // can arrive before their click handlers exist. Clicking the saved tab then does nothing and the user lands on the default page.
+            // Wait until every script has run; "ready" therefore also means "the page has been restored".
+            await new Promise(resolve=>document.readyState==='loading'?document.addEventListener('DOMContentLoaded',resolve,{once:true}):resolve());
+            // A #settings/... link in the address bar is restored by settings.js itself and must not be overridden here.
+            if(!/^#settings\//.test(location.hash)){
+                let tab=null,section=null;
+                try{tab=sessionStorage.getItem('ats.activeTab');section=sessionStorage.getItem('ats.settingsSection');}catch(error){/* a convenience only */}
+                if(tab)document.querySelector(`.nav-link[data-tab="${CSS.escape(tab)}"]`)?.click();
+                if(tab==='settings'&&section)document.querySelector(`[data-settings="${CSS.escape(section)}"]`)?.click();
+            }
             return selected;
         }catch(error){
             selector.replaceChildren(new Option('Servers unavailable', ''));
@@ -357,7 +364,6 @@
         status.textContent='Connecting';localStorage.setItem(selectedKey,selector.value);
         location.reload();
     });
-    document.addEventListener('click',event=>{const section=event.target.closest('[data-settings]');if(section)sessionStorage.setItem('ats.settingsSection',section.dataset.settings);const tab=event.target.closest('[data-tab]');if(tab?.classList.contains('nav-link'))sessionStorage.setItem('ats.activeTab',tab.dataset.tab);});
     watchPaste(document.getElementById('pairPaste'),value=>{
         const form=document.getElementById('pairServer');
         if(typeof value.name==='string'&&value.name)form.elements.serverName.value=value.name;

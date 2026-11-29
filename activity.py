@@ -64,7 +64,7 @@ def classify(method, path, body, action_hint=None):
             thing = value if isinstance(value, str) and SAFE_VALUE.fullmatch(value) else None
         return action, thing
     found = re.fullmatch(rf'/api/manage/services/{NAME}/action', path)
-    if method == 'POST' and found and isinstance(body, dict) and body.get('action') in ACTIONS:
+    if method == 'POST' and found and isinstance(body, dict) and isinstance(body.get('action'), str) and body['action'] in ACTIONS:
         return 'service_' + body['action'], found.group(1)
     return None
 
@@ -81,8 +81,12 @@ def install(app):
     def record_remote_actions(response):
         if request.method == 'GET' or not getattr(g, 'auth', None) or response.status_code in (401, 403):
             return response
-        hit = classify(request.method, request.path, request.get_json(silent=True))
-        if hit:
-            action, thing = hit
-            security.record(action, describe(server_label(request.headers.get('X-ATS-Target')), thing, response.status_code))
+        try:
+            hit = classify(request.method, request.path, request.get_json(silent=True))
+            if hit:
+                action, thing = hit
+                security.record(action, describe(server_label(request.headers.get('X-ATS-Target')), thing, response.status_code))
+        except Exception:
+            # The audit trail must never be able to break the request it records.
+            app.logger.warning('audit hook failed for %s %s', request.method, request.path)
         return response

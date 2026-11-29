@@ -403,6 +403,16 @@ class AuditTrailTests(FleetBase):
         self.assertEqual({e['detail'] for e in rows}, {'Global', 'orphan'})
         self.assertTrue([e for e in rows if e['detail'] == 'Global'][0]['device_name'])
 
+    def test_odd_bodies_never_turn_a_response_into_a_500_through_the_audit_hook(self):
+        for body in ({'action': ['restart']}, {'action': {'a': 1}}, {'action': 5}, {'action': None}, {'action': True}, [], 5, 'text'):
+            response = self.client.post('/api/manage/services/service/action', json=body, headers=self.remote_headers)
+            self.assertLess(response.status_code, 500, body)
+        self.assertEqual([e for e in self.audit() if e['action'].startswith('service_')], [])
+        self.assertIsNone(activity.classify('POST', '/api/manage/services/service/action', {'action': ['restart']}))
+        with patch.object(activity, 'classify', side_effect=RuntimeError('boom')):
+            response = self.client.post('/api/manage/services/service/action', json={'action': 'restart'}, headers=self.remote_headers)
+        self.assertEqual(response.status_code, 200)                                       # the action itself still went through
+
     def test_describe_and_classify_are_strict(self):
         self.assertEqual(activity.describe('Box', 'svc', 502), 'Box · svc · failed (HTTP 502)')
         self.assertIsNone(activity.classify('POST', '/api/manage/services/../x/action', {'action': 'restart'}))
