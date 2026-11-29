@@ -847,3 +847,8 @@ button { font-family: inherit; color: inherit; }
     .log-viewer { max-height: calc(100dvh - var(--head-h, 64px) - var(--tabbar-h) - 220px); min-height: 240px; }
     .data-table-wrap, .table-wrap { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 }
+
+/* A tab whose data could not be loaded says so (and the loading placeholders go away) instead of staying blank. */
+.tab-error{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 14px;border:1px solid var(--bad);border-radius:var(--r);background:var(--bad-soft);color:var(--text-1);font-size:.9rem;line-height:1.45}
+.tab-error-text{overflow-wrap:anywhere;min-width:0;flex:1 1 260px}
+.tabcontent.load-failed .skel,.tabcontent.load-failed .skel-card,.tabcontent.load-failed [aria-busy=true]{display:none}

@@ -120,7 +120,6 @@
     };
 
     // ── alerts ───────────────────────────────────────────────────────────────
-    const MASK = '********';
     async function renderAlerts() {
         const box = $('fleetAlerts'); box.replaceChildren(heading('alertsTitle', 'Alerts', 'Get a message when a server goes down, comes back, or its disk or memory runs out. Tokens stay on this server and are never shown again.'));
         let data;

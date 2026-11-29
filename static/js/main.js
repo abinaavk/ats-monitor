@@ -261,12 +261,59 @@ document.getElementById('auditFilter')?.addEventListener('input', e => {
 });
 
 // ── SAFE FETCH ─────────────────────────────────────────────
+// Returns the parsed answer, or null on ANY failure. Why it failed is kept in lastApiError so the tab can say so
+// (the backend's own explanation, such as "Selected server is unavailable", used to be thrown away).
+let lastApiError = null;
 async function api(url) {
     try {
         const r = await fetch(url);
-        if (!r.ok) return null;
-        return await r.json();
-    } catch { return null; }
+        if (r.status === 401) { window.location.assign('/login'); lastApiError = { status: 401, message: 'Your session has ended.' }; return null; }
+        if (!r.ok) {
+            let message = '';
+            try { message = String((await r.json()).error || ''); } catch { /* not JSON */ }
+            lastApiError = { status: r.status, message };
+            return null;
+        }
+        const data = await r.json();
+        lastApiError = null;
+        return data;
+    } catch (error) {
+        // Changing the target server aborts requests on purpose: that is not an error to show.
+        lastApiError = error && error.name === 'AbortError' ? { switching: true }
+            : { status: 0, message: error instanceof SyntaxError ? 'The server sent an answer that could not be read.' : 'Cannot reach the Monitor. Check your connection.' };
+        return null;
+    }
+}
+
+// A visible, retryable error on a tab whose data could not be loaded (and its removal when it can).
+function tabFailure(tab, failed) {
+    const section = document.getElementById('tab-' + tab);
+    if (!section) return;
+    let box = section.querySelector(':scope > .tab-error');
+    if (!failed) {
+        if (box) box.remove();
+        section.classList.remove('load-failed');
+        return;
+    }
+    if (lastApiError && lastApiError.switching) return;
+    const error = lastApiError || {};
+    const text = error.message || (error.status ? 'The server answered with an error (HTTP ' + error.status + ').' : 'The data could not be loaded.');
+    if (!box) {
+        box = document.createElement('div');
+        box.className = 'tab-error';
+        box.setAttribute('role', 'alert');
+        const message = document.createElement('span');
+        message.className = 'tab-error-text';
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'term-btn';
+        retry.textContent = 'Retry';
+        retry.addEventListener('click', refreshActive);
+        box.append(message, retry);
+        section.prepend(box);
+    }
+    box.querySelector('.tab-error-text').textContent = 'Could not load this page. ' + text;
+    section.classList.add('load-failed');       // hides the loading placeholders, which would otherwise stay forever
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -295,7 +342,9 @@ function renderBanner(d) {
 
 async function fetchOverview() {
     const d = await api('/api/overview');
-    if (!d) return;
+    const tab = activeTab === 'metrics' ? 'metrics' : 'overview';
+    if (!d) { tabFailure(tab, true); return; }
+    tabFailure(tab, false);
 
     setText('ov-online',  d.online,  'online');
     setText('ov-offline', (d.total - d.online), 'offline');
@@ -438,8 +487,9 @@ let lastLogData = [];
 async function fetchLogs(isRedraw = false) {
     if (!isRedraw) {
         const d = await api('/api/logs?type=' + activeLogType + '&n=400');
-        if (!d) return;
-        lastLogData = d.lines;
+        if (!d) { tabFailure('logs', true); return; }
+        tabFailure('logs', false);
+        lastLogData = Array.isArray(d.lines) ? d.lines : [];
     }
 
     const viewer = document.getElementById('logViewer');
@@ -786,7 +836,8 @@ function resBar(pct) {
 
 async function fetchStats() {
     const d = await api('/api/stats');
-    if (!d) return;
+    if (!d) { tabFailure('stats', true); return; }
+    tabFailure('stats', false);
 
     const svcs = d.services || [];
     const onCount = svcs.filter(s => s.status === 'online').length;
@@ -915,7 +966,8 @@ async function fetchStats() {
 // ═══════════════════════════════════════════════════════════
 async function fetchAudit() {
     const d = await api('/api/audit');
-    if (!d || !d.entries) return;
+    if (!d || !Array.isArray(d.entries)) { if (d) lastApiError = { status: 200, message: 'The server sent an unexpected answer.' }; tabFailure('audit', true); return; }
+    tabFailure('audit', false);
     stamp();
     auditCache = d.entries;
     filterAuditEntries();
@@ -962,7 +1014,8 @@ function filterAuditEntries() {
 
 async function fetchDatabase() {
     const d = await api('/api/database?table=' + activeDbTable);
-    if (!d) return;
+    if (!d || !Array.isArray(d.rows) || !Array.isArray(d.columns)) { if (d) lastApiError = { status: 200, message: 'The server sent an unexpected answer.' }; tabFailure('database', true); return; }
+    tabFailure('database', false);
     stamp();
     const info = document.getElementById('dbTableInfo');
     if (info) info.innerHTML = '<span class="db-badge">' + esc(activeDbTable) + ' · ' + d.rows.length + ' rows</span>';

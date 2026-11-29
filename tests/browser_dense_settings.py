@@ -70,7 +70,8 @@ try:
                     return {overflow:document.documentElement.scrollWidth>innerWidth,
                         heights:cards.map(c=>Math.round(b(c).height)),
                         checkboxWidths:checks.map(c=>b(c).width), checkboxHeights:checks.map(c=>b(c).height),
-                        labelTargets:checks.every(c=>c.closest('label') && b(c.closest('label')).height>=44),
+                        /* min-height is 44px; the layout snaps to 1/64 px, so 43.9998 is a 44px target */
+                        labelTargets:checks.every(c=>c.closest('label') && b(c.closest('label')).height>=43.9),
                         labelLines:[...document.querySelectorAll('.alert-watch .alert-check span')].map(s=>b(s).height/parseFloat(getComputedStyle(s).lineHeight))};
                 }''')
                 report['layouts'].append({'width': width, 'theme': theme, **metrics})
