@@ -339,6 +339,28 @@ class OffsiteBackupApiTests(FleetBase):
         self.assertEqual(bad.status_code, 400)
 
 
+class MalformedInputTests(FleetBase):
+    """Whatever a client sends, the answer is a clean 4xx with a message; nothing crashes or leaks a traceback."""
+    def test_non_object_bodies_and_wrong_types_are_400_not_500(self):
+        sid = self.sid
+        cases = [('put', '/api/alerts', {'ntfy': True}), ('put', '/api/alerts', {'telegram': 'x'}), ('put', '/api/alerts', {'webhook': [1]}),
+                 ('put', '/api/alerts', {'enabled': 5}), ('put', '/api/alerts', {'thresholds': 'x'}), ('put', '/api/alerts', {'watch': 3}),
+                 ('post', '/api/alerts/test', {'channel': ['ntfy']}), ('post', '/api/alerts/test', {'channel': {'a': 1}}),
+                 ('post', '/api/alerts/test', 5), ('post', '/api/registry-backup', 5), ('post', '/api/registry-backup', ['x']),
+                 ('post', '/api/registry-backup/offsite', 5), ('post', f'/api/servers/{sid}/update', 5), ('post', f'/api/servers/{sid}/update', 'text'),
+                 ('post', '/api/servers/pair-code', 5), ('post', f'/api/servers/{sid}/mappings', [1])]
+        for method, path, payload in cases:
+            response = getattr(self.client, method)(path, json=payload, headers=self.csrf())
+            self.assertEqual(response.status_code, 400, (method, path, payload, response.get_data(as_text=True)[:150]))
+            self.assertTrue(response.json['error'], (path, payload))
+            self.assertNotIn('Traceback', response.get_data(as_text=True))
+
+    def test_an_absent_body_is_still_fine_where_a_body_is_optional(self):
+        for path in ('/api/registry-backup', f'/api/servers/{self.sid}/update'):
+            with patch.object(ats_update, 'update', return_value={'restart': False}):
+                self.assertEqual(self.client.post(path, headers=self.csrf()).status_code, 200, path)
+
+
 class AuditTrailTests(FleetBase):
     def test_remote_actions_record_device_server_and_target_but_never_content(self):
         names = [e['detail'] for e in self.audit() if e['detail']]
