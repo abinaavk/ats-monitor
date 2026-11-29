@@ -7,7 +7,7 @@ try:
 except ImportError:
     pass
 
-import json, sqlite3, subprocess, datetime, socket, threading, select, signal, pty, fcntl, termios, struct
+import json, re, sqlite3, subprocess, datetime, socket, threading, select, signal, pty, fcntl, termios, struct
 from flask import Flask, render_template, session, redirect, request, jsonify, url_for, send_from_directory
 from functools import wraps
 
@@ -269,6 +269,23 @@ def api_logs():
     content = tail_file(paths.get(t, LOG_FILE), 400)
     return jsonify({'lines': content.splitlines(), 'type': t})
 
+_SECRET_COLUMN = re.compile(r'secret|token|password|passwd|credential|api_?key', re.I)
+_URL_CREDENTIALS = re.compile(r'(https?://)[^/@\s]+@')
+
+
+def _hide_secrets(row):
+    """A raw table view must not print what ATS itself never shows: secrets, and credentials embedded in repository URLs."""
+    clean = {}
+    for column, value in row.items():
+        if _SECRET_COLUMN.search(column) and value not in (None, ''):
+            clean[column] = '********'                      # still tells you that one is set
+        elif isinstance(value, str):
+            clean[column] = _URL_CREDENTIALS.sub(r'\1***@', value)
+        else:
+            clean[column] = value
+    return clean
+
+
 @app.route('/api/database')
 
 def api_database():
@@ -276,6 +293,7 @@ def api_database():
     allowed = ['services', 'backups', 'deployments', 'metrics_history', 'remote_configs']
     if table not in allowed: return jsonify({'error': 'denied'}), 400
     rows = dbq(f'SELECT * FROM {table} ORDER BY rowid DESC LIMIT 100', fetch_all=True) or []
+    rows = [_hide_secrets(row) for row in rows]
     cols = list(rows[0].keys()) if rows else []
     return jsonify({'table': table, 'columns': cols, 'rows': rows})
 

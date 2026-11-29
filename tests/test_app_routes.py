@@ -60,3 +60,38 @@ class DirectRunBindTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+DATABASE_SCRIPT = r"""
+import json, os, sqlite3
+import app as host
+db = sqlite3.connect(os.path.join(os.environ['ATS_HOME'], 'ats.db'))
+db.execute('CREATE TABLE services (id INTEGER PRIMARY KEY, name TEXT, port INTEGER, repo_url TEXT, webhook_secret TEXT, branch TEXT)')
+db.execute("INSERT INTO services VALUES (1, 'web', 8001, 'https://ghp_SECRETTOKEN123@github.com/acme/web.git', ?, 'main')", ('a' * 64,))
+db.execute("INSERT INTO services VALUES (2, 'api', 8002, 'https://github.com/acme/api.git', NULL, 'main')")
+db.commit(); db.close()
+host.DB_FILE = os.path.join(os.environ['ATS_HOME'], 'ats.db')
+with host.app.test_request_context('/api/database?table=services'):
+    print(json.dumps(host.api_database().get_json()))
+"""
+
+
+class DatabaseTabTests(unittest.TestCase):
+    def test_the_database_tab_never_shows_a_webhook_secret_or_a_token_inside_a_repo_url(self):
+        # ATS hides repository credentials everywhere it shows a URL; the raw table view used to print them in full.
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, ATS_HOME=tmp, ATS_SECURITY_DB=str(Path(tmp) / 'security.sqlite3'), ATS_COOKIE_SECURE='false',
+                       ATS_ACCESS_PASSWORD='x', PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT), os.environ.get('PYTHONPATH', '')])))
+            done = subprocess.run([sys.executable, '-c', DATABASE_SCRIPT], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        body = done.stdout.strip().splitlines()[-1]
+        data = json.loads(body)
+        self.assertNotIn('ghp_SECRETTOKEN123', body)
+        self.assertNotIn('a' * 64, body)
+        rows = {row['name']: row for row in data['rows']}
+        self.assertEqual(rows['web']['repo_url'], 'https://***@github.com/acme/web.git')       # still recognisable, credential hidden
+        self.assertEqual(rows['api']['repo_url'], 'https://github.com/acme/api.git')           # nothing to hide: shown unchanged
+        self.assertEqual((rows['web']['port'], rows['web']['branch']), (8001, 'main'))         # ordinary columns are untouched
+        self.assertNotEqual(rows['web']['webhook_secret'], 'a' * 64)
+        self.assertTrue(rows['web']['webhook_secret'])                                        # but you can still see that one is set
+        self.assertIn(rows['api']['webhook_secret'], (None, ''))                              # and that one is not
+
