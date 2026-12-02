@@ -77,6 +77,34 @@ snapshot to record a before comparison without applying the new assertions.
 - Deliveries that need no action (another branch, an unused event) are answered `200` and are not listed as failures; the receiver records `skipped` when auto-update is off and `interrupted` for a delivery cut short by a restart.
 
 
+## Choosing a repository from GitHub
+
+The deploy dialog's **Choose from GitHub** button lists your repositories (public and private, with search) and fills in the repository
+URL, the default branch (other branches are offered as suggestions) and, if empty, the service name.
+
+**One-time setup.** The Monitor signs in with a GitHub OAuth App that you own, using GitHub's *device flow* (no callback URL, no client
+secret, nothing exposed to the internet):
+
+1. github.com/settings/developers > **New OAuth App**. Any name; the homepage and callback URL can be the Monitor's address.
+2. Tick **Enable Device Flow**, register the app, copy its **Client ID**.
+3. Click *Choose from GitHub*, paste the Client ID, then enter the code it shows at github.com/login/device.
+
+**What you are granting.** GitHub has one scope that can read private repositories, `repo`, and it also allows changes to them. The
+token is kept in the Monitor's private security database and is never sent to the browser: the page only learns that you are connected,
+your login and repository names. *Disconnect* deletes it here; to revoke it at GitHub remove the app at
+github.com/settings/applications.
+
+**Private repositories.** Picking one sends only `owner/name` to the Monitor. The Monitor checks the connected account can see exactly
+that repository and builds the clone URL with the token itself (for a deploy to a Global server it does this before forwarding, since
+a Global has no token). Typing a different URL drops the link, so the token is only ever attached to what was picked.
+
+Be aware that, as with any private repository whose URL carries a token, the token is then stored in that service's repository URL in
+ATS's database and in the clone's `.git/config`, so **the deployed application can read it**. With a `repo`-scope token that means
+access to your other repositories. Only deploy private code you trust this way, or give the service a narrower credential (a
+fine-grained token or deploy key limited to that repository) in the URL yourself instead of using the picker.
+
+The picker is available when adding a service; changing an existing service's repository is still done by editing the URL.
+
 ## Cloudflare DNS records
 
 Settings > Cloudflare > **DNS records** turns on automatic DNS for the selected server. Add a Cloudflare API token (Zone > Zone > Read

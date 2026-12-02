@@ -687,9 +687,21 @@ def services_list():
     return _sync('services.list')
 
 
+def _github(src):
+    """A repository picked from GitHub arrives as `github_repo`: swap in the real clone URL (with the connected token for a private
+    repository). Done here for this Monitor's own server; for a Global it was already done before the request was forwarded."""
+    if isinstance(src, dict) and 'github_repo' in src:
+        import github_api
+        try:
+            return github_api.apply_to_body(src)
+        except github_api.GithubError as error:
+            raise ApiError(str(error), {'not_connected': 'conflict', 'busy': 'busy'}.get(error.code, error.code if error.code in HTTP_STATUS else 'failed'))
+    return src
+
+
 @bp.route('/services', methods=['POST'])
 def services_deploy():
-    args = _validate_deploy(_body())
+    args = _validate_deploy(_github(_body()))
     return _job_accepted(start_job('services.deploy', args['name'], args), 'services.deploy', args['name'])
 
 
@@ -722,7 +734,7 @@ def service_delete(name):
 @bp.route('/services/<name>/redeploy', methods=['POST'])
 def service_redeploy(name):
     name = _name(name)
-    src = _body()
+    src = _github(_body())
     _reject_unknown(src, {'repo_url', 'branch'}, 'redeploy')
     if not src.get('repo_url'):
         raise ApiError('repo_url is required')

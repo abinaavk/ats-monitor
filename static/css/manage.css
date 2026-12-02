@@ -762,6 +762,23 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 .mg-cfe-list li>div{display:grid;gap:2px;min-width:0}.mg-cfe-list small{color:var(--text-3);overflow-wrap:anywhere}
 @media(max-width:700px){.mg-cfe-list .term-btn{min-height:44px}}
 
+/* GitHub repository picker */
+.gh-body { display: flex; flex-direction: column; gap: 0.8rem; }
+.gh-body p { margin: 0; line-height: 1.5; }
+.gh-steps { margin: 0; padding-left: 1.3rem; line-height: 1.6; }
+.gh-who { color: var(--text-2); font-size: 0.85rem; margin-left: auto; margin-right: 0.6rem; overflow-wrap: anywhere; }
+.gh-code { font-family: var(--mono); font-size: 2rem; letter-spacing: 0.18em; font-weight: 700; text-align: center; padding: 0.8rem; border: 1px dashed var(--line-2); border-radius: var(--r); user-select: all; overflow-wrap: anywhere; }
+.gh-note { margin: 0; }
+.gh-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; max-height: min(52vh, 28rem); overflow-y: auto; }
+.gh-repo { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.5rem; align-items: center; width: 100%; min-height: 44px; text-align: left; padding: 0.6rem 0.8rem; background: var(--surface); color: var(--text-1); border: 1px solid var(--line-2); border-radius: var(--r); cursor: pointer; font: inherit; }
+.gh-repo:hover:not(:disabled), .gh-repo:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+.gh-repo:disabled { opacity: 0.6; cursor: progress; }
+.gh-name { font-weight: 600; overflow-wrap: anywhere; grid-column: 1; }
+.gh-repo .mg-flag { grid-column: 2; justify-self: end; }
+.gh-desc, .gh-meta { grid-column: 1 / -1; font-size: 0.84rem; overflow-wrap: anywhere; }
+.gh-meta { color: var(--text-2); opacity: 0.85; }
+@media (max-width: 600px) { .gh-code { font-size: 1.5rem; letter-spacing: 0.1em; } .gh-list { max-height: 46vh; } }
+
 /* Cloudflare DNS records card */
 .mg-cfdns { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1rem; }
 .mg-cfdns p { margin: 0; line-height: 1.5; }
