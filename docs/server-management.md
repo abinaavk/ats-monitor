@@ -104,3 +104,16 @@ access to your other repositories. Only deploy private code you trust this way, 
 fine-grained token or deploy key limited to that repository) in the URL yourself instead of using the picker.
 
 The picker is available when adding a service; changing an existing service's repository is still done by editing the URL.
+
+## Cloudflare DNS records
+
+Settings > Cloudflare > **DNS records** turns on automatic DNS for the selected server. Add a Cloudflare API token (Zone > Zone > Read
+and Zone > DNS > Edit for your domains' zones) and that server's ATS creates a service's proxied CNAME to its tunnel when you deploy
+it and deletes the record when you delete the service. The token is kept on that ATS server only, in its private config file; the
+Monitor never receives it back, and each server (Local or Global) has its own.
+
+- **Check DNS** lists every service as ok, missing, not proxied, conflict or not managed, and changes nothing.
+- **Sync routes** also recreates missing records. A record it would have to overwrite is reported, never changed.
+- Removing the token stops the automation; existing records stay in Cloudflare.
+
+Details and safety rules: the ATS repository's `docs/cloudflare-dns.md`.

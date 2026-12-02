@@ -778,3 +778,8 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 .gh-desc, .gh-meta { grid-column: 1 / -1; font-size: 0.84rem; overflow-wrap: anywhere; }
 .gh-meta { color: var(--text-2); opacity: 0.85; }
 @media (max-width: 600px) { .gh-code { font-size: 1.5rem; letter-spacing: 0.1em; } .gh-list { max-height: 46vh; } }
+
+/* Cloudflare DNS records card */
+.mg-cfdns { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1rem; }
+.mg-cfdns p { margin: 0; line-height: 1.5; }
+.mg-cfdns .mg-tablewrap { margin-top: 0.2rem; }

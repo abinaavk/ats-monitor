@@ -55,9 +55,12 @@ try:
             problems = []
             for tab in TABS:
                 errors.clear()
-                page.evaluate('(t)=>document.querySelector(`.nav-link[data-tab="${t}"]`).click()', tab); page.wait_for_timeout(2200)
+                page.evaluate('(t)=>document.querySelector(`.nav-link[data-tab="${t}"]`).click()', tab); page.wait_for_timeout(1200)
+                try:       # give a loaded machine time, but a placeholder that never goes away is still a failure
+                    page.wait_for_function(f'({PLACEHOLDERS}) === 0', timeout=8000)
+                except Exception:
+                    problems.append(f'{tab}: loading placeholders still showing')
                 if errors: problems.append(f'{tab}: uncaught {errors[0]}')
-                if page.evaluate(PLACEHOLDERS): problems.append(f'{tab}: loading placeholders still showing')
                 # A real failure must say so on every data tab. An odd-shaped answer only needs a message where the tab cannot render it:
                 # {} is a valid empty answer for logs and stats (no lines, no services).
                 failure = name in ('an HTTP 500', 'a 503 that explains itself', 'a dead network', 'HTML instead of JSON')

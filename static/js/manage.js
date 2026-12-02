@@ -168,7 +168,7 @@ function confirmDlg({ title, body, confirm = 'Confirm', danger = false, type = n
             <div class="mg-cbody">
                 <div class="mg-cmsg">${body || ''}</div>
                 ${checks.map(c => `<label class="toggle-label mg-ccheck"><input type="checkbox" data-check="${esc(c.id)}"${c.checked ? ' checked' : ''}><span>${esc(c.label)}</span></label>`).join('')}
-                ${fields.map((f, i) => `<div class="mg-f"><label for="mgcf-${i}">${esc(f.label)}</label><input class="filter-input" id="mgcf-${i}" data-field="${esc(f.id)}" value="${esc(f.value || '')}" spellcheck="false" autocapitalize="off" autocomplete="off"${f.inputmode ? ` inputmode="${f.inputmode}"` : ''}${i === 0 ? ' autofocus' : ''}></div>`).join('')}
+                ${fields.map((f, i) => `<div class="mg-f"><label for="mgcf-${i}">${esc(f.label)}</label><input class="filter-input" id="mgcf-${i}"${f.type === 'password' ? ' type="password"' : ''} data-field="${esc(f.id)}" value="${esc(f.value || '')}" spellcheck="false" autocapitalize="off" autocomplete="off"${f.inputmode ? ` inputmode="${f.inputmode}"` : ''}${i === 0 ? ' autofocus' : ''}></div>`).join('')}
                 <p class="mg-form-err" id="mgConfirmErr" role="alert" hidden></p>
                 ${type ? `<label class="mg-ctype" for="mgConfirmType">Type <b>${esc(type)}</b> to confirm</label>
                 <input class="filter-input" id="mgConfirmType" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="mgConfirmTitle" autofocus>` : ''}
@@ -444,7 +444,7 @@ window.fetchManage = fetchManage;
 //   JOBS (deploy, update, backups ... run detached on the server)
 // ═══════════════════════════════════════════════════════════
 const STEP_LABELS = {
-    clone: 'Clone repository', build: 'Dependencies and build', deps: 'Dependencies', unit: 'Systemd unit', cloudflare: 'Cloudflare route',
+    clone: 'Clone repository', build: 'Dependencies and build', deps: 'Dependencies', unit: 'Systemd unit', cloudflare: 'Cloudflare route and DNS',
     start: 'Start service', health: 'Health check', fetch: 'Fetch source', restart: 'Restart service', stop: 'Stop service',
     archive: 'Archive files', checksum: 'Checksum', upload: 'Upload to Google Drive', verify: 'Verify', extract: 'Extract archive',
     backup: 'Backup', remove: 'Remove', deliver: 'Deliver test push', update: 'Run update',
@@ -2073,10 +2073,12 @@ async function settingsSave() {
 async function loadCloudflare() {
     const el = $('mgs-cf');
     if (!S.cf) el.innerHTML = `<div class="mg-pane-skel">${skelRows(4)}</div>`;
-    const r = await GET('/cloudflare');
+    const [r, dns] = await Promise.all([GET('/cloudflare'), GET('/cloudflare/dns')]);
     if (!$('mgs-cf')) return;
     if (!r.ok) { $('mgs-cf').innerHTML = errBlock(r, 'cf-retry'); return; }
     S.cf = Object.assign({ missing: [], orphans: [], routes: [] }, r.data);      // an older or partial answer must not crash the panel
+    // An older ATS has no DNS support: the section then says so instead of pretending it is off.
+    S.cfDns = dns.ok ? Object.assign({ configured: false, target: null, target_error: null }, dns.data) : { unsupported: true, error: dns.error };
     renderCloudflare();
 }
 
@@ -2096,10 +2098,74 @@ function renderCloudflare() {
             ${S.cfNote ? `<p class="mg-note" role="status">${S.cfNote}</p>` : ''}
         </div>
         ${c.missing.length ? `<div class="mg-note warn" role="status"><b>Missing routes:</b> ${c.missing.map(n => `<code>${esc(n)}</code>`).join(', ')}. Sync routes adds them.</div>` : ''}
+        ${dnsSectionHtml()}
         <div class="sec-label">Routes</div>
         ${c.routes.length ? `<div class="mg-tablewrap"><table class="mg-mini mg-cftable"><thead><tr><th scope="col">Hostname</th><th scope="col">Points to</th><th scope="col">Service</th><th scope="col">State</th></tr></thead><tbody>${c.routes.map(r =>
             `<tr><td data-label="Hostname"><code>${esc(r.hostname)}</code></td><td data-label="Points to"><code>${esc(r.service)}</code></td><td data-label="Service">${r.owner ? esc(r.owner) : '<span class="mg-muted">none</span>'}</td><td data-label="State">${state(r)}</td></tr>`).join('')}</tbody></table></div>`
             : emptyBlock('No routes', 'The Cloudflare config has no ingress rules yet.')}`;
+}
+
+// ── Cloudflare DNS records (token kept on the ATS server; the Monitor only ever sees whether one is set) ──
+const DNS_STATE = {
+    ok: ['ok', 'ok'], missing: ['warn', 'missing'], unproxied: ['warn', 'not proxied'], conflict: ['bad', 'conflict'],
+    unmanaged: ['', 'not managed'], error: ['bad', 'error']
+};
+function dnsSectionHtml() {
+    const d = S.cfDns || {};
+    const busy = S.cfBusy ? ' disabled' : '';
+    let body;
+    if (d.unsupported) {
+        body = `<p class="mg-muted">This server's ATS is too old for automatic DNS records. Update ATS on it (<code>git pull</code> and restart) and reopen this page.</p>`;
+    } else if (d.configured) {
+        body = `<p>${flag('ok', 'automatic')} Deploying a service creates its DNS record${d.target ? ` (a proxied CNAME to <code>${esc(d.target)}</code>)` : ''} and deleting it removes the record.</p>
+            ${d.target_error ? `<div class="mg-note bad" role="status">${esc(d.target_error)}</div>` : ''}
+            <div class="mg-btnrow"><button class="term-btn mg-lg" data-cf="dns-check"${busy}>Check DNS</button><button class="term-btn mg-lg" data-cf="dns-set"${busy}>Replace token</button><button class="term-btn mg-lg" data-cf="dns-clear"${busy}>Remove token</button></div>`;
+    } else {
+        body = `<p class="mg-muted">Off. With a Cloudflare API token, ATS creates a service's DNS record when you deploy it and deletes it when you delete the service. Without one, you add DNS records yourself.</p>
+            <div class="mg-btnrow"><button class="dk-primary mg-lg" data-cf="dns-set"${busy}>Add API token</button></div>`;
+    }
+    const rows = (S.cfDnsCheck || []);
+    const table = rows.length ? `<div class="mg-tablewrap"><table class="mg-mini mg-cftable"><thead><tr><th scope="col">Service</th><th scope="col">Hostname</th><th scope="col">DNS</th><th scope="col">Detail</th></tr></thead><tbody>${rows.map(r => {
+        const [kind, label] = DNS_STATE[r.state] || ['', r.state];
+        return `<tr><td data-label="Service">${esc(r.name)}</td><td data-label="Hostname"><code>${esc(r.domain)}</code></td><td data-label="DNS">${flag(kind, label)}</td><td data-label="Detail">${esc(r.detail || '')}</td></tr>`;
+    }).join('')}</tbody></table></div>` : '';
+    return `<div class="sec-label">DNS records</div><div class="mg-cfdns">${body}${table}</div>`;
+}
+async function setDnsToken() {
+    const res = await confirmDlg({ title: 'Cloudflare API token', confirm: 'Save token',
+        body: `<p>Create a token at <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">dash.cloudflare.com/profile/api-tokens</a> with <b>Zone &gt; Zone &gt; Read</b> and <b>Zone &gt; DNS &gt; Edit</b> for the zone(s) that hold your service domains.</p>
+              <p>It is stored on this server only, in ATS's private config file, and is never shown again.</p>`,
+        fields: [{ id: 'token', label: 'API token', type: 'password' }],
+        validate: v => /^[A-Za-z0-9_-]{20,128}$/.test(v.token) ? '' : 'That does not look like a Cloudflare API token (20 to 128 letters, digits, - or _).' });
+    if (!res) return;
+    S.cfBusy = true; S.cfNote = ''; renderCloudflare();
+    const r = await PUT('/cloudflare/dns', { token: res.values.token });
+    S.cfBusy = false;
+    if (r.ok) {
+        S.cfDnsCheck = null;
+        S.cfNote = `Token saved. ATS can see ${r.data.zones.length} zone${r.data.zones.length === 1 ? '' : 's'} (${r.data.zones.slice(0, 5).map(esc).join(', ')}${r.data.zones.length > 5 ? ', ...' : ''}). DNS edit access is confirmed the first time a record is created.`;
+        toast('Cloudflare token saved');
+    } else { toast('Token not saved: ' + r.error, true); S.cfNote = `<span class="mg-bad">Token not saved:</span> ${esc(r.error)}`; }
+    await loadCloudflare();
+}
+async function clearDnsToken() {
+    if (!await confirmDlg({ title: 'Remove the Cloudflare token?', danger: true, confirm: 'Remove token',
+        body: '<p>ATS stops creating and removing DNS records. Records that already exist stay in Cloudflare; you will manage them yourself.</p>' })) return;
+    const r = await DEL('/cloudflare/dns');
+    S.cfDnsCheck = null; S.cfNote = r.ok ? 'Token removed. DNS records are no longer managed automatically.' : `<span class="mg-bad">Could not remove the token:</span> ${esc(r.error)}`;
+    toast(r.ok ? 'Cloudflare token removed' : 'Could not remove the token: ' + r.error, !r.ok);
+    await loadCloudflare();
+}
+async function checkDns() {
+    S.cfBusy = true; S.cfNote = ''; renderCloudflare();
+    const r = await POST('/cloudflare/dns/check', {});
+    S.cfBusy = false;
+    if (r.ok) {
+        S.cfDnsCheck = r.data.domains;
+        const bad = r.data.domains.filter(x => !['ok', 'unmanaged'].includes(x.state)).length;
+        S.cfNote = r.data.domains.length ? (bad ? `${bad} of ${r.data.domains.length} need attention. Sync routes creates missing records.` : 'Every managed hostname has its DNS record.') : 'There are no services to check.';
+    } else { S.cfNote = `<span class="mg-bad">DNS check failed:</span> ${esc(r.error)}`; toast('DNS check failed: ' + r.error, true); }
+    renderCloudflare();
 }
 
 const DEP_INFO = {
@@ -2184,6 +2250,9 @@ $('mgSettings').addEventListener('click', async e => {
     const act = b.dataset.cf;
     if (act === 'refresh') { S.cfNote = ''; loadCloudflare(); return; }
     if (act === 'edit') { openCfEditor(); return; }
+    if (act === 'dns-set') { setDnsToken(); return; }
+    if (act === 'dns-clear') { clearDnsToken(); return; }
+    if (act === 'dns-check') { checkDns(); return; }
     if (act === 'sync') {
         const c = S.cf;
         const res = await confirmDlg({ title: 'Sync Cloudflare routes?', confirm: 'Sync routes',
@@ -2195,8 +2264,10 @@ $('mgSettings').addEventListener('click', async e => {
         S.cfBusy = false;
         if (r.ok) {
             const x = r.data, part = (l, a) => a && a.length ? `${l} ${a.length} (${a.map(esc).join(', ')})` : '';
-            const parts = [part('added', x.added), part('fixed', x.fixed), part('removed', x.removed)].filter(Boolean);
-            S.cfNote = 'Sync finished: ' + (parts.length ? parts.join('; ') : 'nothing needed changing') + '.';
+            const dns = x.dns || {};
+            const parts = [part('added', x.added), part('fixed', x.fixed), part('removed', x.removed), part('DNS created', dns.created), part('DNS fixed', dns.fixed)].filter(Boolean);
+            const problems = (dns.problems || []).map(p => `<code>${esc(p.domain)}</code>: ${esc(p.error)}`);
+            S.cfNote = 'Sync finished: ' + (parts.length ? parts.join('; ') : 'nothing needed changing') + '.' + (problems.length ? `<br><span class="mg-bad">DNS needs attention:</span><br>${problems.join('<br>')}` : '');
             toast('Cloudflare routes synced');
         } else { S.cfNote = ''; toast('Sync failed: ' + r.error, true); }
         await loadCloudflare();
