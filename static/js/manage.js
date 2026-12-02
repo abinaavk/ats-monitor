@@ -193,6 +193,8 @@ function confirmDlg({ title, body, confirm = 'Confirm', danger = false, type = n
     });
 }
 
+window.confirmDlg = confirmDlg;      // github.js asks before disconnecting
+
 // ── error / empty / skeleton blocks ─────────────────────────
 function errBlock(r, retry) {
     const bridge = r && (r.code === 'unreachable' || r.bridge);
@@ -1679,7 +1681,7 @@ const limitsOf = () => Object.assign({}, DEFAULT_LIMITS, (mg.settings && mg.sett
 function freshDeploy() {
     const df = defaultsOf();
     return { name: '', repo_url: '', branch: df.branch, runtime: df.runtime === 'docker' && !dockerUsable() ? 'python' : df.runtime, domain: '', port: '', container_port: df.container_port,
-        workers: df.workers, max_memory_mb: df.max_memory_mb, cpu_quota: df.cpu_quota, env: {}, auto_update: true };
+        workers: df.workers, max_memory_mb: df.max_memory_mb, cpu_quota: df.cpu_quota, env: {}, auto_update: true, github_repo: '', github_url: '' };
 }
 
 async function openDeploy(keep) {
@@ -1737,12 +1739,34 @@ function dSource() {
     return `<div class="mg-form">
         <div class="mg-f"><label for="dd-name">Service name</label><input class="filter-input" id="dd-name" value="${esc(v.name)}" placeholder="my-api" maxlength="64" spellcheck="false" autocapitalize="off" autofocus>
             <p class="mg-hint">Letters, digits, dash and underscore. Used for the systemd unit, the folder and the webhook URL. Cannot be changed later.</p></div>
-        <div class="mg-f"><label for="dd-repo">Repository URL</label><input class="filter-input" id="dd-repo" value="${esc(v.repo_url)}" placeholder="https://github.com/owner/repo.git" spellcheck="false" autocapitalize="off" inputmode="url">
-            <p class="mg-hint">https:// or git@ only. For a private repository put a token in the URL: <code>https://TOKEN@github.com/owner/repo.git</code>. It is redacted wherever it is shown.</p></div>
-        <div class="mg-f"><div class="mg-lbl-row"><label for="dd-branch">Branch</label>${defTag(df.branch)}</div><input class="filter-input" id="dd-branch" value="${esc(v.branch)}" spellcheck="false" autocapitalize="off">
+        <div class="mg-f"><label for="dd-repo">Repository URL</label><div class="mg-inline"><input class="filter-input" id="dd-repo" value="${esc(v.repo_url)}" placeholder="https://github.com/owner/repo.git" spellcheck="false" autocapitalize="off" inputmode="url"><button type="button" class="term-btn" id="dd-gh">Choose from GitHub</button></div>
+            <p class="mg-hint" id="dd-gh-note">${githubNote()}</p></div>
+        <div class="mg-f"><div class="mg-lbl-row"><label for="dd-branch">Branch</label>${defTag(df.branch)}</div><input class="filter-input" id="dd-branch" list="dd-branch-list" value="${esc(v.branch)}" spellcheck="false" autocapitalize="off"><datalist id="dd-branch-list">${(v.github_branches || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
             <p class="mg-hint">Webhook pushes and updates follow this branch.</p></div></div>`;
 }
-function bSource(b) { /* nothing dynamic */ }
+function githubNote() {
+    const v = D.v;
+    return v.github_repo
+        ? `Private repository <b>${esc(v.github_repo)}</b> from GitHub: it is cloned with your connected GitHub account. The token never appears here.`
+        : 'https:// or git@ only. Use <b>Choose from GitHub</b>, or for a private repository put a token in the URL: <code>https://TOKEN@github.com/owner/repo.git</code>. Tokens are redacted wherever they are shown.';
+}
+function bSource(b) {
+    const repo = qs('#dd-repo', b), refresh = () => { $('dd-gh-note').innerHTML = githubNote(); };
+    // Editing the URL by hand drops the picked-private-repository link: the token is only ever attached to exactly what was picked.
+    repo.addEventListener('input', () => { if (D.v.github_repo && repo.value.trim() !== D.v.github_url) { D.v.github_repo = ''; D.v.github_url = ''; refresh(); } });
+    $('dd-gh').addEventListener('click', async () => {
+        const pick = await window.pickGithubRepo();
+        if (!pick || !$('dd-repo')) return;
+        const url = `https://github.com/${pick.full_name}.git`, v = D.v;
+        $('dd-repo').value = url; v.repo_url = url;
+        $('dd-branch').value = pick.default_branch; v.branch = pick.default_branch; v.github_branches = pick.branches || [];
+        const list = $('dd-branch-list'); if (list) list.innerHTML = v.github_branches.map(n => `<option value="${esc(n)}">`).join('');
+        v.github_repo = pick.private ? pick.full_name : ''; v.github_url = pick.private ? url : '';
+        const name = $('dd-name');
+        if (name && !name.value.trim()) { const guess = pick.full_name.split('/')[1].replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64); name.value = guess; v.name = guess; }
+        refresh(); $('dd-repo').focus();
+    });
+}
 
 function dockerReason() {
     const d = dockerState();
@@ -1803,13 +1827,14 @@ function deployPayload() {
     if (v.port) p.port = +v.port;
     if (v.runtime === 'docker') p.container_port = +v.container_port;
     if (Object.keys(v.env).length) p.env = v.env;
+    if (v.github_repo && v.repo_url === v.github_url) p.github_repo = v.github_repo;      // the Monitor adds the token; the browser never has it
     return p;
 }
 function dReview() {
     const v = D.v, df = defaultsOf();
     const tag = (k) => +v[k] === +df[k] ? ' <span class="mg-muted">default</span>' : ' <span class="mg-muted">default ' + df[k] + '</span>';
     return `<div class="mg-form"><div id="dd-err" class="mg-form-err" role="alert" ${D.err ? '' : 'hidden'}>${esc(D.err)}</div>
-        ${dl([['Name', `<b>${esc(v.name)}</b>`], ['Repository', `<code>${esc(repoShort(v.repo_url))}</code>${/@/.test(v.repo_url.replace(/^git@/, '')) ? ' <span class="mg-muted">token hidden</span>' : ''}`], ['Branch', `<code>${esc(v.branch)}</code>`],
+        ${dl([['Name', `<b>${esc(v.name)}</b>`], ['Repository', `<code>${esc(repoShort(v.repo_url))}</code>${v.github_repo ? ' <span class="mg-muted">private, cloned with your GitHub account</span>' : /@/.test(v.repo_url.replace(/^git@/, '')) ? ' <span class="mg-muted">token hidden</span>' : ''}`], ['Branch', `<code>${esc(v.branch)}</code>`],
             ['Runtime', esc(RT[v.runtime])], ['Address', `<a href="https://${esc(v.domain)}" target="_blank" rel="noopener noreferrer">https://${esc(v.domain)}</a>`],
             ['Port', v.port ? esc(v.port) : '<span class="mg-muted">first free from 8000</span>'], v.runtime === 'docker' ? ['Container port', esc(v.container_port)] : null,
             ['Workers', esc(v.workers) + tag('workers')], ['Max memory', fmtMem(+v.max_memory_mb) + tag('max_memory_mb')], ['CPU quota', esc(v.cpu_quota) + '%' + tag('cpu_quota')],

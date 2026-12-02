@@ -1,6 +1,7 @@
 """Primary-only server registry and explicit selected-target routing."""
 import hmac
 import json
+import re
 import sqlite3
 import time
 from flask import Blueprint, current_app, g, jsonify, request
@@ -64,8 +65,17 @@ def initialize(app):
                 return jsonify(error='Request body too large'),413
             if server['local']:
                 return
+            body = request.get_json(silent=True)
+            if request.method == 'POST' and isinstance(body, dict) and 'github_repo' in body and \
+                    re.fullmatch(r'/api/manage/services(/[A-Za-z0-9_-]{1,64}/redeploy)?', request.path):
+                # The Global's Monitor has no GitHub token: resolve the picked repository here, before forwarding.
+                import github_api
+                try:
+                    body = github_api.apply_to_body(body)
+                except github_api.GithubError as error:
+                    return jsonify(ok=False, error=str(error), code=error.code), error.status
             result = remote(server, {'kind':'http', 'method':request.method,
-                'path':request.full_path.rstrip('?'), 'body':request.get_json(silent=True)})
+                'path':request.full_path.rstrip('?'), 'body':body})
             return jsonify(result['body']),result['status']
         except (ValueError, OSError, sqlite3.Error) as exc:
             reason, code = explain(exc, 'Selected server is unavailable or invalid.', 'selected target')
