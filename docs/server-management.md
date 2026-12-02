@@ -76,3 +76,16 @@ snapshot to record a before comparison without applying the new assertions.
 - **Settings → Servers → Add a webhook mapping** works on the Local card too. *Test* sends a signed ping through the receiver's real checks, confirms the public address answers and the service exists, and never deploys.
 - Deliveries that need no action (another branch, an unused event) are answered `200` and are not listed as failures; the receiver records `skipped` when auto-update is off and `interrupted` for a delivery cut short by a restart.
 
+
+## Cloudflare DNS records
+
+Settings > Cloudflare > **DNS records** turns on automatic DNS for the selected server. Add a Cloudflare API token (Zone > Zone > Read
+and Zone > DNS > Edit for your domains' zones) and that server's ATS creates a service's proxied CNAME to its tunnel when you deploy
+it and deletes the record when you delete the service. The token is kept on that ATS server only, in its private config file; the
+Monitor never receives it back, and each server (Local or Global) has its own.
+
+- **Check DNS** lists every service as ok, missing, not proxied, conflict or not managed, and changes nothing.
+- **Sync routes** also recreates missing records. A record it would have to overwrite is reported, never changed.
+- Removing the token stops the automation; existing records stay in Cloudflare.
+
+Details and safety rules: the ATS repository's `docs/cloudflare-dns.md`.

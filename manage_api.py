@@ -903,6 +903,36 @@ def cloudflare_sync():
     return _sync('cloudflare.sync', args, timeout=120)
 
 
+# ── Cloudflare DNS records (the API token lives on the ATS server, never here and never in a response) ──
+CF_TOKEN_RE = re.compile(r'[A-Za-z0-9_-]{20,128}')
+
+
+@bp.route('/cloudflare/dns', methods=['GET'])
+def cloudflare_dns_get():
+    return _sync('cloudflare.dns.get')
+
+
+@bp.route('/cloudflare/dns', methods=['PUT'])
+def cloudflare_dns_set():
+    src = _body()
+    _reject_unknown(src, {'token'}, 'Cloudflare DNS')
+    token = src.get('token')
+    if not isinstance(token, str) or not CF_TOKEN_RE.fullmatch(token.strip()):
+        raise ApiError('That does not look like a Cloudflare API token (20-128 letters, digits, - or _)')
+    return _sync('cloudflare.dns.set', {'token': token.strip()}, timeout=60)
+
+
+@bp.route('/cloudflare/dns', methods=['DELETE'])
+def cloudflare_dns_clear():
+    return _sync('cloudflare.dns.clear')
+
+
+@bp.route('/cloudflare/dns/check', methods=['POST'])
+def cloudflare_dns_check():
+    _reject_unknown(_body(), set(), 'DNS check')
+    return _sync('cloudflare.dns.check', timeout=120)
+
+
 @bp.route('/cloudflare/restart', methods=['POST'])
 def cloudflare_restart():
     return _sync('cloudflare.restart', timeout=120)

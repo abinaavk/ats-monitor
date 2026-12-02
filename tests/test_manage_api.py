@@ -159,6 +159,8 @@ class TestRouting(Base):
         ('POST', '/api/manage/services/<name>/webhook'), ('POST', '/api/manage/services/<name>/webhook/test'),
         ('GET', '/api/manage/cloudflare'), ('POST', '/api/manage/cloudflare/sync'),
         ('POST', '/api/manage/cloudflare/restart'), ('GET', '/api/manage/jobs/<job_id>'), ('GET', '/api/manage/jobs'),
+        ('GET', '/api/manage/cloudflare/dns'), ('PUT', '/api/manage/cloudflare/dns'), ('DELETE', '/api/manage/cloudflare/dns'),
+        ('POST', '/api/manage/cloudflare/dns/check'),
     ]
 
     def test_route_table_matches_spec(self):
@@ -364,6 +366,48 @@ class TestValidation(Base):
         ]:
             r = getattr(self.c, method)(url, json=body, headers=H)
             self.assertEqual(r.status_code, 200, f'{method} {url}: {r.get_data(as_text=True)}')
+
+
+class TestCloudflareDns(Base):
+    TOKEN = 'T' * 40
+
+    def sent(self):
+        return [(c['argv'][1], json.loads(c['stdin'] or '{}')) for c in self.calls() if c['argv'][1].startswith('cloudflare.dns.')]
+
+    def test_every_change_needs_the_csrf_header_and_reaches_ats_only_with_it(self):
+        for method, url, body in (('put', '/api/manage/cloudflare/dns', {'token': self.TOKEN}), ('delete', '/api/manage/cloudflare/dns', {}),
+                                  ('post', '/api/manage/cloudflare/dns/check', {})):
+            self.assertEqual(getattr(self.c, method)(url, json=body).status_code, 403, url)
+            self.assertEqual(getattr(self.c, method)(url, json=body, headers={'X-Requested-With': 'XMLHttpRequest'}).status_code, 403, url)
+        self.assertEqual(self.sent(), [])
+
+    def test_a_token_is_validated_before_anything_is_sent(self):
+        for bad in (5, None, '', 'short', 'x' * 129, 'has space ' * 5, 'tok\nen' * 8, ['a' * 30], {'t': 1}):
+            self.assertEqual(self.c.put('/api/manage/cloudflare/dns', json={'token': bad}, headers=H).status_code, 400, repr(bad))
+        self.assertEqual(self.c.put('/api/manage/cloudflare/dns', json={}, headers=H).status_code, 400)
+        self.assertEqual(self.c.put('/api/manage/cloudflare/dns', json={'token': self.TOKEN, 'account': 'x'}, headers=H).status_code, 400)
+        self.assertEqual(self.c.post('/api/manage/cloudflare/dns/check', json={'domain': 'x'}, headers=H).status_code, 400)
+        self.assertEqual(self.sent(), [])
+
+    def test_the_operations_reach_ats_exactly_as_asked(self):
+        self.assertEqual(self.c.get('/api/manage/cloudflare/dns').status_code, 200)
+        self.assertEqual(self.c.put('/api/manage/cloudflare/dns', json={'token': '  ' + self.TOKEN + '\n'}, headers=H).status_code, 200)
+        self.assertEqual(self.c.post('/api/manage/cloudflare/dns/check', json={}, headers=H).status_code, 200)
+        self.assertEqual(self.c.delete('/api/manage/cloudflare/dns', headers=H).status_code, 200)
+        self.assertEqual(self.sent(), [('cloudflare.dns.get', {}), ('cloudflare.dns.set', {'token': self.TOKEN}),
+                                       ('cloudflare.dns.check', {}), ('cloudflare.dns.clear', {})])
+
+    def test_the_token_is_never_on_a_command_line(self):
+        self.c.put('/api/manage/cloudflare/dns', json={'token': self.TOKEN}, headers=H)
+        for call in self.calls():
+            self.assertNotIn(self.TOKEN, ' '.join(call['argv']))              # it travels on stdin only
+
+    def test_the_audit_trail_names_the_action_and_never_the_token(self):
+        import activity
+        self.assertEqual(activity.classify('PUT', '/api/manage/cloudflare/dns', {'token': self.TOKEN}), ('dns_token_saved', None))
+        self.assertEqual(activity.classify('DELETE', '/api/manage/cloudflare/dns', {}), ('dns_token_removed', None))
+        self.assertIsNone(activity.classify('GET', '/api/manage/cloudflare/dns', {}))
+        self.assertNotIn(self.TOKEN, repr(activity.classify('PUT', '/api/manage/cloudflare/dns', {'token': self.TOKEN})))
 
 
 class TestBridge(Base):

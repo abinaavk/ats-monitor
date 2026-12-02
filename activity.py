@@ -27,6 +27,8 @@ RULES = [
     ('POST', r'/api/manage/cloudflare/restore', 'tunnel_config_restored', 'body:name'),
     ('POST', r'/api/manage/cloudflare/sync', 'tunnel_routes_synced', None),
     ('POST', r'/api/manage/cloudflare/restart', 'tunnel_restarted', None),
+    ('PUT', r'/api/manage/cloudflare/dns', 'dns_token_saved', None),
+    ('DELETE', r'/api/manage/cloudflare/dns', 'dns_token_removed', None),
     ('POST', r'/api/manage/dependencies/install', 'package_installed', 'body:name'),
     ('PUT', r'/api/manage/settings', 'server_settings_changed', None),
 ]
