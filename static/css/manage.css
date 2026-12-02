@@ -761,3 +761,8 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 .mg-cfe-list li{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .mg-cfe-list li>div{display:grid;gap:2px;min-width:0}.mg-cfe-list small{color:var(--text-3);overflow-wrap:anywhere}
 @media(max-width:700px){.mg-cfe-list .term-btn{min-height:44px}}
+
+/* Cloudflare DNS records card */
+.mg-cfdns { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1rem; }
+.mg-cfdns p { margin: 0; line-height: 1.5; }
+.mg-cfdns .mg-tablewrap { margin-top: 0.2rem; }
