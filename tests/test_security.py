@@ -9,6 +9,42 @@ from flask import Flask, jsonify, session
 import security
 
 
+class BootstrapTests(unittest.TestCase):
+    def test_fresh_install_requires_password_and_preserves_existing_account(self):
+        from contextlib import closing
+        import sqlite3
+        from werkzeug.security import check_password_hash
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
+            path = tmp + '/security.sqlite3'
+
+            def make_app():
+                app = Flask(__name__)
+                app.config['ATS_SECURITY_DB'] = path
+                security.init_app(app, None)
+                return app
+
+            for value in [None, '']:
+                if value is not None:
+                    os.environ['ATS_ACCESS_PASSWORD'] = value
+                with self.assertRaisesRegex(RuntimeError, 'ATS_ACCESS_PASSWORD'):
+                    make_app()
+
+            os.environ['ATS_ACCESS_PASSWORD'] = 'private-test-password'
+            make_app()
+            with closing(sqlite3.connect(path)) as db:
+                original = db.execute("SELECT value FROM security_meta WHERE key='password_hash'").fetchone()[0]
+            self.assertTrue(check_password_hash(original, 'private-test-password'))
+
+            for value in [None, '', 'different-test-password']:
+                os.environ.pop('ATS_ACCESS_PASSWORD', None)
+                if value is not None:
+                    os.environ['ATS_ACCESS_PASSWORD'] = value
+                make_app()
+                with closing(sqlite3.connect(path)) as db:
+                    self.assertEqual(db.execute("SELECT value FROM security_meta WHERE key='password_hash'").fetchone()[0], original)
+
+
 class SecurityTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()

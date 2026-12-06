@@ -2,6 +2,7 @@
 import os,re,socket,sqlite3,subprocess,sys,tempfile,time
 from pathlib import Path
 import requests,socketio
+os.environ['ATS_ACCESS_PASSWORD'] = 'test-monitor-password'
 repo=Path(__file__).resolve().parents[1]
 tmp=tempfile.TemporaryDirectory(prefix='device-socket-');db=tmp.name+'/security.sqlite3'
 s=socket.socket();s.bind(('127.0.0.1',0));port=s.getsockname()[1];s.close()
@@ -16,7 +17,7 @@ def wait(condition):
  raise AssertionError('Timed out')
 def login():
  c=requests.Session();form=c.get(base+'/login').text;csrf=re.search(r'name="csrf_token" value="([^"]+)"',form)[1]
- assert c.post(base+'/login',data={'password':'abi@arv','csrf_token':csrf}).status_code==200
+ assert c.post(base+'/login',data={'password':'test-monitor-password','csrf_token':csrf}).status_code==200
  return c
 clients=[]
 try:
@@ -33,7 +34,7 @@ try:
   wait(lambda:'SECURE_SHELL' in ''.join(output))
   if action=='revoke':
    csrf=b.get(base+'/api/settings').json()['csrf_token']
-   assert b.post(base+'/api/settings/devices/'+aid+'/revoke',json={'password':'abi@arv'},headers={'X-CSRF-Token':csrf}).status_code==200
+   assert b.post(base+'/api/settings/devices/'+aid+'/revoke',json={'password':'test-monitor-password'},headers={'X-CSRF-Token':csrf}).status_code==200
   else:
    with sqlite3.connect(db) as conn:conn.execute('UPDATE auth_sessions SET expires_at=? WHERE device_id=?',(time.time()-1,a.get(base+'/api/settings').json()['current_device_id']))
   wait(lambda:'/terminal' not in client.namespaces)

@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 import requests
 import socketio
+os.environ['ATS_ACCESS_PASSWORD'] = 'test-monitor-password'
 
 args = [arg for arg in sys.argv[1:] if arg not in ('--gunicorn', '--heartbeat')]
 repo = str(Path(args[0] if args else Path(__file__).resolve().parents[1]).resolve())
@@ -50,7 +51,7 @@ try:
         http = requests.Session()
         form = http.get(url+'/login').text
         csrf = re.search(r'name="csrf_token" value="([^"]+)"', form)[1]
-        http.post(url+'/login', data={'password':'abi@arv', 'csrf_token': csrf})
+        http.post(url+'/login', data={'password':'test-monitor-password', 'csrf_token': csrf})
         client = socketio.Client(http_session=http); output = []; exits = []
         client.on('terminal_output', lambda data: output.append(data), namespace='/terminal')
         client.on('terminal_exit', lambda data: exits.append(data), namespace='/terminal')

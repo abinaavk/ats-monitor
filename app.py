@@ -32,7 +32,7 @@ except ImportError:
 app = Flask(__name__)
 import security
 import ptyutil
-security.init_app(app, 'abi@arv')
+security.init_app(app, None)
 
 @app.route('/sw.js')
 def pwa_worker():
