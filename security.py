@@ -144,7 +144,11 @@ def init_app(app, legacy_password):
         if 'detail' not in {row[1] for row in db.execute('PRAGMA table_info(security_audit)')}:
             db.execute('ALTER TABLE security_audit ADD COLUMN detail TEXT')
         db.execute('INSERT OR IGNORE INTO security_meta VALUES(?,?)', ('secret_key', secrets.token_hex(32)))
-        db.execute('INSERT OR IGNORE INTO security_meta VALUES(?,?)', ('password_hash', generate_password_hash(os.environ.get('ATS_ACCESS_PASSWORD', legacy_password))))
+        if not db.execute("SELECT 1 FROM security_meta WHERE key='password_hash'").fetchone():
+            password = os.environ.get('ATS_ACCESS_PASSWORD') or legacy_password
+            if not password:
+                raise RuntimeError('Set a private ATS_ACCESS_PASSWORD before first startup')
+            db.execute('INSERT INTO security_meta VALUES(?,?)', ('password_hash', generate_password_hash(password)))
         db.execute('INSERT OR IGNORE INTO security_meta VALUES(?,?)', ('display_name','Administrator'))
         app.secret_key = os.environ.get('SECRET_KEY') or db.execute("SELECT value FROM security_meta WHERE key='secret_key'").fetchone()[0]
     app.config.update(SESSION_COOKIE_SECURE=os.environ.get('ATS_COOKIE_SECURE', 'true').lower() != 'false',

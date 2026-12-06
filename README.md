@@ -1,6 +1,17 @@
 # ATS Monitor
 
+Flask dashboard for ATS server monitoring, fleet management and remote terminals.
+
+**Tech stack:** Python, Flask, Flask-SocketIO, gevent, SQLite and browser JavaScript; companion ATS CLI.
+
+**Status:** TODO — owner to confirm active / finished / archived. See the existing verification notes for current implementation limits.
+
+
 Server monitoring and service management dashboard.
+
+## Run
+
+Use a Python virtual environment, install `requirements.txt`, and run `gunicorn --config gunicorn.conf.py app:app` from this directory. It binds to `127.0.0.1:9998` by default. The matching ATS checkout/transport and private access settings are required; follow [multi-server setup](docs/multi-server.md) and [terminal deployment](docs/terminal-server.md). Do not run the privileged management dashboard against production during a trial setup.
 
 For Terminal and Docker Shell support, use the single-worker WebSocket server
 configuration in [the deployment guide](docs/terminal-server.md). Generic ATS
@@ -27,3 +38,11 @@ verification changes nothing. An unconfirmed revocation blocks reconnect until
 a fresh key is verified. Secrets are never returned by the API or stored in
 browser storage. Global CLI option 12 now offers automatic API service and
 existing Cloudflare config setup; see the ATS automatic-global-setup guide.
+
+## Reuse
+
+TODO: Confirm whether this project is intended for reuse and choose a project license. Existing dependency/font/vendor notices keep their own terms; they do not license this entire repository.
+
+## Initial access and rotation
+
+Set `ATS_ACCESS_PASSWORD` privately before the first startup. A missing or empty value stops a fresh installation; existing account hashes are preserved. The former shared default was also used in Hey Gaia, so rotate any account that still uses it through Settings and revoke other trusted devices/sessions. Changing a bootstrap environment variable alone does not rotate an existing stored password.
