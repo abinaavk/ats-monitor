@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/static/css/settings.css">
 <link rel="stylesheet" href="/static/css/servers.css">
 <link rel="stylesheet" href="/static/css/views.css">
+<link rel="stylesheet" href="/static/css/system.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
@@ -78,6 +79,19 @@
   <button class="page-meta fresh" id="freshness" type="button" title="Refresh now" aria-live="polite"><span id="lastUpdated">Loading…</span><span class="fresh-icon" aria-hidden="true">↻</span></button>
 </div>
 
+<!-- "This server": always one glance away (pinned right on wide screens, a collapsible bar on narrow ones) -->
+<aside class="rail" id="serverRail" aria-label="This server">
+  <button class="rail-toggle" id="railToggle" type="button" aria-expanded="false" aria-controls="railBody"><span class="rail-sum" id="railSum">This server</span><span class="rail-chev" aria-hidden="true">▾</span></button>
+  <div class="rail-body" id="railBody">
+    <div class="rail-head"><h2 class="rail-h">This server</h2><span class="rail-name" id="railName"></span></div>
+    <dl class="rail-dl" id="railFacts"><dt>Uptime</dt><dd><span class="skel skel-sub"></span></dd></dl>
+    <h3 class="rail-sub">Storage</h3>
+    <div class="vw-disks" id="railDisks"></div>
+    <h3 class="rail-sub">Connectivity</h3>
+    <ul class="ov-net" id="railNet"></ul>
+  </div>
+</aside>
+
 <aside class="pwa-install" id="pwaInstall" hidden aria-label="Install ATS Monitor">
 <button type="button" id="pwaInstallButton">Install app</button>
 <p id="pwaInstallHelp" hidden></p>
@@ -97,7 +111,7 @@
     <div class="vw-kpi"><span class="vw-kpi-l">Memory</span><span class="vw-kpi-v" id="ov-ram-val"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-ram-detail"></span><span class="ov-spark" id="ovRamSpark" aria-hidden="true"></span></div>
     <div class="vw-kpi"><span class="vw-kpi-l">Fullest disk</span><span class="vw-kpi-v" id="ov-disk-val"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-disk-detail"></span><span class="vw-meter"><i id="ov-disk-bar"></i></span></div>
   </div>
-  <div class="vw-cols">
+  <div class="vw-cols vw-cols-one">
     <div class="vw-col-main">
       <div class="vw-head"><h2 class="vw-h">Services</h2><button class="mg-link" type="button" id="ovAllServices">Manage services →</button></div>
       <div class="vw-list" id="ov-services" aria-live="polite">
@@ -106,16 +120,6 @@
         <div class="vw-row skel-card"><div class="skel skel-third"></div></div>
       </div>
     </div>
-    <aside class="vw-col-side">
-      <div class="vw-panel ov-host">
-        <h2 class="vw-h">This server</h2>
-        <dl class="vw-dl" id="ovHost"><dt>Uptime</dt><dd id="ov-uptime">—</dd><dt>Load average</dt><dd id="ov-loadavg">—</dd><dt>Swap</dt><dd id="ov-swap">—</dd></dl>
-        <h3 class="ov-sub">Storage</h3>
-        <div id="ovDisks" class="vw-disks"><div class="skel skel-full"></div></div>
-        <h3 class="ov-sub">Connectivity</h3>
-        <ul class="ov-net" id="ovNet"><li><span class="skel skel-half"></span></li></ul>
-      </div>
-    </aside>
   </div>
   <details class="ov-checks" id="ovChecks">
     <summary><span class="vw-h">All health checks</span><span class="vw-muted" id="ovChecksSum"></span></summary>
@@ -245,7 +249,7 @@
   <div class="dk-pane" id="dk-images">
     <div class="dk-toolbar">
       <input class="filter-input dk-search" type="text" id="dkPullRef" placeholder="Pull image, e.g. nginx:latest" aria-label="Image to pull" autocomplete="off" spellcheck="false">
-      <button class="dk-primary" id="dkPull">Pull</button>
+      <button class="term-btn" id="dkPull">Pull</button>
     </div>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Images"><table class="data-table"><thead><tr><th>Repository</th><th>Tag</th><th>ID</th><th>Size</th><th>Created</th><th></th></tr></thead><tbody id="dkImages"></tbody></table></div>
   </div>

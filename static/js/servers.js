@@ -16,7 +16,7 @@
         status.dataset.state = state;
     };
     const message = document.getElementById('serversMessage');
-    const hostRoutes = path => ['/api/overview','/api/logs','/api/database','/api/stats','/api/audit'].includes(path) || path.startsWith('/api/manage/') || path.startsWith('/api/docker/');
+    const hostRoutes = path => ['/api/overview','/api/host','/api/logs','/api/database','/api/stats','/api/audit'].includes(path) || path.startsWith('/api/manage/') || path.startsWith('/api/docker/');
     const show = (text, bad=false) => { message.textContent=text; message.classList.toggle('error',bad); };
     const json = async (path, options={}) => {
         const response = await originalFetch(path, {credentials:'same-origin',...options});

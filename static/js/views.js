@@ -233,18 +233,7 @@ function vwOverview(d) {
             <span class="vw-port">:${esc(s.port)}</span>
             <span class="vw-go" aria-hidden="true">›</span></div>`;
     }).join('') : '<div class="vw-empty"><b>No services yet</b>Deploy one from the Services page.</div>');
-    // this server
-    vwSet('ov-uptime', esc(d.uptime || 'N/A'));
-    vwSet('ov-loadavg', esc(d.load ? d.load.join(' · ') : 'N/A'));
-    vwSet('ov-swap', esc(!d.swap ? 'N/A' : d.swap.total > 0 ? `${vwPct(d.swap.pct)} of ${vwNum(d.swap.total)} MB` : 'none configured'));
-    vwSet('ovDisks', disks.length ? disks.map(x => {
-        const lvl = vwLevel(x.pct, 75, 90);
-        return `<div class="vw-disk"><div class="vw-disk-top"><span title="${esc(x.path)}">${esc(x.path)}</span><span>${esc(vwPct(x.pct))}</span></div>
-            <span class="vw-meter"><i class="${lvl === 'ok' ? '' : lvl}" style="width:${Math.min(100, x.pct)}%"></i></span>
-            <small>${esc(x.used)} of ${esc(x.total)} GB used</small></div>`;
-    }).join('') : '<span class="vw-muted">Disk usage is not available.</span>');
-    const net = (ok, label, soft) => `<li class="${ok ? 'ok' : soft ? 'warn' : 'bad'}" title="${esc(label)}: ${ok ? 'working' : 'failing'}"><span class="vw-dot ${ok ? 'ok' : soft ? 'warn' : 'bad'}" aria-hidden="true"></span>${esc(label)}</li>`;
-    vwSet('ovNet', net(d.internet, 'Internet') + net(d.dns, 'DNS') + net(d.cloudflare, 'Tunnel', true));
+    vwRail(d);                 // the same figures feed the "This server" panel shown on every page
 }
 
 document.getElementById('ovIssues')?.addEventListener('click', e => {
@@ -611,3 +600,55 @@ try {
     }
 } catch (_) { /* a convenience only */ }
 window.vwShowActPane = vwShowActPane;
+
+// ═══════════════════════════════════════════════════════════
+//   "THIS SERVER" PANEL (every page; Overview feeds it its own data)
+// ═══════════════════════════════════════════════════════════
+const vwRailState = { at: 0, busy: false };
+async function refreshRail(force = false) {
+    if (vwRailState.busy || (!force && Date.now() - vwRailState.at < 15000)) return;
+    vwRailState.busy = true;
+    try {
+        let r = await fetch('/api/host');
+        if (r.status === 404 || r.status === 400) r = await fetch('/api/overview');      // an older Monitor on a Global has no /api/host
+        if (r.ok) vwRail(await r.json());
+    } catch { /* the page's own error banner covers an unreachable server */ }
+    finally { vwRailState.busy = false; }
+}
+
+function vwRail(d) {
+    if (!d || typeof d !== 'object') return;
+    vwRailState.at = Date.now();
+    const name = (document.querySelector('#activeServer option:checked')?.textContent || '').replace(/ · (Local|Global)$/, '');
+    const mono = v => `<span class="num">${esc(v)}</span>`;
+    const disks = vwDisks(d), worst = disks.slice().sort((a, b) => b.pct - a.pct)[0];
+    const per = d.load ? d.load[0] / (d.cores || 1) : null;
+    vwSet('railName', esc(name));
+    const facts = [
+        ['Uptime', mono(d.uptime || 'N/A')],
+        ['Load', d.load ? mono(d.load.join(' · ')) + `<small>${esc(per.toFixed(2))} per core · ${esc(d.cores || 1)} cores</small>` : mono('N/A')],
+        ['CPU', d.cpu == null ? mono('N/A') : mono(vwPct(d.cpu))],
+        ['Memory', d.ram ? mono(vwPct(d.ram.pct)) + `<small>${esc(d.ram.used)} of ${esc(d.ram.total)} GB</small>` : mono('N/A')],
+        ['Swap', !d.swap ? mono('N/A') : d.swap.total > 0 ? mono(vwPct(d.swap.pct)) + `<small>of ${esc(vwNum(d.swap.total))} MB</small>` : '<span class="vw-muted">none</span>'],
+    ];
+    vwSet('railFacts', facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''));
+    vwSet('railDisks', disks.length ? disks.map(x => {
+        const lvl = vwLevel(x.pct, 75, 90);
+        return `<div class="vw-disk"><div class="vw-disk-top"><span title="${esc(x.path)}">${esc(x.path)}</span><span class="num">${esc(vwPct(x.pct))}</span></div>
+            <span class="vw-meter"><i class="${lvl === 'ok' ? '' : lvl}" style="width:${Math.min(100, x.pct)}%"></i></span>
+            <small><span class="num">${esc(x.used)}</span> of <span class="num">${esc(x.total)}</span> GB</small></div>`;
+    }).join('') : '<span class="vw-muted">Not available.</span>');
+    const net = (ok, label, soft) => `<li class="${ok ? 'ok' : soft ? 'warn' : 'bad'}" title="${esc(label)}: ${ok ? 'working' : 'failing'}"><span class="vw-dot ${ok ? 'ok' : soft ? 'warn' : 'bad'}" aria-hidden="true"></span>${esc(label)}</li>`;
+    vwSet('railNet', net(d.internet, 'Internet') + net(d.dns, 'DNS') + net(d.cloudflare, 'Tunnel', true));
+    // the one-line summary of the collapsed bar (narrow screens)
+    const bad = d.internet === false || d.dns === false || (worst && worst.pct >= 90) || (d.ram && d.ram.pct >= 90);
+    vwSet('railSum', `<span class="vw-dot ${bad ? 'bad' : 'ok'}" aria-hidden="true"></span><b>${esc(name || 'This server')}</b>
+        <span>up ${mono(d.uptime || '?')}</span><span>load ${mono(d.load ? d.load[0] : '?')}</span><span>CPU ${mono(d.cpu == null ? '?' : vwPct(d.cpu))}</span>
+        <span>mem ${mono(d.ram ? vwPct(d.ram.pct) : '?')}</span>${worst ? `<span>disk ${mono(vwPct(worst.pct))}</span>` : ''}`);
+}
+
+document.getElementById('railToggle')?.addEventListener('click', e => {
+    const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+    e.currentTarget.setAttribute('aria-expanded', String(open));
+    document.getElementById('serverRail').classList.toggle('open', open);
+});

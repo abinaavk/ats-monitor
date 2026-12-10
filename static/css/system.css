@@ -1,0 +1,205 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════════
+   VISUAL SYSTEM: the last stylesheet, so it sets the rules every page follows.
+   · One accent, used only for the logo mark, the active navigation marker, primary buttons and
+     usage/progress bars. Every other former accent use reads var(--hl), a neutral highlight.
+   · Status colours mean status only: green healthy, amber warning, red down/critical.
+   · Corners 12px (controls, chips) and 16px (cards). Spacing 8 / 12 / 16 / 24 / 32.
+   · Borders are hairlines of low-opacity white (black on light themes), never coloured unless
+     the element is reporting a problem.
+   ═══════════════════════════════════════════════════════════════════════════════════════════ */
+:root {
+    --s1: 8px; --s2: 12px; --s3: 16px; --s4: 24px; --s5: 32px;
+    --r-sm: 8px; --r: 12px; --r-lg: 16px;
+    --rail-w: 288px;
+}
+/* Graphite: a slightly warmer charcoal instead of flat near-black */
+:root[data-theme="jetblack"] {
+    --bg: #161513; --bg-2: #1a1917; --surface: #1f1d1a; --surface-2: #262420;
+    --line: rgba(255, 246, 230, 0.075); --line-2: rgba(255, 246, 230, 0.13); --line-3: rgba(255, 246, 230, 0.22);
+    --hl: #ecebe5; --hl-soft: rgba(255, 246, 230, 0.065); --term-bg: #121110;
+    --text-3: #9d9b93;            /* keeps 4.5:1 on the warmer card surface */
+}
+:root[data-theme="midnight"] { --line: rgba(220, 230, 255, 0.08); --line-2: rgba(220, 230, 255, 0.14); --line-3: rgba(220, 230, 255, 0.24); --hl: #e7eaf1; --hl-soft: rgba(220, 230, 255, 0.07); }
+:root[data-theme="light"] { --line: rgba(30, 22, 8, 0.09); --line-2: rgba(30, 22, 8, 0.16); --line-3: rgba(30, 22, 8, 0.3); --hl: #1c1b18; --hl-soft: rgba(30, 22, 8, 0.055); }
+:root[data-theme="rose"] { --line: rgba(70, 35, 10, 0.11); --line-2: rgba(70, 35, 10, 0.19); --line-3: rgba(70, 35, 10, 0.32); --hl: #2b1d16; --hl-soft: rgba(70, 35, 10, 0.07); }
+
+::selection { background: var(--hl-soft); color: var(--text-1); }
+:focus-visible { outline: 2px solid var(--hl); outline-offset: 2px; }
+
+/* ── where the accent stays ─────────────────────────────────────────────────────────────── */
+.brand-mark::after { background: var(--accent); }
+.dk-primary, .term-btn.term-btn-primary {
+    background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+}
+.vw-meter > i, .bar-fill, .dk-bar i, .mg-meter-bars i, .mg-bar > i, .mg-usebar i, .srv-bar i, .fleet-bar i { background: var(--accent); }
+.mg-meter-bars i { background: linear-gradient(90deg, var(--accent) var(--w), transparent var(--w)); }
+.vw-meter > i.warn, .bar-fill.warn, .mg-meter-bars i.warn { background: var(--warn); }
+.vw-meter > i.bad, .bar-fill.crit, .mg-meter-bars i.bad { background: var(--bad); }
+.mg-meter-bars i.warn { background: linear-gradient(90deg, var(--warn) var(--w), transparent var(--w)); }
+.mg-meter-bars i.bad { background: linear-gradient(90deg, var(--bad) var(--w), transparent var(--w)); }
+
+/* ── sidebar: quiet until active ───────────────────────────────────────────────────────── */
+.nav-inner { gap: var(--s4); }
+.nav-links { gap: 2px; }
+.nav-link { padding: 6px 10px; font-weight: 400; color: var(--text-3); border-radius: var(--r-sm); box-shadow: none !important; }
+.nav-link::before { color: var(--text-4); }
+.nav-link:hover { background: var(--hl-soft); color: var(--text-1); }
+.nav-link.active { background: var(--hl-soft); color: var(--text-1); font-weight: 600; }
+.nav-link.active::before { color: var(--text-3); }
+.nav-link.active::after { content: ''; position: absolute; left: -12px; top: 22%; bottom: 22%; width: 2px; border-radius: 2px; background: var(--accent); }
+.tb-btn.active::before { background: var(--accent); height: 2px; }
+
+/* ── one family of controls: target picker, status pill, chips, segments, inputs ─────────── */
+.server-control { padding: var(--s2) var(--pad); gap: var(--s2) var(--s4); }
+.server-picker select { border-radius: var(--r); border-color: var(--line-2); background: var(--surface); }
+.server-picker label { color: var(--text-3); }
+.server-picker-icon { color: var(--text-2); }
+#activeServerStatus { border-radius: var(--r); padding: 6px 12px; font-size: 12px; min-height: 32px; }
+.vw-chip, .dk-chip, .pill, .mg-flag, .vw-tag, .srv-badge, .srv-chip, .st-badge, .vw-badge, .ov-net li, .mg-auto, .mg-rt, .fleet-badge { border-radius: var(--r); }
+.vw-chip, .dk-chip { min-height: 30px; padding: 4px 12px; }
+.vw-chip[aria-pressed="true"], .dk-chip.active { background: var(--hl-soft); color: var(--text-1); border-color: var(--line-3); }
+.vw-chip[aria-pressed="true"] b, .dk-chip.active b { color: var(--text-2); opacity: 1; }
+.vw-seg { border-radius: var(--r); padding: 3px; border-color: var(--line); }
+.vw-seg-b { border-radius: 9px; }
+.vw-seg-b.active { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.filter-input, .mg-form input, .mg-form select, .mg-form textarea, .st-panel input, .st-panel select, .st-panel textarea, #pairServer input, .server-edit input, .paste textarea {
+    border-radius: var(--r) !important; border-color: var(--line-3);
+}
+.filter-input:focus { border-color: var(--hl); }
+
+/* ── buttons: one primary (solid accent) per view, everything else secondary (outline) ───── */
+.term-btn, .dk-primary, .dk-danger, .logout-btn, .theme-btn, .mg-th, .mg-more-item {
+    border-radius: var(--r); min-height: 32px; font-size: 0.8125rem; font-weight: 500; padding: 6px 14px;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, filter 0.15s;
+}
+.term-btn { background: transparent; border: 1px solid var(--line-2); color: var(--text-1); }
+.term-btn:hover:not(:disabled) { background: var(--hl-soft); border-color: var(--line-3); color: var(--text-1); }
+.term-btn.mg-lg, .dk-primary.mg-lg, .dk-danger.mg-lg { min-height: 38px; padding: 8px 16px; }
+.dk-primary { font-weight: 600; }
+.dk-primary:hover:not(:disabled) { filter: brightness(1.08); }
+/* former ad-hoc colours become plain secondary buttons */
+.term-btn.srv-primary, .term-btn.mg-del, .term-btn.dk-del, .term-btn.st-sensitive, .mg-btn-danger, .term-btn.mg-btn-danger, .srv-primary {
+    background: transparent; border: 1px solid var(--line-2); color: var(--text-1);
+}
+.term-btn.srv-primary:hover, .term-btn.mg-del:hover, .term-btn.dk-del:hover, .mg-btn-danger:hover { background: var(--hl-soft); border-color: var(--line-3); color: var(--text-1); }
+.mg-more-item.danger { color: var(--text-1); }
+/* red stays only on the final confirmation of something destructive: that is a critical state */
+.dk-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.term-btn[aria-pressed="true"] { background: var(--hl-soft); border-color: var(--line-3); color: var(--text-1); }
+
+/* ── links: underlined text, not accent-coloured ───────────────────────────────────────── */
+.mg-link, .vw-namebtn.vw-inline, .mg-toolsline-go, .vw-domain a, .svc-link, .mg-dom, .mg-dl a, .mg-ph-sub a { color: var(--text-1); }
+.mg-link:hover, .mg-toolsline-go:hover, .vw-domain a:hover, .mg-dom:hover, .mg-dl a:hover, .mg-ph-sub a:hover { color: var(--text-1); text-decoration: underline; text-decoration-color: var(--text-3); }
+.mg-toolsline-go { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-3); }
+
+/* ── cards: one padding, one radius, one label style ───────────────────────────────────── */
+.vw-kpi, .vw-panel, .ov-status, .vw-srv, .vw-summary, .vw-list, .vw-events, .mg-tablewrap, .vw-tablewrap, .st-card, .st-panel, .st-tile, .srv-card,
+.mg-stats, .mg-trend, .dk-card, .dk-empty, .vw-log, .status-banner, .mg-note, .fleet-scroll, .mg-jobbox, .mg-final, .ov-checks > summary, .mg-toolsline, .rail {
+    border-radius: var(--r-lg); border-color: var(--line);
+}
+.vw-kpi, .vw-panel, .ov-status, .vw-srv { padding: var(--s3); }
+.vw-kpis, .vw-fleet, .vw-groups, .vw-cards { gap: var(--s2); }
+.vw-kpis, .vw-fleet, .ov-status { margin-bottom: var(--s4); }
+.vw-kpi-l, .vw-spark-l, .mg-sum dt, .rail-sub, .vw-day, .vw-fact > span:first-child, .ov-sub {
+    font-family: var(--mono); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
+}
+.vw-srv.current { border-color: var(--line-3); box-shadow: none; background: var(--surface-2); }
+.ov-status { border-left-width: 1px; }
+.ov-status.bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.ov-status.warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.ov-status.ok { border-color: var(--line); }
+.dk-dialog { border-radius: var(--r-lg); }
+
+/* every numeric stat in the monospace face */
+.num, .vw-kpi-v, .vw-dl dd, .rail-dl dd, .vw-disk-top span:last-child, .vw-disk small, .mg-sum dd, .vw-srv-m b, .vw-check-d, .vw-spark-v,
+.mg-stats b, .mg-stat-v, .fleet-table td b, .vw-ev-t, .vw-port, .mg-dl dd code, .vw-fact b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* ── lists and tables: no row borders, a quiet hover instead ───────────────────────────── */
+.mg-table td, .vw-table td, .fleet-table td, .mg-mini td, .st-table td { border-bottom: 0 !important; }
+.mg-table th, .vw-table th, .fleet-table th { border-bottom: 1px solid var(--line); }
+.mg-table tbody tr:hover td, .vw-table tbody tr:hover td, .fleet-table tbody tr:hover td { background: var(--hl-soft); }
+.mg-table tbody tr td:first-child, .vw-table tbody tr td:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+.mg-table tbody tr td:last-child, .vw-table tbody tr td:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.vw-row, .vw-ev, .ov-issues li, .vw-check { border-bottom: 0 !important; border-top: 0 !important; }
+.vw-row:hover, .vw-ev:hover { background: var(--hl-soft); }
+.vw-list, .vw-events { padding: 4px; }
+.vw-row, .vw-ev { border-radius: var(--r-sm); }
+.mg-tablewrap { padding: 4px; container-type: inline-size; }
+/* When the list is narrower than its columns (for example beside the "This server" panel), runtime, port and
+   update mode step aside first: all three are in the service panel and the search still matches them. */
+@media (min-width: 901px) {
+    @container (max-width: 1020px) { .mg-table .c-rt, .mg-table .c-port, .mg-table .c-auto { display: none; } }
+}
+
+/* status: a dot and plain words, the colour only on the dot */
+.mg-st { font-family: var(--sans); font-size: 0.8125rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+.mg-st::before { border-radius: 50%; width: 8px; height: 8px; }
+.mg-st.ok, .mg-st.warn, .mg-st.bad { color: var(--text-1); }
+.mg-st::first-letter { text-transform: uppercase; }
+.vw-tag, .mg-rt { text-transform: none; color: var(--text-2); border-color: var(--line-2); }
+.mg-auto { text-transform: none; font-family: var(--sans); letter-spacing: 0; }
+
+/* compact usage meter (Services list) */
+.mg-meter { display: inline-flex; align-items: center; gap: var(--s1); }
+.mg-meter-bars { display: grid; gap: 3px; width: 72px; }
+.mg-meter-bars i { display: block; height: 3px; border-radius: 2px; background-color: var(--line-2); }
+.mg-meter-v { font-size: 0.75rem; color: var(--text-2); min-width: 3ch; }
+
+/* ── service panel: a tighter two-column grid, thin dividers ───────────────────────────── */
+#mgPanel .sec-label { border-top: 1px solid var(--line); padding-top: var(--s3); margin-top: var(--s4); font-size: 0.6875rem; }
+#mgPanel .sec-label::after { display: none; }
+#mgPanel .mg-cols { gap: var(--s4); }
+#mgPanel .mg-dl { grid-template-columns: 112px minmax(0, 1fr); gap: var(--s1) var(--s3); align-items: baseline; }
+#mgPanel .mg-dl dt { color: var(--text-3); font-size: 0.8125rem; }
+#mgPanel .mg-dl dd { font-size: 0.8125rem; }
+#mgPanel .mg-op-section { border-top: 1px solid var(--line); }
+.mg-ph { border-bottom: 1px solid var(--line); }
+
+/* ── "This server" panel on every page ─────────────────────────────────────────────────── */
+.rail { background: var(--surface); border: 1px solid var(--line); }
+.rail-toggle { display: none; }
+.rail-body { padding: var(--s3); }
+.rail-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s1); margin-bottom: var(--s2); }
+.rail-h { font-size: 0.875rem; font-weight: 600; }
+.rail-name { font-family: var(--mono); font-size: 0.75rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-dl { display: grid; grid-template-columns: auto 1fr; gap: var(--s1) var(--s3); font-size: 0.8125rem; margin: 0; }
+.rail-dl dt { color: var(--text-3); }
+.rail-dl dd { text-align: right; min-width: 0; }
+.rail-dl dd small { display: block; font-size: 0.6875rem; color: var(--text-3); font-family: var(--mono); }
+.rail-sub { margin: var(--s4) 0 var(--s2); }
+.rail .vw-disks { gap: var(--s2); }
+body[data-tab="terminal"] .rail { display: none; }
+
+@media (min-width: 1280px) {
+    /* pinned on the right of every page except Terminal (which needs the full width) */
+    .rail { position: fixed; top: var(--rail-top, 100px); right: var(--s4); max-height: calc(100vh - var(--rail-top, 100px) - var(--s4)); width: var(--rail-w); overflow-y: auto; z-index: 5; }
+    body:not([data-tab="terminal"]) .main { margin-right: calc(var(--rail-w) + var(--s4) * 2); max-width: none; }
+}
+@media (max-width: 1279px) {
+    /* a slim, expandable summary bar under the page title */
+    .rail { margin: 0 0 var(--s4); overflow: hidden; }
+    .rail-toggle { display: flex; align-items: center; gap: var(--s2); width: 100%; background: none; border: 0; color: var(--text-2); padding: var(--s2) var(--s3);
+        font: inherit; font-size: 0.8125rem; cursor: pointer; text-align: left; min-height: 44px; }
+    .rail-sum { display: flex; align-items: center; gap: var(--s1) var(--s3); flex-wrap: wrap; flex: 1; min-width: 0; }
+    .rail-sum b { color: var(--text-1); font-weight: 600; }
+    .rail-chev { transition: transform 0.2s; color: var(--text-3); }
+    .rail.open .rail-chev { transform: rotate(180deg); }
+    .rail-body { display: none; border-top: 1px solid var(--line); }
+    .rail.open .rail-body { display: block; }
+}
+
+/* ── Overview: services list full width (the panel carries the host facts) ─────────────── */
+.vw-cols-one { grid-template-columns: minmax(0, 1fr) !important; }
+
+/* ── spacing rhythm ─────────────────────────────────────────────────────────────────────── */
+.page-head { padding-top: var(--s5); padding-bottom: var(--s4); margin-bottom: var(--s4); border-bottom-color: var(--line); }
+.vw-toolbar { gap: var(--s2); margin-bottom: var(--s3); }
+.vw-head { margin-bottom: var(--s2); }
+.mg-head { padding-bottom: var(--s3); gap: var(--s3); }
+.mg-toolsline { margin-bottom: var(--s3); }
+.vw-section, .ov-checks { margin-top: var(--s4); }
+@media (max-width: 900px) {
+    .page-head { padding-top: var(--s3); padding-bottom: var(--s3); margin-bottom: var(--s3); }
+    .nav-link.active::after { display: none; }
+    .vw-chip, .dk-chip { min-height: 44px; }          /* touch targets */
+}

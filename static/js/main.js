@@ -66,7 +66,7 @@ function termPalette() {
     return {
         background: v('--term-bg'),
         foreground: v('--text-1'),
-        cursor: v('--accent'),
+        cursor: v('--hl'),
         cursorAccent: v('--term-bg'),
         selectionBackground: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.14)',
         black: isDark ? '#3a3a36' : '#1c1b18',
@@ -596,7 +596,8 @@ function initTerminal() {
 function refreshActive(force = false) {
     if (document.hidden && force !== true) return;
     force = force === true;
-    if (activeTab === 'overview') fetchOverview();
+    if (activeTab === 'overview') fetchOverview();                    // also feeds the "This server" panel
+    else if (activeTab !== 'terminal' && typeof refreshRail === 'function') refreshRail(force);
     if (activeTab === 'activity') refreshActivity(force);
     if (activeTab === 'docker' && typeof fetchDocker === 'function') fetchDocker();
     if (activeTab === 'manage' && typeof fetchManage === 'function') fetchManage(force);

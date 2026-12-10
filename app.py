@@ -231,17 +231,9 @@ def host_disks():
 # ══════════════════════════════════════════════════════
 #   API
 # ══════════════════════════════════════════════════════
-@app.route('/api/overview')
-
-def api_overview():
-    svcs = dbq('SELECT * FROM services ORDER BY name', fetch_all=True) or []
-    svc_list = []
-    for s in svcs:
-        svc_list.append({
-            'name': s['name'], 'port': s['port'], 'status': 'online' if systemd_active(s['name']) else 'offline',
-            'runtime': s.get('runtime', 'python'), 'domain': s.get('domain', 'localhost')
-        })
-    
+def host_snapshot():
+    """CPU, memory, swap, load, uptime, disks and connectivity of this server: shared by Overview and the
+    "This server" panel shown on every page, so both always show the same figures."""
     cpu = ram = swap = None
     cores = os.cpu_count() or 1
     if HAS_PSUTIL:
@@ -251,17 +243,35 @@ def api_overview():
         ram = {'pct': round((mem.total - mem.available) / mem.total * 100, 1), 'used': round((mem.total - mem.available)/1024**3, 2), 'total': round(mem.total/1024**3, 2)}
         swp = psutil.swap_memory()
         swap = {'pct': swp.percent, 'used': round(swp.used/1024**2), 'total': round(swp.total/1024**2)}
-
     try: load = [round(x, 2) for x in os.getloadavg()]
-    except: load = [0, 0, 0]
-
+    except OSError: load = [0, 0, 0]
     try:
         uptime_secs = int(datetime.datetime.now().timestamp() - psutil.boot_time()) if HAS_PSUTIL else 0
         days, rem = divmod(uptime_secs, 86400)
         hours, rem2 = divmod(rem, 3600)
         mins, _ = divmod(rem2, 60)
         uptime = f"{days}d {hours}h {mins}m" if days > 0 else f"{hours}h {mins}m"
-    except: uptime = "N/A"
+    except Exception: uptime = "N/A"
+    network = cached('network', 30, _network_checks)
+    return {'cpu': cpu, 'ram': ram, 'swap': swap, 'load': load, 'uptime': uptime, 'cores': cores,
+            'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux('/opt/extra1_1tb'), 'disks': host_disks(),
+            'internet': network[0], 'dns': network[1], 'cloudflare': systemd_active('cloudflared')}
+
+
+@app.route('/api/host')
+def api_host():
+    return jsonify(dict(host_snapshot(), timestamp=datetime.datetime.now().strftime('%H:%M:%S')))
+
+
+@app.route('/api/overview')
+def api_overview():
+    svcs = dbq('SELECT * FROM services ORDER BY name', fetch_all=True) or []
+    svc_list = []
+    for s in svcs:
+        svc_list.append({
+            'name': s['name'], 'port': s['port'], 'status': 'online' if systemd_active(s['name']) else 'offline',
+            'runtime': s.get('runtime', 'python'), 'domain': s.get('domain', 'localhost')
+        })
 
     # Database Health
     db_exists = os.path.exists(DB_FILE)
@@ -287,18 +297,10 @@ def api_overview():
             else: db_stats[t] = 0
     else: db_status = "Database not found"
 
-    network = cached('network', 30, _network_checks)
-    return jsonify({
-        'services': svc_list, 'online': sum(1 for s in svc_list if s['status'] == 'online'),
-        'total': len(svc_list), 'cpu': cpu, 'ram': ram, 'swap': swap, 'load': load, 'uptime': uptime,
-        'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux('/opt/extra1_1tb'), 'disks': host_disks(), 'cores': cores,
-        'db_integrity': integrity_ok, 'db_status': db_status, 'db_exists': db_exists, 
-        'db_stats': db_stats, 'db_path': DB_FILE,
-        'internet': network[0],
-        'dns': network[1],
-        'cloudflare': systemd_active('cloudflared'),
-        'timestamp': datetime.datetime.now().strftime('%H:%M:%S')
-    })
+    return jsonify(dict(host_snapshot(),
+        services=svc_list, online=sum(1 for s in svc_list if s['status'] == 'online'), total=len(svc_list),
+        db_integrity=integrity_ok, db_status=db_status, db_exists=db_exists, db_stats=db_stats, db_path=DB_FILE,
+        timestamp=datetime.datetime.now().strftime('%H:%M:%S')))
 
 @app.route('/api/logs')
 
