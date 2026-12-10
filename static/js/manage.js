@@ -774,6 +774,7 @@ function envEditorHtml(ns, env) {
         <div class="mg-env-bar"><span class="mg-muted" data-env-n></span><label class="toggle-label"><input type="checkbox" data-env-reveal><span>Show values</span></label></div>
         <div class="mg-env-rows">${Object.entries(env || {}).map(([k, v]) => envRow(k, v, false)).join('')}</div>
         <p class="mg-env-empty mg-muted" data-env-empty>No variables set.</p>
+        <p class="mg-form-err" role="alert" data-env-err hidden></p>
         <button type="button" class="term-btn" data-env-add>Add variable</button></div>`;
 }
 
@@ -785,10 +786,15 @@ function readEnv(root, ns) {
         let err = '';
         if (!k && !v) { kI.classList.remove('invalid'); return; }
         if (!ENVKEY_RE.test(k)) err = k ? `"${k}" is not a valid name (letters, digits, underscore; cannot start with a digit)` : 'A value needs a name';
+        else if (k.length > 128) err = `"${k.slice(0, 20)}…" is longer than 128 characters`;
         else if (seen.has(k)) err = `"${k}" is listed twice`;
+        else if (v.length > 4096) err = `The value of ${k} is longer than 4096 characters`;
         kI.classList.toggle('invalid', !!err);
         if (err) errors.push(err); else { env[k] = v; seen.add(k); }
     });
+    // Say what is wrong, not only outline the field: the first problem, and how many more.
+    const slot = box && qs('[data-env-err]', box);
+    if (slot) { slot.hidden = !errors.length; slot.textContent = errors.length ? errors[0] + (errors.length > 1 ? ` (and ${errors.length - 1} more)` : '') : ''; }
     return { env, errors };
 }
 
