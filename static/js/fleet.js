@@ -25,7 +25,7 @@
         const bar = el('span', 'fleet-bar'); bar.dataset.tone = tone;
         bar.setAttribute('role', 'meter'); bar.setAttribute('aria-label', label); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(Math.round(value)));
         const fill = el('i'); fill.style.width = Math.min(100, Math.max(2, value)) + '%'; bar.append(fill);
-        cell.append(bar, el('b', '', Math.round(value) + '%'));
+        cell.append(bar, el('b', '', (Math.round(value * 10) / 10) + '%')      /* one decimal, as on Overview */);
         return cell;
     };
     let fleet = null, live = null, timer = null;

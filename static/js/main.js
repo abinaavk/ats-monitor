@@ -219,7 +219,7 @@ window.setActivityBadge = count => {
     if (inPane) inPane.textContent = count ? String(count) : '';
 };
 
-// The Overview, Metrics, Logs, Audit, Database and Stats tabs are rendered by views.js.
+// The Overview and Activity pages are rendered by views.js.
 
 // ── SAFE FETCH ─────────────────────────────────────────────
 // Returns the parsed answer, or null on ANY failure. Why it failed is kept in lastApiError so the tab can say so

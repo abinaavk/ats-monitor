@@ -88,7 +88,7 @@ try:
         ctx, page, errors = new_page(browser)
         page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.evaluate("document.querySelector('[data-settings=general]').click()"); page.wait_for_timeout(1200)
         page.locator('#stCloudflareSettings').click(); page.wait_for_function("document.getElementById('mgSettings')?.open", timeout=15000)
-        check(page.evaluate("[...document.querySelectorAll('#mgSettings [role=tab]')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.textContent.trim())") == ['CLOUDFLARE'], 'the "Cloudflare settings" button opens the Cloudflare tab')
+        check(page.evaluate("[...document.querySelectorAll('#mgSettings [role=tab]')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.textContent.trim())") == ['Cloudflare'], 'the "Cloudflare settings" button opens the Cloudflare tab')
         check(not errors, f'and nothing throws while it loads {errors[:1]}')
         ctx.close()
         browser.close()

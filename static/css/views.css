@@ -399,3 +399,22 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 @media (max-width: 900px) {
     #ovAllServices { min-height: 34px; display: inline-flex; align-items: center; }
 }
+
+/* ── review fixes ── */
+/* host settings dialog: the same segmented tabs as the rest of the app */
+.mg-stabs.vw-seg { margin: 0.75rem 1.25rem 0.25rem; align-self: flex-start; }
+/* Settings → Servers fleet table: a server's name stays on one line */
+.fleet-table td:first-child { white-space: nowrap; }
+.fleet-table td:first-child b, .fleet-table td:first-child strong { white-space: nowrap; }
+@media (max-width: 900px) {
+    /* service panel tabs: one swipeable row instead of three wrapped rows */
+    .mg-ptabs { display: flex !important; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 var(--pad); gap: 0;
+        -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+    .mg-ptabs::-webkit-scrollbar { display: none; }
+    .mg-ptab { flex: none; }
+    /* panel header: domain, runtime and branch as spaced chips, no dangling "/" on its own line */
+    .mg-ph-sub .mg-sep { display: none; }
+    .mg-ph-sub { gap: 4px 10px; }
+    /* Overview fleet row: the first card lines up with the page, not the screen edge */
+    .vw-fleet { scroll-padding-inline: var(--pad); }
+}
