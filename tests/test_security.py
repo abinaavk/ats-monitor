@@ -45,6 +45,26 @@ class BootstrapTests(unittest.TestCase):
                     self.assertEqual(db.execute("SELECT value FROM security_meta WHERE key='password_hash'").fetchone()[0], original)
 
 
+class HeadlessBootstrapTests(unittest.TestCase):
+    def test_the_headless_global_adapter_starts_without_a_password_but_the_browser_monitor_still_needs_one(self):
+        # The Global adapter (remote_host.py) imports app.py and never serves a login. Requiring ATS_ACCESS_PASSWORD there made every
+        # request to a freshly set up Global fail with "adapter-error: RuntimeError".
+        from contextlib import closing
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'ATS_MONITOR_HEADLESS': '1'}, clear=True):
+            path = tmp + '/security.sqlite3'
+            app = Flask(__name__)
+            app.config['ATS_SECURITY_DB'] = path
+            security.init_app(app, None)
+            with closing(sqlite3.connect(path)) as db:
+                self.assertIsNone(db.execute("SELECT value FROM security_meta WHERE key='password_hash'").fetchone())
+            os.environ.pop('ATS_MONITOR_HEADLESS')
+            browser = Flask(__name__)
+            browser.config['ATS_SECURITY_DB'] = path
+            with self.assertRaisesRegex(RuntimeError, 'ATS_ACCESS_PASSWORD'):
+                security.init_app(browser, None)
+
+
 class SecurityTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()

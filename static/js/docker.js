@@ -143,7 +143,7 @@ function containerCard(c) {
     return `<article class="dk-card ${cls}${busy ? ' busy' : ''}" data-id="${esc(c.id)}">
         <header>
             <div class="dk-title"><h3>${esc(c.name)}</h3><div class="dk-sub">${sub}</div></div>
-            <span class="dk-badge ${cls}">${busy ? 'Working…' : label}</span>
+            <span class="dk-badge ${cls}">${busy ? 'Working…' : esc(label)}</span>
             <button class="dk-kebab" aria-label="Actions for ${esc(c.name)}" aria-haspopup="menu" aria-expanded="false" data-menu="${esc(c.id)}">
                 <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="3" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="13" r="1.4"/></svg>
             </button>
@@ -425,6 +425,7 @@ function openShell(id, name) {
     }
     const sh = dk.shell;
     $('dkShellTitle').textContent = `Shell · ${name}`;
+    sh.ended = false;
     shellStatus('CONNECTING', false);
     $('dkShell').showModal();
 
@@ -446,7 +447,8 @@ function openShell(id, name) {
     });
     sh.sock.on('connect_error', () => { shellStatus('REFUSED', false); sh.term.write('\r\n\x1b[31m[Connection refused. Are you signed in?]\x1b[0m\r\n'); });
     sh.sock.on('shell_output', d => sh.term.write(String(d)));
-    sh.sock.on('disconnect', () => shellStatus('DISCONNECTED', false));
+    sh.sock.on('shell_exit', () => { sh.ended = true; clearTimeout(sh.timer); shellStatus('SESSION ENDED', false); sh.sock.disconnect(); });
+    sh.sock.on('disconnect', () => { if (!sh.ended) shellStatus('DISCONNECTED', false); });
     sh.term.onData(d => { if (sh.sock.connected) { sh.sock.emit('shell_input', { input: d }); shellTouch(); } });
     sh.term.onResize(({ cols, rows }) => { if (sh.sock.connected) sh.sock.emit('shell_resize', { cols, rows }); });
     sh.onResize = () => { fit(); };

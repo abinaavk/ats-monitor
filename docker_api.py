@@ -9,6 +9,7 @@ All commands are run as argument lists (never through a shell) and every
 user-supplied identifier is validated against a strict pattern that cannot
 start with '-', so it cannot be read as a docker flag.
 """
+import codecs
 import fcntl
 import json
 import os
@@ -19,7 +20,6 @@ import shutil
 import struct
 import subprocess
 import termios
-import threading
 
 from flask import Blueprint, jsonify, request, session
 import ptyutil
@@ -363,6 +363,14 @@ def register_shell(socketio, ns='/docker-shell', app=None):
         return app.app_context()
 
     def _pump(sid, fd):
+        # Same reader as the host terminal (app._read_pty): a gevent task with a cooperative select, because a
+        # native thread cannot reliably wake the Socket.IO transport when the app runs without monkey-patching,
+        # and an incremental decoder so a UTF-8 character split across two reads is not turned into "\ufffd\ufffd".
+        try:
+            from gevent.select import select as wait
+        except ImportError:  # pragma: no cover - the browser Monitor always runs on gevent
+            wait = select.select
+        decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
         while sid in _shells:
             with app_context():
                 authorized = security.socket_authorized(_shells[sid].get('auth_id'))
@@ -370,12 +378,15 @@ def register_shell(socketio, ns='/docker-shell', app=None):
                 socketio.server.disconnect(sid, namespace=ns)
                 break
             try:
-                r, _, _ = select.select([fd], [], [], 0.05)
+                r, _, _ = wait([fd], [], [], 0.1)
                 if r:
                     data = os.read(fd, 8192)
                     if not data:
                         break
-                    socketio.emit('shell_output', data.decode('utf-8', errors='replace'), namespace=ns, room=sid)
+                    text = decoder.decode(data)
+                    if text:
+                        socketio.emit('shell_output', text, namespace=ns, to=sid)
+                socketio.sleep(0)
             except BlockingIOError:
                 continue                    # the PTY is non-blocking so writes can never stall the server
             except OSError:
@@ -383,7 +394,11 @@ def register_shell(socketio, ns='/docker-shell', app=None):
         s = _shells.pop(sid, None)
         if s:
             _reap(s['fd'], s['pid'])
-            socketio.emit('shell_output', '\r\n[Session ended]\r\n', namespace=ns, room=sid)
+            tail = decoder.decode(b'', final=True)
+            if tail:
+                socketio.emit('shell_output', tail, namespace=ns, to=sid)
+            socketio.emit('shell_output', '\r\n[Session ended]\r\n', namespace=ns, to=sid)
+            socketio.emit('shell_exit', {}, namespace=ns, to=sid)
 
     def _reap(fd, pid):
         try:
@@ -422,7 +437,11 @@ def register_shell(socketio, ns='/docker-shell', app=None):
                 socketio.emit('shell_exit', {}, namespace=ns, to=sid)
             socketio.start_background_task(tell)
             return
-        pid, fd = pty.fork()
+        try:
+            pid, fd = pty.fork()
+        except OSError as exc:
+            print(f'[docker] shell PTY allocation failed: {exc}', flush=True)
+            return False
         if pid == 0:
             # This is a copy of the whole server. Whatever happens here, it must END: an exception would let the copy go on
             # running the server's own code (and print its traceback into the user's terminal).
@@ -439,7 +458,7 @@ def register_shell(socketio, ns='/docker-shell', app=None):
         ptyutil.set_nonblocking(fd)
         _shells[sid] = {'fd': fd, 'pid': pid, 'auth_id': session.get('auth_id')}
         print(f'[docker] shell open {cid}', flush=True)
-        threading.Thread(target=_pump, args=(sid, fd), daemon=True).start()
+        socketio.start_background_task(_pump, sid, fd)
 
     @socketio.on('shell_input', namespace=ns)
     def _input(data):
