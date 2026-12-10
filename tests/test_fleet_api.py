@@ -199,26 +199,26 @@ class MappingTests(FleetBase):
         self.assertEqual(self.client.delete('/api/mappings/Owner/Site', headers=self.csrf()).status_code, 400)
 
     def test_the_test_delivery_checks_signature_public_address_server_and_service_without_deploying(self):
-        self.create()
+        self.create(repository='Owner/Repo')                                     # the stub service deploys github.com/owner/repo from main
         with patch.object(fleet_api, 'deliver', return_value=200):
-            data = self.post('/api/mappings/owner/site/test').json
+            data = self.post('/api/mappings/owner/repo/test').json
         self.assertTrue(data['ok'], data)
-        self.assertEqual([s['name'] for s in data['steps']], ['Mapping and signature', 'Public webhook address', 'Destination server reachable', 'Service exists there'])
+        self.assertEqual([s['name'] for s in data['steps']], ['Mapping and signature', 'Public webhook address', 'Destination server reachable', 'Service exists and matches the mapping'])
         operations = (self.root / 'operations.jsonl').read_text() if (self.root / 'operations.jsonl').exists() else ''
         self.assertNotIn('services.action', operations)                           # a ping never starts a deploy
         self.assertEqual(self.primary_seen_count(), 0)                            # and leaves no delivery record behind
 
     def test_a_mapping_for_a_service_on_the_local_server_can_be_created_and_tested(self):
         local = self.primary.node()['id']
-        created = self.post(f'/api/servers/{local}/mappings', {'repository': 'Owner/Local', 'service': 'service'})
+        created = self.post(f'/api/servers/{local}/mappings', {'repository': 'Owner/Repo', 'service': 'service'})
         self.assertEqual(created.status_code, 200, created.json)
         self.assertRegex(created.json['secret'], '^[0-9a-f]{64}$')
         with patch.object(fleet_api, 'deliver', return_value=200):
-            data = self.post('/api/mappings/owner/local/test').json
+            data = self.post('/api/mappings/owner/repo/test').json
         self.assertTrue(data['ok'], data)
         steps = {s['name']: s for s in data['steps']}
         self.assertIn('this server itself', steps['Destination server reachable']['detail'])
-        self.assertTrue(steps['Service exists there']['ok'])
+        self.assertTrue(steps['Service exists and matches the mapping']['ok'])
 
     def test_a_local_mapping_to_a_service_that_does_not_exist_says_so(self):
         import manage_api
@@ -226,8 +226,22 @@ class MappingTests(FleetBase):
         self.post(f'/api/servers/{local}/mappings', {'repository': 'Owner/Ghost', 'service': 'ghost'})
         with patch.object(fleet_api, 'deliver', return_value=200), patch.object(manage_api, 'ats_call', side_effect=manage_api.ApiError('not found', 'notfound')):
             steps = {s['name']: s for s in self.post('/api/mappings/owner/ghost/test').json['steps']}
-        self.assertFalse(steps['Service exists there']['ok'])
-        self.assertIn('no service named', steps['Service exists there']['detail'])
+        self.assertFalse(steps['Service exists and matches the mapping']['ok'])
+        self.assertIn('no service named', steps['Service exists and matches the mapping']['detail'])
+
+    def test_a_mapping_whose_repository_or_branch_differs_from_the_service_fails_the_test(self):
+        # The destination refuses such deliveries; the test used to pass them as long as the service existed.
+        self.create()                                                             # owner/site, but the service deploys owner/repo
+        with patch.object(fleet_api, 'deliver', return_value=200):
+            data = self.post('/api/mappings/owner/site/test').json
+        steps = {s['name']: s for s in data['steps']}
+        self.assertFalse(data['ok'])
+        self.assertIn('deploys owner/repo, not owner/site', steps['Service exists and matches the mapping']['detail'])
+        self.assertEqual(self.client.delete('/api/mappings/owner/site', headers=self.csrf()).status_code, 200)
+        self.assertEqual(self.post(f'/api/servers/{self.sid}/mappings', {'repository': 'Owner/Repo', 'service': 'service', 'branch': 'release'}).status_code, 200)
+        with patch.object(fleet_api, 'deliver', return_value=200):
+            steps = {s['name']: s for s in self.post('/api/mappings/owner/repo/test').json['steps']}
+        self.assertIn('tracks branch release', steps['Service exists and matches the mapping']['detail'])
 
     def primary_seen_count(self):
         with self.primary.db() as db:
@@ -245,7 +259,7 @@ class MappingTests(FleetBase):
         with patch.object(fleet_api, 'deliver', return_value=200):
             steps = {s['name']: s for s in self.post('/api/mappings/o/gone/test').json['steps']}
         self.assertIn('disconnected', steps['Destination server reachable']['detail'])
-        self.assertNotIn('Service exists there', steps)
+        self.assertNotIn('Service exists and matches the mapping', steps)
         self.assertEqual(self.post('/api/mappings/no/such/test').status_code, 400)
 
 
