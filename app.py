@@ -166,6 +166,16 @@ def tail_file(path, n=300):
     except: pass
     return ""
 
+_cpu_seen = {'at': 0.0}
+
+def host_cpu_percent():
+    """Busy CPU averaged since the previous reading (the page asks every few seconds), as the fleet view measures it.
+    A first or long-delayed reading takes a short sample instead of returning psutil's meaningless first value."""
+    now = datetime.datetime.now().timestamp()
+    recent = now - _cpu_seen['at'] < 120
+    _cpu_seen['at'] = now
+    return psutil.cpu_percent(interval=None if recent else 0.25)
+
 def _ping(host):
     """False, never a 500, when ping is missing (minimal servers) or hangs on DNS."""
     try:
@@ -176,11 +186,12 @@ def _ping(host):
 
 def disk_info_linux(path):
     try:
+        # The same figure as df and the fleet view: used / (used + available). Blocks reserved for root are neither.
         u = os.statvfs(path)
         total = (u.f_frsize * u.f_blocks) / 1024**3
-        free  = (u.f_frsize * u.f_bfree) / 1024**3
-        used  = total - free
-        pct   = round((used / total * 100), 1) if total > 0 else 0
+        used  = (u.f_frsize * (u.f_blocks - u.f_bfree)) / 1024**3
+        avail = (u.f_frsize * u.f_bavail) / 1024**3
+        pct   = round(used / (used + avail) * 100, 1) if used + avail > 0 else 0
         return {'path': path, 'used': round(used, 1), 'total': round(total, 1), 'pct': pct}
     except: return None
 
@@ -220,30 +231,6 @@ def host_disks():
 # ══════════════════════════════════════════════════════
 #   API
 # ══════════════════════════════════════════════════════
-def _live_proc_metrics(names):
-    """CPU% and memory of each service's processes, from ONE scan of the process table (it used to be one full scan,
-    with a 50 ms CPU sample per process, for every service on every refresh). Only used when ATS has no samples yet."""
-    if not HAS_PSUTIL or not names:
-        return {}
-    wanted = {n.lower(): n for n in names}
-    totals = {}
-    try:
-        for p in psutil.process_iter(['name', 'cmdline', 'cpu_percent', 'memory_percent', 'memory_info']):
-            try:
-                info = p.info
-                text = (' '.join(info.get('cmdline') or []) + ' ' + (info.get('name') or '')).lower()
-                for key, name in wanted.items():
-                    if key in text:
-                        t = totals.setdefault(name, {'cpu': 0.0, 'ram': 0.0, 'ram_mb': 0.0})
-                        t['cpu'] += info.get('cpu_percent') or 0
-                        t['ram'] += info.get('memory_percent') or 0
-                        t['ram_mb'] += (info['memory_info'].rss / 1024**2) if info.get('memory_info') else 0
-                        break
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                continue
-    except Exception:
-        return {}
-    return {n: {k: round(v, 1) for k, v in t.items()} for n, t in totals.items()}
 @app.route('/api/overview')
 
 def api_overview():
@@ -258,9 +245,10 @@ def api_overview():
     cpu = ram = swap = None
     cores = os.cpu_count() or 1
     if HAS_PSUTIL:
-        cpu = psutil.cpu_percent(interval=0.1)
+        cpu = host_cpu_percent()
         mem = psutil.virtual_memory()
-        ram = {'pct': mem.percent, 'used': round(mem.used/1024**3, 2), 'total': round(mem.total/1024**3, 2)}
+        # Used = total - available, for the percentage AND the GB (psutil's "used" leaves out reclaimable memory differently).
+        ram = {'pct': round((mem.total - mem.available) / mem.total * 100, 1), 'used': round((mem.total - mem.available)/1024**3, 2), 'total': round(mem.total/1024**3, 2)}
         swp = psutil.swap_memory()
         swap = {'pct': swp.percent, 'used': round(swp.used/1024**2), 'total': round(swp.total/1024**2)}
 
@@ -359,8 +347,9 @@ def api_stats():
     out = []
     total_deploys = total_success = total_backups = 0
     has_dep, has_bk, has_metrics = table_exists('deployments'), table_exists('backups'), table_exists('metrics_history')
+    has_ops = table_exists('ops_samples')
     total_mb = psutil.virtual_memory().total / 1024**2 if HAS_PSUTIL else 0
-    pending_live = []
+    fresh_after = datetime.datetime.now().timestamp() - 15 * 60
 
     for s in svcs:
         nm = s['name']
@@ -379,10 +368,20 @@ def api_stats():
                 bk_count, last_backup = r['c'] or 0, r['last']
                 total_backups += bk_count
 
-        # ATS records cpu_percent and memory_mb (see the metrics_history schema in ats/app.py).
+        # One source for every page: the ATS operations collector samples each service's systemd accounting every minute
+        # (all of its processes, the figure its CPU and memory limits apply to). The service panel uses the same samples.
         trend, trend_mem, sampled_at = [], [], None
         current_metrics = {'cpu': 0, 'ram': 0, 'ram_mb': 0}
-        if has_metrics:
+        if has_ops:
+            rows = dbq("SELECT at, cpu_percent, memory_mb FROM ops_samples WHERE name=? AND at>? ORDER BY id DESC LIMIT 30", (nm, fresh_after - 30 * 60), fetch_all=True) or []
+            rows = [r for r in rows if r['cpu_percent'] is not None or r['memory_mb'] is not None]
+            if rows and rows[0]['at'] >= fresh_after:
+                trend = [round(r['cpu_percent'] or 0, 1) for r in rows][::-1]
+                trend_mem = [round(r['memory_mb'] or 0, 1) for r in rows][::-1]
+                ram_mb = rows[0]['memory_mb'] or 0
+                sampled_at = datetime.datetime.fromtimestamp(rows[0]['at'], datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+                current_metrics = {'cpu': round(rows[0]['cpu_percent'] or 0, 1), 'ram': round(ram_mb / total_mb * 100, 1) if total_mb else 0, 'ram_mb': round(ram_mb, 1)}
+        if not trend and has_metrics:
             rows = dbq("SELECT cpu_percent, memory_mb, timestamp FROM metrics_history WHERE service_name=? ORDER BY timestamp DESC, id DESC LIMIT 30", (nm,), fetch_all=True)
             if rows:
                 trend = [r['cpu_percent'] or 0 for r in rows][::-1]
@@ -391,8 +390,6 @@ def api_stats():
                 sampled_at = rows[0]['timestamp']
                 current_metrics = {'cpu': rows[0]['cpu_percent'] or 0, 'ram': round(ram_mb / total_mb * 100, 1) if total_mb else 0,
                                    'ram_mb': round(ram_mb, 1)}
-        if not trend:
-            pending_live.append(nm)
 
         out.append({
             'name': nm, 'port': s['port'], 'domain': s.get('domain', 'localhost'), 'runtime': s.get('runtime') or 'python',
@@ -403,12 +400,6 @@ def api_stats():
             'trend': trend, 'trend_mem': trend_mem, 'sampled_at': sampled_at, 'live': False,
             'current_metrics': current_metrics, 'created_at': s.get('created_at', '—')
         })
-
-    # Services ATS has no samples for yet: a live reading, from one scan for all of them.
-    live = _live_proc_metrics(pending_live)
-    for item in out:
-        if item['name'] in live:
-            item['current_metrics'], item['live'] = live[item['name']], True
 
     return jsonify({
         'services': out,

@@ -344,3 +344,58 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
     #mgChips .dk-chip { flex: 1 1 auto; padding: 0 10px; }
     .mg-usage { grid-template-columns: auto 64px; }
 }
+
+/* ═════════ Overview: status card, trend tiles, host panel, folded checks ═════════ */
+.ov-status { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--line-2); border-radius: var(--r-lg); padding: 1rem 1.15rem; margin-bottom: 1.25rem; }
+.ov-status.ok { border-left-color: var(--ok); }
+.ov-status.warn { border-left-color: var(--warn); }
+.ov-status.bad { border-left-color: var(--bad); background: linear-gradient(90deg, var(--bad-soft), transparent 60%), var(--surface); }
+.ov-status-h { display: flex; gap: 0.85rem; align-items: center; }
+.ov-status-h h2 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
+.ov-status-h p { color: var(--text-3); font-size: 0.8125rem; margin-top: 0.1rem; }
+.ov-status-icon { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--text-4); }
+.ov-status.ok .ov-status-icon { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-soft); }
+.ov-status.warn .ov-status-icon { background: var(--warn); box-shadow: 0 0 0 4px var(--warn-soft); }
+.ov-status.bad .ov-status-icon { background: var(--bad); box-shadow: 0 0 0 4px var(--bad-soft); }
+.ov-issues { list-style: none; margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.ov-issues:empty { display: none; }
+.ov-issues li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 0.7rem; align-items: center; font-size: 0.875rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.ov-issues li:first-child { border-top: 0; }
+.ov-issues .term-btn { min-height: 30px; }
+.ov-spark { display: block; margin-top: 0.4rem; }
+.ov-spark svg { width: 100%; height: 26px; display: block; overflow: visible; }
+.ov-spark .line { fill: none; stroke: var(--text-2); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ov-spark .area { fill: var(--accent-soft); stroke: none; }
+.ov-spark small { display: block; font-size: 0.6875rem; color: var(--text-3); font-family: var(--mono); margin-top: 2px; }
+.ov-strip { display: flex; gap: 3px; margin-top: 0.55rem; flex-wrap: wrap; }
+.ov-strip i { width: 10px; height: 10px; border-radius: 2px; background: var(--text-4); }
+.ov-strip i.ok { background: var(--ok); } .ov-strip i.bad { background: var(--bad); }
+.ov-sub { font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); font-weight: 500; margin: 1.1rem 0 0.6rem; }
+.ov-net { list-style: none; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.ov-net li { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; padding: 0.25rem 0.6rem; border: 1px solid var(--line); border-radius: 99px; }
+.ov-net li.bad { color: var(--bad); border-color: var(--bad-soft); background: var(--bad-soft); }
+.ov-net li.warn { color: var(--warn); border-color: var(--warn-soft); }
+.ov-checks { margin-top: 1.5rem; }
+.ov-checks > summary { display: flex; gap: 0.75rem; align-items: baseline; cursor: pointer; padding: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); list-style: none; }
+.ov-checks > summary::-webkit-details-marker { display: none; }
+.ov-checks > summary::after { content: '+'; margin-left: auto; color: var(--text-3); }
+.ov-checks[open] > summary::after { content: '−'; }
+.ov-checks[open] > summary { margin-bottom: 12px; }
+#ovChecksSum.bad { color: var(--bad); } #ovChecksSum.warn { color: var(--warn); }
+@media (max-width: 900px) {
+    .ov-issues .term-btn { min-height: 34px; }
+    .ov-checks > summary { min-height: 44px; }
+}
+@media (max-width: 900px) {
+    /* the fleet strip is one swipeable row on a phone, so the status card stays near the top */
+    .vw-fleet { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 8px; margin: 0 calc(var(--pad) * -1) 1rem; padding: 0 var(--pad) 4px; scrollbar-width: none; }
+    .vw-fleet::-webkit-scrollbar { display: none; }
+    .vw-srv { flex: 0 0 min(72vw, 240px); scroll-snap-align: start; }
+    .vw-fleet-note { flex: 0 0 100%; }
+}
+/* one-decimal figures on fleet cards: keep CPU, memory and disk on one line */
+.vw-fleet { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.vw-srv-m { gap: 0.6rem; flex-wrap: nowrap; white-space: nowrap; }
+@media (max-width: 900px) {
+    #ovAllServices { min-height: 34px; display: inline-flex; align-items: center; }
+}
