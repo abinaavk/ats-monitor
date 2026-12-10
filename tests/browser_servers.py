@@ -102,7 +102,9 @@ try:
                     assert gap>=0,(width,theme,'section list is under the sticky header',gap)
                 assert page.locator('#stGlance .st-tile').count()==4 and page.locator('#stGlance').is_visible()==(width>600),(width,theme,'glance strip')
                 if width>=1440:   # a PC uses the whole page, not a narrow column
-                    box=page.locator('#st-servers').bounding_box();assert box['x']+box['width']>=width-80,(width,theme,'content does not reach the right edge',box)
+                    box=page.locator('#st-servers').bounding_box();right=page.evaluate("document.querySelector('.main').getBoundingClientRect().right")
+                    # the content area ends where the pinned "This server" panel begins
+                    assert box['x']+box['width']>=right-80,(width,theme,'content does not reach the right edge',box,right)
                     if width>=1800:
                         assert page.locator('#serverList .srv-card').first.bounding_box()['width']<box['width']*0.6,(width,theme,'server cards should sit in columns')
                 page.locator('#stSearch').fill('password')

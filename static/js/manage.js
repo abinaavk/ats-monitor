@@ -284,7 +284,7 @@ function renderJobStrip() {
 // ═══════════════════════════════════════════════════════════
 //   SERVICE LIST
 // ═══════════════════════════════════════════════════════════
-const COLS = [['status', 'Status'], ['name', 'Service'], ['runtime', 'Runtime'], ['domain', 'Domain'], ['port', 'Port'], ['usage', 'Usage'], ['dep', 'Last deploy'], ['auto', 'Updates']];
+const COLS = [['status', 'Status'], ['name', 'Service'], ['runtime', 'Runtime'], ['domain', 'Domain'], ['port', 'Port'], ['usage', 'Use of limits'], ['dep', 'Last deploy'], ['auto', 'Updates']];
 const ST_ORDER = { failed: 0, activating: 1, active: 2, inactive: 3, unknown: 4 };
 
 function sortVal(s, k) {
@@ -322,14 +322,16 @@ function renderChips() {
 // Live CPU and memory per service (the list used to show only the configured limits).
 function usageCell(s) {
     const u = mg.usage[s.name];
-    const limits = `Bars show use against this service's limits: ${s.cpu_quota}% CPU (100% = one core), ${fmtMem(s.max_memory_mb)} memory, ${s.workers} workers`;
-    if (!u) return `<span class="mg-muted" title="${esc(limits)}">${s.status === 'active' ? 'no samples yet' : '—'}</span>`;
+    if (!u) return `<span class="mg-muted">${s.status === 'active' ? 'no samples yet' : '—'}</span>`;
     const memPct = s.max_memory_mb ? Math.min(100, (u.ram_mb || 0) / s.max_memory_mb * 100) : 0;
     const cpuPct = s.cpu_quota ? Math.min(100, (u.cpu || 0) / s.cpu_quota * 100) : 0;
     const tone = p => p >= 90 ? 'bad' : p >= 75 ? 'warn' : '';
-    return `<div class="mg-usage" title="${esc(limits + (u.live ? ' · live reading' : u.at ? ' · sampled ' + fmtAgo(u.at) : ''))}">
-        <span><b>${(Math.round((u.cpu || 0) * 10) / 10)}%</b> of ${s.cpu_quota}% CPU</span><i class="${tone(cpuPct)}" style="--w:${cpuPct.toFixed(1)}%"></i>
-        <span><b>${Math.round(u.ram_mb || 0)}</b> of ${fmtMem(s.max_memory_mb)}</span><i class="${tone(memPct)}" style="--w:${memPct.toFixed(1)}%"></i></div>`;
+    const detail = `CPU ${(Math.round((u.cpu || 0) * 10) / 10)}% of its ${s.cpu_quota}% limit · memory ${Math.round(u.ram_mb || 0)} of ${fmtMem(s.max_memory_mb)}` +
+        (u.at ? ` · sampled ${fmtAgo(u.at)}` : '');
+    // One compact meter (CPU over memory, each against the service's own limit); the figures are in the tooltip.
+    return `<div class="mg-meter" role="img" aria-label="${esc(detail)}" title="${esc(detail)}">
+        <span class="mg-meter-bars"><i class="${tone(cpuPct)}" style="--w:${cpuPct.toFixed(1)}%"></i><i class="${tone(memPct)}" style="--w:${memPct.toFixed(1)}%"></i></span>
+        <span class="mg-meter-v num">${Math.round(Math.max(cpuPct, memPct))}%</span></div>`;
 }
 
 function renderSummary() {
@@ -953,7 +955,7 @@ function renderPanelHead() {
     const why = job ? 'An operation is running' : '';
     // Only the actions that make sense now: a running service can be stopped or restarted, a stopped one started.
     $('mgActs').innerHTML =
-        (run ? btn('stop', 'term-btn', label('stop', 'Stop', 'Stopping...'), off, why) + btn('restart', 'term-btn', label('restart', 'Restart', 'Restarting...'), off, why)
+        (run ? btn('stop', 'term-btn', label('stop', 'Stop', 'Stopping...'), off, why) + btn('restart', 'dk-primary', label('restart', 'Restart', 'Restarting...'), off, why)
              : btn('start', 'dk-primary', label('start', 'Start', 'Starting...'), off, why)) +
         '<span class="mg-actsep" aria-hidden="true"></span>' +
         btn('update', 'term-btn', 'Pull &amp; restart', off, why || 'Pull the latest code of the tracked branch and restart') +

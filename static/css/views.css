@@ -35,7 +35,7 @@
 .vw-row.skel-card { display: block; }
 button.vw-row { width: 100%; background: none; border-left: 0; border-right: 0; border-top: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 button.vw-row:hover { background: var(--surface-2); }
-button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
+button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
 .vw-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-4); }
 .vw-dot.ok { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
 .vw-dot.bad { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
@@ -43,7 +43,7 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 .vw-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vw-name small { display: block; font-weight: 400; color: var(--bad); font-size: 0.75rem; }
 .vw-domain { font-family: var(--mono); font-size: 0.8125rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vw-domain a:hover { color: var(--accent); text-decoration: underline; }
+.vw-domain a:hover { color: var(--hl); text-decoration: underline; }
 .vw-tag { font-family: var(--mono); font-size: 0.6875rem; color: var(--text-2); border: 1px solid var(--line-2); border-radius: 3px; padding: 1px 6px; justify-self: start; white-space: nowrap; }
 .vw-port { font-family: var(--mono); font-size: 0.8125rem; color: var(--text-3); text-align: right; }
 .vw-go { color: var(--text-4); transition: color 0.15s, transform 0.15s; font-size: 0.9rem; }
@@ -106,7 +106,7 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 .vw-chip[aria-pressed="true"] b { color: inherit; opacity: 0.7; }
 .vw-chip.bad:not([aria-pressed="true"]) b { color: var(--bad); }
 .vw-chip.warn:not([aria-pressed="true"]) b { color: var(--warn); }
-.term-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.term-btn[aria-pressed="true"] { color: var(--hl); border-color: var(--hl); }
 
 /* ── log viewer ────────────────────────────────────────── */
 .vw-logmeta { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; font-size: 0.75rem; color: var(--text-3); margin-bottom: 0.5rem; font-family: var(--mono); }
@@ -123,7 +123,7 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 .vw-ll.warn { border-left-color: var(--warn); } .vw-ll.warn .vw-ll-l { color: var(--warn); }
 .vw-ll.info .vw-ll-l { color: var(--text-3); }
 .vw-ll.comment .vw-ll-m { color: var(--text-3); }
-.vw-log mark { background: var(--accent-soft); color: var(--accent); border-radius: 2px; padding: 0 1px; }
+.vw-log mark { background: var(--hl-soft); color: var(--hl); border-radius: 2px; padding: 0 1px; }
 .vw-log .vw-empty { padding-top: 3rem; font-family: var(--sans); }
 
 /* ── audit timeline ────────────────────────────────────── */
@@ -158,7 +158,7 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 .vw-card-h { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
 .vw-card-h .vw-name { flex: 1; min-width: 0; }
 .vw-namebtn { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--text-1); text-align: left; cursor: pointer; }
-.vw-namebtn:hover { color: var(--accent); }
+.vw-namebtn:hover { color: var(--hl); }
 .vw-card-h .vw-name small { color: var(--text-3); font-family: var(--mono); }
 .vw-spark { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.75rem; align-items: end; }
 .vw-spark-l { font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
@@ -166,7 +166,7 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 .vw-spark-v small { display: block; font-size: 0.6875rem; color: var(--text-3); }
 .vw-spark svg { width: 100%; height: 34px; display: block; overflow: visible; }
 .vw-spark .line { fill: none; stroke: var(--text-2); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.vw-spark .area { fill: var(--accent-soft); stroke: none; }
+.vw-spark .area { fill: var(--hl-soft); stroke: none; }
 .vw-spark.hot .line { stroke: var(--warn); }
 .vw-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
 .vw-fact > span:first-child { display: block; font-family: var(--mono); font-size: 0.625rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
@@ -237,7 +237,7 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 .vw-fleet[hidden] { display: none; }
 .vw-srv { text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 0.7rem 0.85rem; display: flex; flex-direction: column; gap: 0.35rem; cursor: pointer; min-width: 0; }
 .vw-srv:hover { border-color: var(--line-2); }
-.vw-srv.current { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); cursor: default; }
+.vw-srv.current { border-color: var(--hl); box-shadow: inset 0 0 0 1px var(--hl); cursor: default; }
 .vw-srv-h { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .vw-srv-h b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vw-srv-h small { margin-left: auto; font-family: var(--mono); font-size: 0.6875rem; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -253,7 +253,7 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 .vw-subtabs { margin-bottom: 1rem; }
 .vw-pane[hidden] { display: none; }
 .vw-namebtn.vw-inline { font-weight: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
-.vw-namebtn.vw-inline:hover { text-decoration-color: var(--accent); }
+.vw-namebtn.vw-inline:hover { text-decoration-color: var(--hl); }
 .mg-alerts-h { font-size: 0.8125rem; font-weight: 600; margin: 1rem 0 0.5rem; }
 
 /* Services: summary strip, tools line, usage, chips */
@@ -265,7 +265,7 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 .mg-toolsline[hidden] { display: none; }
 .mg-toolsline:hover { border-color: var(--line-2); color: var(--text-1); }
 .mg-toolsline.mg-warn { border-color: var(--bad-soft); background: var(--bad-soft); }
-.mg-toolsline-go { margin-left: auto; color: var(--accent); white-space: nowrap; }
+.mg-toolsline-go { margin-left: auto; color: var(--hl); white-space: nowrap; }
 .mg-dotx { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--warn); }
 .mg-dotx.bad { background: var(--bad); }
 .mg-usage { display: grid; grid-template-columns: auto 52px; gap: 2px 0.6rem; align-items: center; font-family: var(--mono); font-size: 0.75rem; color: var(--text-3); white-space: nowrap; }
@@ -306,7 +306,7 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 
 @media (max-width: 900px) {
     .hdr-settings { display: inline-flex; width: 40px; padding: 0; }
-    .hdr-settings.active { color: var(--accent); border-color: var(--accent); }
+    .hdr-settings.active { color: var(--hl); border-color: var(--hl); }
     /* compact header: the server picker is one slim row with its status beside it */
     .server-control { flex-wrap: nowrap; gap: 8px; padding: 8px var(--pad); }
     .server-picker { flex: 1 1 auto; }
@@ -365,7 +365,7 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
 .ov-spark { display: block; margin-top: 0.4rem; }
 .ov-spark svg { width: 100%; height: 26px; display: block; overflow: visible; }
 .ov-spark .line { fill: none; stroke: var(--text-2); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.ov-spark .area { fill: var(--accent-soft); stroke: none; }
+.ov-spark .area { fill: var(--hl-soft); stroke: none; }
 .ov-spark small { display: block; font-size: 0.6875rem; color: var(--text-3); font-family: var(--mono); margin-top: 2px; }
 .ov-strip { display: flex; gap: 3px; margin-top: 0.55rem; flex-wrap: wrap; }
 .ov-strip i { width: 10px; height: 10px; border-radius: 2px; background: var(--text-4); }

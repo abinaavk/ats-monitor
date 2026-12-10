@@ -12,7 +12,7 @@ import cluster_support
 
 
 def allowed(path):
-    return (path in ('/api/overview', '/api/logs', '/api/database', '/api/stats', '/api/audit') or
+    return (path in ('/api/overview', '/api/host', '/api/logs', '/api/database', '/api/stats', '/api/audit') or
             path.startswith('/api/manage/') or path.startswith('/api/docker/'))
 
 
