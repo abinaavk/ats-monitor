@@ -38,6 +38,17 @@ if not (_transport / 'ats_cluster.py').is_file():
 sys.path.append(str(_transport))
 from ats_cluster import Store, remote, MAX_BODY
 try:
+    from ats_cluster import github_repository
+except ImportError:  # An older ATS: the same rule ATS uses for mappings.
+    import re as _re
+
+    def github_repository(url):
+        match = _re.fullmatch(r'(?:https?://(?:[^/@\s]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?',
+                              (url or '').strip(), _re.I)
+        if not match:
+            raise ValueError('not a github.com URL')
+        return match.group(1)
+try:
     from ats_cluster import TransportError
 except ImportError:  # An older ATS: failures fall back to generic wording.
     class TransportError(Exception):

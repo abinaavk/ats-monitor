@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/static/css/manage.css">
 <link rel="stylesheet" href="/static/css/settings.css">
 <link rel="stylesheet" href="/static/css/servers.css">
+<link rel="stylesheet" href="/static/css/views.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
@@ -93,36 +94,44 @@
   <div class="page-meta">refreshed <b id="lastUpdated">—</b></div>
 </div>
 
+<aside class="pwa-install" id="pwaInstall" hidden aria-label="Install ATS Monitor">
+<button type="button" id="pwaInstallButton">Install app</button>
+<p id="pwaInstallHelp" hidden></p>
+<button type="button" id="pwaInstallDismiss" aria-label="Dismiss install suggestion">Dismiss</button>
+</aside>
+
 <!-- TAB: OVERVIEW -->
-<section class="tabcontent active" id="tab-overview">
+<section class="tabcontent active vw" id="tab-overview">
   <div class="status-banner pending" id="statusBanner"><span class="sb-icon"></span><span id="sbText">Checking services…</span><span class="sb-sub" id="sbSub"></span></div>
-  <div class="stat-row">
-    <div class="stat-card"><div class="stat-label">Services Online</div><div class="stat-value green" id="ov-online"><span class="skel skel-val"></span></div><div class="stat-sub" id="ov-total"><span class="skel skel-sub"></span></div></div>
-    <div class="stat-card"><div class="stat-label">Offline</div><div class="stat-value red" id="ov-offline"><span class="skel skel-val"></span></div><div class="stat-sub">services down</div></div>
-    <div class="stat-card"><div class="stat-label">CPU</div><div class="stat-value" id="ov-cpu"><span class="skel skel-val"></span></div><div class="stat-sub" id="ov-load"><span class="skel skel-sub"></span></div></div>
-    <div class="stat-card"><div class="stat-label">Uptime</div><div class="stat-value cyan" id="ov-uptime"><span class="skel skel-val"></span></div><div class="stat-sub">system</div></div>
+  <div class="vw-kpis" id="ovKpis" aria-label="Host at a glance">
+    <div class="vw-kpi"><span class="vw-kpi-l">Services</span><span class="vw-kpi-v" id="ov-online"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-total"><span class="skel skel-sub"></span></span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">CPU</span><span class="vw-kpi-v" id="ov-cpu"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-load"></span><span class="vw-meter"><i id="ov-cpu-bar"></i></span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Memory</span><span class="vw-kpi-v" id="ov-ram-val"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-ram-detail"></span><span class="vw-meter"><i id="ov-ram-bar"></i></span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Fullest disk</span><span class="vw-kpi-v" id="ov-disk-val"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-disk-detail"></span><span class="vw-meter"><i id="ov-disk-bar"></i></span></div>
   </div>
-
-  <div class="sec-label">Resources</div>
-  <div class="resource-grid">
-    <div class="resource-card"><div class="resource-header"><span>RAM</span><span id="ov-ram-val">—</span></div><div class="bar-track"><div class="bar-fill" id="ov-ram-bar" style="width:0%"></div></div><div class="resource-footer" id="ov-ram-detail">—</div></div>
-    <div class="resource-card"><div class="resource-header"><span>SWAP</span><span id="ov-swap-val">—</span></div><div class="bar-track"><div class="bar-fill" id="ov-swap-bar" style="width:0%"></div></div><div class="resource-footer" id="ov-swap-detail">—</div></div>
-    <div class="resource-card"><div class="resource-header"><span>DISK /</span><span id="ov-disk1-val">—</span></div><div class="bar-track"><div class="bar-fill" id="ov-disk1-bar" style="width:0%"></div></div><div class="resource-footer" id="ov-disk1-detail">—</div></div>
-    <div class="resource-card"><div class="resource-header"><span>DISK /opt</span><span id="ov-disk2-val">—</span></div><div class="bar-track"><div class="bar-fill" id="ov-disk2-bar" style="width:0%"></div></div><div class="resource-footer" id="ov-disk2-detail">—</div></div>
-  </div>
-
-  <div class="sec-label">Network</div>
-  <div class="pill-row">
-    <span class="pill" id="ov-inet">INTERNET —</span>
-    <span class="pill" id="ov-dns">DNS —</span>
-    <span class="pill" id="ov-cf">CLOUDFLARE —</span>
-  </div>
-
-  <div class="sec-label">Services</div>
-  <div class="svc-grid" id="ov-services">
-    <div class="svc-card skel-card"><div class="skel skel-full"></div><div class="skel skel-half"></div><div class="skel skel-third"></div></div>
-    <div class="svc-card skel-card"><div class="skel skel-full"></div><div class="skel skel-half"></div><div class="skel skel-third"></div></div>
-    <div class="svc-card skel-card"><div class="skel skel-full"></div><div class="skel skel-half"></div><div class="skel skel-third"></div></div>
+  <div class="vw-cols">
+    <div class="vw-col-main">
+      <div class="vw-head"><h2 class="vw-h">Services</h2><span class="vw-muted" id="ovSvcNote"></span></div>
+      <div class="vw-list" id="ov-services" aria-live="polite">
+        <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
+        <div class="vw-row skel-card"><div class="skel skel-half"></div></div>
+        <div class="vw-row skel-card"><div class="skel skel-third"></div></div>
+      </div>
+    </div>
+    <aside class="vw-col-side">
+      <div class="vw-panel">
+        <h2 class="vw-h">Host</h2>
+        <dl class="vw-dl" id="ovHost"><dt>Uptime</dt><dd id="ov-uptime">—</dd><dt>Load average</dt><dd id="ov-loadavg">—</dd><dt>Swap</dt><dd id="ov-swap">—</dd></dl>
+      </div>
+      <div class="vw-panel">
+        <h2 class="vw-h">Storage</h2>
+        <div id="ovDisks" class="vw-disks"><div class="skel skel-full"></div></div>
+      </div>
+      <div class="vw-panel">
+        <h2 class="vw-h">Connectivity</h2>
+        <ul class="vw-checks" id="ovNet"><li><span class="skel skel-half"></span></li></ul>
+      </div>
+    </aside>
   </div>
 </section>
 
@@ -155,70 +164,68 @@
 </section>
 
 <!-- TAB: METRICS -->
-<section class="tabcontent" id="tab-metrics">
-<aside class="pwa-install" id="pwaInstall" hidden aria-label="Install ATS Monitor">
-<button type="button" id="pwaInstallButton">Install app</button>
-<p id="pwaInstallHelp" hidden></p>
-<button type="button" id="pwaInstallDismiss" aria-label="Dismiss install suggestion">Dismiss</button>
-</aside>
-  <div class="sec-label">Disk Space</div><div class="metrics-table" id="mt-disk"><div class="skel-row"></div><div class="skel-row"></div></div>
-  <div class="sec-label">Network Checks</div><div class="metrics-table" id="mt-network"><div class="skel-row"></div><div class="skel-row"></div><div class="skel-row"></div></div>
-  <div class="sec-label">Service Health</div><div class="metrics-table" id="mt-services"><div class="skel-row"></div><div class="skel-row"></div></div>
-  <div class="sec-label">System Resources</div><div class="metrics-table" id="mt-resources"><div class="skel-row"></div><div class="skel-row"></div><div class="skel-row"></div></div>
-  <div class="sec-label">Database Integrity</div><div class="metrics-table" id="mt-dbintegrity"><div class="skel-row"></div><div class="skel-row"></div></div>
+<section class="tabcontent vw" id="tab-metrics">
+  <div class="vw-summary" id="mtSummary" role="status"><div class="skel skel-full"></div></div>
+  <div class="vw-groups" id="mtGroups">
+    <div class="vw-panel skel-card"><div class="skel skel-full"></div><div class="skel skel-half"></div></div>
+    <div class="vw-panel skel-card"><div class="skel skel-full"></div><div class="skel skel-half"></div></div>
+  </div>
 </section>
 
 <!-- TAB: LOGS -->
-<section class="tabcontent" id="tab-logs">
-  <div class="log-subtabs">
-    <button class="logtab active" data-logtype="ats">ATS LOG</button>
-    <button class="logtab" data-logtype="security">SECURITY</button>
-    <button class="logtab" data-logtype="metrics">METRICS.PROM</button>
-  </div>
-  <div class="log-controls">
-    <div style="display:flex;gap:1rem;align-items:center;flex:1;flex-wrap:wrap">
-      <label class="toggle-label"><input type="checkbox" id="logAutoScroll" checked><span>Auto-scroll</span></label>
-      <input type="text" id="logFilter" class="filter-input" style="max-width:220px" aria-label="Filter log lines" placeholder="Filter lines…">
+<section class="tabcontent vw" id="tab-logs">
+  <div class="vw-toolbar">
+    <div class="vw-seg" role="tablist" aria-label="Log file">
+      <button class="vw-seg-b active" role="tab" aria-selected="true" data-logtype="ats">ATS log</button>
+      <button class="vw-seg-b" role="tab" aria-selected="false" data-logtype="security">Security</button>
+      <button class="vw-seg-b" role="tab" aria-selected="false" data-logtype="metrics">metrics.prom</button>
     </div>
-    <div style="display:flex;gap:0.6rem;align-items:center">
-      <button id="clearLogs" class="term-btn">Clear</button>
-      <span class="log-count" id="logLineCount">— lines</span>
+    <div class="vw-chips" id="logLevels" role="group" aria-label="Show levels"></div>
+    <input type="search" id="logFilter" class="filter-input vw-search" aria-label="Filter log lines" placeholder="Filter lines…" autocomplete="off" spellcheck="false">
+    <div class="vw-tools">
+      <button class="term-btn" id="logPause" aria-pressed="false">Pause</button>
+      <button class="term-btn" id="logCopy">Copy</button>
+      <button class="term-btn" id="logDownload">Download</button>
     </div>
   </div>
-  <div class="log-viewer" id="logViewer" tabindex="0" role="region" aria-label="Log output">
-    <div class="skel-log-line"></div><div class="skel-log-line" style="width:80%"></div><div class="skel-log-line" style="width:92%"></div><div class="skel-log-line" style="width:75%"></div><div class="skel-log-line" style="width:88%"></div>
+  <div class="vw-logmeta"><span id="logLineCount">— lines</span><label class="toggle-label"><input type="checkbox" id="logAutoScroll" checked><span>Follow new lines</span></label><label class="toggle-label"><input type="checkbox" id="logWrap" checked><span>Wrap</span></label></div>
+  <div class="vw-log" id="logViewer" tabindex="0" role="log" aria-label="Log output">
+    <div class="skel-log-line"></div><div class="skel-log-line" style="width:80%"></div><div class="skel-log-line" style="width:92%"></div><div class="skel-log-line" style="width:75%"></div>
   </div>
 </section>
 
 <!-- TAB: AUDIT -->
-<section class="tabcontent" id="tab-audit">
-  <div class="audit-controls">
-    <input class="filter-input" type="text" id="auditFilter" placeholder="Filter by action or service…" aria-label="Filter audit entries">
-    <span class="log-count" id="auditCount">— entries</span>
+<section class="tabcontent vw" id="tab-audit">
+  <div class="vw-toolbar">
+    <div class="vw-chips" id="auditKinds" role="group" aria-label="Show"></div>
+    <input class="filter-input vw-search" type="search" id="auditFilter" placeholder="Search action, service or user…" aria-label="Search the audit trail" autocomplete="off" spellcheck="false">
+    <span class="vw-muted" id="auditCount">— entries</span>
   </div>
-  <div class="audit-list" id="auditList">
-    <div class="audit-entry skel-card"><div class="skel skel-badge"></div><div style="flex:1"><div class="skel skel-full"></div><div class="skel skel-half" style="margin-top:6px"></div></div></div>
-    <div class="audit-entry skel-card"><div class="skel skel-badge"></div><div style="flex:1"><div class="skel skel-full"></div><div class="skel skel-half" style="margin-top:6px"></div></div></div>
+  <div class="vw-timeline" id="auditList">
+    <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
+    <div class="vw-row skel-card"><div class="skel skel-half"></div></div>
   </div>
 </section>
 
 <!-- TAB: DATABASE -->
-<section class="tabcontent" id="tab-database">
-  <div class="db-subtabs">
-    <button class="dbtab active" data-dbtable="services">SERVICES</button>
-    <button class="dbtab" data-dbtable="deployments">DEPLOYMENTS</button>
-    <button class="dbtab" data-dbtable="backups">BACKUPS</button>
-    <button class="dbtab" data-dbtable="metrics_history">METRICS</button>
-    <button class="dbtab" data-dbtable="remote_configs">REMOTE</button>
+<section class="tabcontent vw" id="tab-database">
+  <div class="vw-toolbar">
+    <div class="vw-seg" role="tablist" aria-label="Table" id="dbTabs">
+      <button class="vw-seg-b active" role="tab" aria-selected="true" data-dbtable="services">Services <b data-count="services"></b></button>
+      <button class="vw-seg-b" role="tab" aria-selected="false" data-dbtable="deployments">Deployments <b data-count="deployments"></b></button>
+      <button class="vw-seg-b" role="tab" aria-selected="false" data-dbtable="backups">Backups <b data-count="backups"></b></button>
+      <button class="vw-seg-b" role="tab" aria-selected="false" data-dbtable="metrics_history">Metrics <b data-count="metrics_history"></b></button>
+      <button class="vw-seg-b" role="tab" aria-selected="false" data-dbtable="remote_configs">Remote <b data-count="remote_configs"></b></button>
+    </div>
+    <input class="filter-input vw-search" type="search" id="dbFilter" placeholder="Filter rows…" aria-label="Filter rows" autocomplete="off" spellcheck="false">
   </div>
-  <div class="db-info" id="dbTableInfo"><span class="db-badge">—</span></div>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Table rows">
-    <table class="data-table" id="dbTable">
+  <div class="vw-muted vw-dbinfo" id="dbTableInfo">—</div>
+  <div class="table-wrap vw-tablewrap" tabindex="0" role="region" aria-label="Table rows">
+    <table class="data-table vw-table" id="dbTable">
       <thead id="dbTableHead"></thead>
       <tbody id="dbTableBody">
         <tr class="skel-tr"><td colspan="10"><div class="skel skel-full"></div></td></tr>
         <tr class="skel-tr"><td colspan="10"><div class="skel" style="width:80%"></div></td></tr>
-        <tr class="skel-tr"><td colspan="10"><div class="skel" style="width:90%"></div></td></tr>
       </tbody>
     </table>
   </div>
@@ -235,23 +242,18 @@
 <div class="dk-toast mg-toast" id="mgToast" popover="manual" role="status" aria-live="polite" hidden></div>
 
 <!-- TAB: STATS -->
-<section class="tabcontent" id="tab-stats">
-  <div class="stats-hero" id="statsHero">
-    <div class="stats-hero-grid">
-      <div class="hero-card"><div class="skel skel-hero-val"></div><div class="skel skel-hero-lbl"></div></div>
-      <div class="hero-card"><div class="skel skel-hero-val"></div><div class="skel skel-hero-lbl"></div></div>
-      <div class="hero-card"><div class="skel skel-hero-val"></div><div class="skel skel-hero-lbl"></div></div>
-      <div class="hero-card"><div class="skel skel-hero-val"></div><div class="skel skel-hero-lbl"></div></div>
-      <div class="hero-card"><div class="skel skel-hero-val"></div><div class="skel skel-hero-lbl"></div></div>
-      <div class="hero-card"><div class="skel skel-hero-val"></div><div class="skel skel-hero-lbl"></div></div>
-      <div class="hero-card"><div class="skel skel-hero-val"></div><div class="skel skel-hero-lbl"></div></div>
-      <div class="hero-card"><div class="skel skel-hero-val"></div><div class="skel skel-hero-lbl"></div></div>
-    </div>
+<section class="tabcontent vw" id="tab-stats">
+  <div class="vw-kpis" id="statsHero">
+    <div class="vw-kpi"><span class="skel skel-val"></span></div><div class="vw-kpi"><span class="skel skel-val"></span></div>
+    <div class="vw-kpi"><span class="skel skel-val"></span></div><div class="vw-kpi"><span class="skel skel-val"></span></div>
   </div>
-  <div class="stats-grid" id="statsGrid">
-    <div class="stats-card skel-card" style="height:380px"></div>
-    <div class="stats-card skel-card" style="height:380px"></div>
-    <div class="stats-card skel-card" style="height:380px"></div>
+  <div class="vw-toolbar vw-toolbar-tight">
+    <h2 class="vw-h">Services</h2>
+    <select class="filter-input vw-sort" id="statsSort" aria-label="Sort services"><option value="name">Sort: name</option><option value="cpu">Sort: CPU</option><option value="mem">Sort: memory</option><option value="fail">Sort: failed deploys</option></select>
+  </div>
+  <div class="vw-cards" id="statsGrid">
+    <div class="vw-panel skel-card" style="height:240px"></div>
+    <div class="vw-panel skel-card" style="height:240px"></div>
   </div>
 </section>
 
@@ -540,6 +542,7 @@
 <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
 <script src="/static/js/servers.js"></script>
 <script src="/static/js/fleet.js"></script>
+<script src="/static/js/views.js"></script>
 <script src="/static/js/main.js"></script>
 <script src="/static/js/docker.js"></script>
 <script src="/static/js/manage.js"></script>

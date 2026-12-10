@@ -10,6 +10,7 @@ except ImportError:
 import json, re, sqlite3, subprocess, datetime, socket, threading, select, signal, pty, fcntl, termios, struct
 from flask import Flask, render_template, session, redirect, request, jsonify, url_for, send_from_directory
 from functools import wraps
+from concurrent.futures import ThreadPoolExecutor
 
 # The private Global adapter (remote_host.py) serves no browser or WebSocket, so it
 # runs headless and needs only Flask. The browser-facing Monitor is unaffected.
@@ -183,29 +184,66 @@ def disk_info_linux(path):
         return {'path': path, 'used': round(used, 1), 'total': round(total, 1), 'pct': pct}
     except: return None
 
+_cache = {}
+
+def cached(key, seconds, compute):
+    """Slow host checks (pings, the database integrity check) run at most every `seconds`, not on every 5-second poll."""
+    now = datetime.datetime.now().timestamp()
+    hit = _cache.get(key)
+    if hit and now - hit[0] < seconds:
+        return hit[1]
+    value = compute()
+    _cache[key] = (now, value)
+    return value
+
+def _network_checks():
+    with ThreadPoolExecutor(max_workers=2) as pool:            # in parallel: the page waits for one timeout, not two
+        internet, dns = pool.map(_ping, ['1.1.1.1', 'github.com'])
+    return internet, dns
+
+def host_disks():
+    """Every distinct filesystem that matters here: the root, and where services and backups live (only if it exists)."""
+    found, seen = [], set()
+    for path in ('/', '/opt', '/opt/extra1_1tb', os.path.dirname(BACKUP_DIR.rstrip('/')) or '/', '/home', '/var'):
+        try:
+            device = os.stat(path).st_dev
+        except OSError:
+            continue
+        if device in seen:
+            continue
+        seen.add(device)
+        info = disk_info_linux(path)
+        if info and info['total'] > 0:
+            found.append(info)
+    return found
+
 # ══════════════════════════════════════════════════════
 #   API
 # ══════════════════════════════════════════════════════
-def _live_proc_metrics(svc_name):
-    """Find processes matching svc_name via psutil and return cpu%/ram%/ram_mb."""
-    if not HAS_PSUTIL: return None
-    cpu = 0.0; mem = 0.0; mem_mb = 0.0; found = False
+def _live_proc_metrics(names):
+    """CPU% and memory of each service's processes, from ONE scan of the process table (it used to be one full scan,
+    with a 50 ms CPU sample per process, for every service on every refresh). Only used when ATS has no samples yet."""
+    if not HAS_PSUTIL or not names:
+        return {}
+    wanted = {n.lower(): n for n in names}
+    totals = {}
     try:
-        for p in psutil.process_iter(['pid', 'name', 'cmdline', 'cpu_percent', 'memory_percent', 'memory_info']):
+        for p in psutil.process_iter(['name', 'cmdline', 'cpu_percent', 'memory_percent', 'memory_info']):
             try:
                 info = p.info
-                cmd = ' '.join(info.get('cmdline') or [])
-                if svc_name.lower() in cmd.lower() or svc_name.lower() in (info.get('name') or '').lower():
-                    p.cpu_percent()
-                    cpu += p.cpu_percent(interval=0.05) or 0
-                    mem += info.get('memory_percent') or 0
-                    mi = info.get('memory_info')
-                    if mi: mem_mb += mi.rss
-                    found = True
-            except (psutil.NoSuchProcess, psutil.AccessDenied): continue
-    except: pass
-    if found: return {'cpu': round(cpu, 1), 'ram': round(mem, 1), 'ram_mb': round(mem_mb / 1024**2, 1)}
-    return None
+                text = (' '.join(info.get('cmdline') or []) + ' ' + (info.get('name') or '')).lower()
+                for key, name in wanted.items():
+                    if key in text:
+                        t = totals.setdefault(name, {'cpu': 0.0, 'ram': 0.0, 'ram_mb': 0.0})
+                        t['cpu'] += info.get('cpu_percent') or 0
+                        t['ram'] += info.get('memory_percent') or 0
+                        t['ram_mb'] += (info['memory_info'].rss / 1024**2) if info.get('memory_info') else 0
+                        break
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+    except Exception:
+        return {}
+    return {n: {k: round(v, 1) for k, v in t.items()} for n, t in totals.items()}
 @app.route('/api/overview')
 
 def api_overview():
@@ -218,6 +256,7 @@ def api_overview():
         })
     
     cpu = ram = swap = None
+    cores = os.cpu_count() or 1
     if HAS_PSUTIL:
         cpu = psutil.cpu_percent(interval=0.1)
         mem = psutil.virtual_memory()
@@ -244,7 +283,8 @@ def api_overview():
 
     if db_exists:
         try:
-            integrity = dbq('PRAGMA integrity_check', fetch_one=True)
+            # A full integrity check reads the whole database: once every 5 minutes is plenty.
+            integrity = cached('integrity:' + DB_FILE, 300, lambda: dbq('PRAGMA integrity_check', fetch_one=True))
             if integrity:
                 res_val = list(integrity.values())[0]
                 integrity_ok = (res_val == 'ok')
@@ -259,14 +299,15 @@ def api_overview():
             else: db_stats[t] = 0
     else: db_status = "Database not found"
 
+    network = cached('network', 30, _network_checks)
     return jsonify({
         'services': svc_list, 'online': sum(1 for s in svc_list if s['status'] == 'online'),
         'total': len(svc_list), 'cpu': cpu, 'ram': ram, 'swap': swap, 'load': load, 'uptime': uptime,
-        'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux('/opt/extra1_1tb'),
+        'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux('/opt/extra1_1tb'), 'disks': host_disks(), 'cores': cores,
         'db_integrity': integrity_ok, 'db_status': db_status, 'db_exists': db_exists, 
         'db_stats': db_stats, 'db_path': DB_FILE,
-        'internet': _ping('1.1.1.1'),
-        'dns': _ping('github.com'),
+        'internet': network[0],
+        'dns': network[1],
         'cloudflare': systemd_active('cloudflared'),
         'timestamp': datetime.datetime.now().strftime('%H:%M:%S')
     })
@@ -305,78 +346,69 @@ def api_database():
     rows = dbq(f'SELECT * FROM {table} ORDER BY rowid DESC LIMIT 100', fetch_all=True) or []
     rows = [_hide_secrets(row) for row in rows]
     cols = list(rows[0].keys()) if rows else []
-    return jsonify({'table': table, 'columns': cols, 'rows': rows})
+    counts = {}
+    for name in allowed:
+        found = dbq(f'SELECT COUNT(*) AS c FROM {name}', fetch_one=True) if table_exists(name) else None
+        counts[name] = found['c'] if found else 0
+    return jsonify({'table': table, 'columns': cols, 'rows': rows, 'total': counts.get(table, len(rows)), 'counts': counts})
 
 @app.route('/api/stats')
 
 def api_stats():
     svcs = dbq('SELECT * FROM services ORDER BY name', fetch_all=True) or []
     out = []
-    
-    # Global aggregates
-    total_deploys = 0
-    total_success = 0
-    total_backups = 0
-    
-    has_dep = table_exists('deployments')
-    has_bk = table_exists('backups')
-    has_metrics = table_exists('metrics_history')
+    total_deploys = total_success = total_backups = 0
+    has_dep, has_bk, has_metrics = table_exists('deployments'), table_exists('backups'), table_exists('metrics_history')
+    total_mb = psutil.virtual_memory().total / 1024**2 if HAS_PSUTIL else 0
+    pending_live = []
 
     for s in svcs:
         nm = s['name']
-        
-        # Deployment stats
         dep = {'total': 0, 'ok': 0}
+        last_dep = None
         if has_dep:
             r = dbq("SELECT COUNT(*) as total, SUM(CASE WHEN status='success' THEN 1 ELSE 0 END) as ok FROM deployments WHERE service_name=?", (nm,), fetch_one=True)
             if r:
-                dep = r
-                total_deploys += (r['total'] or 0)
-                total_success += (r['ok'] or 0)
-        
-        last_dep = dbq("SELECT status, timestamp FROM deployments WHERE service_name=? ORDER BY timestamp DESC LIMIT 1", (nm,), fetch_one=True) if has_dep else None
-        
-        # Backup stats
-        bk_count = 0
+                dep = {'total': r['total'] or 0, 'ok': r['ok'] or 0}
+                total_deploys += dep['total']; total_success += dep['ok']
+            last_dep = dbq("SELECT status, timestamp, duration_seconds, error_message FROM deployments WHERE service_name=? ORDER BY timestamp DESC, id DESC LIMIT 1", (nm,), fetch_one=True)
+        bk_count, last_backup = 0, None
         if has_bk:
-            r = dbq("SELECT COUNT(*) as c FROM backups WHERE service_name=?", (nm,), fetch_one=True)
+            r = dbq("SELECT COUNT(*) as c, MAX(timestamp) as last FROM backups WHERE service_name=?", (nm,), fetch_one=True)
             if r:
-                bk_count = r['c']
+                bk_count, last_backup = r['c'] or 0, r['last']
                 total_backups += bk_count
-        
-        # Uptime/Metric trend (Last 10 points)
-        trend = []
+
+        # ATS records cpu_percent and memory_mb (see the metrics_history schema in ats/app.py).
+        trend, trend_mem, sampled_at = [], [], None
         current_metrics = {'cpu': 0, 'ram': 0, 'ram_mb': 0}
         if has_metrics:
-            # ATS records cpu_percent and memory_mb (see the metrics_history schema in ats/app.py).
-            rows = dbq("SELECT cpu_percent, memory_mb FROM metrics_history WHERE service_name=? ORDER BY timestamp DESC, id DESC LIMIT 10", (nm,), fetch_all=True)
+            rows = dbq("SELECT cpu_percent, memory_mb, timestamp FROM metrics_history WHERE service_name=? ORDER BY timestamp DESC, id DESC LIMIT 30", (nm,), fetch_all=True)
             if rows:
-                trend = [r['cpu_percent'] or 0 for r in rows]
-                trend.reverse()
+                trend = [r['cpu_percent'] or 0 for r in rows][::-1]
+                trend_mem = [round(r['memory_mb'] or 0, 1) for r in rows][::-1]
                 ram_mb = rows[0]['memory_mb'] or 0
-                total_mb = psutil.virtual_memory().total / 1024**2 if HAS_PSUTIL else 0
+                sampled_at = rows[0]['timestamp']
                 current_metrics = {'cpu': rows[0]['cpu_percent'] or 0, 'ram': round(ram_mb / total_mb * 100, 1) if total_mb else 0,
                                    'ram_mb': round(ram_mb, 1)}
-
-        # Fallback: live psutil if DB has no metrics
-        if current_metrics['cpu'] == 0 and current_metrics['ram'] == 0:
-            live = _live_proc_metrics(nm)
-            if live:
-                current_metrics = live
+        if not trend:
+            pending_live.append(nm)
 
         out.append({
-            'name': nm,
-            'port': s['port'],
-            'domain': s.get('domain', 'localhost'),
+            'name': nm, 'port': s['port'], 'domain': s.get('domain', 'localhost'), 'runtime': s.get('runtime') or 'python',
+            'workers': s.get('workers'),
             'status': 'online' if systemd_active(nm) else 'offline',
-            'deploy_total': dep.get('total', 0) or 0,
-            'deploy_ok': dep.get('ok', 0) or 0,
-            'last_deploy': last_dep,
-            'backup_count': bk_count,
-            'trend': trend,
-            'current_metrics': current_metrics,
-            'created_at': s.get('created_at', '—')
+            'deploy_total': dep['total'], 'deploy_ok': dep['ok'], 'last_deploy': last_dep,
+            'backup_count': bk_count, 'last_backup': last_backup,
+            'trend': trend, 'trend_mem': trend_mem, 'sampled_at': sampled_at, 'live': False,
+            'current_metrics': current_metrics, 'created_at': s.get('created_at', '—')
         })
+
+    # Services ATS has no samples for yet: a live reading, from one scan for all of them.
+    live = _live_proc_metrics(pending_live)
+    for item in out:
+        if item['name'] in live:
+            item['current_metrics'], item['live'] = live[item['name']], True
 
     return jsonify({
         'services': out,

@@ -282,26 +282,45 @@ def test_mapping(owner, name):
             raise ValueError('That server is disconnected in Monitor; reconnect it first.')
         remote(target, {'kind': 'health'})
 
+    def matches(service):
+        """The checks the destination makes on a real delivery: same repository, same branch, auto update on."""
+        from cluster_support import github_repository
+        try:
+            actual = github_repository(service.get('repo_url') or '')
+        except ValueError:
+            actual = None
+        if not actual or actual.lower() != row['repository'].lower():
+            raise ValueError(f"“{row['service']}” deploys {actual or 'a repository that is not on github.com'}, not {row['repository']}. "
+                             'Deliveries would be refused; fix the mapping or the service.')
+        if service.get('branch') != row['branch']:
+            raise ValueError(f"The mapping tracks branch {row['branch']}, but “{row['service']}” deploys {service.get('branch')}. "
+                             'Deliveries would be refused; fix the mapping or the service.')
+        if service.get('auto_update') is False or service.get('auto_update') == 0:
+            return f"“{row['service']}” exists and matches, but its automatic updates are off: pushes are recorded without deploying."
+        return f"“{row['service']}” exists, deploys {actual} from {row['branch']}, and updates automatically."
+
     def service_exists():
         if target['local']:
             import manage_api
             try:
-                manage_api.ats_call('services.get', {'name': row['service']})
+                service = manage_api.ats_call('services.get', {'name': row['service']})
             except manage_api.ApiError as exc:
                 if exc.code == 'notfound':
                     raise ValueError(f"This server has no service named “{row['service']}”. Deliveries would be accepted and then fail.")
                 raise ValueError(str(exc.error)[:200])
-            return
+            return matches(service)
         result = remote(target, {'kind': 'http', 'method': 'GET', 'path': '/api/manage/services/' + row['service']})
         if result.get('status') == 404:
             raise ValueError(f"That server has no service named “{row['service']}”. Deliveries would be accepted and then fail.")
         if result.get('status') != 200:
             raise ValueError(f"The server answered HTTP {result.get('status')} when asked for that service.")
+        body = result.get('body') if isinstance(result.get('body'), dict) else {}
+        return matches(body.get('data') if isinstance(body.get('data'), dict) else {})
 
     if step('Mapping and signature', accepted):
         step('Public webhook address', public)
     if step('Destination server reachable', reachable):
-        step('Service exists there', service_exists)
+        step('Service exists and matches the mapping', service_exists)
     security.record('webhook_mapping_tested', activity.describe(store.server(row['server_id'])['name'], f"{row['repository']} → {row['service']}"))
     return jsonify(ok=all(item['ok'] for item in steps), steps=steps)
 

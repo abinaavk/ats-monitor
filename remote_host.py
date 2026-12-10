@@ -30,22 +30,7 @@ def dispatch(value):
         if endpoint.startswith(('security.', 'cluster.')):
             raise ValueError('Forbidden remote route')
         if value.get('delivery'):
-            # Remote delivery replay protection persists independently of Local state.
-            if method != 'POST' or not re.fullmatch(r'/api/manage/services/[A-Za-z0-9_-]{1,64}/action', u.path) or value.get('body') != {'action':'update'}:
-                raise ValueError('Invalid deployment request')
-            store = cluster_support.Store()
-            name = arguments['name']
-            service = host.manage_api.ats_call('services.get', {'name':name})
-            repo = service.get('repo_url', '').removesuffix('.git')
-            normalized = repo.replace('git@github.com:', 'https://github.com/').removeprefix('https://github.com/')
-            if normalized.lower() != value.get('repository','').lower() or service.get('branch') != value.get('branch') or not service.get('auto_update', True):
-                raise ValueError('Deployment mapping does not match Global service')
-            with store.db() as db:
-                db.execute('BEGIN IMMEDIATE')
-                row = db.execute('SELECT result FROM seen WHERE scope=\'deployment\' AND nonce=?', (value['delivery'],)).fetchone()
-                if row:
-                    return json.loads(row['result']) if row['result'] else {'status':409, 'body':{'error':'Delivery outcome unknown; inspect Global jobs'}}
-                db.execute('INSERT INTO seen VALUES(?,?,0,\'running\',NULL)', ('deployment', value['delivery']))
+            return deliver(host, value, u.path, method, arguments)
         # Route validators remain in use; browser authentication is deliberately outside
         # this private subprocess and is enforced at the signed HTTPS boundary.
         for guard in host.app.before_request_funcs.get(endpoint.split('.')[0], []):
@@ -64,11 +49,70 @@ def dispatch(value):
         response = host.app.make_response(returned)
         if not response.is_json:
             raise ValueError('Only JSON remote routes are supported')
-        result = {'status':response.status_code, 'body':response.get_json()}
-        if value.get('delivery'):
-            with store.db() as db:
-                db.execute('UPDATE seen SET state=\'done\',result=? WHERE scope=\'deployment\' AND nonce=?', (json.dumps(result),value['delivery']))
-        return result
+        return {'status':response.status_code, 'body':response.get_json()}
+
+
+def _github_repository(url):
+    """owner/name of a GitHub URL in any form ATS accepts, including one with a token or a redacted one (https://***@github.com/...)."""
+    try:
+        from ats_cluster import github_repository
+    except ImportError:          # an older ATS: same rule, inline
+        match = re.fullmatch(r'(?:https?://(?:[^/@\s]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?',
+                             (url or '').strip(), re.I)
+        return match.group(1) if match else None
+    try:
+        return github_repository(url)
+    except ValueError:
+        return None
+
+
+def _refusal(status, message):
+    return {'status': status, 'body': {'ok': False, 'error': message}}
+
+
+def deliver(host, value, path, method, arguments):
+    """A GitHub push the Local verified and forwarded: check it still matches this server's service, then start a
+    `webhook.deliver` job (it records the delivery here and runs the normal update). Replays return the first answer."""
+    if method != 'POST' or not re.fullmatch(r'/api/manage/services/[A-Za-z0-9_-]{1,64}/action', path) or value.get('body') != {'action': 'update'}:
+        raise ValueError('Invalid deployment request')
+    delivery = value['delivery']
+    if not isinstance(delivery, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', delivery):
+        raise ValueError('Invalid deployment request')
+    name = arguments['name']
+    manage = host.manage_api
+    try:
+        service = manage.ats_call('services.get', {'name': name})
+    except manage.ApiError as error:
+        if error.code == 'notfound':
+            return _refusal(404, f'This server has no service named {name}; fix the webhook mapping on the Local')
+        return _refusal(manage.HTTP_STATUS.get(error.code, 500), 'ATS on this server could not read the service: ' + str(error.error)[:200])
+    actual = _github_repository(service.get('repo_url', ''))
+    wanted = str(value.get('repository') or '')
+    if not actual or actual.lower() != wanted.lower():
+        return _refusal(409, f'The mapping is for {wanted}, but {name} on this server deploys {actual or "a non-GitHub repository"}')
+    if service.get('branch') != value.get('branch'):
+        return _refusal(409, f"The mapping tracks branch {value.get('branch')}, but {name} on this server deploys {service.get('branch')}")
+    commit, ref = value.get('commit'), value.get('ref')
+    args = {'name': name, 'delivery': delivery}
+    if isinstance(commit, str) and re.fullmatch(r'[0-9a-f]{40,64}', commit):
+        args['commit'] = commit
+    if isinstance(ref, str) and len(ref) <= 200:
+        args['ref'] = ref
+    store = cluster_support.Store()
+    with store.db() as db:
+        db.execute('BEGIN IMMEDIATE')
+        row = db.execute("SELECT result FROM seen WHERE scope='deployment' AND nonce=?", (delivery,)).fetchone()
+        if row:
+            return json.loads(row['result']) if row['result'] else _refusal(409, 'Delivery outcome unknown; inspect Global jobs')
+        db.execute("INSERT INTO seen VALUES(?,?,0,'running',NULL)", ('deployment', delivery))
+    try:
+        job = manage.start_job('webhook.deliver', name, args)
+        result = {'status': 202, 'body': {'ok': True, 'data': {'job_id': job, 'op': 'webhook.deliver', 'name': name}}}
+    except manage.ApiError as error:
+        result = _refusal(manage.HTTP_STATUS.get(error.code, 500), str(error.error)[:300])
+    with store.db() as db:
+        db.execute("UPDATE seen SET state='done',result=? WHERE scope='deployment' AND nonce=?", (json.dumps(result), delivery))
+    return result
 
 
 def check():

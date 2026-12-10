@@ -164,10 +164,21 @@ class ServersTests(unittest.TestCase):
         value={'kind':'http','method':'POST','path':'/api/manage/services/service/action','body':{'action':'update'},'delivery':'unique-delivery','repository':'owner/repo','branch':'main'}
         first=remote(server,value);second=remote(server,value)
         self.assertEqual(first['status'],202);self.assertEqual(first,second)
-        self.recorded('"op": "services.action"');import time;time.sleep(0.5)                  # a duplicate, if there were one, would land by now
-        self.assertEqual((self.root/'operations.jsonl').read_text().count('"op": "services.action"'),1)
+        self.recorded('"op": "webhook.deliver"');import time;time.sleep(0.5)                  # a duplicate, if there were one, would land by now
+        self.assertEqual((self.root/'operations.jsonl').read_text().count('"op": "webhook.deliver"'),1)
         bad={**value,'delivery':'bad-delivery','repository':'other/repo'}
-        with self.assertRaises(ValueError):remote(server,bad)
+        refused=remote(server,bad)                    # a readable refusal for the Local's delivery record, never an adapter crash
+        self.assertEqual(refused['status'],409);self.assertIn('other/repo',refused['body']['error'])
+        branch={**value,'delivery':'branch-delivery','branch':'release'}
+        self.assertEqual(remote(server,branch)['status'],409)
+
+    def test_a_delivery_matches_private_redacted_and_ssh_repository_urls(self):
+        # services.get returns the URL redacted (https://***@github.com/...) for a private repository; a string comparison never matched.
+        import remote_host
+        for url in ('https://github.com/owner/repo.git','https://***@github.com/owner/repo.git','https://x-access-token:abc@github.com/owner/repo',
+                    'git@github.com:owner/repo.git','ssh://git@github.com/owner/repo.git','https://github.com/owner/repo/'):
+            self.assertEqual(remote_host._github_repository(url),'owner/repo',url)
+        self.assertIsNone(remote_host._github_repository('https://gitlab.com/owner/repo.git'))
 
     def test_replacement_credentials_are_csrf_protected_and_verified(self):
         path='/api/servers/'+self.node['id']+'/credentials'
