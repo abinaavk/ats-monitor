@@ -150,3 +150,38 @@ class OverviewTests(unittest.TestCase):
         data = json.loads(done.stdout.strip().splitlines()[-1])
         self.assertIs(data['internet'], False)
         self.assertIs(data['dns'], False)
+
+OPS_SCRIPT = r"""
+import json, os, sqlite3, time
+import app as host
+db = sqlite3.connect(os.path.join(os.environ['ATS_HOME'], 'ats.db'))
+db.execute('CREATE TABLE services (id INTEGER PRIMARY KEY, name TEXT, port INTEGER, domain TEXT, workers INTEGER, created_at TEXT)')
+db.execute('CREATE TABLE metrics_history (id INTEGER PRIMARY KEY AUTOINCREMENT, service_name TEXT, cpu_percent REAL, memory_mb REAL, requests_per_min INTEGER, timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP)')
+db.execute('CREATE TABLE ops_samples (id INTEGER PRIMARY KEY, name TEXT, at REAL, status TEXT, health_ok INTEGER, latency_ms REAL, error TEXT, cpu_ns REAL, cpu_percent REAL, memory_mb REAL)')
+db.execute("INSERT INTO services VALUES (1, 'web', 8001, 'web.example.com', 2, '2026-01-01')")
+db.execute("INSERT INTO services VALUES (2, 'old', 8002, 'old.example.com', 2, '2026-01-01')")
+db.execute("INSERT INTO metrics_history(service_name,cpu_percent,memory_mb,requests_per_min,timestamp) VALUES ('web',99,999,0,'2020-01-01 00:00:00')")
+now = time.time()
+for i, (cpu, mem) in enumerate(((10.0, 200.0), (20.0, 210.0), (30.0, 220.0))):
+    db.execute("INSERT INTO ops_samples(name,at,status,cpu_percent,memory_mb) VALUES ('web',?,'active',?,?)", (now - 120 + i * 60, cpu, mem))
+db.execute("INSERT INTO ops_samples(name,at,status,cpu_percent,memory_mb) VALUES ('old',?,'active',50,500)", (now - 3 * 3600,))
+db.commit(); db.close()
+host.DB_FILE = os.path.join(os.environ['ATS_HOME'], 'ats.db')
+with host.app.test_request_context('/api/stats'):
+    print(json.dumps(host.api_stats().get_json()))
+"""
+
+
+class OneSourceForServiceUsageTests(unittest.TestCase):
+    def test_the_services_list_shows_the_collectors_systemd_samples_like_the_service_panel(self):
+        # The list used an old metrics_history row (or a process-name guess) while the panel used the collector: two numbers.
+        with tempfile.TemporaryDirectory() as tmp:
+            done = _run(OPS_SCRIPT, tmp)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        services = {s['name']: s for s in json.loads(done.stdout.strip().splitlines()[-1])['services']}
+        web = services['web']
+        self.assertEqual((web['current_metrics']['cpu'], web['current_metrics']['ram_mb']), (30.0, 220.0))
+        self.assertEqual(web['trend'], [10.0, 20.0, 30.0])
+        self.assertTrue(web['sampled_at'])
+        self.assertEqual(services['old']['trend'], [])                # a 3-hour-old sample is not shown as current
+        self.assertFalse(services['old']['live'])

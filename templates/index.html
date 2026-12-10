@@ -87,16 +87,19 @@
 <!-- TAB: OVERVIEW -->
 <section class="tabcontent active vw" id="tab-overview">
   <div class="vw-fleet" id="ovFleet" hidden aria-label="Servers"></div>
-  <div class="status-banner pending" id="statusBanner"><span class="sb-icon"></span><span id="sbText">Checking services…</span><span class="sb-sub" id="sbSub"></span></div>
-  <div class="vw-kpis" id="ovKpis" aria-label="Host at a glance">
-    <div class="vw-kpi"><span class="vw-kpi-l">Services</span><span class="vw-kpi-v" id="ov-online"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-total"><span class="skel skel-sub"></span></span></div>
-    <div class="vw-kpi"><span class="vw-kpi-l">CPU</span><span class="vw-kpi-v" id="ov-cpu"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-load"></span><span class="vw-meter"><i id="ov-cpu-bar"></i></span></div>
-    <div class="vw-kpi"><span class="vw-kpi-l">Memory</span><span class="vw-kpi-v" id="ov-ram-val"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-ram-detail"></span><span class="vw-meter"><i id="ov-ram-bar"></i></span></div>
+  <section class="ov-status pending" id="ovStatus" aria-live="polite" aria-label="Status">
+    <div class="ov-status-h"><span class="ov-status-icon" aria-hidden="true"></span><div><h2 id="ovStatusTitle">Checking this server…</h2><p id="ovStatusSub"><span class="skel skel-half"></span></p></div></div>
+    <ul class="ov-issues" id="ovIssues"></ul>
+  </section>
+  <div class="vw-kpis ov-kpis" aria-label="Host at a glance">
+    <div class="vw-kpi"><span class="vw-kpi-l">Services</span><span class="vw-kpi-v" id="ov-online"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-total"></span><span class="ov-strip" id="ovSvcStrip" aria-hidden="true"></span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">CPU</span><span class="vw-kpi-v" id="ov-cpu"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-load"></span><span class="ov-spark" id="ovCpuSpark" aria-hidden="true"></span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Memory</span><span class="vw-kpi-v" id="ov-ram-val"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-ram-detail"></span><span class="ov-spark" id="ovRamSpark" aria-hidden="true"></span></div>
     <div class="vw-kpi"><span class="vw-kpi-l">Fullest disk</span><span class="vw-kpi-v" id="ov-disk-val"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-disk-detail"></span><span class="vw-meter"><i id="ov-disk-bar"></i></span></div>
   </div>
   <div class="vw-cols">
     <div class="vw-col-main">
-      <div class="vw-head"><h2 class="vw-h">Services</h2><span class="vw-muted" id="ovSvcNote"></span></div>
+      <div class="vw-head"><h2 class="vw-h">Services</h2><button class="mg-link" type="button" id="ovAllServices">Manage services →</button></div>
       <div class="vw-list" id="ov-services" aria-live="polite">
         <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
         <div class="vw-row skel-card"><div class="skel skel-half"></div></div>
@@ -104,26 +107,22 @@
       </div>
     </div>
     <aside class="vw-col-side">
-      <div class="vw-panel">
-        <h2 class="vw-h">Host</h2>
+      <div class="vw-panel ov-host">
+        <h2 class="vw-h">This server</h2>
         <dl class="vw-dl" id="ovHost"><dt>Uptime</dt><dd id="ov-uptime">—</dd><dt>Load average</dt><dd id="ov-loadavg">—</dd><dt>Swap</dt><dd id="ov-swap">—</dd></dl>
-      </div>
-      <div class="vw-panel">
-        <h2 class="vw-h">Storage</h2>
+        <h3 class="ov-sub">Storage</h3>
         <div id="ovDisks" class="vw-disks"><div class="skel skel-full"></div></div>
-      </div>
-      <div class="vw-panel">
-        <h2 class="vw-h">Connectivity</h2>
-        <ul class="vw-checks" id="ovNet"><li><span class="skel skel-half"></span></li></ul>
+        <h3 class="ov-sub">Connectivity</h3>
+        <ul class="ov-net" id="ovNet"><li><span class="skel skel-half"></span></li></ul>
       </div>
     </aside>
   </div>
-  <div class="vw-head vw-section"><h2 class="vw-h">Health checks</h2></div>
-  <div class="vw-summary" id="mtSummary" role="status"><div class="skel skel-full"></div></div>
-  <div class="vw-groups" id="mtGroups"></div>
+  <details class="ov-checks" id="ovChecks">
+    <summary><span class="vw-h">All health checks</span><span class="vw-muted" id="ovChecksSum"></span></summary>
+    <div class="vw-groups" id="mtGroups"></div>
+  </details>
 </section>
 
-<!-- TAB: MANAGE -->
 <section class="tabcontent" id="tab-manage">
   <div class="mg-head">
     <dl class="mg-summary" id="svcSummary" aria-label="Services at a glance"></dl>

@@ -86,29 +86,41 @@ async function fetchOverview() {
 }
 
 // ── fleet strip: every server at a glance (the primary Local only; it holds the registry) ──
-let vwFleetAt = 0;
+let vwFleetAt = 0, vwFleetData = [];
+let vwFleetWatcherStale = false, vwLiveHost = null;    // vwLiveHost: this page's own reading of the server being viewed
 async function vwFleet(force = false) {
     const box = document.getElementById('ovFleet');
     if (!box || (!force && Date.now() - vwFleetAt < 30000)) return;
     vwFleetAt = Date.now();
     let data = null;
     try { const r = await fetch('/api/fleet'); data = r.ok ? await r.json() : null; } catch { data = null; }
-    const servers = data && Array.isArray(data.servers) ? data.servers : [];
+    vwFleetData = data && Array.isArray(data.servers) ? data.servers : [];
+    vwFleetWatcherStale = !!(data && data.watcher && data.watcher.stale);
+    vwPaintFleet();
+}
+
+function vwPaintFleet() {
+    const box = document.getElementById('ovFleet'), servers = vwFleetData;
+    if (!box) return;
     if (servers.length < 2) { box.hidden = true; box.innerHTML = ''; return; }        // a single server needs no fleet view
     const current = window.atsTarget && window.atsTarget.id;
     const tone = s => s.status === 'up' ? 'ok' : s.status === 'down' ? 'bad' : s.status === 'disabled' ? '' : 'warn';
     const word = s => ({ up: 'online', down: 'down', disabled: 'disconnected', unknown: 'not checked yet' })[s.status] || s.status;
-    const metric = (label, v) => v == null ? '' : `<span><b>${Math.round(v)}%</b> ${label}</span>`;
+    // Same format as the tiles below, so one number never appears two ways on the page.
+    const metric = (label, v) => v == null ? '' : `<span><b>${esc(vwPct(v))}</b> ${label}</span>`;
     box.hidden = false;
-    box.innerHTML = servers.map(s => {
-        const m = s.metrics || {}, alerts = (m.alerts || []).length + (m.failed || []).length;
+    const html = servers.map(s => {
+        // The server you are looking at shows this page's live reading (the tiles' numbers), not the watcher's minute-old snapshot.
+        const m = Object.assign({}, s.metrics || {}, s.id === current && vwLiveHost ? vwLiveHost : {});
+        const alerts = (m.alerts || []).length + (m.failed || []).length, up = s.status === 'up' || (s.id === current && vwLiveHost);
         return `<button type="button" class="vw-srv${s.id === current ? ' current' : ''}" data-server="${esc(s.id)}" aria-pressed="${s.id === current}"
                 title="${esc(s.id === current ? 'You are viewing this server' : 'Switch to ' + s.name)}${s.error ? ' · ' + esc(s.error) : ''}">
-            <span class="vw-srv-h"><span class="vw-dot ${tone(s)}" aria-hidden="true"></span><b>${esc(s.name)}</b><small>${s.local ? 'Local' : 'Global'}</small></span>
-            <span class="vw-srv-m">${s.status === 'up' ? metric('CPU', m.cpu) + metric('mem', m.memory) + metric('disk', m.disk) : `<span>${esc(word(s))}</span>`}</span>
+            <span class="vw-srv-h"><span class="vw-dot ${s.id === current && vwLiveHost ? 'ok' : tone(s)}" aria-hidden="true"></span><b>${esc(s.name)}</b><small>${s.local ? 'Local' : 'Global'}</small></span>
+            <span class="vw-srv-m">${up ? metric('CPU', m.cpu) + metric('mem', m.memory) + metric('disk', m.disk) : `<span>${esc(word(s))}</span>`}</span>
             <span class="vw-srv-f">${m.ats ? `<code>${esc(m.ats)}</code>` : ''}${s.outdated ? ' <span class="vw-srv-warn">update available</span>' : ''}${alerts ? ` <span class="vw-srv-bad">${alerts} problem${alerts === 1 ? '' : 's'}</span>` : ''}</span>
         </button>`;
-    }).join('') + (data.watcher && data.watcher.stale ? '<p class="vw-muted vw-fleet-note">The fleet watcher has not run recently: restart ATS on this server to refresh these cards.</p>' : '');
+    }).join('') + (vwFleetWatcherStale ? '<p class="vw-muted vw-fleet-note">The fleet watcher has not run recently: restart ATS on this server to refresh these cards.</p>' : '');
+    if (box.innerHTML !== html) box.innerHTML = html;
 }
 document.getElementById('ovFleet')?.addEventListener('click', e => {
     const b = e.target.closest('[data-server]');
@@ -123,34 +135,87 @@ function vwDisks(d) {
     return list.filter(x => x && x.total > 0);
 }
 
+// A short history of CPU and memory, kept in this browser tab per server, so the tiles can show a trend.
+const VW_HIST_POINTS = 60, VW_HIST_GAP = 9000;          // about 10 minutes at the 5 s refresh (one point per ~10 s)
+function vwHistory(d) {
+    const key = 'ats.hist.' + ((window.atsTarget && window.atsTarget.id) || 'local');
+    let h;
+    try { h = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch { h = null; }
+    if (!h || !Array.isArray(h.cpu)) h = { at: 0, cpu: [], ram: [] };
+    if (Date.now() - h.at >= VW_HIST_GAP && d.cpu != null) {
+        h.at = Date.now();
+        h.cpu.push(Math.round(d.cpu * 10) / 10); h.ram.push(d.ram ? Math.round(d.ram.pct * 10) / 10 : null);
+        h.cpu = h.cpu.slice(-VW_HIST_POINTS); h.ram = h.ram.slice(-VW_HIST_POINTS);
+        try { sessionStorage.setItem(key, JSON.stringify(h)); } catch { /* a convenience only */ }
+    }
+    return h;
+}
+const vwRecent = (values, n = 3) => { const v = values.filter(x => x != null).slice(-n); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+
+function vwIssues(d, h) {
+    const issues = [], add = (tone, text, action) => issues.push({ tone, text, action });
+    d.services.filter(s => s.status !== 'online').forEach(s => add('bad', `${s.name} is not running`, { svc: s.name, label: 'Open' }));
+    const cpu = vwRecent(h.cpu) ?? d.cpu, ram = vwRecent(h.ram) ?? (d.ram && d.ram.pct);
+    if (cpu != null && cpu >= 70) add(cpu >= 90 ? 'bad' : 'warn', `CPU has averaged ${vwPct(cpu)} over the last readings`);
+    if (ram != null && ram >= 75) add(ram >= 90 ? 'bad' : 'warn', `Memory is ${vwPct(ram)} used${d.ram ? ` (${d.ram.used} of ${d.ram.total} GB)` : ''}`);
+    if (d.load) {
+        const per = d.load[0] / (d.cores || 1);
+        if (per >= 1) add(per >= 2 ? 'bad' : 'warn', `Load is ${d.load[0]} on ${d.cores || 1} cores (${per.toFixed(1)} per core)`);
+    }
+    if (d.swap && d.swap.total > 0 && d.swap.pct >= 60) add(d.swap.pct >= 80 ? 'bad' : 'warn', `Swap is ${vwPct(d.swap.pct)} used`);
+    vwDisks(d).forEach(x => { if (x.pct >= 75) add(x.pct >= 90 ? 'bad' : 'warn', `Disk ${x.path} is ${vwPct(x.pct)} full (${Math.round((x.total - x.used) * 10) / 10} GB free)`); });
+    if (d.internet === false) add('bad', 'This server cannot reach the internet');
+    if (d.dns === false) add('bad', 'DNS lookups are failing on this server');
+    if (d.cloudflare === false) add('warn', 'The Cloudflare tunnel service is not running: sites routed through it are unreachable', { tab: 'settings', label: 'Settings' });
+    if (d.db_exists && !d.db_integrity) add('bad', 'The ATS database failed its integrity check: ' + (d.db_status || 'unknown problem'));
+    (vwFleetData || []).filter(x => !x.local).forEach(x => {
+        if (x.status === 'down') add('bad', `Server ${x.name} is unreachable`, { server: x.id, label: 'Details', tab: 'settings' });
+        else if (x.status === 'up') {
+            const m = x.metrics || {}, n = (m.alerts || []).length + (m.failed || []).length;
+            if (n) add('warn', `Server ${x.name} reports ${n} problem${n === 1 ? '' : 's'}`, { server: x.id, label: 'Switch' });
+        }
+    });
+    return issues.sort((a, b) => (a.tone === 'bad' ? 0 : 1) - (b.tone === 'bad' ? 0 : 1));
+}
+
 function vwOverview(d) {
     const total = d.services.length, online = d.services.filter(s => s.status === 'online').length, down = total - online;
-    // banner
-    const box = document.getElementById('statusBanner');
-    if (box) {
-        const net = [['internet', 'Internet'], ['dns', 'DNS']].filter(([k]) => d[k] === false).map(x => x[1]);
-        let cls = 'ok', text = total ? 'All services are running' : 'No services yet';
-        if (down) { cls = 'bad'; text = down + (down === 1 ? ' service is' : ' services are') + ' offline'; }
-        else if (net.length) { cls = 'bad'; text = net.join(' and ') + ' check failing'; }
-        box.className = 'status-banner ' + cls;
-        document.getElementById('sbText').textContent = text;
-        document.getElementById('sbSub').textContent = total ? online + ' of ' + total + ' online' : '';
+    const h = vwHistory(d), issues = vwIssues(d, h);
+    const bad = issues.filter(i => i.tone === 'bad').length, warn = issues.length - bad;
+    // status card: one headline, then every problem with the place to fix it
+    const card = document.getElementById('ovStatus');
+    if (card) {
+        card.className = 'ov-status ' + (bad ? 'bad' : warn ? 'warn' : 'ok');
+        document.getElementById('ovStatusTitle').textContent = bad ? `${issues.length} problem${issues.length === 1 ? ' needs' : 's need'} attention`
+            : warn ? `${warn} warning${warn === 1 ? '' : 's'}` : 'Everything is healthy';
+        document.getElementById('ovStatusSub').textContent = total
+            ? `${online} of ${total} service${total === 1 ? '' : 's'} running · uptime ${d.uptime || 'unknown'}` : `No services deployed yet · uptime ${d.uptime || 'unknown'}`;
+        vwSet('ovIssues', issues.map((i, n) => `<li class="${i.tone}"><span class="vw-dot ${i.tone}" aria-hidden="true"></span><span>${esc(i.text)}</span>${i.action
+            ? `<button type="button" class="term-btn" data-issue="${n}">${esc(i.action.label)}</button>` : ''}</li>`).join(''));
+        card.dataset.issues = JSON.stringify(issues.map(i => i.action || null));
     }
-    // KPIs
+    // tiles
     const kpi = (id, cls) => document.getElementById(id)?.closest('.vw-kpi')?.setAttribute('class', 'vw-kpi ' + (cls || ''));
     vwSet('ov-online', `${online}<small>/${total}</small>`);
-    vwSet('ov-total', esc(total === 0 ? 'none deployed' : down ? down + ' offline' : 'all running'));
+    vwSet('ov-total', esc(total === 0 ? 'none deployed' : down ? down + ' not running' : 'all running'));
     kpi('ov-online', total === 0 ? '' : down ? 'bad' : 'ok');
+    vwSet('ovSvcStrip', d.services.slice().sort((a, b) => String(a.name).localeCompare(b.name))
+        .map(s => `<i class="${s.status === 'online' ? 'ok' : 'bad'}" title="${esc(s.name)}"></i>`).join(''));
     const cores = d.cores || 1;
     vwSet('ov-cpu', d.cpu == null ? 'N/A' : esc(vwPct(d.cpu)));
-    vwSet('ov-load', esc(d.load ? `load ${d.load[0]} on ${cores} core${cores === 1 ? '' : 's'}` : ''));
-    vwMeter('ov-cpu-bar', d.cpu, 70, 90); kpi('ov-cpu', vwLevel(d.cpu, 70, 90) === 'bad' ? 'bad' : '');
+    vwSet('ov-load', esc(d.load ? `load ${d.load[0]} · ${cores} core${cores === 1 ? '' : 's'}` : ''));
+    kpi('ov-cpu', (vwRecent(h.cpu) ?? 0) >= 90 ? 'bad' : '');
+    const spark = (id, values) => { const v = values.filter(x => x != null); vwSet(id, v.length >= 2 ? vwSpark(v, { max: 100, min: 0 }) + `<small>last ${Math.max(1, Math.round(v.length * VW_HIST_GAP / 60000))} min</small>` : '<small>trend appears after a minute</small>'); };
+    spark('ovCpuSpark', h.cpu);
     if (d.ram) {
         vwSet('ov-ram-val', esc(vwPct(d.ram.pct)));
         vwSet('ov-ram-detail', esc(`${d.ram.used} of ${d.ram.total} GB`));
-        vwMeter('ov-ram-bar', d.ram.pct, 75, 90); kpi('ov-ram-val', vwLevel(d.ram.pct, 75, 90) === 'bad' ? 'bad' : '');
-    } else { vwSet('ov-ram-val', 'N/A'); vwSet('ov-ram-detail', 'psutil is not installed'); }
+        kpi('ov-ram-val', vwLevel(d.ram.pct, 75, 90) === 'bad' ? 'bad' : '');
+        spark('ovRamSpark', h.ram);
+    } else { vwSet('ov-ram-val', 'N/A'); vwSet('ov-ram-detail', 'psutil is not installed'); vwSet('ovRamSpark', ''); }
     const disks = vwDisks(d), worst = disks.slice().sort((a, b) => b.pct - a.pct)[0];
+    vwLiveHost = { cpu: d.cpu, memory: d.ram ? d.ram.pct : null, disk: worst ? worst.pct : null };
+    vwPaintFleet();
     if (worst) {
         vwSet('ov-disk-val', esc(vwPct(worst.pct)));
         vwSet('ov-disk-detail', esc(`${worst.path} · ${Math.round((worst.total - worst.used) * 10) / 10} GB free`));
@@ -158,18 +223,17 @@ function vwOverview(d) {
     } else { vwSet('ov-disk-val', 'N/A'); vwSet('ov-disk-detail', ''); }
     // services: problems first
     const rows = d.services.slice().sort((a, b) => (a.status === 'online') - (b.status === 'online') || String(a.name).localeCompare(b.name));
-    vwSet('ovSvcNote', total ? 'Select a service to manage it' : '');
     vwSet('ov-services', rows.length ? rows.map(s => {
         const on = s.status === 'online';
-        return `<div class="vw-row" role="button" tabindex="0" data-svc="${esc(s.name)}" aria-label="Manage ${esc(s.name)} (${on ? 'online' : 'offline'})">
+        return `<div class="vw-row" role="button" tabindex="0" data-svc="${esc(s.name)}" aria-label="Manage ${esc(s.name)} (${on ? 'running' : 'not running'})">
             <span class="vw-dot ${on ? 'ok' : 'bad'}" aria-hidden="true"></span>
-            <span class="vw-name">${esc(s.name)}${on ? '' : '<small>offline</small>'}</span>
+            <span class="vw-name">${esc(s.name)}${on ? '' : '<small>not running</small>'}</span>
             <span class="vw-domain">${s.domain ? `<a href="https://${esc(s.domain)}" target="_blank" rel="noopener noreferrer">${esc(s.domain)}</a>` : '—'}</span>
             <span class="vw-tag">${esc(s.runtime || 'python')}</span>
             <span class="vw-port">:${esc(s.port)}</span>
             <span class="vw-go" aria-hidden="true">›</span></div>`;
-    }).join('') : '<div class="vw-empty"><b>No services yet</b>Deploy one from the Manage tab.</div>');
-    // host
+    }).join('') : '<div class="vw-empty"><b>No services yet</b>Deploy one from the Services page.</div>');
+    // this server
     vwSet('ov-uptime', esc(d.uptime || 'N/A'));
     vwSet('ov-loadavg', esc(d.load ? d.load.join(' · ') : 'N/A'));
     vwSet('ov-swap', esc(!d.swap ? 'N/A' : d.swap.total > 0 ? `${vwPct(d.swap.pct)} of ${vwNum(d.swap.total)} MB` : 'none configured'));
@@ -179,10 +243,31 @@ function vwOverview(d) {
             <span class="vw-meter"><i class="${lvl === 'ok' ? '' : lvl}" style="width:${Math.min(100, x.pct)}%"></i></span>
             <small>${esc(x.used)} of ${esc(x.total)} GB used</small></div>`;
     }).join('') : '<span class="vw-muted">Disk usage is not available.</span>');
-    const check = (ok, label, detail, soft) => `<li><span class="vw-dot ${ok ? 'ok' : soft ? 'warn' : 'bad'}" aria-hidden="true"></span><span>${esc(label)}</span><span>${esc(detail)}</span></li>`;
-    vwSet('ovNet', check(d.internet, 'Internet', d.internet ? 'reachable' : 'unreachable') + check(d.dns, 'DNS', d.dns ? 'resolving' : 'failing')
-        + check(d.cloudflare, 'Cloudflare tunnel', d.cloudflare ? 'running' : 'not running', true));
+    const net = (ok, label, soft) => `<li class="${ok ? 'ok' : soft ? 'warn' : 'bad'}" title="${esc(label)}: ${ok ? 'working' : 'failing'}"><span class="vw-dot ${ok ? 'ok' : soft ? 'warn' : 'bad'}" aria-hidden="true"></span>${esc(label)}</li>`;
+    vwSet('ovNet', net(d.internet, 'Internet') + net(d.dns, 'DNS') + net(d.cloudflare, 'Tunnel', true));
 }
+
+document.getElementById('ovIssues')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-issue]');
+    if (!b) return;
+    let actions = [];
+    try { actions = JSON.parse(document.getElementById('ovStatus').dataset.issues || '[]'); } catch { actions = []; }
+    const a = actions[Number(b.dataset.issue)];
+    if (!a) return;
+    if (a.svc) { vwOpenService(a.svc); return; }
+    if (a.server && a.label === 'Switch') {
+        const select = document.getElementById('activeServer');
+        if (select && !select.disabled) { select.value = a.server; select.dispatchEvent(new Event('change')); }
+        return;
+    }
+    if (a.tab) {
+        document.querySelector(`.nav-link[data-tab="${a.tab}"]`)?.click();
+        if (a.server) document.querySelector('[data-settings="servers"]')?.click();
+    }
+});
+document.getElementById('ovAllServices')?.addEventListener('click', () => document.querySelector('.nav-link[data-tab="manage"]')?.click());
+try { if (localStorage.getItem('ats.ovChecksOpen') === '1') document.getElementById('ovChecks').open = true; } catch { /* a convenience only */ }
+document.getElementById('ovChecks')?.addEventListener('toggle', e => { try { localStorage.setItem('ats.ovChecksOpen', e.target.open ? '1' : '0'); } catch { /* a convenience only */ } });
 
 document.getElementById('mtGroups')?.addEventListener('click', e => { const b = e.target.closest('[data-svc]'); if (b) vwOpenService(b.dataset.svc); });
 document.getElementById('ov-services')?.addEventListener('click', e => {
@@ -218,11 +303,9 @@ function vwMetrics(d) {
 
     const all = groups.flatMap(([, rows]) => rows).filter(r => r[0] !== 'info');
     const n = { ok: all.filter(r => r[0] === 'ok').length, warn: all.filter(r => r[0] === 'warn').length, bad: all.filter(r => r[0] === 'bad').length };
-    const title = n.bad ? `${n.bad} failing${n.warn ? ', ' + n.warn + ' warning' + (n.warn === 1 ? '' : 's') : ''}` : n.warn ? `${n.warn} warning${n.warn === 1 ? '' : 's'}` : `All ${all.length} checks passing`;
-    const width = k => (all.length ? n[k] / all.length * 100 : 0).toFixed(2);
-    vwSet('mtSummary', `<span class="vw-dot ${n.bad ? 'bad' : n.warn ? 'warn' : 'ok'}" aria-hidden="true"></span><span class="vw-summary-t">${esc(title)}</span>
-        <span class="vw-bar" aria-hidden="true"><i class="ok" style="width:${width('ok')}%"></i><i class="warn" style="width:${width('warn')}%"></i><i class="bad" style="width:${width('bad')}%"></i></span>
-        <span class="vw-summary-n"><span class="ok"><b>${n.ok}</b> passing</span><span class="warn"><b>${n.warn}</b> warning</span><span class="bad"><b>${n.bad}</b> failing</span></span>`);
+    vwSet('ovChecksSum', esc(n.bad || n.warn ? [n.bad ? n.bad + ' failing' : '', n.warn ? n.warn + ' warning' + (n.warn === 1 ? '' : 's') : '', n.ok + ' passing'].filter(Boolean).join(' · ') : `all ${all.length} passing`));
+    const sumEl = document.getElementById('ovChecksSum');
+    if (sumEl) sumEl.className = 'vw-muted ' + (n.bad ? 'bad' : n.warn ? 'warn' : 'ok');
     const word = { ok: 'PASS', warn: 'WARN', bad: 'FAIL', info: 'INFO' };
     vwSet('mtGroups', groups.filter(([, rows]) => rows.length).map(([name, rows]) => {
         const bad = rows.filter(r => r[0] === 'bad').length, warn = rows.filter(r => r[0] === 'warn').length;
