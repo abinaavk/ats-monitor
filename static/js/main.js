@@ -41,13 +41,6 @@ function setText(id, val, key) {
     setVal(document.getElementById(id), val, key || id);
 }
 
-// ── CLOCK ──────────────────────────────────────────────────
-function updateClock() {
-    const el = document.getElementById('clock');
-    if (el) el.textContent = new Date().toLocaleTimeString('en-GB');
-}
-setInterval(updateClock, 1000);
-updateClock();
 
 // ── THEME SWITCHER ────────────────────────────────────────
 function setTheme(t) {
@@ -128,17 +121,16 @@ document.addEventListener('click', () => setThemeMenu(false));
 
 // ── TABS ──────────────────────────────────────────────────
 const TAB_META = {
-    overview: ['Overview',  'Live state of every service on this host.'],
-    manage:   ['Manage',    'Deploy, configure and operate the services on this host.'],
-    metrics:  ['Metrics',   'Pass / warn / fail checks across disk, network, services and the database.'],
-    logs:     ['Logs',      'Tail of the ATS, security and Prometheus logs.'],
-    audit:    ['Audit',     'Who did what, and when.'],
-    database: ['Database',  'Read-only view of the monitor tables.'],
-    stats:    ['Stats',     'Per-service performance, deployments and backups.'],
-    docker:   ['Docker',    'Containers, images, volumes and networks on this host.'],
-    settings: ['Settings', 'Application preferences, account and device security.'],
-    terminal: ['Terminal',  'Interactive shell on the server. Sessions end after 10 minutes idle.']
+    overview: ['Overview',  'Health of this server, its services and your fleet.'],
+    manage:   ['Services',  'Deploy, configure and operate the services on this server.'],
+    docker:   ['Docker',    'Containers, images, volumes and networks on this server.'],
+    terminal: ['Terminal',  'Interactive shell on the server. Sessions end after 10 minutes idle.'],
+    activity: ['Activity',  'What happened: the audit trail, alerts, ATS logs and the raw tables.'],
+    settings: ['Settings',  'This server, your account, devices and preferences.']
 };
+// Pages that were merged into others: an old bookmark or saved tab still lands in the right place.
+const TAB_ALIASES = { metrics: 'overview', stats: 'manage', logs: 'activity', audit: 'activity', database: 'activity' };
+window.atsTabAlias = name => TAB_ALIASES[name] || name;
 
 function syncHeadHeight() {
     const h = document.querySelector('.site-header');
@@ -148,10 +140,21 @@ window.addEventListener('resize', syncHeadHeight);
 if (window.ResizeObserver) new ResizeObserver(syncHeadHeight).observe(document.querySelector('.site-header'));
 syncHeadHeight();
 
-function stamp() {
-    const el = document.getElementById('lastUpdated');
-    if (el) el.textContent = new Date().toLocaleTimeString('en-GB');
+// ── FRESHNESS ──────────────────────────────────────────────
+// One control says how old the data on screen is, turns red when refreshing fails, and refreshes on click.
+let lastStamp = 0, staleError = false;
+function stamp() { lastStamp = Date.now(); staleError = false; paintFreshness(); }
+function paintFreshness() {
+    const button = document.getElementById('freshness'), text = document.getElementById('lastUpdated');
+    if (!button || !text) return;
+    const age = lastStamp ? Math.max(0, Math.round((Date.now() - lastStamp) / 1000)) : null;
+    const words = age == null ? 'Loading…' : age < 5 ? 'Updated just now' : age < 60 ? `Updated ${age}s ago` : age < 3600 ? `Updated ${Math.round(age / 60)}m ago` : 'Updated over an hour ago';
+    text.textContent = staleError ? (lastStamp ? `Refresh failed · ${words.toLowerCase()}` : 'Refresh failed') : words;
+    button.classList.toggle('bad', staleError);
+    button.classList.toggle('old', !staleError && age != null && age > 30);
 }
+setInterval(paintFreshness, 1000);
+document.getElementById('freshness')?.addEventListener('click', () => refreshActive(true));
 document.querySelectorAll('.nav-link').forEach(btn => {
     btn.addEventListener('click', () => {
         document.querySelectorAll('.nav-link').forEach(b => b.classList.remove('active'));
@@ -173,6 +176,7 @@ document.querySelectorAll('.nav-link').forEach(btn => {
             document.getElementById('pageSub').textContent = meta[1];
         }
         document.querySelector('.page-head').style.display = activeTab === 'terminal' ? 'none' : '';
+        lastStamp = 0; staleError = false; paintFreshness();
 
         if (activeTab === 'terminal') {
             if (!socket || !socket.connected) initTerminal();
@@ -185,34 +189,35 @@ document.querySelectorAll('.nav-link').forEach(btn => {
 });
 
 // ── PHONE TAB BAR ──────────────────────────────────────────
-// Bottom bar mirrors the sidebar buttons; it just clicks the real .nav-link.
-const MORE_TABS = ['logs', 'metrics', 'audit', 'database', 'stats', 'settings'];
-function setMoreSheet(open) {
-    const sheet = document.getElementById('moreSheet'), back = document.getElementById('moreBackdrop'), btn = document.getElementById('tbMore');
-    if (!sheet) return;
-    sheet.hidden = back.hidden = !open;
-    btn.setAttribute('aria-expanded', String(open));
-}
+// Bottom bar mirrors the sidebar buttons; it just clicks the real .nav-link. Settings is in the top bar.
 function syncTabbar() {
     document.querySelectorAll('.tb-btn[data-tab]').forEach(b => {
         const on = b.dataset.tab === activeTab;
         b.classList.toggle('active', on);
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
-    document.getElementById('tbMore')?.classList.toggle('active', MORE_TABS.includes(activeTab));
-    document.querySelectorAll('.ms-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
+    document.getElementById('hdrSettings')?.classList.toggle('active', activeTab === 'settings');
     document.body.dataset.tab = activeTab;
 }
 document.querySelectorAll('.nav-link').forEach(b => b.addEventListener('click', syncTabbar));
-document.querySelectorAll('.tb-btn[data-tab], .ms-btn').forEach(b => b.addEventListener('click', () => {
-    setMoreSheet(false);
+document.querySelectorAll('.tb-btn[data-tab]').forEach(b => b.addEventListener('click', () => {
     document.querySelector('.nav-link[data-tab="' + b.dataset.tab + '"]')?.click();
     window.scrollTo(0, 0);
 }));
-document.getElementById('tbMore')?.addEventListener('click', () => setMoreSheet(document.getElementById('moreSheet').hidden));
-document.getElementById('moreBackdrop')?.addEventListener('click', () => setMoreSheet(false));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') setMoreSheet(false); });
+document.getElementById('hdrSettings')?.addEventListener('click', () => { document.querySelector('.nav-link[data-tab="settings"]')?.click(); window.scrollTo(0, 0); });
 syncTabbar();
+
+// Active alerts are shown on the Activity button wherever you are.
+window.setActivityBadge = count => {
+    for (const id of ['activityBadge', 'activityBadgeTb']) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.hidden = !count; el.textContent = count > 99 ? '99+' : String(count || '');
+        el.title = count ? count + ' active alert' + (count === 1 ? '' : 's') : '';
+    }
+    const inPane = document.getElementById('alertCount');
+    if (inPane) inPane.textContent = count ? String(count) : '';
+};
 
 // The Overview, Metrics, Logs, Audit, Database and Stats tabs are rendered by views.js.
 
@@ -252,6 +257,7 @@ function tabFailure(tab, failed) {
         return;
     }
     if (lastApiError && lastApiError.switching) return;
+    staleError = true; paintFreshness();
     const error = lastApiError || {};
     const text = error.message || (error.status ? 'The server answered with an error (HTTP ' + error.status + ').' : 'The data could not be loaded.');
     if (!box) {
@@ -264,7 +270,7 @@ function tabFailure(tab, failed) {
         retry.type = 'button';
         retry.className = 'term-btn';
         retry.textContent = 'Retry';
-        retry.addEventListener('click', refreshActive);
+        retry.addEventListener('click', () => refreshActive(true));
         box.append(message, retry);
         section.prepend(box);
     }
@@ -438,6 +444,16 @@ function initTerminal() {
 
     socket = io('/terminal', { autoConnect: false, forceNew: true, query: {server: window.atsTarget.id}, reconnectionAttempts: 3 });
 
+    // Always say which server this shell is on: a command typed into the wrong server is the costly mistake here.
+    const paintTarget = user => {
+        const el = document.getElementById('termTarget'), t = window.atsTarget || {};
+        if (!el) return;
+        const name = (document.querySelector('#activeServer option:checked')?.textContent || '').replace(/ · (Local|Global)$/, '') || 'this server';
+        el.classList.toggle('global', !t.local);
+        el.innerHTML = `Shell on <b>${esc(name)}</b> · ${t.local ? 'Local' : 'Global server'}${user ? ' as <b>' + esc(user) + '</b>' : ''}`;
+    };
+    paintTarget('');
+    socket.on('terminal_info', info => paintTarget(info && typeof info.user === 'string' ? info.user : ''));
     socket.on('connect', () => {
         const statusEl = document.getElementById('term-status');
         statusEl.textContent = 'CONNECTED';
@@ -575,18 +591,20 @@ function initTerminal() {
 // ═══════════════════════════════════════════════════════════
 //   POLLING
 // ═══════════════════════════════════════════════════════════
-function refreshActive() {
-    if (activeTab === 'overview' || activeTab === 'metrics') fetchOverview();
-    if (activeTab === 'logs') fetchLogs();
-    if (activeTab === 'audit') fetchAudit();
-    if (activeTab === 'database') fetchDatabase();
-    if (activeTab === 'stats') fetchStats();
+// Every 5 seconds, but never while the browser tab is hidden (each Overview refresh runs checks on the server), and
+// slow-changing views (the audit trail, alerts, raw tables) only every 30 seconds unless asked.
+function refreshActive(force = false) {
+    if (document.hidden && force !== true) return;
+    force = force === true;
+    if (activeTab === 'overview') fetchOverview();
+    if (activeTab === 'activity') refreshActivity(force);
     if (activeTab === 'docker' && typeof fetchDocker === 'function') fetchDocker();
-    if (activeTab === 'manage' && typeof fetchManage === 'function') fetchManage();
-    if (activeTab === 'settings' && typeof fetchSettings === 'function') fetchSettings();
+    if (activeTab === 'manage' && typeof fetchManage === 'function') fetchManage(force);
+    if (activeTab === 'settings' && typeof fetchSettings === 'function') fetchSettings(force);
 }
 
 setInterval(refreshActive, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshActive(); });
 refreshActive();
 
 function esc(str) {

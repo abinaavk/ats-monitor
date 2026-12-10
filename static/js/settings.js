@@ -52,9 +52,10 @@ window.fetchSettings = async function(force=false) {
     if(!$('st-general').hidden && (force || Date.now()-hostLoadedAt>60000)) loadHost();
     refreshSession();
     if(!devices.length && !$('stDevices').getAttribute('aria-busy')) loadDevices();
-    if(!force && settings && Date.now()-loadedAt<30000) return;
+    if(!force && settings && Date.now()-loadedAt<30000) { if (typeof stamp === 'function') stamp(); return; }
     try {
         settings=await api('/api/settings'); loadedAt=Date.now();
+        if (typeof stamp === 'function') stamp();
         if(document.activeElement!==$('stDisplayName')) $('stDisplayName').value=settings.profile.display_name;
         $('stAvatar').textContent=(settings.profile.display_name||'A').trim().charAt(0).toUpperCase()||'A';
     } catch(error) { message(error.message,true); }
@@ -121,18 +122,20 @@ $('stDevices').addEventListener('click',event=>{
     const labels={trust:['Trust this device','Allow this registered browser to stay authenticated for 30 days. Only trust a browser you own and control.'],untrust:['Remove device trust','Remove persistent authentication and end active sessions. This device will use the standard 10-minute mode after password login.'],logout:['Log out device','End active sessions and remove persistent authentication. This browser can sign in again with the password.'],revoke:['Revoke device access','Invalidate this registration, all active sessions and trusted credentials. Password login will be required to register again.']};
     confirmChange(labels[action][0],device.name+': '+labels[action][1]+(device.current?' You will be signed out if access is removed.':''),'/api/settings/devices/'+encodeURIComponent(device.id)+'/'+action);
 });
-$('stHostSettings').addEventListener('click',async()=>{
+// The host settings dialog (manage.js) needs ATS on the selected server to answer first.
+async function openHostSettings(tab) {
     try {
-        // Reuse the existing host Settings dialog and backend.
         await window.fetchManage(true);
-        if($('mgSettingsBtn').disabled) throw new Error('Host settings are unavailable. Check the ATS connection in Manage.');
-        $('mgSettingsBtn').click();
+        if(!window.mgReady || !window.mgReady()) throw new Error('Host settings are unavailable: ATS on this server did not answer. Check it on the Services page.');
+        window.openSettings(tab);
     } catch(error) {message(error.message,true);}
-});
+}
+$('stHostSettings').addEventListener('click',()=>openHostSettings());
 const field = (label, value) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
 const code = value => (value === undefined || value === null || value === '') ? '<span class="st-muted">—</span>' : `<code>${esc(value)}</code>`;
 async function loadHost() {
     hostLoadedAt = Date.now();
+    if (window.mgLoadDeps) window.mgLoadDeps();              // the Host tools card
     const box = $('stHostOverview'); box.setAttribute('aria-busy','true');
     const selected = document.querySelector('#activeServer option:checked')?.textContent;
     $('stHostTarget').innerHTML = selected ? `Showing settings for <strong>${esc(selected)}</strong>` : '';
@@ -157,11 +160,7 @@ async function loadHost() {
     } finally { box.setAttribute('aria-busy','false'); }
 }
 $('stRefreshHost').addEventListener('click', loadHost);
-$('stCloudflareSettings').addEventListener('click', async()=>{
-    try { await window.fetchManage(true); if($('mgSettingsBtn').disabled) throw new Error('Host settings are unavailable. Check the ATS connection in Manage.');
-          if (typeof openSettings === 'function') openSettings('cf'); else $('mgSettingsBtn').click(); }
-    catch(error){ message(error.message,true); }
-});
+$('stCloudflareSettings').addEventListener('click', ()=>openHostSettings('cf'));
 $('stSecLogoutOthers').addEventListener('click',()=>$('stLogoutOthers').click());
 const strength = value => { let score = Math.min(value.length, 20) / 20 * 55; for (const re of [/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9]/]) if (re.test(value)) score += 11; return Math.min(100, Math.round(score)); };
 $('stNewPw').addEventListener('input',()=>{

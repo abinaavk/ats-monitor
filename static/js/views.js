@@ -66,28 +66,57 @@ function vwChips(container, items, active, onPick) {
     if (el.innerHTML !== html) el.innerHTML = html;
     el.onclick = e => { const b = e.target.closest('[data-key]'); if (b) onPick(b.dataset.key); };
 }
-function vwSeg(containerSelector, attr, active) {
-    document.querySelectorAll(containerSelector + ' [data-' + attr + ']').forEach(b => {
-        const on = b.dataset[attr === 'logtype' ? 'logtype' : 'dbtable'] === active;
-        b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on));
-    });
-}
 
 // ═══════════════════════════════════════════════════════════
 //   OVERVIEW + METRICS (one request feeds both)
 // ═══════════════════════════════════════════════════════════
+let vwKnownServices = new Set();          // names of this server's services, so other views can link to them
 async function fetchOverview() {
+    vwFleet();
     const d = await api('/api/overview');
-    const tab = activeTab === 'metrics' ? 'metrics' : 'overview';
     if (!d || typeof d !== 'object' || !Array.isArray(d.services)) {
         if (d) lastApiError = { status: 200, message: 'The server sent an unexpected answer.' };
-        tabFailure(tab, true); return;
+        tabFailure('overview', true); return;
     }
-    tabFailure(tab, false);
+    tabFailure('overview', false);
+    vwKnownServices = new Set(d.services.map(x => x.name));
     vwOverview(d);
     vwMetrics(d);
     stamp();
 }
+
+// ── fleet strip: every server at a glance (the primary Local only; it holds the registry) ──
+let vwFleetAt = 0;
+async function vwFleet(force = false) {
+    const box = document.getElementById('ovFleet');
+    if (!box || (!force && Date.now() - vwFleetAt < 30000)) return;
+    vwFleetAt = Date.now();
+    let data = null;
+    try { const r = await fetch('/api/fleet'); data = r.ok ? await r.json() : null; } catch { data = null; }
+    const servers = data && Array.isArray(data.servers) ? data.servers : [];
+    if (servers.length < 2) { box.hidden = true; box.innerHTML = ''; return; }        // a single server needs no fleet view
+    const current = window.atsTarget && window.atsTarget.id;
+    const tone = s => s.status === 'up' ? 'ok' : s.status === 'down' ? 'bad' : s.status === 'disabled' ? '' : 'warn';
+    const word = s => ({ up: 'online', down: 'down', disabled: 'disconnected', unknown: 'not checked yet' })[s.status] || s.status;
+    const metric = (label, v) => v == null ? '' : `<span><b>${Math.round(v)}%</b> ${label}</span>`;
+    box.hidden = false;
+    box.innerHTML = servers.map(s => {
+        const m = s.metrics || {}, alerts = (m.alerts || []).length + (m.failed || []).length;
+        return `<button type="button" class="vw-srv${s.id === current ? ' current' : ''}" data-server="${esc(s.id)}" aria-pressed="${s.id === current}"
+                title="${esc(s.id === current ? 'You are viewing this server' : 'Switch to ' + s.name)}${s.error ? ' · ' + esc(s.error) : ''}">
+            <span class="vw-srv-h"><span class="vw-dot ${tone(s)}" aria-hidden="true"></span><b>${esc(s.name)}</b><small>${s.local ? 'Local' : 'Global'}</small></span>
+            <span class="vw-srv-m">${s.status === 'up' ? metric('CPU', m.cpu) + metric('mem', m.memory) + metric('disk', m.disk) : `<span>${esc(word(s))}</span>`}</span>
+            <span class="vw-srv-f">${m.ats ? `<code>${esc(m.ats)}</code>` : ''}${s.outdated ? ' <span class="vw-srv-warn">update available</span>' : ''}${alerts ? ` <span class="vw-srv-bad">${alerts} problem${alerts === 1 ? '' : 's'}</span>` : ''}</span>
+        </button>`;
+    }).join('') + (data.watcher && data.watcher.stale ? '<p class="vw-muted vw-fleet-note">The fleet watcher has not run recently: restart ATS on this server to refresh these cards.</p>' : '');
+}
+document.getElementById('ovFleet')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-server]');
+    const select = document.getElementById('activeServer');
+    if (!b || !select || select.disabled || b.dataset.server === select.value) return;
+    select.value = b.dataset.server;
+    select.dispatchEvent(new Event('change'));           // servers.js switches the target (and reloads the page there)
+});
 
 function vwDisks(d) {
     const list = Array.isArray(d.disks) && d.disks.length ? d.disks : [d.disk_root, d.disk_storage].filter(Boolean);
@@ -155,6 +184,7 @@ function vwOverview(d) {
         + check(d.cloudflare, 'Cloudflare tunnel', d.cloudflare ? 'running' : 'not running', true));
 }
 
+document.getElementById('mtGroups')?.addEventListener('click', e => { const b = e.target.closest('[data-svc]'); if (b) vwOpenService(b.dataset.svc); });
 document.getElementById('ov-services')?.addEventListener('click', e => {
     if (e.target.closest('a')) return;                              // the domain link opens the site itself
     const row = e.target.closest('[data-svc]');
@@ -168,7 +198,7 @@ document.getElementById('ov-services')?.addEventListener('keydown', e => {
 function vwMetrics(d) {
     const groups = [];
     const level = (v, warn, bad) => vwLevel(v, warn, bad) || 'info';
-    groups.push(['Services', d.services.map(s => [s.status === 'online' ? 'ok' : 'bad', s.name, s.status === 'online' ? 'running' : 'not running', s.domain || ''])]);
+    groups.push(['Services', d.services.map(s => [s.status === 'online' ? 'ok' : 'bad', s.name, s.status === 'online' ? 'running' : 'not running', s.domain || '', s.name])]);
     const res = [];
     if (d.cpu != null) res.push([level(d.cpu, 70, 90), 'CPU', vwPct(d.cpu), 'warning from 70%, failing from 90%']);
     if (d.ram) res.push([level(d.ram.pct, 75, 90), 'Memory', `${vwPct(d.ram.pct)} · ${d.ram.used} of ${d.ram.total} GB`, 'warning from 75%, failing from 90%']);
@@ -198,8 +228,8 @@ function vwMetrics(d) {
         const bad = rows.filter(r => r[0] === 'bad').length, warn = rows.filter(r => r[0] === 'warn').length;
         return `<section class="vw-panel"><div class="vw-group-h"><h2 class="vw-h">${esc(name)}</h2>
             <span class="vw-muted">${bad ? bad + ' failing' : warn ? warn + ' warning' + (warn === 1 ? '' : 's') : 'all good'}</span></div>
-            ${rows.map(([st, label, detail, why]) => `<div class="vw-check"><span class="vw-badge ${st === 'info' ? '' : st}">${word[st]}</span>
-                <span class="vw-check-l" title="${esc(label)}">${esc(label)}${why && st !== 'ok' && st !== 'info' ? `<small>${esc(why)}</small>` : ''}</span>
+            ${rows.map(([st, label, detail, why, svc]) => `<div class="vw-check"><span class="vw-badge ${st === 'info' ? '' : st}">${word[st]}</span>
+                <span class="vw-check-l" title="${esc(label)}">${svc ? `<button type="button" class="vw-namebtn vw-inline" data-svc="${esc(svc)}">${esc(label)}</button>` : esc(label)}${why && st !== 'ok' && st !== 'info' ? `<small>${esc(why)}</small>` : ''}</span>
                 <span class="vw-check-d">${esc(detail)}</span></div>`).join('')}</section>`;
     }).join(''));
 }
@@ -224,8 +254,8 @@ function vwParseLog(line, type) {
 async function fetchLogs(force = false) {
     if (vwLog.paused && !force && vwLog.lines.length) return;
     const d = await api('/api/logs?type=' + encodeURIComponent(vwLog.type) + '&n=400');
-    if (!d) { tabFailure('logs', true); return; }
-    tabFailure('logs', false);
+    if (!d) { tabFailure('activity', true); return; }
+    tabFailure('activity', false);
     vwLog.lines = (Array.isArray(d.lines) ? d.lines : []).map(l => vwParseLog(String(l), vwLog.type));
     renderLogs();
     stamp();
@@ -259,12 +289,15 @@ function renderLogs() {
     viewer.dataset.seen = '1';
 }
 
-document.querySelectorAll('[data-logtype]').forEach(btn => btn.addEventListener('click', () => {
-    vwLog.type = btn.dataset.logtype; vwLog.level = 'all'; vwLog.sig = ''; vwLog.lines = [];
+function vwSetLogType(type) {
+    document.querySelectorAll('#logFiles [data-logtype]').forEach(b => { const on = b.dataset.logtype === type; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    document.getElementById('logFiles').hidden = type === 'security';
+    if (vwLog.type === type && vwLog.lines.length) return;
+    vwLog.type = type; vwLog.level = 'all'; vwLog.sig = ''; vwLog.lines = [];
     delete document.getElementById('logViewer').dataset.seen;
-    vwSeg('#tab-logs', 'logtype', vwLog.type);
-    fetchLogs(true);
-}));
+    if (typeof activeTab !== 'undefined' && activeTab === 'activity') fetchLogs(true);
+}
+document.querySelectorAll('#logFiles [data-logtype]').forEach(btn => btn.addEventListener('click', () => vwSetLogType(btn.dataset.logtype)));
 document.getElementById('logFilter')?.addEventListener('input', e => { vwLog.filter = e.target.value.trim().toLowerCase(); renderLogs(); });
 document.getElementById('logAutoScroll')?.addEventListener('change', e => { vwLog.follow = e.target.checked; if (vwLog.follow) { const v = document.getElementById('logViewer'); v.scrollTop = v.scrollHeight; } });
 document.getElementById('logWrap')?.addEventListener('change', e => document.getElementById('logViewer').classList.toggle('nowrap', !e.target.checked));
@@ -329,9 +362,9 @@ async function fetchAudit() {
     const d = await api('/api/audit?n=500');
     if (!d || !Array.isArray(d.entries)) {
         if (d) lastApiError = { status: 200, message: 'The server sent an unexpected answer.' };
-        tabFailure('audit', true); return;
+        tabFailure('activity', true); return;
     }
-    tabFailure('audit', false);
+    tabFailure('activity', false);
     vwAudit.entries = d.entries.filter(e => e && typeof e === 'object').map(e => ({ ...e, kinds: vwAuditKind(e.action) }));
     renderAudit();
     stamp();
@@ -369,11 +402,12 @@ function renderAudit() {
         const detail = vwAuditDetail(e);
         return `<div class="vw-ev"><span class="vw-ev-t" title="${esc(e.timestamp || '')}">${when ? esc(when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })) : '—'}</span>
             <span class="vw-dot ${tone}" aria-hidden="true"></span><span class="vw-ev-a ${tone === 'bad' ? 'bad' : ''}" title="${esc(e.action)}">${vwHighlight(vwActionLabel(e.action), needle)}</span>
-            <span class="vw-ev-s">${vwHighlight(e.target || 'system', needle)}${e.user ? ` <span class="vw-muted">· ${vwHighlight(e.user, needle)}</span>` : ''}</span>
+            <span class="vw-ev-s">${vwKnownServices.has(e.target) ? `<button type="button" class="vw-namebtn vw-inline vw-mono" data-svc="${esc(e.target)}" title="Open ${esc(e.target)}">${vwHighlight(e.target, needle)}</button>` : vwHighlight(e.target || 'system', needle)}${e.user ? ` <span class="vw-muted">· ${vwHighlight(e.user, needle)}</span>` : ''}</span>
             <span class="vw-ev-d" title="${esc(detail)}">${vwHighlight(detail, needle)}</span></div>`;
     }).join('')}</div>`).join('') + (shown.length > 300 ? `<p class="vw-muted" style="margin-top:.75rem">Showing the newest 300. Search to find older entries.</p>` : '');
 }
 document.getElementById('auditFilter')?.addEventListener('input', e => { vwAudit.filter = e.target.value.trim().toLowerCase(); renderAudit(); });
+document.getElementById('auditList')?.addEventListener('click', e => { const b = e.target.closest('[data-svc]'); if (b) vwOpenService(b.dataset.svc); });
 
 // ═══════════════════════════════════════════════════════════
 //   DATABASE
@@ -401,9 +435,9 @@ async function fetchDatabase() {
     const d = await api('/api/database?table=' + encodeURIComponent(vwDb.table));
     if (!d || !Array.isArray(d.rows) || !Array.isArray(d.columns)) {
         if (d) lastApiError = { status: 200, message: 'The server sent an unexpected answer.' };
-        tabFailure('database', true); return;
+        tabFailure('activity', true); return;
     }
-    tabFailure('database', false);
+    tabFailure('activity', false);
     vwDb.data = d;
     Object.entries(d.counts || {}).forEach(([t, n]) => { const b = document.querySelector(`#dbTabs [data-count="${t}"]`); if (b) b.textContent = vwNum(n); });
     renderDatabase();
@@ -430,16 +464,14 @@ function renderDatabase() {
 
 document.querySelectorAll('[data-dbtable]').forEach(btn => btn.addEventListener('click', () => {
     vwDb.table = btn.dataset.dbtable; vwDb.data = null;
-    vwSeg('#tab-database', 'dbtable', vwDb.table);
+    document.querySelectorAll('#dbTabs [data-dbtable]').forEach(b => { const on = b.dataset.dbtable === vwDb.table; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
     fetchDatabase();
 }));
 document.getElementById('dbFilter')?.addEventListener('input', e => { vwDb.filter = e.target.value.trim().toLowerCase(); renderDatabase(); });
 
 // ═══════════════════════════════════════════════════════════
-//   STATS
+//   SPARKLINES (service panel trends)
 // ═══════════════════════════════════════════════════════════
-const vwStats = { data: null, sort: 'name' };
-
 function vwSpark(values, { max = null, min = 0 } = {}) {
     const v = values.map(Number).filter(x => !isNaN(x));
     if (v.length < 2) return '';
@@ -449,58 +481,50 @@ function vwSpark(values, { max = null, min = 0 } = {}) {
     return `<svg viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><polygon class="area" points="0,32 ${line} 100,32"/><polyline class="line" points="${line}"/></svg>`;
 }
 
-async function fetchStats() {
-    const d = await api('/api/stats');
-    if (!d || typeof d !== 'object') { tabFailure('stats', true); return; }
-    tabFailure('stats', false);
-    vwStats.data = { services: Array.isArray(d.services) ? d.services : [], global: d.global || {} };
-    renderStats();
-    stamp();
+// ═══════════════════════════════════════════════════════════
+//   ACTIVITY (audit trail · alerts · ATS log · security log · raw tables)
+// ═══════════════════════════════════════════════════════════
+const vwAct = { pane: 'audit', at: {} };
+const VW_SLOW = 30000;          // the audit trail, alerts and tables change slowly: refresh them every 30 s, logs every 5 s
+
+function vwShowActPane(pane) {
+    vwAct.pane = pane;
+    try { sessionStorage.setItem('ats.activityPane', pane); } catch (_) { /* a convenience only */ }
+    document.querySelectorAll('#actTabs [data-act-pane]').forEach(b => { const on = b.dataset.actPane === pane; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    const panel = { audit: 'act-audit', alerts: 'act-alerts', atslog: 'act-logs', seclog: 'act-logs', tables: 'act-tables' }[pane];
+    document.querySelectorAll('#tab-activity > .vw-pane').forEach(p => { p.hidden = p.id !== panel; });
+    if (pane === 'atslog') vwSetLogType(vwLog.type === 'metrics' ? 'metrics' : 'ats');
+    if (pane === 'seclog') vwSetLogType('security');
+    if (typeof activeTab !== 'undefined' && activeTab === 'activity') refreshActivity(true);
 }
 
-function renderStats() {
-    const data = vwStats.data;
-    if (!data) return;
-    const svcs = data.services, g = data.global;
-    const online = svcs.filter(s => s.status === 'online');
-    const avgCpu = online.length ? online.reduce((a, s) => a + ((s.current_metrics || {}).cpu || 0), 0) / online.length : 0;
-    const totalMem = svcs.reduce((a, s) => a + ((s.current_metrics || {}).ram_mb || 0), 0);
-    const rate = g.deployment_success_rate || 0;
-    const kpi = (label, value, sub, tone) => `<div class="vw-kpi ${tone || ''}"><span class="vw-kpi-l">${esc(label)}</span><span class="vw-kpi-v">${value}</span><span class="vw-kpi-s">${esc(sub)}</span></div>`;
-    vwSet('statsHero',
-        kpi('Deployments', vwNum(g.total_deployments || 0), `${svcs.length} service${svcs.length === 1 ? '' : 's'}`) +
-        kpi('Success rate', g.total_deployments ? esc(vwPct(rate)) : '—', g.total_deployments ? 'of all deployments' : 'no deployments yet', !g.total_deployments ? '' : rate >= 90 ? 'ok' : rate >= 70 ? 'warn' : 'bad') +
-        kpi('Backups', vwNum(g.total_backups || 0), 'kept versions') +
-        kpi('Service load', esc(vwPct(avgCpu)), `avg CPU · ${totalMem >= 1024 ? (totalMem / 1024).toFixed(1) + ' GB' : Math.round(totalMem) + ' MB'} memory`));
-    const key = { name: s => s.name, cpu: s => -((s.current_metrics || {}).cpu || 0), mem: s => -((s.current_metrics || {}).ram_mb || 0), fail: s => -((s.deploy_total || 0) - (s.deploy_ok || 0)) }[vwStats.sort];
-    const list = svcs.slice().sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : String(a.name).localeCompare(b.name); });
-    if (!list.length) { vwSet('statsGrid', '<div class="vw-panel vw-empty" style="grid-column:1/-1"><b>No services yet</b>Statistics appear once a service is deployed.</div>'); return; }
-    vwSet('statsGrid', list.map(s => {
-        const cur = s.current_metrics || {}, on = s.status === 'online';
-        const trend = s.trend || [], mem = s.trend_mem || [];
-        const avg = trend.length ? trend.reduce((a, b) => a + b, 0) / trend.length : null, peak = trend.length ? Math.max(...trend) : null;
-        const total = s.deploy_total || 0, ok = s.deploy_ok || 0, failed = total - ok;
-        const last = s.last_deploy, lastOk = last && last.status === 'success';
-        const source = s.live ? 'live reading' : s.sampled_at ? 'sampled ' + vwAgo(s.sampled_at) : 'no samples yet';
-        return `<article class="vw-panel vw-card">
-            <div class="vw-card-h"><span class="vw-dot ${on ? 'ok' : 'bad'}" aria-hidden="true"></span>
-                <button type="button" class="vw-name vw-namebtn" data-svc="${esc(s.name)}">${esc(s.name)}<small>${esc(s.domain || '')}</small></button>
-                <span class="vw-tag">${esc(s.runtime || 'python')}</span></div>
-            <div class="vw-spark ${cur.cpu >= 80 ? 'hot' : ''}"><span class="vw-spark-l">CPU · ${esc(source)}</span>
-                <span class="vw-spark-v">${on || trend.length ? esc(vwPct(cur.cpu || 0)) : '—'}<small>${avg != null ? 'avg ' + esc(vwPct(avg)) + ' · peak ' + esc(vwPct(peak)) : ''}</small></span>
-                ${vwSpark(trend, { max: Math.max(10, peak || 0) * 1.1, min: 0 }) || '<span class="vw-muted">No CPU history yet</span>'}</div>
-            <div class="vw-spark"><span class="vw-spark-l">Memory</span>
-                <span class="vw-spark-v">${cur.ram_mb ? esc(vwNum(Math.round(cur.ram_mb))) + ' MB' : '—'}<small>${mem.length ? 'peak ' + esc(vwNum(Math.round(Math.max(...mem)))) + ' MB' : ''}</small></span>
-                ${vwSpark(mem, { min: null }) || '<span class="vw-muted">No memory history yet</span>'}</div>
-            <div class="vw-facts">
-                <div class="vw-fact"><span>Deploys</span><b>${vwNum(total)}</b>${total ? `<small>${failed ? failed + ' failed' : 'none failed'}</small><span class="vw-depbar" aria-hidden="true"><i class="ok" style="width:${ok / total * 100}%"></i><i class="bad" style="width:${failed / total * 100}%"></i></span>` : '<small>none yet</small>'}</div>
-                <div class="vw-fact"><span>Last deploy</span><b class="${last ? (lastOk ? 'ok' : 'bad') : ''}">${last ? (lastOk ? 'Success' : 'Failed') : '—'}</b><small title="${esc(last ? vwStamp(last.timestamp) : '')}">${last ? esc(vwAgo(last.timestamp)) + (last.duration_seconds ? ' · ' + Math.round(last.duration_seconds) + ' s' : '') : 'never'}</small></div>
-                <div class="vw-fact"><span>Backups</span><b>${vwNum(s.backup_count || 0)}</b><small title="${esc(s.last_backup ? vwStamp(s.last_backup) : '')}">${s.last_backup ? 'last ' + esc(vwAgo(s.last_backup)) : 'none yet'}</small></div>
-            </div>
-            ${last && !lastOk && last.error_message ? `<div class="vw-err" title="${esc(last.error_message)}">${esc(last.error_message)}</div>` : ''}
-        </article>`;
-    }).join(''));
+function refreshActivity(force = false) {
+    const pane = vwAct.pane, due = force || Date.now() - (vwAct.at[pane] || 0) >= VW_SLOW;
+    if (pane === 'atslog' || pane === 'seclog') { fetchLogs(force); return; }
+    if (!due) return;
+    vwAct.at[pane] = Date.now();
+    if (pane === 'audit') fetchAudit();
+    if (pane === 'tables') fetchDatabase();
+    if (pane === 'alerts') {
+        const box = document.getElementById('actAlerts');
+        if (window.mgLoadAlerts) window.mgLoadAlerts(box).then(d => { if (d) { tabFailure('activity', false); stamp(); } });
+    }
 }
 
-document.getElementById('statsSort')?.addEventListener('change', e => { vwStats.sort = e.target.value; renderStats(); });
-document.getElementById('statsGrid')?.addEventListener('click', e => { const b = e.target.closest('[data-svc]'); if (b) vwOpenService(b.dataset.svc); });
+document.getElementById('actTabs')?.addEventListener('click', e => { const b = e.target.closest('[data-act-pane]'); if (b) vwShowActPane(b.dataset.actPane); });
+document.getElementById('actTabs')?.addEventListener('keydown', e => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const tabs = [...document.querySelectorAll('#actTabs [data-act-pane]')], i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    next.focus(); vwShowActPane(next.dataset.actPane);
+});
+try {
+    const saved = sessionStorage.getItem('ats.activityPane');
+    if (saved && saved !== 'audit' && document.querySelector(`#actTabs [data-act-pane="${saved}"]`)) {
+        vwAct.pane = saved;
+        document.addEventListener('DOMContentLoaded', () => { if (vwAct.pane === saved) vwShowActPane(saved); }, { once: true });
+    }
+} catch (_) { /* a convenience only */ }
+window.vwShowActPane = vwShowActPane;

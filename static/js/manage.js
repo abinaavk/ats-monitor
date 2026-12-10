@@ -17,6 +17,7 @@ const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
 const DEFAULT_LIMITS = { workers: [1, 32], max_memory_mb: [64, 65536], cpu_quota: [5, 800] };
 
 const mg = {
+    usage: {}, statsGlobal: null,
     loaded: false, loading: false, err: null, last: 0, depsAt: 0,
     services: [], settings: null, deps: null, docker: null,
     jobs: new Map(),            // id -> tracked job (running ones are polled)
@@ -234,16 +235,15 @@ const dockerState = () => {
 const dockerUsable = () => { const d = dockerState(); return !!(d && d.usable); };
 
 $('mgToolsToggle').addEventListener('click', () => {
-    const button = $('mgToolsToggle');
-    const expanded = button.getAttribute('aria-expanded') !== 'true';
-    button.setAttribute('aria-expanded', String(expanded));
-    $('mgHostTools').classList.toggle('expanded', expanded);
+    document.querySelector('.nav-link[data-tab="settings"]')?.click();
+    document.querySelector('[data-settings="general"]')?.click();
+    setTimeout(() => $('stHostTools')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 150);
 });
 
 function renderDeps() {
     const box = $('mgDeps'), hints = $('mgHints');
     if (!mg.deps) {
-        if (mg.err) { $('mgToolsToggle').textContent = 'Host tools · status unavailable'; box.innerHTML = '<span class="mg-muted">Dependency status unavailable</span>'; hints.hidden = true; }
+        if (mg.err) { $('mgToolsToggle').hidden = true; box.innerHTML = '<span class="mg-muted">Host tool status is unavailable</span>'; hints.hidden = true; }
         return;
     }
     const d = mg.deps, dk = dockerState();
@@ -253,8 +253,10 @@ function renderDeps() {
         ['cloudflared', d.cloudflared, true], ['rclone', d.rclone, false]
     ];
     const missing = items.filter(([, x]) => x && !x.ok);
-    $('mgToolsToggle').textContent = missing.length ? `Host tools · ${missing.length} unavailable` : 'Host tools · all available';
-    $('mgToolsToggle').classList.toggle('mg-warn', missing.some(([, , required]) => required));
+    const required = missing.some(([, , req]) => req);
+    $('mgToolsToggle').hidden = !missing.length;
+    $('mgToolsToggle').innerHTML = `<span class="mg-dotx ${required ? 'bad' : 'warn'}" aria-hidden="true"></span>${missing.length} host tool${missing.length === 1 ? ' is' : 's are'} ${required ? 'missing' : 'not installed'}: ${missing.map(([n]) => esc(n)).join(', ')}<span class="mg-muted">${required ? ' · deployments may fail' : ' · optional'}</span><span class="mg-toolsline-go">Set up in Settings →</span>`;
+    $('mgToolsToggle').classList.toggle('mg-warn', required);
     const hl = [];
     box.innerHTML = items.map(([name, x, required]) => {
         if (!x) return '';
@@ -282,7 +284,7 @@ function renderJobStrip() {
 // ═══════════════════════════════════════════════════════════
 //   SERVICE LIST
 // ═══════════════════════════════════════════════════════════
-const COLS = [['status', 'Status'], ['name', 'Service'], ['runtime', 'Runtime'], ['domain', 'Domain'], ['port', 'Port'], ['res', 'Resources'], ['dep', 'Last deploy'], ['auto', 'Updates']];
+const COLS = [['status', 'Status'], ['name', 'Service'], ['runtime', 'Runtime'], ['domain', 'Domain'], ['port', 'Port'], ['usage', 'Usage'], ['dep', 'Last deploy'], ['auto', 'Updates']];
 const ST_ORDER = { failed: 0, activating: 1, active: 2, inactive: 3, unknown: 4 };
 
 function sortVal(s, k) {
@@ -290,6 +292,7 @@ function sortVal(s, k) {
         case 'status': return ST_ORDER[s.status] ?? 9;
         case 'dep': return s.last_deploy ? new Date(s.last_deploy.timestamp).getTime() || 0 : 0;
         case 'auto': return s.auto_update ? 1 : 0;
+        case 'usage': { const u = mg.usage[s.name]; return u ? -(u.cpu || 0) : 1; }
         default: return s[k] == null ? '' : s[k];
     }
 }
@@ -310,10 +313,37 @@ function visibleServices() {
 }
 
 function renderChips() {
-    const c = { all: mg.services.length, running: 0, stopped: 0, failed: 0 };
+    const c = { all: mg.services.length, attention: mg.services.filter(needsAttention).length, running: 0, stopped: 0, failed: 0 };
     mg.services.forEach(s => { c[groupOf(s)]++; });
-    const chip = (k, l) => `<button class="dk-chip${mg.filter === k ? ' active' : ''}" data-filter="${k}" aria-pressed="${mg.filter === k}">${l} <b>${c[k]}</b></button>`;
-    $('mgChips').innerHTML = chip('all', 'All') + chip('running', 'Running') + chip('stopped', 'Stopped') + chip('failed', 'Failed');
+    const chip = (k, l, tone) => `<button class="dk-chip${mg.filter === k ? ' active' : ''}${tone && c[k] ? ' ' + tone : ''}" data-filter="${k}" aria-pressed="${mg.filter === k}">${l} <b>${c[k]}</b></button>`;
+    $('mgChips').innerHTML = chip('all', 'All') + chip('attention', 'Needs attention', 'mg-chip-warn') + chip('running', 'Running') + chip('stopped', 'Stopped') + chip('failed', 'Failed', 'mg-chip-bad');
+}
+
+// Live CPU and memory per service (the list used to show only the configured limits).
+function usageCell(s) {
+    const u = mg.usage[s.name];
+    const limits = `limits: ${s.workers} workers · ${fmtMem(s.max_memory_mb)} · ${s.cpu_quota}% CPU`;
+    if (!u) return `<span class="mg-muted" title="${esc(limits)}">${s.status === 'active' ? 'no samples yet' : '—'}</span>`;
+    const memPct = s.max_memory_mb ? Math.min(100, (u.ram_mb || 0) / s.max_memory_mb * 100) : 0;
+    const cpuPct = s.cpu_quota ? Math.min(100, (u.cpu || 0) / s.cpu_quota * 100) : 0;
+    const tone = p => p >= 90 ? 'bad' : p >= 75 ? 'warn' : '';
+    return `<div class="mg-usage" title="${esc(limits + (u.live ? ' · live reading' : u.at ? ' · sampled ' + fmtAgo(u.at) : ''))}">
+        <span><b>${(Math.round((u.cpu || 0) * 10) / 10)}%</b> CPU</span><i class="${tone(cpuPct)}" style="--w:${cpuPct.toFixed(1)}%"></i>
+        <span><b>${Math.round(u.ram_mb || 0)}</b> MB</span><i class="${tone(memPct)}" style="--w:${memPct.toFixed(1)}%"></i></div>`;
+}
+
+function renderSummary() {
+    const box = $('svcSummary');
+    if (!box) return;
+    if (!mg.loaded) { box.innerHTML = ''; return; }
+    const c = { running: 0, stopped: 0, failed: 0 };
+    mg.services.forEach(s => { c[groupOf(s)]++; });
+    const g = mg.statsGlobal || {};
+    const item = (label, value, tone) => `<div class="mg-sum${tone ? ' ' + tone : ''}"><dt>${label}</dt><dd>${value}</dd></div>`;
+    box.innerHTML = item('Services', mg.services.length) + item('Running', c.running, c.running && c.running === mg.services.length ? 'ok' : '') +
+        (c.failed ? item('Failed', c.failed, 'bad') : '') + (c.stopped ? item('Stopped', c.stopped) : '') +
+        (g.total_deployments ? item('Deploy success', g.deployment_success_rate + '%', g.deployment_success_rate >= 90 ? 'ok' : g.deployment_success_rate >= 70 ? 'warn' : 'bad') : '') +
+        (g.total_deployments != null ? item('Deploys', g.total_deployments) : '') + (g.total_backups != null ? item('Backups', g.total_backups) : '');
 }
 
 function lastDeployCell(s) {
@@ -327,11 +357,11 @@ function rowHtml(s) {
     const link = s.domain ? `<a href="https://${esc(s.domain)}" target="_blank" rel="noopener noreferrer" class="mg-dom" title="Open ${esc(s.domain)}">${esc(s.domain)}</a>` : '<span class="mg-muted">none</span>';
     return `<tr class="mg-row${needsAttention(s) ? ' mg-attention' : ''}" data-name="${esc(s.name)}">
         <td class="c-status" data-label="Status">${stHtml(s)}</td>
-        <td class="c-name" data-label="Service"><button class="mg-name" data-open="${esc(s.name)}" aria-label="Open ${esc(s.name)}">${esc(s.name)}</button><span class="mg-sub">${esc(repoShort(s.repo_url))} · ${esc(s.branch)}</span><div class="mg-shortcuts"><button class="term-btn" data-service-tab="logs" aria-label="View logs for ${esc(s.name)}">Logs</button><button class="term-btn" data-service-tab="resources" aria-label="Edit resources for ${esc(s.name)}">Resources</button></div></td>
+        <td class="c-name" data-label="Service"><button class="mg-name" data-open="${esc(s.name)}" aria-label="Open ${esc(s.name)}">${esc(s.name)}</button><span class="mg-sub">${esc(repoShort(s.repo_url))} · ${esc(s.branch)}</span><div class="mg-shortcuts"><button class="term-btn" data-service-tab="logs" aria-label="View logs for ${esc(s.name)}">Logs</button><button class="term-btn" data-service-tab="config" aria-label="Edit configuration and resources for ${esc(s.name)}">Configure</button></div></td>
         <td class="c-rt" data-label="Runtime">${rtBadge(s.runtime)}</td>
         <td class="c-dom" data-label="Domain">${link}</td>
         <td class="c-port" data-label="Port">${num(s.port)}</td>
-        <td class="c-res" data-label="Resources">${s.workers}w · ${fmtMem(s.max_memory_mb)} · ${s.cpu_quota}%</td>
+        <td class="c-res c-usage" data-label="Usage">${usageCell(s)}</td>
         <td class="c-dep" data-label="Last deploy">${lastDeployCell(s)}</td>
         <td class="c-auto" data-label="Updates">${s.auto_update ? '<span class="mg-auto on" title="Redeploys on every push to the tracked branch">auto</span>' : '<span class="mg-auto" title="Updates only when you trigger them">manual</span>'}</td>
     </tr>`;
@@ -347,12 +377,9 @@ function renderList() {
     renderChips();
     const rows = visibleServices();
     const filtered = mg.filter !== 'all' || mg.runtime !== 'all' || !!mg.query;
-    const attention = mg.services.filter(needsAttention).length;
     $('mgResultCount').textContent = `${rows.length} of ${mg.services.length} services`;
     $('mgClearFilters').hidden = !filtered;
-    $('mgAttention').textContent = `Needs attention · ${attention}`;
-    $('mgAttention').hidden = !attention && mg.filter !== 'attention';
-    $('mgAttention').setAttribute('aria-pressed', String(mg.filter === 'attention'));
+    renderSummary();
     const banner = mg.err ? `<div class="mg-note bad" role="alert">Last refresh failed: ${esc(mg.err.error)}. Showing the previous data. <button class="mg-link" data-act="retry">Retry</button></div>` : '';
     if (!mg.services.length) {
         el.innerHTML = banner + emptyBlock('No services yet', 'Deploy a service from a Git repository. The monitor will pick it up here once ats has created it.',
@@ -363,9 +390,7 @@ function renderList() {
         el.innerHTML = banner + emptyBlock('No services match', 'Nothing matches the current search and filters.', '<button class="term-btn mg-lg" data-act="clear-filters">Clear filters</button>');
         return;
     }
-    const th = COLS.map(([k, l]) => k === 'res'
-        ? `<th scope="col" class="c-res">${l}</th>`
-        : `<th scope="col" class="c-${k === 'runtime' ? 'rt' : k === 'domain' ? 'dom' : k}" aria-sort="${mg.sort.key === k ? (mg.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="mg-th" data-sort="${k}">${l}<i aria-hidden="true">${mg.sort.key === k ? (mg.sort.dir > 0 ? '&#9650;' : '&#9660;') : ''}</i></button></th>`).join('');
+    const th = COLS.map(([k, l]) => `<th scope="col" class="c-${k === 'runtime' ? 'rt' : k === 'domain' ? 'dom' : k}" aria-sort="${mg.sort.key === k ? (mg.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="mg-th" data-sort="${k}">${l}<i aria-hidden="true">${mg.sort.key === k ? (mg.sort.dir > 0 ? '&#9650;' : '&#9660;') : ''}</i></button></th>`).join('');
     el.innerHTML = banner + `<div class="mg-tablewrap"><table class="mg-table"><thead><tr>${th}</tr></thead><tbody>${rows.map(rowHtml).join('')}</tbody></table></div>`;
 }
 
@@ -395,7 +420,6 @@ $('tab-manage').addEventListener('click', e => {
     const row = t.closest('.mg-row');
     if (row) openPanel(row.dataset.name, t.closest('[data-service-tab]')?.dataset.serviceTab || 'overview');
 });
-$('mgSettingsBtn').addEventListener('click', () => openSettings());
 $('mgDeployBtn').addEventListener('click', () => openDeploy());
 
 // ── data loading (called from main.js refreshActive every 5 s, throttled to POLL_MS) ──
@@ -416,11 +440,17 @@ async function fetchManage(force) {
     mg.loading = true;
     const first = !mg.loaded;
     if (first || force && mg.err) renderList();
+    const statsReply = fetch('/api/stats').then(r => r.ok ? r.json() : null).catch(() => null);      // live usage + deploy totals
     const [svc, jobs] = await Promise.all([GET('/services'), GET('/jobs')]);
+    const stats = await statsReply;
+    if (stats && Array.isArray(stats.services)) {
+        mg.usage = Object.fromEntries(stats.services.filter(x => x.trend && x.trend.length || x.live).map(x => [x.name, Object.assign({ at: x.sampled_at, live: x.live }, x.current_metrics || {})]));
+        mg.statsGlobal = stats.global || null;
+    }
     if (svc.ok) {
         mg.err = null; mg.loaded = true;
         mg.services = svc.data.services || [];
-        $('mgSettingsBtn').disabled = false; $('mgDeployBtn').disabled = false;
+        $('mgDeployBtn').disabled = false;
         if (!mg.settings) loadSettings();
         if (!mg.deps || Date.now() - mg.depsAt > 60000) loadDeps();
     } else {
@@ -433,12 +463,15 @@ async function fetchManage(force) {
     }
     mg.last = Date.now();
     mg.loading = false;
-    const sig = JSON.stringify([mg.services, mg.err && mg.err.error, mg.filter, mg.runtime, mg.sort, mg.history.map(j => j.id + j.status)]);
+    const sig = JSON.stringify([mg.services, mg.err && mg.err.error, mg.filter, mg.runtime, mg.sort, mg.history.map(j => j.id + j.status), mg.usage, mg.statsGlobal]);
     if (sig !== mg.sig || first) { mg.sig = sig; renderList(); }
     stamp();
     onListRefreshed();
 }
 window.fetchManage = fetchManage;
+window.openPanel = (name, tab) => openPanel(name, tab);           // Overview, Activity and the fleet open a service directly
+window.mgReady = () => mg.loaded && !mg.err;                        // Settings asks before opening the host settings dialog
+window.mgLoadDeps = () => loadDeps();                               // Settings → This server shows the host tools
 
 // ═══════════════════════════════════════════════════════════
 //   JOBS (deploy, update, backups ... run detached on the server)
@@ -846,7 +879,8 @@ function bindRes(root, ns, defs, lims, onChange) {
 // ═══════════════════════════════════════════════════════════
 //   SERVICE PANEL (drawer on desktop, full-screen sheet on phone)
 // ═══════════════════════════════════════════════════════════
-const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['resources', 'Resources'], ['logs', 'Logs'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Operations']];
+const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
+const TAB_ALIAS = { resources: 'config' };      // Resources is a section of Configuration now
 const P = { name: null, gen: 0, tab: 'overview', d: null, busy: null, inited: new Set(), dirty: {}, timers: {}, logs: null, bk: null, hook: null, dp: null };
 let panelReturn = null;
 const panelOpen = () => !!P.name && $('mgPanel').open;
@@ -857,6 +891,7 @@ const curSvc = () => {
 const svcJob = () => [...mg.jobs.values()].find(j => j.name === P.name && j.status === 'running');
 
 async function openPanel(name, tab = 'overview') {
+    tab = TAB_ALIAS[tab] || (TABS.some(([k]) => k === tab) ? tab : 'overview');
     panelReturn = { name, tab, fromList: !!document.activeElement?.closest('.mg-row') };
     clearPanelTimers();
     P.gen++; P.name = name; P.tab = tab; P.d = null; P.busy = null; P.inited = new Set(); P.dirty = {};
@@ -907,18 +942,21 @@ function renderPanelHead() {
     $('mgPhSt').innerHTML = s.status ? stHtml(s) : '';
     const label = (k, idle, doing) => busy === k ? doing : idle;
     const btn = (k, cls, text, dis, why) => `<button class="${cls} mg-lg" data-pa="${k}"${dis ? ' disabled' : ''}${dis && why ? ` title="${esc(why)}"` : ''}>${text}</button>`;
+    const why = job ? 'An operation is running' : '';
+    // Only the actions that make sense now: a running service can be stopped or restarted, a stopped one started.
     $('mgActs').innerHTML =
-        btn('start', run ? 'term-btn' : 'dk-primary', label('start', 'Start', 'Starting...'), off || run, run ? 'Already running' : job ? 'An operation is running' : '') +
-        btn('stop', 'term-btn', label('stop', 'Stop', 'Stopping...'), off || !run, !run ? 'Not running' : '') +
-        btn('restart', 'term-btn', label('restart', 'Restart', 'Restarting...'), off || !run, !run ? 'Not running' : '') +
+        (run ? btn('stop', 'term-btn', label('stop', 'Stop', 'Stopping...'), off, why) + btn('restart', 'term-btn', label('restart', 'Restart', 'Restarting...'), off, why)
+             : btn('start', 'dk-primary', label('start', 'Start', 'Starting...'), off, why)) +
         '<span class="mg-actsep" aria-hidden="true"></span>' +
-        btn('update', 'term-btn', 'Update now', off, job ? 'An operation is running' : '') +
-        btn('redeploy', 'term-btn', 'Redeploy', off, job ? 'An operation is running' : '') +
-        btn('delete', 'mg-btn-danger', 'Delete', off, job ? 'An operation is running' : '');
+        btn('update', 'term-btn', 'Pull &amp; restart', off, why || 'Pull the latest code of the tracked branch and restart') +
+        btn('redeploy', 'term-btn', 'Change source…', off, why || 'Deploy again from another repository or branch') +
+        `<details class="mg-more"><summary class="term-btn mg-lg" aria-label="More actions">More</summary><div class="mg-more-menu" role="menu">
+            <button class="mg-more-item danger" role="menuitem" data-pa="delete"${off ? ' disabled' : ''}>Delete service…</button></div></details>`;
     $('mgOpNote').innerHTML = job ? `<div class="mg-opnote"><span class="mg-spin" aria-hidden="true"></span><span><b>${esc(jobLabel(job))}</b> is running for this service.</span><button class="mg-link" data-pa="viewjob">View log</button></div>` : '';
 }
 
-function onListRefreshed() { if (panelOpen()) renderPanelHead(); }
+function onListRefreshed() { if (panelOpen() && !$('mgPanel').querySelector('.mg-more[open]')) renderPanelHead(); }
+document.addEventListener('click', e => { document.querySelectorAll('.mg-more[open]').forEach(m => { if (!m.contains(e.target)) m.removeAttribute('open'); }); });
 
 function afterJob(j) {
     if (j.op === 'system.install') { mg.depsAt = 0; loadDeps(); }
@@ -954,7 +992,7 @@ $('mgPanel').addEventListener('click', e => {
     const t = e.target.closest('.mg-ptab');
     if (t) { showTab(t.dataset.tab); return; }
     const a = e.target.closest('[data-pa]');
-    if (a) { panelAction(a.dataset.pa); return; }
+    if (a) { a.closest('details')?.removeAttribute('open'); panelAction(a.dataset.pa); return; }
     const r = e.target.closest('[data-act="panel-retry"]');
     if (r) loadDetail();
 });
@@ -970,7 +1008,7 @@ $('mgPanel').addEventListener('keydown', e => {
 async function requestClosePanel() {
     const dirty = Object.keys(P.dirty).filter(k => P.dirty[k]);
     if (dirty.length) {
-        const r = await confirmDlg({ title: 'Discard unsaved changes?', body: '<p>The ' + dirty.map(k => ({config: 'Configuration', resources: 'Resources', operations: 'Operations'}[k] || k)).join(' and ') + ' form has changes that were not saved.</p>', confirm: 'Discard changes', danger: true, cancel: 'Keep editing' });
+        const r = await confirmDlg({ title: 'Discard unsaved changes?', body: '<p>The ' + dirty.map(k => ({config: 'Configuration', resources: 'Resources', operations: 'Deploys & health'}[k] || k)).join(' and ') + ' form has changes that were not saved.</p>', confirm: 'Discard changes', danger: true, cancel: 'Keep editing' });
         if (!r) return;
         P.dirty = {};
     }
@@ -1007,7 +1045,7 @@ async function panelAction(act) {
             return;
         case 'update': {
             const how = s.runtime === 'docker' ? 'pull the latest code, rebuild the Docker image and restart the container' : 'pull the latest code, reinstall dependencies if they changed and restart the service';
-            if (!await confirmDlg({ title: 'Update ' + name + ' now?', body: `<p>This will ${how}. The service is briefly unavailable while it restarts.</p>`, confirm: 'Update now' })) return;
+            if (!await confirmDlg({ title: 'Pull and restart ' + name + '?', body: `<p>This will ${how}. The service is briefly unavailable while it restarts.</p>`, confirm: 'Pull &amp; restart' })) return;
             adoptJob(await POST(svcPath(name, '/action'), { action: 'update' }), 'Updating', true);
             return;
         }
@@ -1042,8 +1080,8 @@ function adoptJob(r, label, open) {
 async function openRedeploy() {
     const name = P.name, s = curSvc();
     const res = await confirmDlg({
-        title: 'Redeploy ' + name, confirm: 'Redeploy',
-        body: `<p>Redeploy clones the repository again, rebuilds and restarts <b>${esc(name)}</b>. Use it to switch repository or branch, or to rebuild from scratch.</p>
+        title: 'Change the source of ' + name, confirm: 'Deploy from this source',
+        body: `<p>This clones the repository again, rebuilds and restarts <b>${esc(name)}</b>. Use it to switch repository or branch, or to rebuild from scratch. The old code is kept until the new one passes its health check.</p>
                ${/\*\*\*/.test(s.repo_url || '') ? '<p class="mg-note warn">The stored repository URL contains a token that is hidden here. Enter the full URL again.</p>' : ''}`,
         fields: [{ id: 'repo_url', label: 'Repository URL', value: s.repo_url || '', inputmode: 'url' }, { id: 'branch', label: 'Branch', value: s.branch || '' }],
         validate: v => !/^(https:\/\/|git@)\S+$/.test(v.repo_url) ? 'Repository URL must start with https:// or git@' :
@@ -1104,6 +1142,7 @@ PANES.overview = {
         const cfHtml = !d.cloudflare ? '<span class="mg-muted">unknown</span>' : !cf.route_present ? flag('bad', 'no route') + ' <span class="mg-muted">Open Settings, Cloudflare, and sync routes.</span>' : cf.correct ? flag('ok', 'route present and correct') : flag('warn', 'route present but points elsewhere');
         $('mgp-overview').innerHTML = `
             <div class="mg-stats" id="mgLive">${liveCellsHtml(null, d)}</div>
+            <div class="mg-trends" id="mgTrends" aria-live="polite"></div>
             <div class="mg-cols">
                 <section>
                     <div class="sec-label">Service</div>
@@ -1131,6 +1170,7 @@ PANES.overview = {
             <pre class="mg-pre" id="mgStatusText" tabindex="0">Loading...</pre>`;
         PANES.overview.ops();
         PANES.overview.status();
+        loadTrends();
     },
     show() { PANES.overview.live(); },
     ops() {
@@ -1199,10 +1239,38 @@ async function savePatch(patch, changes, formKey, errSlotId) {
     return true;
 }
 
+// CPU and memory over the last hours, from the per-minute samples the ATS collector keeps (the old Stats page showed these).
+async function loadTrends() {
+    const name = P.name, gen = P.gen, box = $('mgTrends');
+    if (!box) return;
+    const r = await GET(svcPath(name) + '/operations');
+    if (gen !== P.gen || !$('mgTrends')) return;
+    const samples = r.ok && Array.isArray(r.data.samples) ? r.data.samples : [];
+    const series = key => samples.map(x => x[key]).filter(v => Number.isFinite(v));
+    const cpu = series('cpu_percent'), mem = series('memory_mb');
+    if (!cpu.length && !mem.length) {
+        box.innerHTML = `<p class="mg-muted">${r.ok ? 'No CPU or memory history yet: the ATS collector samples every minute once the daemon runs.' : 'History unavailable: ' + esc(r.error)}</p>`;
+        return;
+    }
+    const span = samples.length > 1 ? fmtUptime(samples[samples.length - 1].at - samples[0].at) : '';
+    const spark = typeof vwSpark === 'function' ? vwSpark : () => '';
+    const card = (label, values, unit, hot) => {
+        if (!values.length) return '';
+        const last = values[values.length - 1], peak = Math.max(...values), avg = values.reduce((a, b) => a + b, 0) / values.length;
+        const fmt = v => unit === '%' ? (Math.round(v * 10) / 10) + '%' : Math.round(v) + ' MB';
+        return `<div class="vw-spark mg-trend${hot ? ' hot' : ''}"><span class="vw-spark-l">${label}${span ? ' · last ' + esc(span) : ''}</span>
+            <span class="vw-spark-v">${fmt(last)}<small>avg ${fmt(avg)} · peak ${fmt(peak)}</small></span>${spark(values, unit === '%' ? { max: Math.max(10, peak) * 1.1, min: 0 } : { min: null })}</div>`;
+    };
+    box.innerHTML = card('CPU', cpu, '%', cpu.length && cpu[cpu.length - 1] >= 80) + card('Memory', mem, 'MB');
+}
+
 // ── Configuration ──────────────────────────────────────────
 PANES.config = {
     init() {
-        const d = P.d, el = $('mgp-config'), dock = d.runtime === 'docker';
+        const d = P.d, host = $('mgp-config'), dock = d.runtime === 'docker';
+        // Configuration holds two independent forms: connection and source settings, then resource limits.
+        host.innerHTML = '<div id="mgp-config-main"></div><section class="mg-config-res" aria-labelledby="mgResTitle"><h3 class="mg-config-res-h" id="mgResTitle">Resources</h3><div id="mgp-resources"></div></section>';
+        const el = $('mgp-config-main');
         const redacted = /\*\*\*/.test(d.repo_url || '');
         el.innerHTML = `<form class="mg-form" id="mgCfg" novalidate autocomplete="off">
             <div class="mg-config-fields">
@@ -1246,6 +1314,7 @@ PANES.config = {
         $('cf-discard').addEventListener('click', () => { P.dirty.config = false; P.inited.delete('config'); showTab('config'); });
         form.addEventListener('submit', e => { e.preventDefault(); PANES.config.save(); });
         upd();
+        PANES.resources.init();
     },
     collect() {
         const d = P.d, f = $('mgCfg'), patch = {}, changes = [], errors = [];
@@ -2361,7 +2430,7 @@ document.addEventListener('click', async e => {
     if (ack) {
         ack.disabled = true; const r = await POST('/alerts/' + ack.dataset.opAck + '/ack', {});
         if (!r.ok) { ack.disabled = false; toast(r.error, true); return; }
-        if ($('mgOperationsGlobal').open) loadGlobalOperations();
+        if (alertsBox && alertsBox.isConnected && !alertsBox.closest('[hidden]')) loadAlerts();
         else if (P.tab === 'operations' && !P.dirty.operations) loadOperations();
         else { ack.textContent = 'Acknowledged'; }
         return;
@@ -2374,24 +2443,21 @@ document.addEventListener('click', async e => {
         adoptJob(await POST(svcPath(name) + '/rollback', {deployment_id:id,confirm:name}), 'Rolling back', true);
     }
 });
-const globalOps = document.createElement('dialog');
-globalOps.id = 'mgOperationsGlobal'; globalOps.className = 'dk-dialog mg-wide';
-globalOps.setAttribute('aria-labelledby','mgOpsTitle');
-globalOps.innerHTML = '<div class="dk-dhead"><h2 id="mgOpsTitle">Alerts &amp; activity</h2><button class="term-btn" data-close>Close</button></div><div class="mg-op-global" id="mgOpsGlobalBody"></div>';
-document.body.append(globalOps);
-const globalButton = document.createElement('button'); globalButton.id = 'mgOperationsBtn';
-globalButton.className = 'term-btn'; globalButton.textContent = 'Alerts & activity';
-$('mgSettingsBtn').before(globalButton);
-globalButton.addEventListener('click', () => { openDlg(globalOps); loadGlobalOperations(); });
-async function loadGlobalOperations(badgeOnly = false) {
+// Activity → Alerts (it used to be the "Alerts & activity" dialog on this page). The activity history is the Audit trail tab.
+let alertsBox = null;
+async function loadAlerts(box, badgeOnly = false) {
+    if (box) alertsBox = box;
     const r = await GET('/operations');
-    if (!r.ok) { if (!badgeOnly) $('mgOpsGlobalBody').innerHTML = `<div class="mg-note bad" role="alert">${esc(r.error)}</div>`; return; }
-    const active = r.data.alerts.filter(x => x.active && !x.acknowledged).length;
-    globalButton.textContent = active ? `Alerts & activity · ${active}` : 'Alerts & activity';
-    globalButton.classList.toggle('mg-bad', active > 0);
-    if (badgeOnly) return; // Keep the reader's position and keyboard focus during background badge refreshes.
-    $('mgOpsGlobalBody').innerHTML = collectorHtml(r.data.collector) + '<h3>Alerts</h3>' + alertsHtml(r.data.alerts) + '<h3>Activity history</h3>' + activityHtml(r.data.activity);
+    if (!r.ok) { if (!badgeOnly && alertsBox) alertsBox.innerHTML = `<div class="mg-note bad" role="alert">${esc(r.error)}</div>`; return null; }
+    // An older ATS (or a partial answer) may leave out either part: show what is there, never throw.
+    const alerts = Array.isArray(r.data && r.data.alerts) ? r.data.alerts : [];
+    const active = alerts.filter(x => x.active && !x.acknowledged).length;
+    if (window.setActivityBadge) window.setActivityBadge(active);
+    if (!badgeOnly && alertsBox) alertsBox.innerHTML = (r.data && r.data.collector ? collectorHtml(r.data.collector) : '') + '<h3 class="mg-alerts-h">Alerts</h3>' + alertsHtml(alerts);
+    return r.data;
 }
-setInterval(() => { if (!document.hidden && $('tab-manage').classList.contains('active')) loadGlobalOperations(true); }, 30000);
-globalOps.addEventListener('keydown', e => { if (e.key === 'Escape') globalOps.close(); });
+window.mgLoadAlerts = loadAlerts;
+// The badge on Activity stays current wherever you are (it is cheap, and alerts are what you must not miss).
+setInterval(() => { if (!document.hidden) loadAlerts(null, true); }, 30000);
+setTimeout(() => { if (window.atsServerReady) window.atsServerReady.then(() => loadAlerts(null, true)).catch(() => {}); }, 1500);
 })();

@@ -77,7 +77,7 @@ try:
             for item in r['contrast']: report['contrast'].add((label.split('|')[1], tuple(item)))
             for item in r['small']: report['small'].add((label.split('|')[0], tuple(item)))
             if r['overflow']: report['overflow'].add(label)
-        TABS = ['overview', 'manage', 'docker', 'logs', 'metrics', 'stats', 'audit', 'database', 'settings']
+        TABS = ['overview', 'manage', 'docker', 'activity', 'settings']
         SECTIONS = ['general', 'account', 'security', 'appearance', 'devices', 'servers']
         for width, height, theme in [(390, 844, 'jetblack'), (390, 844, 'light'), (1440, 900, 'jetblack'), (1440, 900, 'light'), (1440, 900, 'midnight'), (1440, 900, 'rose')]:
             page.set_viewport_size({'width': width, 'height': height}); page.evaluate('(t)=>setTheme(t)', theme)
@@ -91,6 +91,10 @@ try:
                             try: page.locator('#fleetRefresh').click(); page.wait_for_timeout(900)
                             except Exception: pass
                         audit(f'settings:{section}@{width}|{theme}')
+                elif tab == 'activity':
+                    for pane in ('audit', 'alerts', 'atslog', 'seclog', 'tables'):
+                        page.evaluate('(p)=>document.querySelector(`#actTabs [data-act-pane="${p}"]`).click()', pane); page.wait_for_timeout(700)
+                        audit(f'activity:{pane}@{width}|{theme}')
                 else:
                     audit(f'{tab}@{width}|{theme}')
         browser.close()

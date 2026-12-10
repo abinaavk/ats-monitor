@@ -19,7 +19,7 @@ import app as host
 server = make_server('127.0.0.1', 0, host.app, threaded=True); threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = 'http://127.0.0.1:' + str(server.server_port)
 STATE = "({tab: document.querySelector('.tabcontent.active')?.id, section: [...document.querySelectorAll('.st-panel')].find(p=>!p.hidden)?.id})"
-TABS = ['overview', 'manage', 'docker', 'logs', 'metrics', 'stats', 'audit', 'database']
+TABS = ['overview', 'manage', 'docker', 'activity']
 SECTIONS = ['general', 'account', 'security', 'appearance', 'devices', 'servers']
 results = []
 try:
@@ -72,13 +72,13 @@ try:
             click('[data-settings=general]'); click('[data-jump=devices]')
             expect('a section chosen after a deep link is kept', 'tab-settings', 'st-devices', switch())
             # leaving Settings must not leave a link behind that drags the next reload back into it
-            open_tab('settings'); click('[data-settings=servers]'); open_tab('logs')
-            expect('Logs after visiting Settings stays on Logs', 'tab-logs', None, switch())
+            open_tab('settings'); click('[data-settings=servers]'); open_tab('activity')
+            expect('Activity after visiting Settings stays on Activity', 'tab-activity', None, switch())
             open_tab('docker'); expect('Docker after visiting Settings stays on Docker', 'tab-docker', None, switch())
             for _ in range(2): expect('switching back and forth keeps the page', 'tab-docker', None, switch())
             # a slow connection: main.js (which owns the tab buttons) arrives long after the server list does
             page.route('**/static/js/main.js', lambda route: (time.sleep(0.9), route.continue_()))
-            open_tab('stats'); expect('a slow-loading main.js does not lose the page', 'tab-stats', None, switch())
+            open_tab('activity'); expect('a slow-loading main.js does not lose the page', 'tab-activity', None, switch())
             page.unroute('**/static/js/main.js')
             results.append(not errors); print(('PASS ' if not errors else 'FAIL ') + f'{kind}: no JavaScript errors {errors[:1]}')
             ctx.close()
