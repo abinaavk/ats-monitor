@@ -1,6 +1,6 @@
 'use strict';
 
-// Manage tab: service list, service panel, deploy, settings and the Cloudflare panel.
+// Services page: service list, service panel, deploy, host settings and the Cloudflare panel.
 // Talks to /api/manage/* (manage_api.py). Relies on esc() and stamp() from main.js.
 // Everything lives inside this IIFE so it cannot collide with main.js / docker.js globals.
 (() => {
@@ -322,14 +322,14 @@ function renderChips() {
 // Live CPU and memory per service (the list used to show only the configured limits).
 function usageCell(s) {
     const u = mg.usage[s.name];
-    const limits = `limits: ${s.workers} workers · ${fmtMem(s.max_memory_mb)} · ${s.cpu_quota}% CPU`;
+    const limits = `Bars show use against this service's limits: ${s.cpu_quota}% CPU (100% = one core), ${fmtMem(s.max_memory_mb)} memory, ${s.workers} workers`;
     if (!u) return `<span class="mg-muted" title="${esc(limits)}">${s.status === 'active' ? 'no samples yet' : '—'}</span>`;
     const memPct = s.max_memory_mb ? Math.min(100, (u.ram_mb || 0) / s.max_memory_mb * 100) : 0;
     const cpuPct = s.cpu_quota ? Math.min(100, (u.cpu || 0) / s.cpu_quota * 100) : 0;
     const tone = p => p >= 90 ? 'bad' : p >= 75 ? 'warn' : '';
     return `<div class="mg-usage" title="${esc(limits + (u.live ? ' · live reading' : u.at ? ' · sampled ' + fmtAgo(u.at) : ''))}">
-        <span><b>${(Math.round((u.cpu || 0) * 10) / 10)}%</b> CPU</span><i class="${tone(cpuPct)}" style="--w:${cpuPct.toFixed(1)}%"></i>
-        <span><b>${Math.round(u.ram_mb || 0)}</b> MB</span><i class="${tone(memPct)}" style="--w:${memPct.toFixed(1)}%"></i></div>`;
+        <span><b>${(Math.round((u.cpu || 0) * 10) / 10)}%</b> of ${s.cpu_quota}% CPU</span><i class="${tone(cpuPct)}" style="--w:${cpuPct.toFixed(1)}%"></i>
+        <span><b>${Math.round(u.ram_mb || 0)}</b> of ${fmtMem(s.max_memory_mb)}</span><i class="${tone(memPct)}" style="--w:${memPct.toFixed(1)}%"></i></div>`;
 }
 
 function renderSummary() {
@@ -744,7 +744,9 @@ function bindDomain(root, ns, current, onChange) {
             if (!r.ok) paint('unknown', `${url} <span class="mg-muted">could not be checked (${esc(r.error)}); ats will validate it</span>`);
             else if (!r.data.valid) paint('bad', `<span class="mg-bad">Not a valid hostname:</span> <code>${esc(v)}</code>`);
             else if (r.data.taken_by) paint('taken', `${url} <span class="mg-bad">already used by ${esc(r.data.taken_by)}</span>`);
-            else paint('ok', `${url} <span class="mg-ok">available</span>${r.data.in_cloudflare ? ' <span class="mg-warn">a Cloudflare route already exists for it</span>' : ''}`);
+            // ATS refuses a hostname the tunnel already sends to another app (it would take that site over), so say so here.
+            else if (r.data.in_cloudflare) paint('routed', `${url} <span class="mg-bad">already routed by the Cloudflare tunnel to another app.</span> <span class="mg-muted">Remove that route first, or pick another name.</span>`);
+            else paint('ok', `${url} <span class="mg-ok">available</span>`);
         }, 350);
     };
     fs.addEventListener('input', update);
@@ -1145,7 +1147,7 @@ PANES.overview = {
         const d = P.d, g = d.git || {}, cf = d.cloudflare || {}, ld = d.last_deploy;
         const gitFlags = [g.dirty ? flag('warn', 'uncommitted changes') : '', g.behind ? flag('warn', g.behind + ' behind origin') : '', g.ahead ? flag('warn', g.ahead + ' ahead') : '',
             !g.dirty && !g.behind && !g.ahead ? flag('ok', 'clean, up to date') : ''].join(' ');
-        const cfHtml = !d.cloudflare ? '<span class="mg-muted">unknown</span>' : !cf.route_present ? flag('bad', 'no route') + ' <span class="mg-muted">Open Settings, Cloudflare, and sync routes.</span>' : cf.correct ? flag('ok', 'route present and correct') : flag('warn', 'route present but points elsewhere');
+        const cfHtml = !d.cloudflare ? '<span class="mg-muted">unknown</span>' : !cf.route_present ? flag('bad', 'no route') + ' <span class="mg-muted">Fix it in Settings → This server → Cloudflare…, then sync routes.</span>' : cf.correct ? flag('ok', 'route present and correct') : flag('warn', 'route present but points elsewhere');
         $('mgp-overview').innerHTML = `
             <div class="mg-stats" id="mgLive">${liveCellsHtml(null, d)}</div>
             <div class="mg-trends" id="mgTrends" aria-live="polite"></div>
@@ -1293,7 +1295,7 @@ PANES.config = {
             <div class="mg-f"><label for="cf-repo">Repository URL</label><input class="filter-input" id="cf-repo" value="${esc(d.repo_url)}" spellcheck="false" autocapitalize="off" inputmode="url">
                 <p class="mg-hint">${redacted ? 'The stored URL contains a token, so it is shown redacted. Leave it as it is to keep it, or paste a full URL to replace it.' : 'https:// or git@ URL.'}</p></div>
             <div class="mg-f"><label for="cf-branch">Branch</label><input class="filter-input" id="cf-branch" value="${esc(d.branch)}" spellcheck="false" autocapitalize="off">
-                <p class="mg-hint">Webhook pushes and "Update now" follow this branch.</p></div>
+                <p class="mg-hint">Webhook pushes and "Pull &amp; restart" follow this branch.</p></div>
             <div class="mg-f"><label for="cf-runtime">Runtime</label><input class="filter-input" id="cf-runtime" value="${esc(RT[d.runtime] || d.runtime)}" disabled>
                 <p class="mg-hint">Fixed after deploy. To change runtime, use Redeploy and create the service again.</p></div>
             ${dock ? `<div class="mg-f"><label for="cf-cport">Container port</label><input class="filter-input" id="cf-cport" type="number" inputmode="numeric" min="1" max="65535" value="${num(d.container_port != null ? d.container_port : d.docker && d.docker.container_port)}">
@@ -1328,6 +1330,7 @@ PANES.config = {
         if (dom && dom !== d.domain) {
             if (!HOST_RE.test(dom) || P.dp.state === 'bad') errors.push('Domain is not a valid hostname');
             else if (P.dp.state === 'taken') errors.push('Domain is already used by another service');
+            else if (P.dp.state === 'routed') errors.push('Domain is already routed by the Cloudflare tunnel to another app');
             else { patch.domain = dom; changes.push({ key: 'domain', label: 'Domain', from: d.domain, to: dom }); }
         } else if (!dom) errors.push('Domain is required');
         const portI = $('cf-port'), pv = portI.value.trim(); let perr = '';
@@ -1931,7 +1934,7 @@ function deployValidate(i) {
         const d = D.dp;
         const dom = qs('#dd-sub, #dd-manual', b), vis = qs('input[name="dd-mode"]:checked', b);
         const target = vis && vis.value === 'saved' ? qs('#dd-sub', b) : qs('#dd-manual', b);
-        const msg = !v.domain ? 'Choose or type a domain' : !HOST_RE.test(v.domain) ? 'Not a valid hostname' : d && d.state === 'taken' ? 'This domain is already used by another service' : d && d.state === 'checking' ? 'Still checking the domain, try again in a moment' : '';
+        const msg = !v.domain ? 'Choose or type a domain' : !HOST_RE.test(v.domain) ? 'Not a valid hostname' : d && d.state === 'taken' ? 'This domain is already used by another service' : d && d.state === 'routed' ? 'This domain is already routed by the Cloudflare tunnel to another app' : d && d.state === 'checking' ? 'Still checking the domain, try again in a moment' : '';
         if (msg) { fieldErr(target, msg); ok = false; } else fieldErr(target, '');
         if (v.port) bad('dd-port', !/^\d+$/.test(v.port) || +v.port < 1 || +v.port > 65535 ? 'Port must be between 1 and 65535' : mg.services.some(s => String(s.port) === v.port) ? 'Another service already uses this port' : '');
         if (v.runtime === 'docker') bad('dd-cport', !/^\d+$/.test(String(v.container_port)) || +v.container_port < 1 || +v.container_port > 65535 ? 'Container port must be between 1 and 65535' : '');
@@ -1973,10 +1976,12 @@ const cloneSettings = s => JSON.parse(JSON.stringify({ storage_root: s.storage_r
 async function openSettings(tab = 'general') {
     const d = $('mgSettings');
     S.tab = tab;
-    d.innerHTML = `<div class="dk-dhead"><h2 id="mgSettingsTitle">Settings</h2><button class="term-btn" data-close>Close</button></div>
-        <div class="db-subtabs mg-stabs" role="tablist" aria-label="Settings sections">
-            <button class="dk-tab" role="tab" id="mgst-general" data-st="general" aria-controls="mgs-general">GENERAL</button>
-            <button class="dk-tab" role="tab" id="mgst-cf" data-st="cf" aria-controls="mgs-cf">CLOUDFLARE</button></div>
+    // Name the server: this dialog edits ATS on the selected server, not the Monitor's own Settings page.
+    const server = (document.querySelector('#activeServer option:checked')?.textContent || '').replace(/ · (Local|Global)$/, '') || 'this server';
+    d.innerHTML = `<div class="dk-dhead"><h2 id="mgSettingsTitle">Settings for ${esc(server)}</h2><button class="term-btn" data-close>Close</button></div>
+        <div class="vw-seg mg-stabs" role="tablist" aria-label="Settings sections">
+            <button class="vw-seg-b" role="tab" id="mgst-general" data-st="general" aria-controls="mgs-general">General</button>
+            <button class="vw-seg-b" role="tab" id="mgst-cf" data-st="cf" aria-controls="mgs-cf">Cloudflare</button></div>
         <div class="mg-sbody">
             <section id="mgs-general" role="tabpanel" aria-labelledby="mgst-general" tabindex="0"><div class="mg-pane-skel">${skelRows(6)}</div></section>
             <section id="mgs-cf" role="tabpanel" aria-labelledby="mgst-cf" tabindex="0" hidden><div class="mg-pane-skel">${skelRows(4)}</div></section>
@@ -2363,7 +2368,13 @@ $('mgSettings').addEventListener('click', async e => {
 const opTime = n => n ? new Date(n * 1000).toLocaleString() : '—';
 const opEmpty = text => `<p class="mg-muted">${esc(text)}</p>`;
 function collectorHtml(c) {
-    return `<div class="mg-note ${c.stale ? 'bad' : ''}" role="status"><b>${c.stale ? 'Collector needs attention' : 'Collector is running'}</b><p>Last cycle: ${esc(opTime(c.at))}. ${c.stale ? 'Restart the updated ATS daemon to collect health and resource samples and run configured backup schedules.' : 'Health and resource observations are sampled every minute.'}</p>${(c.errors || []).map(x => `<p>${esc(x.name)}: ${esc(x.error)}</p>`).join('')}</div>`;
+    c = c || { at: null, stale: true, errors: [] };
+    const never = !c.at;
+    const title = never ? 'The collector has not run on this server yet' : c.stale ? 'The collector has stopped' : 'Collector is running';
+    const text = never ? 'It runs inside the ATS daemon and samples health, CPU and memory every minute, and runs scheduled backups. Update ATS on this server and restart its daemon to start it.'
+        : c.stale ? `Last cycle ${esc(opTime(c.at))}. Restart the ATS daemon on this server so health and resource samples and scheduled backups continue.`
+        : `Last cycle ${esc(opTime(c.at))}. Health and resource observations are sampled every minute.`;
+    return `<div class="mg-note ${c.stale || never ? 'bad' : ''}" role="status"><b>${title}</b><p>${text}</p>${(c.errors || []).map(x => `<p>${esc(x.name)}: ${esc(x.error)}</p>`).join('')}</div>`;
 }
 function alertsHtml(rows) {
     if (!rows.length) return opEmpty('No alerts recorded.');
@@ -2386,7 +2397,14 @@ PANES.operations = {
         loadOperations();
     }
 };
-async function loadOperations() {
+// Whatever goes wrong while drawing this tab, it ends with a message and a Retry button, never "Loading operations…" forever.
+function loadOperations() {
+    return loadOperationsView().catch(() => {
+        const box = $('mgOperationsService');
+        if (box) box.innerHTML = '<div class="mg-note bad" role="alert">This tab could not be shown with the answer from this server. Updating ATS on it usually fixes this.</div><button class="term-btn" data-op-refresh>Retry</button>';
+    });
+}
+async function loadOperationsView() {
     const gen = ++operationsGeneration, name = P.name;
     const box = $('mgOperationsService');
     if (!box) return;
@@ -2394,7 +2412,13 @@ async function loadOperations() {
     const r = await GET(svcPath(name) + '/operations');
     if (gen !== operationsGeneration || P.name !== name || !panelOpen()) return;
     if (!r.ok) { box.innerHTML = `<div class="mg-note bad" role="alert">${esc(r.error)}</div><button class="term-btn" data-op-refresh>Retry</button>`; return; }
-    const d = operationsData = r.data, c = d.config;
+    // An older ATS (or a partial answer) may leave parts out: show what arrived instead of failing to render at all.
+    const d = operationsData = Object.assign({ samples: [], deployments: [], alerts: [], activity: [], webhook_events: [], schedule: {}, current_commit: null,
+        health: { observations: 0, failure_streak: 0, observed_availability_pct: null }, collector: null }, r.data || {});
+    d.health = Object.assign({ observations: 0, failure_streak: 0, observed_availability_pct: null }, d.health || {});
+    d.schedule = d.schedule || {};
+    const c = Object.assign({ health_enabled: false, health_path: '/', expected_status: 200, timeout_seconds: 3, failure_threshold: 3,
+        backup_enabled: false, interval_hours: 24, retain_count: 7 }, d.config || {});
     const checked = d.samples.filter(x => x.health_ok != null);
     const latest = checked.at(-1);
     const cfgNumber = (key, label, lo, hi) => `<label>${label}<input class="filter-input" type="number" inputmode="numeric" min="${lo}" max="${hi}" name="${key}" value="${c[key]}" required></label>`;

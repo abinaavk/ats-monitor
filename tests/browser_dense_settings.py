@@ -90,7 +90,8 @@ try:
                     assert local.locator('.srv-maps li').count() == 24
                     assert local.locator('.srv-maps').evaluate('(e) => e.clientHeight <= 385 && e.scrollHeight > e.clientHeight')
                     assert local.locator('.srv-maps button').count() == 48
-                    assert [c.bounding_box()['height'] for c in page.locator('#serverList .srv-card').all()][1:] == closed_heights[1:]
+                    # Within half a pixel: sub-pixel rounding (0.0002 px) is not a layout change.
+                    assert all(abs(a - b) < 0.5 for a, b in zip([c.bounding_box()['height'] for c in page.locator('#serverList .srv-card').all()][1:], closed_heights[1:]))
                     local.locator('.srv-maps').focus()
                     page.keyboard.press('End')
                     page.wait_for_function("document.querySelector('.srv-card[data-local=\"1\"] .srv-maps').scrollTop > 0")
