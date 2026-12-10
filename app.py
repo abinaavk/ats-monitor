@@ -499,7 +499,7 @@ def on_term_connect(auth=None):
         auth_id = session.get('auth_id')
         remote_terminal.attach(socketio, _term_sessions, sid, request.args.get('server'), auth_id,
                                namespace='/terminal', output_event='terminal_output', exit_event='terminal_exit',
-                               authorized=lambda: _terminal_authorized(auth_id))
+                               authorized=lambda: _terminal_authorized(auth_id), info_event='terminal_info')
         return
     # An absent legacy default must not kill an otherwise usable shell.
     cwd = ATS_HOME if os.path.isdir(ATS_HOME) and os.access(ATS_HOME, os.X_OK) else os.path.expanduser('~')
@@ -522,6 +522,13 @@ def on_term_connect(auth=None):
     ptyutil.set_nonblocking(fd)
     _term_sessions[sid] = {'fd': fd, 'pid': pid, 'auth_id': session.get('auth_id')}
     socketio.start_background_task(_read_pty, sid, fd)
+    try:
+        import pwd
+        user = pwd.getpwuid(os.geteuid()).pw_name
+    except (ImportError, KeyError):
+        user = ''
+    # The toolbar says which account the shell runs as (sent once the connection is up, not from inside connect).
+    socketio.start_background_task(lambda: socketio.emit('terminal_info', {'user': user}, namespace='/terminal', to=sid))
 
 
 @socketio.on('terminal_input', namespace='/terminal')

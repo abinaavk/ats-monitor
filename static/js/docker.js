@@ -52,14 +52,25 @@ async function fetchDocker() {
     const banner = $('dkBanner');
     const st = await dkApi('/api/docker/status');
     dk.available = !!st.available;
+    const section = $('tab-docker'), empty = $('dkEmpty');
     if (!dk.available) {
-        banner.hidden = false;
-        banner.textContent = 'Docker is not reachable from the monitor: ' + (st.error || 'unknown error') +
-            '. The app user needs access to the Docker socket (e.g. member of the "docker" group).';
+        // One clear state instead of an error banner above empty tabs and a search box.
+        const missing = /not found|no such file/i.test(st.error || '');
+        banner.hidden = true;
+        section.classList.add('dk-off');
         ['containers', 'images', 'volumes', 'networks'].forEach(k => { $('dkc-' + k).textContent = ''; });
-        $('dkGrid').innerHTML = '<div class="empty-note">Docker unavailable.</div>';
+        const server = esc((document.querySelector('#activeServer option:checked')?.textContent || '').replace(/ · (Local|Global)$/, '') || 'this server');
+        const html = missing
+            ? `<h3>Docker is not installed on ${server}</h3><p>Install it to run containers here and to deploy services with the Docker runtime. It comes from the distribution's own packages and takes a minute or two.</p>
+               <button class="dk-primary mg-lg" type="button" id="dkInstall">Install Docker</button>`
+            : `<h3>Docker is installed but the monitor cannot use it</h3><p>${esc(st.error || 'The Docker daemon did not answer.')}</p><p>The account the monitor runs as needs access to the Docker socket, for example by being a member of the <code>docker</code> group. Then restart the monitor.</p>`;
+        if (empty.innerHTML !== html) empty.innerHTML = html;
+        empty.hidden = false;
+        stamp();
         return;
     }
+    section.classList.remove('dk-off');
+    empty.hidden = true;
     banner.hidden = true;
     stamp();
     if (dk.pane === 'containers') await loadContainers();
@@ -67,6 +78,12 @@ async function fetchDocker() {
     else if (dk.pane === 'volumes') await loadVolumes();
     else if (dk.pane === 'networks') await loadNetworks();
 }
+
+$('dkEmpty')?.addEventListener('click', e => {
+    if (!e.target.closest('#dkInstall')) return;
+    if (window.mgInstallDependency) window.mgInstallDependency('docker');
+    else toast('Open Settings → This server to install Docker.', true);
+});
 
 // ── SUB-TABS ───────────────────────────────────────────────
 document.querySelectorAll('.dk-tabs .dk-tab').forEach(btn => {

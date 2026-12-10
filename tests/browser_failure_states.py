@@ -28,7 +28,7 @@ SCENARIOS = {
     'an empty object': lambda r: r.fulfill(status=200, json={}),
     'a null answer': lambda r: r.fulfill(status=200, json=None),
 }
-TABS = ['overview', 'manage', 'docker', 'logs', 'metrics', 'stats', 'audit', 'database']
+TABS = ['overview', 'manage', 'docker', 'activity']
 PLACEHOLDERS = "[...document.querySelectorAll('.tabcontent.active .skel, .tabcontent.active .mg-pane-skel, .tabcontent.active [aria-busy=true]')].filter(e=>e.offsetParent!==null).length"
 results = []
 
@@ -64,7 +64,7 @@ try:
                 # A real failure must say so on every data tab. An odd-shaped answer only needs a message where the tab cannot render it:
                 # {} is a valid empty answer for logs and stats (no lines, no services).
                 failure = name in ('an HTTP 500', 'a 503 that explains itself', 'a dead network', 'HTML instead of JSON')
-                needs_message = (tab in ('logs', 'stats', 'audit', 'database', 'metrics', 'overview') if failure else tab in ('audit', 'database'))
+                needs_message = (tab in ('activity', 'overview') if failure else tab in ('activity',))      # Activity opens on the audit trail
                 if needs_message and not page.locator('.tabcontent.active > .tab-error').count():
                     problems.append(f'{tab}: no visible message')
             check(not problems, f'{name}: every tab shows an error or empty state, nothing spins forever, no uncaught errors' + ('' if not problems else f'  {problems[:3]}'))
@@ -72,15 +72,16 @@ try:
         # the message is the backend's own, and Retry recovers once the backend does
         ctx, page, errors = new_page(browser)
         page.route(HOST_API, SCENARIOS['a 503 that explains itself'])
-        page.evaluate("document.querySelector('.nav-link[data-tab=stats]').click()"); page.wait_for_selector('#tab-stats > .tab-error')
-        check('Selected server is unavailable' in page.locator('#tab-stats > .tab-error').inner_text(), "the banner shows the backend's own explanation")
-        page.unroute(HOST_API); page.locator('#tab-stats > .tab-error button', has_text='Retry').click(); page.wait_for_function("!document.querySelector('#tab-stats > .tab-error')", timeout=15000)
-        check(page.locator('#tab-stats > .tab-error').count() == 0, 'Retry loads the page and the banner goes away once the backend recovers')
+        page.evaluate("document.querySelector('.nav-link[data-tab=activity]').click()"); page.wait_for_selector('#tab-activity > .tab-error')
+        check('Selected server is unavailable' in page.locator('#tab-activity > .tab-error').inner_text(), "the banner shows the backend's own explanation")
+        check('failed' in page.locator('#freshness').inner_text().lower(), 'the freshness control turns into a failure notice')
+        page.unroute(HOST_API); page.locator('#tab-activity > .tab-error button', has_text='Retry').click(); page.wait_for_function("!document.querySelector('#tab-activity > .tab-error')", timeout=15000)
+        check(page.locator('#tab-activity > .tab-error').count() == 0, 'Retry loads the page and the banner goes away once the backend recovers')
         ctx.close()
         # a real expiry (the session revoked on the server), not a mocked reply
         ctx, page, errors = new_page(browser)
         with host.app.app_context(), security.database() as db: db.execute('UPDATE auth_sessions SET revoked=1')
-        page.evaluate("document.querySelector('.nav-link[data-tab=logs]').click()"); page.wait_for_url('**/login', timeout=15000)
+        page.evaluate("document.querySelector('.nav-link[data-tab=activity]').click()"); page.evaluate("document.querySelector('#actTabs [data-act-pane=atslog]').click()"); page.wait_for_url('**/login', timeout=15000)
         check('/login' in page.url, 'an expired session sends the user to sign in')
         ctx.close()
         # Settings -> General -> "Cloudflare settings" opens the Cloudflare tab, not General

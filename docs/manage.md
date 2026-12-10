@@ -1,6 +1,11 @@
-# Manage tab
+# Services page (formerly the Manage tab)
 
-Manage appears immediately after Overview on desktop and in the phone tab bar.
+The Monitor has six pages: **Overview** (server health, health checks and the fleet strip), **Services**,
+**Docker**, **Terminal**, **Activity** (audit trail, alerts, ATS and security logs, raw tables) and
+**Settings** (This server, account, devices, preferences). Services appears immediately after Overview on
+desktop and in the phone tab bar. Server settings and host tools are edited in Settings → This server.
+Each service's CPU and memory trends are on the Overview tab of its panel; deploy history, rollback,
+health checks and backup schedules are on its "Deploys & health" tab.
 It calls the ATS CLI through `manage_api.py`; deployment and server operations
 belong to ATS rather than a second implementation in the monitor.
 

@@ -128,13 +128,16 @@ try:
         page.wait_for_selector('#activeServer:not([disabled])')
         assert page.locator('#activeServer').input_value()==fixture.node['id']
         assert page.evaluate('window.atsTarget.local')==0
-        for tab,path in [('overview','/api/overview'),('manage','/api/manage/services'),('docker','/api/docker/containers'),('logs','/api/logs'),('metrics','/api/overview'),('stats','/api/stats'),('audit','/api/audit'),('database','/api/database')]:
+        # Six pages now: Metrics is part of Overview, Stats feeds the Services list, Logs/Audit/Database are Activity panes.
+        for tab,paths in [('overview',['/api/overview']),('manage',['/api/manage/services','/api/stats']),('docker',['/api/docker/containers']),('activity',['/api/audit']),('activity:atslog',['/api/logs']),('activity:tables',['/api/database'])]:
             start=len(requests)
-            page.evaluate('(tab)=>document.querySelector(`.nav-link[data-tab="${tab}"]`).click()',tab)
+            base,_,pane=tab.partition(':')
+            page.evaluate('(tab)=>document.querySelector(`.nav-link[data-tab="${tab}"]`).click()',base)
+            if pane:page.evaluate('(p)=>document.querySelector(`#actTabs [data-act-pane="${p}"]`).click()',pane)
             page.wait_for_timeout(1300)
-            calls=[r for r in requests[start:] if r['url'].startswith(path)]
-            # Metrics shares overview data and may reuse its current page cache.
-            if tab!='metrics':assert calls,(tab,requests[start:])
+            for path in paths:
+                assert [r for r in requests[start:] if r['url'].startswith(path)],(tab,path,requests[start:])
+            calls=[r for r in requests[start:] if any(r['url'].startswith(path) for path in paths)]
             assert all(r['target']==fixture.node['id'] for r in calls),(tab,calls)
             report['switches'].append({'tab':tab,'target':'global','pass':True})
         # Terminals on a Global are relayed (covered end to end by the ATS rehearsal); no local shell may be opened for one.
@@ -150,7 +153,8 @@ try:
                 result['body']={'lines':['OLD TARGET DELAYED DATA'],'type':'ats'}
             return result
         servers_api.remote=slow_remote
-        page.evaluate("document.querySelector('.nav-link[data-tab=logs]').click()")
+        page.evaluate("document.querySelector('.nav-link[data-tab=activity]').click()")
+        page.evaluate("document.querySelector('#actTabs [data-act-pane=atslog]').click()")
         assert slow_started.wait(5),'Old-server request did not start'
         page.locator('#activeServer').select_option(fixture.local['id'])
         page.wait_for_selector('#activeServer:not([disabled])')
@@ -198,7 +202,7 @@ try:
         # Create a webhook mapping: the secret is shown once, in the page only, and never listed afterwards.
         page.locator('#serverList details').evaluate_all('(items)=>items.forEach(item=>item.open=true)')
         card=page.locator('#serverList .srv-card[data-local="0"]')
-        card.locator('input[name=repository]').fill('Browser/Fixture');card.locator('input[name=service]').fill('service')
+        card.locator('input[name=repository]').fill('Owner/Repo');card.locator('input[name=service]').fill('service')
         card.locator('button',has_text='Create mapping').click()
         page.wait_for_selector('.fleet-secret')
         secret=page.locator('.fleet-secret code').nth(2).inner_text()
@@ -206,16 +210,16 @@ try:
         assert page.locator('.fleet-secret code').nth(0).inner_text()=='https://hooks.example.com/webhook'
         with fixture.primary.db() as db:assert db.execute('SELECT secret FROM routes').fetchone()[0]==secret      # stored on the server, shown to the browser once
         page.locator('.fleet-secret button',has_text='I have saved it').click()
-        page.wait_for_selector('#serverList .srv-maps li[data-repository="browser/fixture"]', state='attached')
+        page.wait_for_selector('#serverList .srv-maps li[data-repository="owner/repo"]', state='attached')
         page.locator('#serverList .srv-mappings summary').click()
         assert secret not in page.content() and secret not in page.locator('body').inner_text()
         assert secret not in page.evaluate('JSON.stringify({...localStorage,...sessionStorage})')
         with patch_.object(fleet_api,'deliver',return_value=200):
-            page.locator('.srv-maps li[data-repository="browser/fixture"] button',has_text='Test').click()
+            page.locator('.srv-maps li[data-repository="owner/repo"] button',has_text='Test').click()
             page.wait_for_selector('.srv-map-result .ok')
         assert page.locator('.srv-map-result li.ok').count()==4 and page.locator('.srv-map-result li.bad').count()==0
-        page.locator('.srv-maps li[data-repository="browser/fixture"] button',has_text='Delete').click()
-        page.wait_for_function("!document.querySelector('.srv-maps li[data-repository=\"browser/fixture\"]')")
+        page.locator('.srv-maps li[data-repository="owner/repo"] button',has_text='Delete').click()
+        page.wait_for_function("!document.querySelector('.srv-maps li[data-repository=\"owner/repo\"]')")
         # Alerts: tokens are masked after saving and never come back to the page.
         page.locator('#fleetAlerts input[name="ntfy.url"]').fill('https://ntfy.example.com/browser')
         page.locator('#fleetAlerts input[name="ntfy.token"]').fill('tk_browser1234')
@@ -254,7 +258,7 @@ try:
         page.locator('[data-settings=devices]').click()
         page.wait_for_function("document.querySelector('#stAudit').innerText.includes('webhook mapping created')")
         text=page.locator('#stAudit').inner_text()
-        assert 'server key rotated' in text and 'browser/fixture' in text and secret not in text,text
+        assert 'server key rotated' in text and 'owner/repo' in text and secret not in text,text
         # Cloudflare editor: list backups and restore one (the API answers are fixtures; the restore job is checked in the API tests).
         digest='c'*64
         def cloudflare(route):
@@ -269,9 +273,10 @@ try:
             route.fulfill(json={'ok':True,'data':data})
         posted=[]
         page.route('**/api/manage/cloudflare**',cloudflare)
-        page.evaluate("document.querySelector('.nav-link[data-tab=manage]').click()")
-        page.wait_for_function("!document.getElementById('mgSettingsBtn').disabled")
-        page.locator('#mgSettingsBtn').click();page.locator('[data-st=cf]').click()
+        # Host settings live in one place now: Settings → This server.
+        page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
+        page.evaluate("document.querySelector('[data-settings=general]').click()")
+        page.locator('#stHostSettings').click();page.wait_for_function("document.getElementById('mgSettings')?.open");page.locator('[data-st=cf]').click()
         page.locator('[data-cf=edit]').click()
         page.locator('#mgCfBackups summary').click()
         page.wait_for_selector('#mgCfBackupList [data-cf-restore]')

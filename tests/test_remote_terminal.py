@@ -66,6 +66,16 @@ class RelayTests(RelayBase):
         self.assertTrue(self.finished.wait(15), self.text())
         self.assertIn('Session ended', self.text())
 
+    def test_the_toolbar_learns_which_account_the_global_shell_runs_as(self):
+        # The browser shows "Shell on <server> as <user>": a command typed into the wrong server is the costly mistake.
+        seen = []
+        relay = self.relay(info=seen.append)
+        relay.start(24, 80)
+        self.assertTrue(wait_for(lambda: seen), 'no terminal info was reported')
+        self.assertEqual(seen[0], {'user': pwd.getpwuid(os.getuid()).pw_name})
+        relay.write('exit\n')
+        self.assertTrue(self.finished.wait(15), self.text())
+
     def test_input_order_is_preserved_and_resize_reaches_the_shell(self):
         relay = self.relay()
         relay.start(30, 100)

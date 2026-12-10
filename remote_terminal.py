@@ -38,8 +38,9 @@ def reason(exc):
 
 class Relay:
     def __init__(self, server, emit, finished, authorized, *, target='shell', container=None, spawn, sleep,
-                 call=remote, run=offload):
+                 call=remote, run=offload, info=None):
         self.server, self.emit, self.finished, self.authorized = server, emit, finished, authorized
+        self.info = info
         self.target, self.container = target, container
         self.spawn, self.sleep, self.call, self.run = spawn, sleep, call, run
         self.sid = None
@@ -93,10 +94,13 @@ class Relay:
         if self.container:
             payload['container'] = self.container
         try:
-            self.sid = self.run(self.call, self.server, payload, timeout=20)['sid']
-        except (TransportError, ValueError, OSError, KeyError) as exc:
+            opened = self.run(self.call, self.server, payload, timeout=20)
+            self.sid = opened['sid']
+        except (TransportError, ValueError, OSError, KeyError, TypeError) as exc:
             self._end('Could not open a terminal on ' + self.server['name'] + ': ' + reason(exc))
             return
+        if self.info and isinstance(opened.get('user'), str):
+            self.info({'user': opened['user'][:64]})
         if self.closed:
             self.close_after_late_open()
             return
@@ -176,7 +180,7 @@ MAX_RELAYS = 6
 
 
 def attach(socketio, sessions, sid, server_id, auth_id, *, namespace, output_event, exit_event, authorized,
-           target='shell', container=None, rows=24, cols=80):
+           target='shell', container=None, rows=24, cols=80, info_event=None):
     """Bind a browser socket to a session on the Global `server_id`; every failure is shown in the terminal itself."""
     from cluster_support import Store, registry
 
@@ -204,8 +208,11 @@ def attach(socketio, sessions, sid, server_id, auth_id, *, namespace, output_eve
         return refuse(f"{server['name']} is disconnected or revoked: reconnect it in Settings → Servers")
     if sum(1 for item in sessions.values() if item.get('relay')) >= MAX_RELAYS:
         return refuse('Too many remote terminals are open; close one first')
+    def info(data):
+        socketio.emit(info_event, data, namespace=namespace, to=sid)
+
     relay = Relay(server, emit, finished, authorized, target=target, container=container,
-                  spawn=socketio.start_background_task, sleep=socketio.sleep)
+                  spawn=socketio.start_background_task, sleep=socketio.sleep, info=info if info_event else None)
     sessions[sid] = {'relay': relay, 'auth_id': auth_id}
     relay.start(rows, cols)
     return relay

@@ -214,3 +214,133 @@ button.vw-row:hover .vw-go { color: var(--accent); transform: translateX(2px); }
     .vw-check { grid-template-columns: 46px minmax(0, 1fr); }
     .vw-check-d { grid-column: 2; text-align: left; }
 }
+
+/* ═════════ UI restructure: navigation, freshness, fleet, Activity, Services, panel ═════════ */
+
+/* sidebar / tab bar badge for active alerts */
+.nav-link { position: relative; }
+.nav-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--bad); color: #fff; font: 600 0.6875rem/18px var(--mono); text-align: center; }
+.nav-badge[hidden] { display: none; }
+.tb-btn { position: relative; }
+.tb-btn .nav-badge { position: absolute; top: 5px; left: calc(50% + 6px); margin: 0; }
+.hdr-settings { display: none; }
+
+/* one freshness control instead of two clocks */
+.fresh { display: inline-flex; align-items: center; gap: 0.45rem; background: none; border: 1px solid transparent; border-radius: var(--r); padding: 0.3rem 0.55rem; cursor: pointer; font-family: var(--mono); font-size: 0.75rem; color: var(--text-3); }
+.fresh:hover { border-color: var(--line); color: var(--text-1); }
+.fresh .fresh-icon { font-size: 0.9rem; line-height: 1; }
+.fresh.old { color: var(--warn); }
+.fresh.bad { color: var(--bad); border-color: var(--bad-soft); background: var(--bad-soft); }
+
+/* fleet strip */
+.vw-fleet { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 1.25rem; }
+.vw-fleet[hidden] { display: none; }
+.vw-srv { text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 0.7rem 0.85rem; display: flex; flex-direction: column; gap: 0.35rem; cursor: pointer; min-width: 0; }
+.vw-srv:hover { border-color: var(--line-2); }
+.vw-srv.current { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); cursor: default; }
+.vw-srv-h { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.vw-srv-h b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vw-srv-h small { margin-left: auto; font-family: var(--mono); font-size: 0.6875rem; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+.vw-srv-m { display: flex; gap: 0.8rem; font-size: 0.75rem; color: var(--text-3); flex-wrap: wrap; }
+.vw-srv-m b { color: var(--text-1); font-family: var(--mono); font-weight: 500; }
+.vw-srv-f { font-size: 0.6875rem; color: var(--text-3); min-height: 1em; }
+.vw-srv-f code { font-family: var(--mono); }
+.vw-srv-warn { color: var(--warn); } .vw-srv-bad { color: var(--bad); }
+.vw-fleet-note { grid-column: 1 / -1; }
+.vw-section { margin-top: 1.75rem; }
+
+/* Activity sub-tabs */
+.vw-subtabs { margin-bottom: 1rem; }
+.vw-pane[hidden] { display: none; }
+.vw-namebtn.vw-inline { font-weight: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.vw-namebtn.vw-inline:hover { text-decoration-color: var(--accent); }
+.mg-alerts-h { font-size: 0.8125rem; font-weight: 600; margin: 1rem 0 0.5rem; }
+
+/* Services: summary strip, tools line, usage, chips */
+.mg-summary { display: flex; flex-wrap: wrap; gap: 0.5rem 1.6rem; margin: 0; align-items: baseline; }
+.mg-sum dt { font-family: var(--mono); font-size: 0.625rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.mg-sum dd { font-family: var(--mono); font-size: 1.15rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.mg-sum.ok dd { color: var(--ok); } .mg-sum.warn dd { color: var(--warn); } .mg-sum.bad dd { color: var(--bad); }
+.mg-toolsline { display: flex; align-items: center; gap: 0.5rem; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 0.55rem 0.85rem; margin-bottom: 1rem; font: inherit; font-size: 0.8125rem; color: var(--text-2); cursor: pointer; }
+.mg-toolsline[hidden] { display: none; }
+.mg-toolsline:hover { border-color: var(--line-2); color: var(--text-1); }
+.mg-toolsline.mg-warn { border-color: var(--bad-soft); background: var(--bad-soft); }
+.mg-toolsline-go { margin-left: auto; color: var(--accent); white-space: nowrap; }
+.mg-dotx { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--warn); }
+.mg-dotx.bad { background: var(--bad); }
+.mg-usage { display: grid; grid-template-columns: auto 52px; gap: 2px 0.6rem; align-items: center; font-family: var(--mono); font-size: 0.75rem; color: var(--text-3); white-space: nowrap; }
+.mg-usage b { color: var(--text-1); font-weight: 500; }
+.mg-usage i { display: block; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--text-2) var(--w), var(--line) var(--w)); }
+.mg-usage i.warn { background: linear-gradient(90deg, var(--warn) var(--w), var(--line) var(--w)); }
+.mg-usage i.bad { background: linear-gradient(90deg, var(--bad) var(--w), var(--line) var(--w)); }
+.dk-chip.mg-chip-warn:not(.active) b { color: var(--warn); }
+.dk-chip.mg-chip-bad:not(.active) b { color: var(--bad); }
+
+/* service panel: More menu, trends, resources inside Configuration */
+.mg-more { position: relative; display: inline-block; }
+.mg-more > summary { list-style: none; cursor: pointer; }
+.mg-more > summary::-webkit-details-marker { display: none; }
+.mg-more-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 180px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+.mg-more-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: var(--r); padding: 0.55rem 0.7rem; font: inherit; font-size: 0.8125rem; color: var(--text-1); cursor: pointer; }
+.mg-more-item:hover:not(:disabled) { background: var(--surface-2); }
+.mg-more-item.danger { color: var(--bad); }
+.mg-more-item:disabled { opacity: 0.5; cursor: not-allowed; }
+.mg-trends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 1rem 0 0.5rem; }
+.mg-trends:empty { display: none; }
+.mg-trends > p { grid-column: 1 / -1; }
+.mg-trend { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 0.75rem 0.9rem; }
+.mg-config-res { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.mg-config-res-h { font-size: 0.9375rem; font-weight: 600; margin-bottom: 0.75rem; }
+.st-tools { margin-top: 12px; }
+
+/* terminal: which server you are typing into */
+.term-target { font-family: var(--mono); font-size: 0.75rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.term-target b { color: var(--text-1); font-weight: 600; }
+.term-target.global { color: var(--warn); }
+.term-target.global b { color: var(--warn); }
+
+/* Docker: not installed */
+.dk-empty { text-align: center; padding: 3rem 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.dk-empty h3 { font-size: 1.05rem; margin-bottom: 0.4rem; }
+.dk-empty p { color: var(--text-3); max-width: 520px; margin: 0 auto 1.1rem; font-size: 0.875rem; }
+
+@media (max-width: 900px) {
+    .hdr-settings { display: inline-flex; width: 40px; padding: 0; }
+    .hdr-settings.active { color: var(--accent); border-color: var(--accent); }
+    /* compact header: the server picker is one slim row with its status beside it */
+    .server-control { flex-wrap: nowrap; gap: 8px; padding: 8px var(--pad); }
+    .server-picker { flex: 1 1 auto; }
+    .server-picker label { display: none; }
+    .server-picker select { min-height: 40px; padding: 6px 30px 6px 40px; border-radius: 8px; font-size: 15px; }
+    .server-picker-icon { top: 10px; left: 11px; width: 18px; height: 18px; }
+    .server-picker-chevron { top: 12px; right: 10px; }
+    #activeServerStatus { margin-left: 0; flex: none; padding: 4px 8px; font-size: 11px; }
+    .page-sub { display: none; }
+    .page-head { padding-top: 0.9rem; }
+    .mg-trends { grid-template-columns: minmax(0, 1fr); }
+    .mg-summary { gap: 0.4rem 1.1rem; }
+    .mg-sum dd { font-size: 1rem; }
+    .vw-fleet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .server-picker { flex-basis: auto; }
+}
+@media (max-width: 900px) {
+    .fresh { min-height: 34px; }
+}
+@media (max-width: 480px) {
+    .page-meta.fresh { display: inline-flex; }
+}
+
+.dk-off .dk-tabs, .dk-off .dk-pane, .dk-off .dk-toolbar { display: none !important; }
+.dk-empty[hidden] { display: none; }
+@media (max-width: 900px) {
+    /* Services header on a phone: the summary first, then a full-width Deploy button */
+    #tab-manage .mg-head-actions { order: 0; }
+    #tab-manage .mg-summary { width: 100%; }
+    .mg-toolsline { flex-wrap: wrap; row-gap: 0.25rem; }
+    .mg-toolsline-go { margin-left: 16px; width: 100%; }
+    #mgChips { display: flex; flex-wrap: wrap; }
+    #mgChips .dk-chip { flex: 1 1 auto; padding: 0 10px; }
+    .mg-usage { grid-template-columns: auto 64px; }
+}

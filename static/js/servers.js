@@ -325,7 +325,12 @@
             if(!/^#settings\//.test(location.hash)){
                 let tab=null,section=null;
                 try{tab=sessionStorage.getItem('ats.activeTab');section=sessionStorage.getItem('ats.settingsSection');}catch(error){/* a convenience only */}
+                // Pages merged into others (Metrics, Stats, Logs, Audit, Database) restore to where their content lives now.
+                const pane={logs:'atslog',audit:'audit',database:'tables'}[tab];
+                if(pane){try{sessionStorage.setItem('ats.activityPane',pane);}catch(error){/* a convenience only */}}
+                if(tab&&window.atsTabAlias)tab=window.atsTabAlias(tab);
                 if(tab)document.querySelector(`.nav-link[data-tab="${CSS.escape(tab)}"]`)?.click();
+                if(pane&&window.vwShowActPane)window.vwShowActPane(pane);
                 if(tab==='settings'&&section)document.querySelector(`[data-settings="${CSS.escape(section)}"]`)?.click();
             }
             return selected;

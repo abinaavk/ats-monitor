@@ -36,22 +36,15 @@
     </div>
     <nav class="nav-links" aria-label="Sections">
       <button class="nav-link active" data-tab="overview" aria-current="page">Overview</button>
-      <button class="nav-link" data-tab="manage">Manage</button>
-      <button class="nav-link" data-tab="metrics">Metrics</button>
-      <button class="nav-link" data-tab="logs">Logs</button>
-      <button class="nav-link" data-tab="audit">Audit</button>
-      <button class="nav-link" data-tab="database">Database</button>
-      <button class="nav-link" data-tab="stats">Stats</button>
+      <button class="nav-link" data-tab="manage">Services</button>
       <button class="nav-link" data-tab="docker">Docker</button>
       <button class="nav-link" data-tab="terminal">Terminal</button>
+      <button class="nav-link" data-tab="activity">Activity<span class="nav-badge" id="activityBadge" hidden></span></button>
       <button class="nav-link" data-tab="settings">Settings</button>
     </nav>
     <div class="nav-controls">
-      <div class="side-status">
-        <span class="live-dot">live</span>
-        <span class="topbar-time" id="clock">--:--:--</span>
-      </div>
       <div class="side-actions">
+        <button class="logout-btn hdr-settings" id="hdrSettings" type="button" aria-label="Settings" title="Settings"><svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></svg></button>
         <a class="logout-btn" href="/logout" title="Sign out">Sign out</a>
       </div>
     </div>
@@ -69,29 +62,20 @@
 
 <nav class="tabbar" id="tabbar" aria-label="Primary">
   <button class="tb-btn active" data-tab="overview" aria-current="page"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/></svg><span>Overview</span></button>
-  <button class="tb-btn" data-tab="manage"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h7M15 6h2M3 14h2M10 14h7"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="7.5" cy="14" r="2.5"/></svg><span>Manage</span></button>
+  <button class="tb-btn" data-tab="manage"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h7M15 6h2M3 14h2M10 14h7"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="7.5" cy="14" r="2.5"/></svg><span>Services</span></button>
   <button class="tb-btn" data-tab="docker"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2.5 17 6.2v7.6L10 17.5 3 13.8V6.2z"/><path d="M3 6.2 10 10l7-3.8M10 10v7.5"/></svg><span>Docker</span></button>
   <button class="tb-btn" data-tab="terminal"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="13"/><path d="m6 8 3 2-3 2M11 13h3"/></svg><span>Terminal</span></button>
-  <button class="tb-btn" id="tbMore" aria-haspopup="true" aria-expanded="false" aria-controls="moreSheet"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="15.5" cy="10" r="1.5"/></svg><span>More</span></button>
+  <button class="tb-btn" data-tab="activity"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 10h3l2-5 4 10 2-5h4"/></svg><span>Activity</span><span class="nav-badge" id="activityBadgeTb" hidden></span></button>
 </nav>
-<div class="more-backdrop" id="moreBackdrop" hidden></div>
-<div class="more-sheet" id="moreSheet" role="menu" hidden>
-  <button class="ms-btn" role="menuitem" data-tab="logs">Logs</button>
-  <button class="ms-btn" role="menuitem" data-tab="metrics">Metrics</button>
-  <button class="ms-btn" role="menuitem" data-tab="audit">Audit</button>
-  <button class="ms-btn" role="menuitem" data-tab="database">Database</button>
-  <button class="ms-btn" role="menuitem" data-tab="stats">Stats</button>
-  <button class="ms-btn" role="menuitem" data-tab="settings">Settings</button>
-</div>
 
 <main class="main" id="main" tabindex="-1">
 
 <div class="page-head">
   <div>
     <h1 class="page-title" id="pageTitle">Overview</h1>
-    <p class="page-sub" id="pageSub">Live state of every service on this host.</p>
+    <p class="page-sub" id="pageSub">Health of this server, its services and your fleet.</p>
   </div>
-  <div class="page-meta">refreshed <b id="lastUpdated">—</b></div>
+  <button class="page-meta fresh" id="freshness" type="button" title="Refresh now" aria-live="polite"><span id="lastUpdated">Loading…</span><span class="fresh-icon" aria-hidden="true">↻</span></button>
 </div>
 
 <aside class="pwa-install" id="pwaInstall" hidden aria-label="Install ATS Monitor">
@@ -102,6 +86,7 @@
 
 <!-- TAB: OVERVIEW -->
 <section class="tabcontent active vw" id="tab-overview">
+  <div class="vw-fleet" id="ovFleet" hidden aria-label="Servers"></div>
   <div class="status-banner pending" id="statusBanner"><span class="sb-icon"></span><span id="sbText">Checking services…</span><span class="sb-sub" id="sbSub"></span></div>
   <div class="vw-kpis" id="ovKpis" aria-label="Host at a glance">
     <div class="vw-kpi"><span class="vw-kpi-l">Services</span><span class="vw-kpi-v" id="ov-online"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-total"><span class="skel skel-sub"></span></span></div>
@@ -133,19 +118,20 @@
       </div>
     </aside>
   </div>
+  <div class="vw-head vw-section"><h2 class="vw-h">Health checks</h2></div>
+  <div class="vw-summary" id="mtSummary" role="status"><div class="skel skel-full"></div></div>
+  <div class="vw-groups" id="mtGroups"></div>
 </section>
 
 <!-- TAB: MANAGE -->
 <section class="tabcontent" id="tab-manage">
   <div class="mg-head">
-    <button class="mg-tools-toggle term-btn" id="mgToolsToggle" aria-expanded="false" aria-controls="mgHostTools">Host tools</button>
-    <div class="mg-host-tools" id="mgHostTools"><div class="mg-deps" id="mgDeps" role="list" aria-label="Dependencies"><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span></div>
-    <div class="mg-hints" id="mgHints" hidden></div></div>
+    <dl class="mg-summary" id="svcSummary" aria-label="Services at a glance"></dl>
     <div class="mg-head-actions">
-      <button class="term-btn mg-lg" id="mgSettingsBtn" disabled>Settings</button>
       <button class="dk-primary mg-lg" id="mgDeployBtn" disabled>Deploy service</button>
     </div>
   </div>
+  <button class="mg-toolsline" id="mgToolsToggle" type="button" hidden></button>
   <div class="mg-jobs" id="mgJobs" hidden aria-label="Running operations"></div>
   <div id="mgBody">
     <div class="mg-toolbar">
@@ -156,29 +142,38 @@
     <div class="dk-chips" id="mgChips" role="group" aria-label="Filter by status"></div>
     <div class="mg-results">
       <span id="mgResultCount" role="status" aria-live="polite"></span>
-      <button class="term-btn" id="mgAttention" data-filter="attention" aria-pressed="false" hidden></button>
       <button class="mg-link" id="mgClearFilters" data-act="clear-filters" hidden>Clear filters</button>
     </div>
     <div id="mgList" aria-live="polite"></div>
   </div>
 </section>
 
-<!-- TAB: METRICS -->
-<section class="tabcontent vw" id="tab-metrics">
-  <div class="vw-summary" id="mtSummary" role="status"><div class="skel skel-full"></div></div>
-  <div class="vw-groups" id="mtGroups">
-    <div class="vw-panel skel-card"><div class="skel skel-full"></div><div class="skel skel-half"></div></div>
-    <div class="vw-panel skel-card"><div class="skel skel-full"></div><div class="skel skel-half"></div></div>
+<!-- TAB: ACTIVITY (audit trail, alerts, logs, raw tables) -->
+<section class="tabcontent vw" id="tab-activity">
+  <div class="vw-seg vw-subtabs" role="tablist" aria-label="Activity" id="actTabs">
+    <button class="vw-seg-b active" role="tab" aria-selected="true" aria-controls="act-audit" data-act-pane="audit">Audit trail</button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-alerts" data-act-pane="alerts">Alerts <b id="alertCount"></b></button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-logs" data-act-pane="atslog">ATS log</button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-logs" data-act-pane="seclog">Security log</button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-tables" data-act-pane="tables">Raw tables</button>
   </div>
-</section>
-
-<!-- TAB: LOGS -->
-<section class="tabcontent vw" id="tab-logs">
+  <div class="vw-pane" id="act-audit" role="tabpanel">
   <div class="vw-toolbar">
-    <div class="vw-seg" role="tablist" aria-label="Log file">
-      <button class="vw-seg-b active" role="tab" aria-selected="true" data-logtype="ats">ATS log</button>
-      <button class="vw-seg-b" role="tab" aria-selected="false" data-logtype="security">Security</button>
-      <button class="vw-seg-b" role="tab" aria-selected="false" data-logtype="metrics">metrics.prom</button>
+    <div class="vw-chips" id="auditKinds" role="group" aria-label="Show"></div>
+    <input class="filter-input vw-search" type="search" id="auditFilter" placeholder="Search action, service or user…" aria-label="Search the audit trail" autocomplete="off" spellcheck="false">
+    <span class="vw-muted" id="auditCount">— entries</span>
+  </div>
+  <div class="vw-timeline" id="auditList">
+    <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
+    <div class="vw-row skel-card"><div class="skel skel-half"></div></div>
+  </div>
+</div>
+  <div class="vw-pane" id="act-alerts" role="tabpanel" hidden><div id="actAlerts" aria-live="polite"><div class="skel skel-full"></div></div></div>
+  <div class="vw-pane" id="act-logs" role="tabpanel" hidden>
+  <div class="vw-toolbar">
+    <div class="vw-seg" role="group" aria-label="File" id="logFiles">
+      <button class="vw-seg-b active" aria-pressed="true" data-logtype="ats">ats.log</button>
+      <button class="vw-seg-b" aria-pressed="false" data-logtype="metrics">metrics.prom</button>
     </div>
     <div class="vw-chips" id="logLevels" role="group" aria-label="Show levels"></div>
     <input type="search" id="logFilter" class="filter-input vw-search" aria-label="Filter log lines" placeholder="Filter lines…" autocomplete="off" spellcheck="false">
@@ -192,23 +187,8 @@
   <div class="vw-log" id="logViewer" tabindex="0" role="log" aria-label="Log output">
     <div class="skel-log-line"></div><div class="skel-log-line" style="width:80%"></div><div class="skel-log-line" style="width:92%"></div><div class="skel-log-line" style="width:75%"></div>
   </div>
-</section>
-
-<!-- TAB: AUDIT -->
-<section class="tabcontent vw" id="tab-audit">
-  <div class="vw-toolbar">
-    <div class="vw-chips" id="auditKinds" role="group" aria-label="Show"></div>
-    <input class="filter-input vw-search" type="search" id="auditFilter" placeholder="Search action, service or user…" aria-label="Search the audit trail" autocomplete="off" spellcheck="false">
-    <span class="vw-muted" id="auditCount">— entries</span>
-  </div>
-  <div class="vw-timeline" id="auditList">
-    <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
-    <div class="vw-row skel-card"><div class="skel skel-half"></div></div>
-  </div>
-</section>
-
-<!-- TAB: DATABASE -->
-<section class="tabcontent vw" id="tab-database">
+</div>
+  <div class="vw-pane" id="act-tables" role="tabpanel" hidden>
   <div class="vw-toolbar">
     <div class="vw-seg" role="tablist" aria-label="Table" id="dbTabs">
       <button class="vw-seg-b active" role="tab" aria-selected="true" data-dbtable="services">Services <b data-count="services"></b></button>
@@ -229,6 +209,7 @@
       </tbody>
     </table>
   </div>
+</div>
 </section>
 
 <!-- Manage dialogs (content is rendered by manage.js) -->
@@ -241,25 +222,10 @@
 <dialog class="dk-dialog mg-wide gh-picker" id="ghPicker" aria-labelledby="ghPickerTitle"></dialog>
 <div class="dk-toast mg-toast" id="mgToast" popover="manual" role="status" aria-live="polite" hidden></div>
 
-<!-- TAB: STATS -->
-<section class="tabcontent vw" id="tab-stats">
-  <div class="vw-kpis" id="statsHero">
-    <div class="vw-kpi"><span class="skel skel-val"></span></div><div class="vw-kpi"><span class="skel skel-val"></span></div>
-    <div class="vw-kpi"><span class="skel skel-val"></span></div><div class="vw-kpi"><span class="skel skel-val"></span></div>
-  </div>
-  <div class="vw-toolbar vw-toolbar-tight">
-    <h2 class="vw-h">Services</h2>
-    <select class="filter-input vw-sort" id="statsSort" aria-label="Sort services"><option value="name">Sort: name</option><option value="cpu">Sort: CPU</option><option value="mem">Sort: memory</option><option value="fail">Sort: failed deploys</option></select>
-  </div>
-  <div class="vw-cards" id="statsGrid">
-    <div class="vw-panel skel-card" style="height:240px"></div>
-    <div class="vw-panel skel-card" style="height:240px"></div>
-  </div>
-</section>
-
 <!-- TAB: DOCKER -->
 <section class="tabcontent" id="tab-docker">
   <div class="dk-banner" id="dkBanner" hidden></div>
+  <div class="dk-empty" id="dkEmpty" hidden></div>
   <div class="db-subtabs dk-tabs" role="tablist" aria-label="Docker resources">
     <button class="dk-tab active" role="tab" aria-selected="true" data-dk="containers">CONTAINERS <span class="dk-count" id="dkc-containers"></span></button>
     <button class="dk-tab" role="tab" aria-selected="false" data-dk="images">IMAGES <span class="dk-count" id="dkc-images"></span></button>
@@ -337,6 +303,7 @@
 <section class="tabcontent" id="tab-terminal">
   <div class="term-toolbar">
     <span class="term-status" id="term-status">DISCONNECTED</span>
+    <span class="term-target" id="termTarget" aria-live="polite"></span>
     <button class="term-btn" id="term-reconnect-btn" title="Start a new shell session">Reconnect</button>
     <span class="term-sep" aria-hidden="true"></span>
     <button class="term-btn" id="term-copy-btn" title="Copy selected text (Ctrl+Shift+C)">Copy</button>
@@ -393,7 +360,7 @@
 <section class="tabcontent" id="tab-settings">
   <div class="st-glance" id="stGlance" aria-label="At a glance">
     <button type="button" class="st-tile" data-jump="servers"><small>Servers</small><b id="glanceServers">Checking…</b><span>Manage Local &amp; Global</span></button>
-    <button type="button" class="st-tile" data-jump="general"><small>Host</small><b id="glanceHost">Open General</b><span>Domains, storage, Cloudflare</span></button>
+    <button type="button" class="st-tile" data-jump="general"><small>Host</small><b id="glanceHost">Open This server</b><span>Domains, storage, Cloudflare</span></button>
     <button type="button" class="st-tile" data-jump="security"><small>Session</small><b id="glanceSecurity">Checking…</b><span>Sign-in policy</span></button>
     <button type="button" class="st-tile" data-jump="devices"><small>Devices</small><b id="glanceDevices">Open Devices</b><span>Browsers &amp; trust</span></button>
   </div>
@@ -403,7 +370,7 @@
       <div id="stNavList">
         <div class="st-group"><p class="st-group-title">Workspace</p>
           <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-settings="servers" data-keywords="servers global local pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Local &amp; Global control</small></button>
-          <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-settings="general" aria-current="page" data-keywords="general host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime"><span>General</span><small>Storage &amp; deployment</small></button>
+          <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-settings="general" aria-current="page" data-keywords="general this server host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small>Storage, Cloudflare, tools</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Security</p>
           <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in"><span>Account</span><small>Profile &amp; password</small></button>
@@ -419,10 +386,13 @@
     <div class="st-content">
       <p id="stMessage" class="st-message" role="status" aria-live="polite"></p>
       <section class="st-panel" id="st-general" aria-labelledby="st-nav-general">
-        <div class="st-heading"><div><h2>Application settings</h2><p>Storage, domains, deployment defaults and Cloudflare for the server you are managing.</p></div>
+        <div class="st-heading"><div><h2>This server</h2><p>Storage, domains, deployment defaults, Cloudflare and host tools for the server you are managing. This is the one place to change them.</p></div>
           <div class="st-actions"><button class="term-btn" id="stRefreshHost" type="button">Refresh</button><button class="term-btn" id="stCloudflareSettings" type="button">Cloudflare…</button><button class="term-btn srv-primary" id="stHostSettings" type="button">Edit host settings</button></div></div>
         <p class="st-target" id="stHostTarget"></p>
         <div id="stHostOverview" class="st-grid" aria-live="polite" aria-busy="true"><p class="st-muted">Loading host settings…</p></div>
+        <article class="st-card st-tools" id="stHostTools"><h3>Host tools</h3><p class="st-muted">Programs ATS uses on this server. Optional ones can be installed from here.</p>
+          <div class="mg-host-tools expanded" id="mgHostTools"><div class="mg-deps" id="mgDeps" role="list" aria-label="Host tools"><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span></div>
+          <div class="mg-hints" id="mgHints" hidden></div></div></article>
         <p class="st-note">Host settings apply to the selected server. Appearance preferences are saved in this browser only.</p>
       </section>
       <section class="st-panel" id="st-account" aria-labelledby="st-nav-account" hidden>

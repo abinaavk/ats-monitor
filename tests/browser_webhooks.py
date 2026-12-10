@@ -58,13 +58,14 @@ try:
         local = page.locator('#serverList .srv-card[data-local="1"]')
         check(local.locator('summary', has_text='Add a webhook mapping').count() == 1, 'the Local card offers "Add a webhook mapping"')
         check(local.locator('summary', has_text='Rotate key').count() == 0, 'but not key rotation (the Local has no key)')
-        local.locator('input[name=repository]').fill('Owner/Local'); local.locator('input[name=service]').fill('service')
+        # The stub service deploys github.com/owner/repo from main: the test checks the mapping matches it, as a delivery does.
+        local.locator('input[name=repository]').fill('Owner/Repo'); local.locator('input[name=service]').fill('service')
         local.locator('button', has_text='Create mapping').click(); page.wait_for_selector('.fleet-secret')
         secret = page.locator('.fleet-secret code').nth(2).inner_text()
         check(re.fullmatch('[0-9a-f]{64}', secret) is not None and page.locator('.fleet-secret code').nth(0).inner_text() == 'https://hooks.example.com/webhook', 'the secret and the payload URL are shown once')
-        page.locator('.fleet-secret button', has_text='I have saved it').click(); page.wait_for_selector('#serverList .srv-maps li[data-repository="owner/local"]', state='attached'); open_details()
+        page.locator('.fleet-secret button', has_text='I have saved it').click(); page.wait_for_selector('#serverList .srv-maps li[data-repository="owner/repo"]', state='attached'); open_details()
         check(secret not in page.content(), 'the secret is gone from the page once dismissed')
-        li = page.locator('.srv-maps li[data-repository="owner/local"]')
+        li = page.locator('.srv-maps li[data-repository="owner/repo"]')
         li.locator('button', has_text='Test').click(); page.wait_for_selector('.srv-map-result li.ok')
         check(page.locator('.srv-map-result li.bad').count() == 0 and page.locator('.srv-map-result li.ok').count() == 4, 'the test passes every step for a service on this server (signature, public address, server, service)')
         # ── the Local webhook pane now shows the secret deliveries are verified against ──
