@@ -144,7 +144,10 @@ def init_app(app, legacy_password):
         if 'detail' not in {row[1] for row in db.execute('PRAGMA table_info(security_audit)')}:
             db.execute('ALTER TABLE security_audit ADD COLUMN detail TEXT')
         db.execute('INSERT OR IGNORE INTO security_meta VALUES(?,?)', ('secret_key', secrets.token_hex(32)))
-        if not db.execute("SELECT 1 FROM security_meta WHERE key='password_hash'").fetchone():
+        # The headless Global adapter (remote_host.py) never serves a login page, so a
+        # fresh Global without a browser password must still be able to answer requests.
+        headless = os.environ.get('ATS_MONITOR_HEADLESS') == '1'
+        if not headless and not db.execute("SELECT 1 FROM security_meta WHERE key='password_hash'").fetchone():
             password = os.environ.get('ATS_ACCESS_PASSWORD') or legacy_password
             if not password:
                 raise RuntimeError('Set a private ATS_ACCESS_PASSWORD before first startup')

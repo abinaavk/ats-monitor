@@ -165,6 +165,14 @@ def tail_file(path, n=300):
     except: pass
     return ""
 
+def _ping(host):
+    """False, never a 500, when ping is missing (minimal servers) or hangs on DNS."""
+    try:
+        return subprocess.run(['ping', '-c', '1', '-W', '1', host], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=3).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
 def disk_info_linux(path):
     try:
         u = os.statvfs(path)
@@ -257,8 +265,8 @@ def api_overview():
         'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux('/opt/extra1_1tb'),
         'db_integrity': integrity_ok, 'db_status': db_status, 'db_exists': db_exists, 
         'db_stats': db_stats, 'db_path': DB_FILE,
-        'internet': subprocess.call(['ping', '-c', '1', '-W', '1', '1.1.1.1'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0,
-        'dns': subprocess.call(['ping', '-c', '1', '-W', '1', 'github.com'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0,
+        'internet': _ping('1.1.1.1'),
+        'dns': _ping('github.com'),
         'cloudflare': systemd_active('cloudflared'),
         'timestamp': datetime.datetime.now().strftime('%H:%M:%S')
     })
@@ -340,11 +348,15 @@ def api_stats():
         trend = []
         current_metrics = {'cpu': 0, 'ram': 0, 'ram_mb': 0}
         if has_metrics:
-            rows = dbq("SELECT cpu, ram_pct FROM metrics_history WHERE service_name=? ORDER BY timestamp DESC LIMIT 10", (nm,), fetch_all=True)
+            # ATS records cpu_percent and memory_mb (see the metrics_history schema in ats/app.py).
+            rows = dbq("SELECT cpu_percent, memory_mb FROM metrics_history WHERE service_name=? ORDER BY timestamp DESC, id DESC LIMIT 10", (nm,), fetch_all=True)
             if rows:
-                trend = [r['cpu'] for r in rows]
+                trend = [r['cpu_percent'] or 0 for r in rows]
                 trend.reverse()
-                current_metrics = {'cpu': rows[0]['cpu'], 'ram': rows[0]['ram_pct'], 'ram_mb': 0}
+                ram_mb = rows[0]['memory_mb'] or 0
+                total_mb = psutil.virtual_memory().total / 1024**2 if HAS_PSUTIL else 0
+                current_metrics = {'cpu': rows[0]['cpu_percent'] or 0, 'ram': round(ram_mb / total_mb * 100, 1) if total_mb else 0,
+                                   'ram_mb': round(ram_mb, 1)}
 
         # Fallback: live psutil if DB has no metrics
         if current_metrics['cpu'] == 0 and current_metrics['ram'] == 0:

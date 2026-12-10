@@ -95,3 +95,58 @@ class DatabaseTabTests(unittest.TestCase):
         self.assertTrue(rows['web']['webhook_secret'])                                        # but you can still see that one is set
         self.assertIn(rows['api']['webhook_secret'], (None, ''))                              # and that one is not
 
+
+STATS_SCRIPT = r"""
+import json, os, sqlite3
+import app as host
+db = sqlite3.connect(os.path.join(os.environ['ATS_HOME'], 'ats.db'))
+# The tables exactly as ATS creates them (ats/app.py DatabaseManager.init_db).
+db.execute('CREATE TABLE services (id INTEGER PRIMARY KEY, name TEXT, port INTEGER, domain TEXT, workers INTEGER, created_at TEXT)')
+db.execute('CREATE TABLE metrics_history (id INTEGER PRIMARY KEY AUTOINCREMENT, service_name TEXT, cpu_percent REAL, memory_mb REAL, requests_per_min INTEGER, timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP)')
+db.execute("INSERT INTO services VALUES (1, 'web', 8001, 'web.example.com', 2, '2026-01-01')")
+for cpu, mem in ((10.0, 100.0), (20.0, 110.0), (30.0, 128.0)):
+    db.execute("INSERT INTO metrics_history(service_name,cpu_percent,memory_mb,requests_per_min,timestamp) VALUES ('web',?,?,0,'2026-01-01 00:00:00')", (cpu, mem))
+db.execute("INSERT INTO metrics_history(service_name,cpu_percent,memory_mb,requests_per_min) VALUES ('web',NULL,NULL,0)")
+db.commit(); db.close()
+host.DB_FILE = os.path.join(os.environ['ATS_HOME'], 'ats.db')
+with host.app.test_request_context('/api/stats'):
+    print(json.dumps(host.api_stats().get_json()))
+"""
+
+OVERVIEW_SCRIPT = r"""
+import json
+import app as host
+with host.app.test_request_context('/api/overview'):
+    print(json.dumps(host.api_overview().get_json()))
+"""
+
+
+def _run(script, tmp, **extra):
+    env = dict(os.environ, ATS_HOME=tmp, ATS_SECURITY_DB=str(Path(tmp) / 'security.sqlite3'), ATS_COOKIE_SECURE='false',
+               ATS_ACCESS_PASSWORD='x', PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT), os.environ.get('PYTHONPATH', '')])))
+    env.update(extra)
+    return subprocess.run([sys.executable, '-c', script], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+
+
+class StatsTabTests(unittest.TestCase):
+    def test_the_stats_tab_reads_the_metrics_columns_ats_actually_writes(self):
+        # It used to ask for `cpu` and `ram_pct`, which ATS never had, so the query failed quietly and the trend was always empty.
+        with tempfile.TemporaryDirectory() as tmp:
+            done = _run(STATS_SCRIPT, tmp)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        web = json.loads(done.stdout.strip().splitlines()[-1])['services'][0]
+        self.assertEqual(len(web['trend']), 4)
+        self.assertTrue(all(isinstance(v, (int, float)) for v in web['trend']), web['trend'])      # a NULL sample is 0, never null in the UI
+        self.assertEqual(web['trend'][-1], 0)
+
+
+class OverviewTests(unittest.TestCase):
+    def test_the_overview_answers_on_a_server_without_ping(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / 'bin'
+            empty.mkdir()
+            done = _run(OVERVIEW_SCRIPT, tmp, PATH=str(empty))
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        data = json.loads(done.stdout.strip().splitlines()[-1])
+        self.assertIs(data['internet'], False)
+        self.assertIs(data['dns'], False)
