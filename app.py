@@ -65,11 +65,13 @@ _term_sessions = {}
 # ══════════════════════════════════════════════════════
 #   CONFIG (Optimized for Linux)
 # ══════════════════════════════════════════════════════
-ATS_HOME = os.environ.get('ATS_HOME', '/home/gaia')
+import ats_config
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# ATS's own settings decide where its data lives (ats_config.py); nothing here assumes a user name or a folder.
+ATS_HOME = ats_config.ats_home() or BASE_DIR
 
 def get_path(filename):
-    # priority: 1. Same folder as app.py, 2. /home/gaia, 3. /home/gaia/ats
+    # priority: 1. Same folder as app.py (a development checkout), 2. ATS home, 3. ATS home/ats
     for d in [BASE_DIR, ATS_HOME, os.path.join(ATS_HOME, 'ats')]:
         p = os.path.join(d, filename)
         if os.path.exists(p): return p
@@ -80,7 +82,7 @@ LOG_FILE     = get_path('ats.log')
 SEC_FILE     = get_path('security.log')
 AUDIT_FILE   = get_path('audit.trace')
 METRICS_FILE = get_path('metrics.prom')
-BACKUP_DIR   = os.environ.get('BACKUP_DIR', '/opt/extra1_1tb/backups')
+BACKUP_DIR   = ats_config.backup_dir()
 
 
 # ══════════════════════════════════════════════════════
@@ -88,7 +90,7 @@ BACKUP_DIR   = os.environ.get('BACKUP_DIR', '/opt/extra1_1tb/backups')
 # ══════════════════════════════════════════════════════
 
 @app.route('/')
-def index(): return render_template('index.html')
+def index(): return render_template('index.html', server_name=ats_config.server_name())
 
 @app.route('/api/audit')
 
@@ -212,10 +214,25 @@ def _network_checks():
         internet, dns = pool.map(_ping, ['1.1.1.1', 'github.com'])
     return internet, dns
 
+_PSEUDO_FS = {'tmpfs', 'devtmpfs', 'squashfs', 'overlay', 'proc', 'sysfs', 'cgroup', 'cgroup2', 'autofs', 'devpts', 'mqueue',
+              'debugfs', 'tracefs', 'securityfs', 'pstore', 'bpf', 'fusectl', 'configfs', 'hugetlbfs', 'ramfs', 'nsfs', 'efivarfs'}
+
+def _mounted_disks():
+    """Mount points of the real filesystems on this machine (not tmpfs, snaps, containers or kernel filesystems)."""
+    if not HAS_PSUTIL:
+        return []
+    try:
+        parts = psutil.disk_partitions(all=False)
+    except Exception:
+        return []
+    return [p.mountpoint for p in parts if p.fstype and p.fstype not in _PSEUDO_FS and not p.mountpoint.startswith(('/snap/', '/boot/efi', '/var/lib/docker'))]
+
 def host_disks():
-    """Every distinct filesystem that matters here: the root, and where services and backups live (only if it exists)."""
+    """Every distinct filesystem that matters here: the root, where services and backups live (from ATS's settings), and every
+    other real disk that is mounted. Nothing is assumed about this machine's folders."""
     found, seen = [], set()
-    for path in ('/', '/opt', '/opt/extra1_1tb', os.path.dirname(BACKUP_DIR.rstrip('/')) or '/', '/home', '/var'):
+    storage = ats_config.storage_root()
+    for path in ['/', storage, os.path.dirname(BACKUP_DIR.rstrip('/')) or '/', *_mounted_disks()]:
         try:
             device = os.stat(path).st_dev
         except OSError:
@@ -254,7 +271,7 @@ def host_snapshot():
     except Exception: uptime = "N/A"
     network = cached('network', 30, _network_checks)
     return {'cpu': cpu, 'ram': ram, 'swap': swap, 'load': load, 'uptime': uptime, 'cores': cores,
-            'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux('/opt/extra1_1tb'), 'disks': host_disks(),
+            'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux(ats_config.storage_root()), 'disks': host_disks(),
             'internet': network[0], 'dns': network[1], 'cloudflare': systemd_active('cloudflared')}
 
 

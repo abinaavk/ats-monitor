@@ -235,7 +235,8 @@ def init_app(app, legacy_password):
         # Keep open tabs valid and give rejected submissions a usable retry form.
         if renew or not session.get('login_csrf'):
             session['login_csrf'] = secrets.token_urlsafe(32)
-        return render_template('login.html', error=error), status
+        import ats_config
+        return render_template('login.html', error=error, server_name=ats_config.server_name()), status
 
     @app.route('/login',methods=['GET','POST'])
     def login():

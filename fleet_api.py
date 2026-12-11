@@ -197,7 +197,7 @@ def create_mapping(sid):
     value = body()
     repository, service, branch = value.get('repository'), value.get('service'), value.get('branch') or 'main'
     if not isinstance(repository, str) or not REPO.fullmatch(repository.strip()):
-        raise ValueError('Enter the repository as owner/name, for example abinaavk/site')
+        raise ValueError('Enter the repository as owner/name, for example your-name/site')
     if not isinstance(service, str) or not SERVICE.fullmatch(service):
         raise ValueError('Enter the service name exactly as it appears on that server')
     if not isinstance(branch, str) or not BRANCH.fullmatch(branch) or '..' in branch:

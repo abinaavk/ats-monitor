@@ -2026,7 +2026,7 @@ function renderGeneral() {
         <div id="mgSetErr"></div>
         <div class="sec-label">Storage</div>
         <div class="mg-f"><label for="st-root">Storage root</label><input class="filter-input" id="st-root" value="${esc(dr.storage_root)}" spellcheck="false" autocapitalize="off">
-            <p class="mg-hint">New services are cloned to <code>${esc(dr.storage_root || '/opt')}/api/&lt;name&gt;</code>. Services that already exist keep their current location.</p></div>
+            <p class="mg-hint">New services are cloned to <code>${dr.storage_root ? esc(dr.storage_root) : '&lt;storage root&gt;'}/api/&lt;name&gt;</code>. Services that already exist keep their current location.</p></div>
         <div class="sec-label">Saved domains</div>
         <p class="mg-hint mg-hint-top">Saved domains show up as a list when you deploy or edit a service, so you only type the subdomain.</p>
         <ul class="mg-domlist" id="stDomains">${dr.domains.length ? dr.domains.map((d, i) => `<li><span class="mg-domname">${esc(d)}</span>${dr.main_domain === d ? flag('ok', 'main') : `<button type="button" class="mg-link" data-dom="main" data-i="${i}" aria-label="Make ${esc(d)} the main domain">Set as main</button>`}

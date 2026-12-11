@@ -471,7 +471,8 @@ class TestBridge(Base):
             os.environ.pop('ATS_CLI')
             raw, argv = manage_api.ats_command()
         self.assertEqual(argv[:3], ['sudo', '-n', 'python3'])
-        self.assertTrue(raw.endswith('/home/gaia/ats/app.py'))
+        import cluster_support
+        self.assertEqual(argv[3], str(cluster_support._transport / 'app.py'))      # the ATS checkout this Monitor already uses, not a fixed path
 
 
 class TestNoShell(Base):

@@ -248,3 +248,6 @@ body[data-tab="terminal"] .rail { display: none; }
     .vw-chips::-webkit-scrollbar { display: none; }
     .vw-chips > * { flex: none; }
 }
+
+/* the red badge text keeps 4.5:1 on dark surfaces */
+:root[data-theme="jetblack"] .vw-badge.bad, :root[data-theme="midnight"] .vw-badge.bad { color: color-mix(in srgb, var(--bad) 78%, #fff); }

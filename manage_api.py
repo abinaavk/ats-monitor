@@ -33,7 +33,15 @@ from flask import Blueprint, jsonify, request
 
 bp = Blueprint('manage_api', __name__, url_prefix='/api/manage')
 
-DEFAULT_ATS_CLI = 'sudo -n python3 /home/gaia/ats/app.py'
+def default_cli():
+    """`sudo -n python3 <ATS checkout>/app.py`: the checkout this Monitor already uses for the multi-server transport
+    (cluster_support), else the one ATS's settings point to. Resolved when first needed, never assumed."""
+    try:
+        import cluster_support
+        return 'sudo -n python3 ' + str(cluster_support._transport / 'app.py')
+    except Exception:
+        import ats_config
+        return 'sudo -n python3 ' + os.path.join(ats_config.ats_home() or '/nonexistent-ats', 'app.py')
 SYNC_TIMEOUT = 60
 JOB_TTL = 24 * 3600
 JOB_LIST_LIMIT = 30
@@ -115,7 +123,7 @@ def _now():
 
 
 def ats_command():
-    raw = os.environ.get('ATS_CLI') or DEFAULT_ATS_CLI
+    raw = os.environ.get('ATS_CLI') or default_cli()
     try:
         argv = shlex.split(raw)
     except ValueError:

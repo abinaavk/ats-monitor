@@ -22,14 +22,18 @@ def _transport_dir():
     sibling = Path(__file__).resolve().parent.parent / 'ats'
     if (sibling / 'ats_cluster.py').is_file():
         return sibling
-    # Match manage_api.DEFAULT_ATS_CLI, the existing installed CLI default.
-    return Path('/home/gaia/ats')
+    # ATS's own settings say where it lives: its home folder is normally the checkout too.
+    import ats_config
+    for candidate in filter(None, [ats_config.ats_home(), ats_config.service_user() and f'/home/{ats_config.service_user()}/ats']):
+        if (Path(candidate) / 'ats_cluster.py').is_file():
+            return Path(candidate)
+    return Path(ats_config.ats_home() or '/nonexistent-ats')
 
 
 _transport = _transport_dir()
 if not (_transport / 'ats_cluster.py').is_file():
     raise ModuleNotFoundError(
-        'ATS multi-server transport is missing. Install/update abinaavk/ats and '
+        'ATS multi-server transport is missing. Install/update ATS and '
         'set ATS_MODULE_DIR in the Monitor service environment to the absolute '
         'directory containing ats_cluster.py (for example /ats). '
         'This module is supplied by ATS, not a PyPI requirement.'
