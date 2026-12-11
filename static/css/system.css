@@ -170,12 +170,12 @@
 .rail .vw-disks { gap: var(--s2); }
 body[data-tab="terminal"] .rail { display: none; }
 
-@media (min-width: 1280px) {
+@media (min-width: 1440px) {
     /* pinned on the right of every page except Terminal (which needs the full width) */
     .rail { position: fixed; top: var(--rail-top, 100px); right: var(--s4); max-height: calc(100vh - var(--rail-top, 100px) - var(--s4)); width: var(--rail-w); overflow-y: auto; z-index: 5; }
     body:not([data-tab="terminal"]) .main { margin-right: calc(var(--rail-w) + var(--s4) * 2); max-width: none; }
 }
-@media (max-width: 1279px) {
+@media (max-width: 1439px) {
     /* a slim, expandable summary bar under the page title */
     .rail { margin: 0 0 var(--s4); overflow: hidden; }
     .rail-toggle { display: flex; align-items: center; gap: var(--s2); width: 100%; background: none; border: 0; color: var(--text-2); padding: var(--s2) var(--s3);
@@ -223,6 +223,8 @@ body[data-tab="terminal"] .rail { display: none; }
     /* text-like buttons and links inside lists: a taller hit area without changing the line */
     .vw-namebtn.vw-inline, a.mg-dom, .vw-domain a, .mg-dl a, .mg-ph-sub a, .mg-link {
         display: inline-flex; align-items: center; min-height: 40px; }
+    /* their dotted underline is a border: with the taller box it would sit far below the words, so use a text underline */
+    a.mg-dom, .vw-domain a, .mg-dl a, .mg-ph-sub a { border-bottom-color: transparent !important; text-decoration: underline dotted var(--text-3); text-underline-offset: 3px; }
     .ov-checks > summary, .mg-more > summary, details > summary { min-height: 44px; display: flex; align-items: center; }
     .vw-badge, .dk-st-l { font-size: 11px; }
     .mg-slider, .mg-slider input { height: 44px !important; min-height: 44px !important; }
@@ -251,3 +253,22 @@ body[data-tab="terminal"] .rail { display: none; }
 
 /* the red badge text keeps 4.5:1 on dark surfaces */
 :root[data-theme="jetblack"] .vw-badge.bad, :root[data-theme="midnight"] .vw-badge.bad { color: color-mix(in srgb, var(--bad) 78%, #fff); }
+
+/* ── readable secondary text (found by the all-theme contrast sweep) ───────────────────── */
+/* timestamps, row arrows, separators, allowed-range hints and empty cells used the faintest grey (about 2:1) */
+.vw-ll-t, .vw-go, .mg-sep, .mg-range, td.nil, .vw-table td.nil { color: var(--text-3); }
+/* coloured words on their tinted chip keep 4.5:1 on the dark themes: lighten the text, not the chip */
+:root:is([data-theme="jetblack"], [data-theme="midnight"]) :is(.srv-badge[data-tone=bad], .mg-flag.bad) { color: color-mix(in srgb, var(--bad) 78%, #fff); }
+:root:is([data-theme="jetblack"], [data-theme="midnight"]) .srv-badge[data-tone=warn] { color: color-mix(in srgb, var(--warn) 85%, #fff); }
+:root:is([data-theme="jetblack"], [data-theme="midnight"]) .srv-badge[data-tone=ok] { color: color-mix(in srgb, var(--ok) 85%, #fff); }
+/* nothing smaller than 11px */
+.dk-st-l, .vw-badge, .server-picker label { font-size: 11px; }
+
+/* ── fleet table in a narrow card (Settings → Servers beside the pinned panel) ───────────── */
+.fleet-scroll { container-type: inline-size; }
+@container (max-width: 720px) {
+    .fleet-table th, .fleet-table td { padding: 8px 10px; }
+    .fleet-meter { flex-direction: column; align-items: flex-start; gap: 4px; min-width: 52px; }
+    .fleet-bar { flex: none; width: 52px; min-width: 0; height: 6px; }
+    .fleet-table td:nth-child(2) { white-space: normal; max-width: 200px; }
+}
