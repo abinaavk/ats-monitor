@@ -123,7 +123,7 @@
   </div>
   <details class="ov-checks" id="ovChecks">
     <summary><span class="vw-h">All health checks</span><span class="vw-muted" id="ovChecksSum"></span></summary>
-    <div class="vw-groups" id="mtGroups"></div>
+    <div class="vw-groups" id="mtGroups" data-pack></div>
   </details>
 </section>
 
@@ -392,7 +392,7 @@
         <div class="st-heading"><div><h2>This server</h2><p>Storage, domains, deployment defaults, Cloudflare and host tools for the server you are managing. This is the one place to change them.</p></div>
           <div class="st-actions"><button class="term-btn" id="stRefreshHost" type="button">Refresh</button><button class="term-btn" id="stCloudflareSettings" type="button">Cloudflare…</button><button class="term-btn srv-primary" id="stHostSettings" type="button">Edit host settings</button></div></div>
         <p class="st-target" id="stHostTarget"></p>
-        <div id="stHostOverview" class="st-grid" aria-live="polite" aria-busy="true"><p class="st-muted">Loading host settings…</p></div>
+        <div id="stHostOverview" class="st-grid" data-pack aria-live="polite" aria-busy="true"><p class="st-muted">Loading host settings…</p></div>
         <article class="st-card st-tools" id="stHostTools"><h3>Host tools</h3><p class="st-muted">Programs ATS uses on this server. Optional ones can be installed from here.</p>
           <div class="mg-host-tools expanded" id="mgHostTools"><div class="mg-deps" id="mgDeps" role="list" aria-label="Host tools"><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span></div>
           <div class="mg-hints" id="mgHints" hidden></div></div></article>
@@ -516,6 +516,7 @@
 <script src="/static/js/servers.js"></script>
 <script src="/static/js/fleet.js"></script>
 <script src="/static/js/views.js"></script>
+<script src="/static/js/pack.js"></script>
 <script src="/static/js/main.js"></script>
 <script src="/static/js/docker.js"></script>
 <script src="/static/js/manage.js"></script>
