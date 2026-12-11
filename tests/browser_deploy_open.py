@@ -1,4 +1,4 @@
-"""Services → Deploy service works every time, also when ATS answers slowly or fails.
+"""Deploy service and Edit host settings work every time, also when ATS answers slowly or fails.
 
 PYTHONPATH=<deps>:.:../ats:tests python3 tests/browser_deploy_open.py     (BROWSER_EXECUTABLE may select Chromium)
 
@@ -79,6 +79,19 @@ try:
             page.wait_for_timeout(4500)
             check(count('system.dependencies') == 1, f'{width}px: the tools check ran once (ran {count("system.dependencies")})')
             check(page.locator('#mgDeployForm').count() == 1 and page.locator('#mgDeploy[open]').count() == 1, f'{width}px: one dialog, still open')
+            page.keyboard.press('Escape'); page.wait_for_timeout(300)
+
+            # Settings → This server → Edit host settings: same rule, while the service list is (re)loading slowly.
+            page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.wait_for_timeout(300)
+            page.evaluate("document.querySelector('[data-settings=general]').click()"); page.wait_for_timeout(300)
+            page.evaluate("window.fetchManage && window.fetchManage(true)")                       # a slow list load is under way
+            started = time.monotonic()
+            page.evaluate("document.getElementById('stHostSettings').click()")
+            page.wait_for_selector('#mgSettings[open]', timeout=1500)
+            check(time.monotonic() - started < 1.0, f'{width}px: Edit host settings opens at once while the list is loading')
+            check('did not answer' not in page.locator('body').inner_text(), f'{width}px: and does not claim that ATS did not answer')
+            page.wait_for_selector('#st-root, #mgs-general [role=alert]', timeout=6000)
+            check(page.locator('#st-root').count() == 1, f'{width}px: the host settings form fills in')
             page.keyboard.press('Escape'); page.wait_for_timeout(300)
             ctx.close()
 
