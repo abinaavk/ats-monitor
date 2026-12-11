@@ -1,3 +1,6 @@
+// One way to the sign-in page: several requests can see an expired session at the same moment, and a second
+// navigation started while the first is under way aborts it. Only the first one navigates.
+window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { window.atsLeaving = true; window.location.assign('/login'); } });
 'use strict';
 // One immutable target per page lifetime. Switching reloads the document, which
 // destroys old views, promises, dialogs, sockets, polling and subscriptions.
@@ -20,7 +23,7 @@
     const show = (text, bad=false) => { message.textContent=text; message.classList.toggle('error',bad); };
     const json = async (path, options={}) => {
         const response = await originalFetch(path, {credentials:'same-origin',...options});
-        if (response.status===401) {location.assign('/login');throw Error('Sign in again');}
+        if (response.status===401) {window.atsToLogin();throw Error('Sign in again');}
         const data=await response.json();
         if(!response.ok) throw Error(data.error||'Server unavailable');
         return data;

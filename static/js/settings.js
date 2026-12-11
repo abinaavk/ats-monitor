@@ -20,7 +20,7 @@ function showSession() {
     $('stPolicyStandard').classList.toggle('is-current', !!session && !session.trusted);
 }
 async function refreshSession() {
-    try { const response = await fetch('/api/auth/status',{credentials:'same-origin'}); if (response.status===401) { window.location.assign('/login'); return; }
+    try { const response = await fetch('/api/auth/status',{credentials:'same-origin'}); if (response.status===401) { window.atsToLogin(); return; }
           session = await response.json(); } catch (_) { /* keep the last known state */ }
     showSession();
 }
@@ -28,7 +28,7 @@ function message(text, error=false) { $('stMessage').textContent=text; $('stMess
 async function api(path, options={}) {
     const response = await fetch(path,{credentials:'same-origin',...options});
     const result = await response.json().catch(()=>({error:'Invalid server response'}));
-    if (response.status===401) { window.location.assign('/login'); throw new Error('Sign in again to continue.'); }
+    if (response.status===401) { window.atsToLogin(); throw new Error('Sign in again to continue.'); }
     if (!response.ok) throw new Error(result.error || 'Unable to save. Try again.');
     return result;
 }
@@ -103,7 +103,7 @@ $('stConfirmForm').addEventListener('submit',async event=>{
         settings=await api('/api/settings');
         const result=await api(pending.path,{method:pending.path==='/api/settings'?'PATCH':'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':settings.csrf_token},body:JSON.stringify({...pending.body,password:$('stPassword').value})});
         $('stPassword').value=''; pending=null; $('stConfirm').close();
-        if(result.reauthenticate) { window.location.assign('/login');return; }
+        if(result.reauthenticate) { window.atsToLogin();return; }
         message('Changes saved.'); await window.fetchSettings(true); await loadDevices();
     } catch(error) { $('stConfirmError').textContent=error.message; }
     finally {busy=false; $('stConfirmSubmit').disabled=false;}
@@ -216,7 +216,7 @@ window.addEventListener('hashchange', restoreSection);
 restoreSection();
 // Display expiry according to server policy. Never extend Standard sessions here.
 async function checkAuthentication() {
-    try {const response=await fetch('/api/auth/status',{credentials:'same-origin'});if(response.status===401)window.location.assign('/login');}
+    try {const response=await fetch('/api/auth/status',{credentials:'same-origin'});if(response.status===401)window.atsToLogin();}
     catch(_) { /* Leave connection errors visible through the normal dashboard. */ }
 }
 setInterval(()=>{checkAuthentication();refreshSession();},30000);

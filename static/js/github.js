@@ -12,7 +12,7 @@
                 method, headers: Object.assign({ 'X-Requested-With': 'ats-monitor' }, body ? { 'Content-Type': 'application/json' } : {}),
                 body: body ? JSON.stringify(body) : undefined
             });
-            if (r.status === 401) { window.location.assign('/login'); return { ok: false, error: 'Your session has ended.' }; }
+            if (r.status === 401) { window.atsToLogin(); return { ok: false, error: 'Your session has ended.' }; }
             const d = await r.json().catch(() => null);
             if (!d || d.ok !== true) return { ok: false, error: (d && d.error) || ('HTTP ' + r.status), code: d && d.code };
             return { ok: true, data: d.data };
