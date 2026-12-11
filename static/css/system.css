@@ -203,3 +203,48 @@ body[data-tab="terminal"] .rail { display: none; }
     .nav-link.active::after { display: none; }
     .vw-chip, .dk-chip { min-height: 44px; }          /* touch targets */
 }
+
+/* ── packed card grids (static/js/pack.js): no hole under a short card ──────────────────── */
+.vw-groups { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+#stHostOverview { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+[data-pack].is-packed { grid-auto-rows: 4px; row-gap: 0; grid-auto-flow: row dense; align-items: start; }
+[data-pack].is-packed > * { align-self: start; margin-top: 0; margin-bottom: 0; }
+
+/* ── phones: every control is a comfortable touch target, inputs never trigger iOS zoom ─── */
+@media (max-width: 900px) {
+    .term-btn, .dk-primary, .dk-danger, .vw-seg-b, .mg-more-item, summary.term-btn, .mg-th,
+    #freshness, .mg-link.mg-sl-btn, #ovAllServices { min-height: 44px !important; }
+    .term-btn, .dk-primary, .dk-danger { padding-inline: 16px; }
+    .term-btn.term-btn-sq { min-width: 44px; }
+    .vw-seg { flex-wrap: wrap; }
+    .vw-seg-b { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; }
+    input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea, .filter-input { font-size: 16px !important; min-height: 44px !important; }
+    textarea { min-height: 88px; }
+    /* text-like buttons and links inside lists: a taller hit area without changing the line */
+    .vw-namebtn.vw-inline, a.mg-dom, .vw-domain a, .mg-dl a, .mg-ph-sub a, .mg-link {
+        display: inline-flex; align-items: center; min-height: 40px; }
+    .ov-checks > summary, .mg-more > summary, details > summary { min-height: 44px; display: flex; align-items: center; }
+    .vw-badge, .dk-st-l { font-size: 11px; }
+    .mg-slider, .mg-slider input { height: 44px !important; min-height: 44px !important; }
+    .mg-tick { top: 30px !important; }
+    /* breathing room under the fixed bottom tab bar and the home indicator */
+    .main { padding-bottom: calc(var(--tabbar-h, 64px) + env(safe-area-inset-bottom, 0px) + var(--s4)); }
+}
+@media (max-width: 900px) {
+    /* Configuration: connection form, then resources, in one scrolling column; Save/Discard stay pinned */
+    #mgp-config:not([hidden]) { display: block !important; overflow-y: auto; overscroll-behavior: contain; }
+    #mgCfg { display: flex; flex-direction: column; }
+    #mgCfg .mg-config-fields { overflow: visible !important; flex: none !important; }
+    #mgCfg .mg-formbar { position: sticky !important; bottom: 0; z-index: 2; }
+    #mgp-config .mg-config-res { margin: 0; padding: var(--s4) var(--pad) var(--s5); }
+    /* Terminal: the toolbar wraps instead of hiding buttons off the edge */
+    .term-toolbar { flex-wrap: wrap; height: auto !important; overflow: visible; padding: var(--s1) !important; row-gap: var(--s1); }
+    .term-toolbar .term-sep { display: none; }
+    .term-toolbar .term-target { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 600px) {
+    /* filter chips: one swipeable row instead of three wrapped ones */
+    .vw-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); scroll-padding-inline: var(--pad); }
+    .vw-chips::-webkit-scrollbar { display: none; }
+    .vw-chips > * { flex: none; }
+}
