@@ -232,7 +232,11 @@ def host_disks():
     other real disk that is mounted. Nothing is assumed about this machine's folders."""
     found, seen = [], set()
     storage = ats_config.storage_root()
-    for path in ['/', storage, os.path.dirname(BACKUP_DIR.rstrip('/')) or '/', *_mounted_disks()]:
+    try:      # where the services really live, as ATS recorded them
+        used = [r['storage_path'] for r in (dbq('SELECT DISTINCT storage_path FROM services', fetch_all=True) or []) if r.get('storage_path')]
+    except Exception:
+        used = []
+    for path in ['/', storage, *used, os.path.dirname(BACKUP_DIR.rstrip('/')) or '/', *_mounted_disks()]:
         try:
             device = os.stat(path).st_dev
         except OSError:
