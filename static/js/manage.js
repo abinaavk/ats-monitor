@@ -1827,12 +1827,13 @@ function dSource() {
 function githubNote() {
     const v = D.v;
     return v.github_repo
-        ? `Private repository <b>${esc(v.github_repo)}</b> from GitHub: it is cloned with your connected GitHub account. The token never appears here.`
-        : 'https:// or git@ only. Use <b>Choose from GitHub</b>, or for a private repository put a token in the URL: <code>https://TOKEN@github.com/owner/repo.git</code>. Tokens are redacted wherever they are shown.';
+        ? `Private repository <b>${esc(v.github_repo)}</b>: the server clones it through the GitHub CLI, so its service user must be logged in once: ${ghLogin()}. No token goes into the URL.`
+        : `https:// or git@ only. A private github.com repository is cloned through the GitHub CLI on the server (log its service user in once: ${ghLogin()}); a URL with a token (<code>https://TOKEN@github.com/owner/repo.git</code>) still works and is redacted wherever it is shown.`;
 }
+const ghLogin = () => `<code>sudo -u ${esc((mg.settings && mg.settings.service_user) || '&lt;service user&gt;')} -H gh auth login</code>`;
 function bSource(b) {
     const repo = qs('#dd-repo', b), refresh = () => { $('dd-gh-note').innerHTML = githubNote(); };
-    // Editing the URL by hand drops the picked-private-repository link: the token is only ever attached to exactly what was picked.
+    // Editing the URL by hand drops the picked-private-repository link: the Monitor only vouches for exactly what was picked.
     repo.addEventListener('input', () => { if (D.v.github_repo && repo.value.trim() !== D.v.github_url) { D.v.github_repo = ''; D.v.github_url = ''; refresh(); } });
     $('dd-gh').addEventListener('click', async () => {
         const pick = await window.pickGithubRepo();
@@ -1907,14 +1908,14 @@ function deployPayload() {
     if (v.port) p.port = +v.port;
     if (v.runtime === 'docker') p.container_port = +v.container_port;
     if (Object.keys(v.env).length) p.env = v.env;
-    if (v.github_repo && v.repo_url === v.github_url) p.github_repo = v.github_repo;      // the Monitor adds the token; the browser never has it
+    if (v.github_repo && v.repo_url === v.github_url) p.github_repo = v.github_repo;      // the Monitor checks the account can see it
     return p;
 }
 function dReview() {
     const v = D.v, df = defaultsOf();
     const tag = (k) => +v[k] === +df[k] ? ' <span class="mg-muted">default</span>' : ' <span class="mg-muted">default ' + df[k] + '</span>';
     return `<div class="mg-form"><div id="dd-err" class="mg-form-err" role="alert" ${D.err ? '' : 'hidden'}>${esc(D.err)}</div>
-        ${dl([['Name', `<b>${esc(v.name)}</b>`], ['Repository', `<code>${esc(repoShort(v.repo_url))}</code>${v.github_repo ? ' <span class="mg-muted">private, cloned with your GitHub account</span>' : /@/.test(v.repo_url.replace(/^git@/, '')) ? ' <span class="mg-muted">token hidden</span>' : ''}`], ['Branch', `<code>${esc(v.branch)}</code>`],
+        ${dl([['Name', `<b>${esc(v.name)}</b>`], ['Repository', `<code>${esc(repoShort(v.repo_url))}</code>${v.github_repo ? ' <span class="mg-muted">private, cloned through gh on the server</span>' : /@/.test(v.repo_url.replace(/^git@/, '')) ? ' <span class="mg-muted">token hidden</span>' : ''}`], ['Branch', `<code>${esc(v.branch)}</code>`],
             ['Runtime', esc(RT[v.runtime])], ['Address', `<a href="https://${esc(v.domain)}" target="_blank" rel="noopener noreferrer">https://${esc(v.domain)}</a>`],
             ['Port', v.port ? esc(v.port) : '<span class="mg-muted">first free from 8000</span>'], v.runtime === 'docker' ? ['Container port', esc(v.container_port)] : null,
             ['Workers', esc(v.workers) + tag('workers')], ['Max memory', fmtMem(+v.max_memory_mb) + tag('max_memory_mb')], ['CPU quota', esc(v.cpu_quota) + '%' + tag('cpu_quota')],

@@ -128,11 +128,11 @@ try:
         check(page.locator('#dd-branch').input_value() == 'trunk', "and the repository's default branch")
         check(page.locator('#dd-name').input_value() == 'web-shop', 'and a service name, because it was empty')
         check(page.locator('#dd-branch-list option').evaluate_all('(o) => o.map(x => x.value)') == ['trunk', 'develop', 'release/2.0'], 'and offers the other branches as suggestions')
-        check('Private repository' in page.locator('#dd-gh-note').inner_text() and 'never appears here' in page.locator('#dd-gh-note').inner_text(), 'the form says this private repository will use the GitHub account')
+        check('Private repository' in page.locator('#dd-gh-note').inner_text() and 'gh auth login' in page.locator('#dd-gh-note').inner_text(), 'the form says this private repository is cloned through gh, with the login command')
         check(TOKEN not in page.content() + page.evaluate("JSON.stringify([localStorage, sessionStorage])"), 'the token is nowhere in the page or in browser storage')
         sent, review = deploy_request()
         check(sent.get('github_repo') == 'octo-user/web-shop' and sent['repo_url'] == 'https://github.com/octo-user/web-shop.git', 'the deploy request carries only "owner/name", with the plain URL')
-        check(TOKEN not in json.dumps(sent) and 'github.com/octo-user/web-shop' in review and 'cloned with your GitHub account' in review, 'it contains no token, and the review step says the account will be used')
+        check(TOKEN not in json.dumps(sent) and 'github.com/octo-user/web-shop' in review and 'cloned through gh on the server' in review, 'it contains no token, and the review step says gh on the server clones it')
         check(any(c[1].startswith('/repos/octo-user/web-shop/branches') and c[2] == 'Bearer ' + TOKEN for c in gh.requests), 'the branch suggestions came from the Monitor (which holds the token), not from the browser')
 
         # ── editing the URL by hand drops the link ──

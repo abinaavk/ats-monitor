@@ -327,13 +327,14 @@ class PrivateDeployTests(GithubBase):
     def deploy_body(self, **extra):
         return dict({'name': 'web', 'domain': 'web.example.com', 'runtime': 'node'}, **extra)
 
-    def test_a_private_repository_gets_the_token_server_side_and_the_hint_never_reaches_ats(self):
+    def test_a_private_repository_is_sent_without_any_token_and_the_hint_never_reaches_ats(self):
         self.private_repo()
         self.connect()
         r = self.c.post('/api/manage/services', json=self.deploy_body(repo_url='https://github.com/octo-user/secret-app.git', github_repo='octo-user/secret-app'), headers=H)
         self.assertEqual(r.status_code, 202, r.get_data(as_text=True))
         (sent,) = self.deployed()
-        self.assertEqual(sent['repo_url'], 'https://%s@github.com/octo-user/secret-app.git' % TOKEN)
+        self.assertEqual(sent['repo_url'], 'https://github.com/octo-user/secret-app.git')      # gh on the server does the cloning
+        self.assertNotIn(TOKEN, json.dumps(sent))
         self.assertNotIn('github_repo', sent)
         self.assertNotIn(TOKEN, r.get_data(as_text=True))                                                # the browser never learns the token
 
@@ -352,7 +353,7 @@ class PrivateDeployTests(GithubBase):
         r = self.c.post('/api/manage/services/web/redeploy', json={'repo_url': 'https://github.com/octo-user/secret-app.git', 'github_repo': 'octo-user/secret-app', 'branch': 'main'}, headers=H)
         self.assertEqual(r.status_code, 202, r.get_data(as_text=True))
         (sent,) = self.deployed()
-        self.assertEqual((sent['repo_url'], sent['branch']), ('https://%s@github.com/octo-user/secret-app.git' % TOKEN, 'main'))
+        self.assertEqual((sent['repo_url'], sent['branch']), ('https://github.com/octo-user/secret-app.git', 'main'))
 
     def test_the_hint_cannot_be_used_to_attach_the_token_to_another_repository_or_host(self):
         self.private_repo()
@@ -396,12 +397,12 @@ class PrivateDeployTests(GithubBase):
             self.assertIs(github_api.apply_to_body(plain), plain)
             body = {'repo_url': 'https://github.com/octo-user/secret-app.git', 'github_repo': 'octo-user/secret-app', 'branch': 'dev', 'env': {'A': '1'}}
             out = github_api.apply_to_body(body)
-        self.assertEqual(out, {'repo_url': 'https://%s@github.com/octo-user/secret-app.git' % TOKEN, 'branch': 'dev', 'env': {'A': '1'}})
+        self.assertEqual(out, {'repo_url': 'https://github.com/octo-user/secret-app.git', 'branch': 'dev', 'env': {'A': '1'}})
         self.assertIn('github_repo', body)                                                                # the caller's dict is not modified
 
 
 class GlobalForwardTests(test_servers.ServersTests):
-    """A deploy to a GLOBAL server: the Global's Monitor has no GitHub token, so this Monitor must resolve the repository first."""
+    """A deploy to a GLOBAL server: this Monitor checks the repository first and forwards the plain URL (no token ever leaves it)."""
 
     def setUp(self):
         super().setUp()
@@ -417,12 +418,13 @@ class GlobalForwardTests(test_servers.ServersTests):
         self.body = {'name': 'web', 'domain': 'web.example.com', 'runtime': 'node', 'repo_url': 'https://github.com/octo-user/secret-app.git',
                      'github_repo': 'octo-user/secret-app'}
 
-    def test_the_global_receives_the_resolved_url_and_never_the_hint(self):
+    def test_the_global_receives_the_plain_url_and_never_the_hint_or_the_token(self):
         r = self.client.post('/api/manage/services', json=self.body, headers=self.remote_headers)
         self.assertEqual(r.status_code, 202, r.get_data(as_text=True))
         text = self.recorded('services.deploy')
         record = [json.loads(x) for x in text.splitlines() if '"services.deploy"' in x][0]
-        self.assertEqual(record['args']['repo_url'], 'https://%s@github.com/octo-user/secret-app.git' % TOKEN)
+        self.assertEqual(record['args']['repo_url'], 'https://github.com/octo-user/secret-app.git')
+        self.assertNotIn(TOKEN, json.dumps(record))
         self.assertNotIn('github_repo', record['args'])
         self.assertNotIn(TOKEN, r.get_data(as_text=True))
 
@@ -436,7 +438,8 @@ class GlobalForwardTests(test_servers.ServersTests):
         r = self.client.post('/api/manage/services/web/redeploy', json={'repo_url': self.body['repo_url'], 'github_repo': 'octo-user/secret-app'}, headers=self.remote_headers)
         self.assertEqual(r.status_code, 202, r.get_data(as_text=True))
         record = [json.loads(x) for x in self.recorded('services.redeploy').splitlines() if '"services.redeploy"' in x][0]
-        self.assertEqual(record['args']['repo_url'], 'https://%s@github.com/octo-user/secret-app.git' % TOKEN)
+        self.assertEqual(record['args']['repo_url'], 'https://github.com/octo-user/secret-app.git')
+        self.assertNotIn(TOKEN, json.dumps(record))
         before = len(self.gh.requests)
         self.client.post('/api/manage/services/web/action', json={'action': 'update', 'github_repo': 'octo-user/secret-app'}, headers=self.remote_headers)
         self.assertEqual(len(self.gh.requests), before)                                                   # only deploy/redeploy use the hint
