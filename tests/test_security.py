@@ -248,6 +248,20 @@ class SecurityTests(unittest.TestCase):
                 # The short password also authorizes subsequent confirmed changes.
                 current=new
 
+    def test_sibling_apps_on_the_same_domain_are_refused_like_other_sites(self):
+        # Every app ATS deploys is a sibling subdomain: the browser calls its requests 'same-site', and Lax cookies reach the Monitor.
+        self.login(self.a)
+        csrf=self.a.get('/api/settings').json['csrf_token']
+        for site in ('cross-site','same-site'):
+            self.assertEqual(self.a.post('/api/session-keepalive',headers={'Sec-Fetch-Site':site}).status_code,403,site)
+            r=self.a.post('/api/settings/logout-others',json={'password':'test-password'},headers={'X-CSRF-Token':csrf,'Sec-Fetch-Site':site})
+            self.assertEqual(r.status_code,403,site)
+            self.assertEqual(self.a.get('/logout',headers={'Sec-Fetch-Site':site}).status_code,403,site)
+        # The Monitor's own pages (same-origin) and the user's own navigation (none) still work.
+        self.assertEqual(self.a.post('/api/session-keepalive',headers={'Sec-Fetch-Site':'same-origin'}).status_code,200)
+        self.assertEqual(self.a.post('/api/session-keepalive',headers={'Sec-Fetch-Site':'none'}).status_code,200)
+        self.assertEqual(self.a.get('/logout',headers={'Sec-Fetch-Site':'same-origin'}).status_code,302)
+
     def test_logout_cannot_silently_reauthenticate(self):
         did=self.login(self.a);self.trust(self.a,did)
         self.a.delete_cookie(security.SESSION_COOKIE)
