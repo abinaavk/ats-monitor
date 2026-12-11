@@ -22,7 +22,7 @@ const mg = {
     services: [], settings: null, deps: null, docker: null,
     jobs: new Map(),            // id -> tracked job (running ones are polled)
     history: [],                // recent job summaries from /jobs
-    filter: 'all', runtime: 'all', query: '', sort: { key: 'name', dir: 1 },
+    filter: 'all', runtime: 'all', query: '', sort: { key: 'dep', dir: -1 },      // newest deploy first; never deployed last
     sig: ''
 };
 
@@ -61,9 +61,19 @@ function fmtBytes(n) {
     return (i === 0 || v >= 100 ? Math.round(v) : v.toFixed(1)) + ' ' + u[i];
 }
 function fmtMem(mb) { return mb >= 1024 && mb % 1024 === 0 ? (mb / 1024) + ' GB' : mb + ' MB'; }
+// ATS's database stamps rows with SQLite CURRENT_TIMESTAMP: UTC, written without a zone ("2026-12-10 09:30:00"). A browser reads a
+// zoneless time as LOCAL time, so in India every deploy looked 5 h 30 min older than it was (and the Overview, which already read
+// it as UTC, disagreed with this page). Times with a zone (the Monitor's jobs: "...+00:00") are read as they are.
+function tsOf(value) {
+    if (value == null || value === '') return NaN;
+    if (typeof value === 'number') return value < 1e11 ? value * 1000 : value;          // epoch seconds or milliseconds
+    const text = String(value).trim();
+    const sqlite = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text) && text.includes(' ');
+    return new Date(sqlite ? text.replace(' ', 'T') + 'Z' : text).getTime();
+}
 function fmtAgo(iso) {
     if (!iso) return 'never';
-    const t = new Date(iso).getTime();
+    const t = tsOf(iso);
     if (isNaN(t)) return String(iso);
     const s = Math.max(0, Math.round((Date.now() - t) / 1000));
     if (s < 45) return 'just now';
@@ -73,7 +83,7 @@ function fmtAgo(iso) {
     return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 function fmtDate(iso) {
-    const d = new Date(iso);
+    const d = new Date(tsOf(iso));
     return isNaN(d) ? String(iso || '—') : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 function fmtUptime(s) {
@@ -290,7 +300,7 @@ const ST_ORDER = { failed: 0, activating: 1, active: 2, inactive: 3, unknown: 4 
 function sortVal(s, k) {
     switch (k) {
         case 'status': return ST_ORDER[s.status] ?? 9;
-        case 'dep': return s.last_deploy ? new Date(s.last_deploy.timestamp).getTime() || 0 : 0;
+        case 'dep': return s.last_deploy ? tsOf(s.last_deploy.timestamp) || 0 : 0;
         case 'auto': return s.auto_update ? 1 : 0;
         case 'usage': { const u = mg.usage[s.name]; return u ? -(u.cpu || 0) : 1; }
         default: return s[k] == null ? '' : s[k];
@@ -307,7 +317,7 @@ function visibleServices() {
     rows.sort((a, b) => {
         const x = sortVal(a, key), y = sortVal(b, key);
         const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
-        return (c || a.name.localeCompare(b.name)) * dir;
+        return c ? c * dir : a.name.localeCompare(b.name);      // ties (e.g. never deployed) always A→Z, whichever direction
     });
     return rows;
 }
@@ -406,7 +416,7 @@ $('tab-manage').addEventListener('click', e => {
     if ((b = t.closest('[data-filter]'))) { mg.filter = b.dataset.filter; renderList(); qs(`[data-filter="${mg.filter}"]`, $('tab-manage'))?.focus({ preventScroll: true }); return; }
     if ((b = t.closest('[data-sort]'))) {
         const k = b.dataset.sort;
-        mg.sort = { key: k, dir: mg.sort.key === k ? -mg.sort.dir : 1 };
+        mg.sort = { key: k, dir: mg.sort.key === k ? -mg.sort.dir : k === 'dep' ? -1 : 1 };      // Last deploy starts newest first
         renderList();
         qs(`[data-sort="${k}"]`, $('mgList'))?.focus();
         return;
