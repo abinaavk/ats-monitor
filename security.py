@@ -70,7 +70,10 @@ def same_origin():
     # Never trust forwarded host/IP headers unless the operator configures a
     # trusted proxy upstream. ProxyFix is deliberately not installed here.
     expected_scheme = 'https' if current_app.config['SESSION_COOKIE_SECURE'] else request.scheme
-    return request.headers.get('Sec-Fetch-Site') != 'cross-site' and (not origin or (urlsplit(origin).netloc == request.host and urlsplit(origin).scheme == expected_scheme))
+    # 'same-site' is refused too: every app ATS deploys lives on a sibling subdomain of the same domain, so to the browser it is the
+    # same site, and SameSite=Lax cookies reach this Monitor from it. Only this Monitor's own pages ('same-origin') or the user
+    # (a bookmark or typed address: 'none') may make the requests this guards.
+    return request.headers.get('Sec-Fetch-Site') not in ('cross-site', 'same-site') and (not origin or (urlsplit(origin).netloc == request.host and urlsplit(origin).scheme == expected_scheme))
 
 
 def valid_session(token):
@@ -281,6 +284,8 @@ def init_app(app, legacy_password):
 
     @app.post('/api/session-keepalive')
     def keepalive():
+        if not same_origin():          # another site (or a sibling app on the same domain) must not keep a session alive
+            return jsonify(error='Cross-site request rejected'),403
         return jsonify(ok=True,expires_at=g.auth['expires_at'])
 
     @app.get('/api/auth/status')
