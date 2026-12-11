@@ -309,7 +309,7 @@ function vwMetrics(d) {
 // ═══════════════════════════════════════════════════════════
 //   LOGS
 // ═══════════════════════════════════════════════════════════
-const vwLog = { type: 'ats', lines: [], level: 'all', filter: '', paused: false, follow: true, sig: '' };
+const vwLog = { type: 'ats', lines: [], level: 'all', filter: '', paused: false, follow: true, sig: '', seq: 0, inflight: null };
 const VW_LOG_LINE = /^(\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2}:\d{2}))(?:[,.]\d+)?\s*[|-]\s*(?:[A-Za-z][\w.]*\s*[|-]\s*)?(DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL)\s*[|-]\s?(.*)$/;
 
 function vwParseLog(line, type) {
@@ -325,10 +325,20 @@ function vwParseLog(line, type) {
 
 async function fetchLogs(force = false) {
     if (vwLog.paused && !force && vwLog.lines.length) return;
-    const d = await api('/api/logs?type=' + encodeURIComponent(vwLog.type) + '&n=400');
+    // The ATS log and the security log share one viewer. A request already on its way for this log is enough, and a reply
+    // is drawn only if it is the newest request and still for the log on screen: a late ATS log reply arriving after the user
+    // switched to the security log (or the other way round) used to replace what was shown.
+    const type = vwLog.type;
+    if (vwLog.inflight === type) return;
+    const mine = ++vwLog.seq;
+    vwLog.inflight = type;
+    let d;
+    try { d = await api('/api/logs?type=' + encodeURIComponent(type) + '&n=400'); }
+    finally { if (vwLog.seq === mine) vwLog.inflight = null; }
+    if (mine !== vwLog.seq || type !== vwLog.type) return;
     if (!d) { tabFailure('activity', true); return; }
     tabFailure('activity', false);
-    vwLog.lines = (Array.isArray(d.lines) ? d.lines : []).map(l => vwParseLog(String(l), vwLog.type));
+    vwLog.lines = (Array.isArray(d.lines) ? d.lines : []).map(l => vwParseLog(String(l), type));
     renderLogs();
     stamp();
 }
@@ -365,7 +375,7 @@ function vwSetLogType(type) {
     document.querySelectorAll('#logFiles [data-logtype]').forEach(b => { const on = b.dataset.logtype === type; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     document.getElementById('logFiles').hidden = type === 'security';
     if (vwLog.type === type && vwLog.lines.length) return;
-    vwLog.type = type; vwLog.level = 'all'; vwLog.sig = ''; vwLog.lines = [];
+    vwLog.type = type; vwLog.level = 'all'; vwLog.sig = ''; vwLog.lines = []; vwLog.inflight = null; vwLog.seq++;
     delete document.getElementById('logViewer').dataset.seen;
     if (typeof activeTab !== 'undefined' && activeTab === 'activity') fetchLogs(true);
 }
@@ -567,7 +577,7 @@ function vwShowActPane(pane) {
     document.querySelectorAll('#tab-activity > .vw-pane').forEach(p => { p.hidden = p.id !== panel; });
     if (pane === 'atslog') vwSetLogType(vwLog.type === 'metrics' ? 'metrics' : 'ats');
     if (pane === 'seclog') vwSetLogType('security');
-    if (typeof activeTab !== 'undefined' && activeTab === 'activity') refreshActivity(true);
+    if (typeof activeTab !== 'undefined' && activeTab === 'activity') refreshActivity(true);      // a log already being fetched is not fetched twice
 }
 
 function refreshActivity(force = false) {

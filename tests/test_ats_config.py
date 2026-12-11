@@ -57,6 +57,7 @@ class AtsConfigTests(unittest.TestCase):
         self.assertEqual(ats_config.storage_root(), '/opt')
 
     def test_server_name_falls_back_to_the_hostname(self):
+        ats_config._name.update(value=None)
         with mock.patch.dict('sys.modules', {'ats_cluster': None}), mock.patch('socket.gethostname', return_value='box.example.net'):
             self.assertEqual(ats_config.server_name(), 'box')
 
