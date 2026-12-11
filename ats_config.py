@@ -117,8 +117,20 @@ def backup_dir():
     return os.environ.get('BACKUP_DIR') or os.path.join(storage_root(), 'backups')
 
 
+_name = {'at': -1e9, 'value': None}
+
+
 def server_name():
-    """The name to show for this server: its ATS cluster name when it has one, else the machine's hostname."""
+    """The name to show for this server: its ATS cluster name when it has one, else the machine's hostname.
+    Cached for a minute: it is shown on every page (the sign-in page too), and opening the registry is not free."""
+    now = time.monotonic()
+    if _name['value'] is not None and now - _name['at'] < 60:
+        return _name['value']
+    _name.update(at=now, value=_server_name())
+    return _name['value']
+
+
+def _server_name():
     try:
         from ats_cluster import Store
         node = Store().node()
