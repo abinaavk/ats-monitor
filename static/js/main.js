@@ -228,7 +228,7 @@ let lastApiError = null;
 async function api(url) {
     try {
         const r = await fetch(url);
-        if (r.status === 401) { window.location.assign('/login'); lastApiError = { status: 401, message: 'Your session has ended.' }; return null; }
+        if (r.status === 401) { window.atsToLogin(); lastApiError = { status: 401, message: 'Your session has ended.' }; return null; }
         if (!r.ok) {
             let message = '';
             try { message = String((await r.json()).error || ''); } catch { /* not JSON */ }

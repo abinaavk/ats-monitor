@@ -35,7 +35,7 @@ async function call(method, path, json) {
     }
     try {
         const r = await fetch(API + path, o);
-        if (r.status === 401) { window.location.href = '/login'; return { ok: false, error: 'Signed out', code: 'unauthorized' }; }
+        if (r.status === 401) { window.atsToLogin(); return { ok: false, error: 'Signed out', code: 'unauthorized' }; }
         const d = await r.json().catch(() => null);
         if (!d) return { ok: false, error: 'Unexpected response (HTTP ' + r.status + ')', code: 'http', status: r.status };
         // Every ATS answer is {ok: true, data} or {ok: false, error}; anything else (an older server, a proxy page) is an error, not success.

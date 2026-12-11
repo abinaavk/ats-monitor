@@ -28,7 +28,7 @@ async function dkApi(url, opts = {}) {
     }
     try {
         const r = await fetch(url, o);
-        if (r.status === 401) { window.location.href = '/login'; return { ok: false, error: 'signed out' }; }
+        if (r.status === 401) { window.atsToLogin(); return { ok: false, error: 'signed out' }; }
         const d = await r.json().catch(() => ({}));
         if (!r.ok) return { ok: false, error: d.error || `HTTP ${r.status}` };
         return { ok: true, ...d };

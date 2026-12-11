@@ -610,7 +610,7 @@ async function refreshRail(force = false) {
     vwRailState.busy = true;
     try {
         let r = await fetch('/api/host');
-        if (r.status === 404 || r.status === 400) r = await fetch('/api/overview');      // an older Monitor on a Global has no /api/host
+        if (!r.ok && r.status !== 401) r = await fetch('/api/overview');      // an older Monitor on a Global has no /api/host (refused as 400/404/502)
         if (r.ok) vwRail(await r.json());
     } catch { /* the page's own error banner covers an unreachable server */ }
     finally { vwRailState.busy = false; }

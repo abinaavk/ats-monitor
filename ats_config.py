@@ -77,13 +77,35 @@ def service_user():
     return _get('ATS_SERVICE_USER', 'service_user')
 
 
+def _has_db(folder):
+    return bool(folder) and os.path.isfile(os.path.join(folder, 'ats.db'))
+
+
 def ats_home():
-    """Where ATS keeps ats.db and its logs."""
+    """Where ATS keeps ats.db and its logs.
+
+    ATS's settings file is private to root (it can hold the Cloudflare token), so a Monitor running as the service user may
+    not be able to read it. Then the folder that actually holds ats.db is found instead: this process's own home (or its
+    ats/ subfolder), else the single /home/*/(ats/)ats.db on the machine. Nothing is assumed by name."""
     home = _get('ATS_HOME', 'ats_home')
     if home:
         return home
     user = service_user()
-    return f'/home/{user}/ats' if user else None
+    if user:
+        return f'/home/{user}/ats'
+    candidates = []
+    try:
+        import pwd
+        own = pwd.getpwuid(os.getuid()).pw_dir
+        candidates += [os.path.join(own, 'ats'), own]
+    except (ImportError, KeyError):
+        pass
+    found = [c for c in candidates if _has_db(c)]
+    if found:
+        return found[0]
+    import glob
+    shared = sorted({os.path.dirname(p) for p in glob.glob('/home/*/ats/ats.db') + glob.glob('/home/*/ats.db')})
+    return shared[0] if len(shared) == 1 else None
 
 
 def storage_root():
