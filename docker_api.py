@@ -392,8 +392,12 @@ def register_shell(socketio, ns='/docker-shell', app=None):
             except OSError:
                 break
         s = _shells.pop(sid, None)
+        try:
+            os.close(fd)                    # the pump owns the fd and is no longer waiting on it (see _disconnect)
+        except OSError:
+            pass
         if s:
-            _reap(s['fd'], s['pid'])
+            _reap(None, s['pid'])
             tail = decoder.decode(b'', final=True)
             if tail:
                 socketio.emit('shell_output', tail, namespace=ns, to=sid)
@@ -401,10 +405,11 @@ def register_shell(socketio, ns='/docker-shell', app=None):
             socketio.emit('shell_exit', {}, namespace=ns, to=sid)
 
     def _reap(fd, pid):
-        try:
-            os.close(fd)
-        except OSError:
-            pass
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
         if pid:
             ptyutil.hangup(pid)             # SIGHUP the group first so background jobs end too, force only if ignored
 
@@ -503,4 +508,6 @@ def register_shell(socketio, ns='/docker-shell', app=None):
             s['relay'].close()
             return
         if s:
-            _reap(s['fd'], s['pid'])
+            # Not the fd: the pump may be waiting on it in gevent's select, and closing it then aborts the whole Monitor
+            # (libev "invalid fd found in epoll_ctl"). Ending the shell wakes the pump, which closes the fd itself.
+            _reap(None, s['pid'])

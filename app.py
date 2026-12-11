@@ -473,10 +473,14 @@ def _close_terminal(sid):
     if sess.get('relay'):
         sess['relay'].close()
         return
-    try:
-        os.close(sess['fd'])
-    except OSError:
-        pass
+    # Once its reader runs, only the reader closes the PTY: it may be waiting on that fd in gevent's select, and closing it under
+    # libev's feet aborts the WHOLE Monitor ("libev: I/O watcher with invalid fd found in epoll_ctl"). Ending the shell wakes the
+    # reader (EIO / end of file), and without the session it stops within 0.1 s and closes the fd itself.
+    if not sess.get('reader'):
+        try:
+            os.close(sess['fd'])
+        except OSError:
+            pass
     ptyutil.hangup(sess['pid'], sleep=socketio.sleep)
 
 
@@ -521,6 +525,10 @@ def _read_pty(sid, fd):
             socketio.emit('terminal_output', '\r\n[Session ended]\r\n', namespace='/terminal', to=sid)
             socketio.emit('terminal_exit', {}, namespace='/terminal', to=sid)
             _close_terminal(sid)
+        try:
+            os.close(fd)                    # the reader owns the fd: it is no longer being waited on here
+        except OSError:
+            pass
 
 
 @app.route('/api/terminal/status')
@@ -569,6 +577,7 @@ def on_term_connect(auth=None):
             os._exit(1)
     ptyutil.set_nonblocking(fd)
     _term_sessions[sid] = {'fd': fd, 'pid': pid, 'auth_id': session.get('auth_id')}
+    _term_sessions[sid]['reader'] = True              # from now on only _read_pty closes the fd (see _close_terminal)
     socketio.start_background_task(_read_pty, sid, fd)
     try:
         import pwd
