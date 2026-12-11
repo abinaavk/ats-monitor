@@ -425,15 +425,22 @@ $('tab-manage').addEventListener('click', e => {
 $('mgDeployBtn').addEventListener('click', () => openDeploy());
 
 // ── data loading (called from main.js refreshActive every 5 s, throttled to POLL_MS) ──
-async function loadDeps() {
-    const r = await GET('/dependencies');
-    if (r.ok) { mg.deps = r.data.dependencies; mg.docker = r.data.docker; mg.depsAt = Date.now(); renderDeps(); }
-    else if (!mg.deps) renderDeps();
+let depsRequest = null;
+function loadDeps() {           // one request at a time: callers share the one already on its way
+    return depsRequest || (depsRequest = (async () => {
+        const r = await GET('/dependencies');
+        if (r.ok) { mg.deps = r.data.dependencies; mg.docker = r.data.docker; mg.depsAt = Date.now(); renderDeps(); }
+        else if (!mg.deps) renderDeps();
+        return r;
+    })().finally(() => { depsRequest = null; }));
 }
-async function loadSettings() {
-    const r = await GET('/settings');
-    if (r.ok) mg.settings = r.data;
-    return r;
+let settingsRequest = null;
+function loadSettings() {       // shared like loadDeps: the Services page prefetches it, the deploy dialog may ask again
+    return settingsRequest || (settingsRequest = (async () => {
+        const r = await GET('/settings');
+        if (r.ok) mg.settings = r.data;
+        return r;
+    })().finally(() => { settingsRequest = null; }));
 }
 
 async function fetchManage(force) {
@@ -443,6 +450,7 @@ async function fetchManage(force) {
     const first = !mg.loaded;
     if (first || force && mg.err) renderList();
     const statsReply = fetch('/api/stats').then(r => r.ok ? r.json() : null).catch(() => null);      // live usage + deploy totals
+    if (first && !mg.settings) loadSettings();                     // ready before anyone clicks Deploy service
     const [svc, jobs] = await Promise.all([GET('/services'), GET('/jobs')]);
     const stats = await statsReply;
     if (stats && Array.isArray(stats.services)) {
@@ -1764,9 +1772,37 @@ function freshDeploy() {
         workers: df.workers, max_memory_mb: df.max_memory_mb, cpu_quota: df.cpu_quota, env: {}, auto_update: true, github_repo: '', github_url: '' };
 }
 
+// Opening the dialog never waits silently. It opens at once; settings (needed for the defaults) are fetched if missing, and
+// the installed-tools check (slow: it runs every tool's --version) only matters when the default runtime is Docker, so
+// otherwise it finishes in the background and the Runtime step is redrawn when it lands. A second click while opening, or
+// while the dialog is open, does nothing new. A failure is shown inside the dialog with Retry, not as a passing toast.
+let deployOpening = false;
 async function openDeploy(keep) {
-    if (!mg.settings) { const r = await loadSettings(); if (!r.ok) { toast('Could not load settings: ' + r.error, true); return; } }
-    if (!mg.deps) await loadDeps();
+    const d = $('mgDeploy');
+    if (deployOpening || d.open && d.querySelector('#mgDeployForm')) { d.querySelector('input, select, button')?.focus(); return; }
+    deployOpening = true;
+    try {
+        if (!mg.settings || !mg.deps && (defaultsOf().runtime === 'docker' || !mg.settings)) {
+            d.innerHTML = `<div class="dk-dhead"><h2 id="mgDeployTitle">Deploy service</h2><button type="button" class="term-btn" data-close>Cancel</button></div>
+                <div class="mg-dbody" aria-live="polite"><p class="mg-muted" role="status"><span class="mg-spin" aria-hidden="true"></span> Loading this server's deploy settings…</p></div>`;
+            openDlg(d);
+            const deps = mg.deps ? null : loadDeps();
+            const r = mg.settings ? { ok: true } : await loadSettings();
+            if (!d.open) return;                                  // cancelled while loading
+            if (!r.ok) {
+                d.querySelector('.mg-dbody').innerHTML = `<div class="mg-note bad" role="alert"><b>Could not load this server's settings.</b> ${esc(r.error || 'No answer')}</div>
+                    <div class="dk-form-actions"><button type="button" class="dk-primary mg-lg" id="dRetry">Retry</button></div>`;
+                $('dRetry').addEventListener('click', () => { deployOpening = false; openDeploy(keep); });
+                return;
+            }
+            if (deps && defaultsOf().runtime === 'docker') await deps;      // the Docker default needs to know whether Docker works
+            if (!d.open) return;
+        }
+        renderDeploy(keep);
+    } finally { deployOpening = false; }
+}
+
+function renderDeploy(keep) {
     if (!keep || !D.v) { D.v = freshDeploy(); D.step = 0; }
     D.err = '';
     const d = $('mgDeploy');
@@ -1781,6 +1817,7 @@ async function openDeploy(keep) {
     $('mgStepper').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) deployGo(+b.dataset.go); });
     deployGo(D.step, true);
     openDlg(d);
+    if (!mg.deps) loadDeps().then(() => { if (d.open && D.step === 1 && $('mgDStep')) deployGo(1, true); });
 }
 
 function deployGo(i, first) {
