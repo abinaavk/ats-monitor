@@ -7,7 +7,7 @@ try:
 except ImportError:
     pass
 
-import json, re, sqlite3, subprocess, datetime, socket, threading, select, signal, pty, fcntl, termios, struct
+import sys, json, re, sqlite3, subprocess, datetime, socket, threading, select, signal, pty, fcntl, termios, struct
 from flask import Flask, render_template, session, redirect, request, jsonify, url_for, send_from_directory
 from functools import wraps
 from concurrent.futures import ThreadPoolExecutor
@@ -521,6 +521,12 @@ def _read_pty(sid, fd):
             socketio.emit('terminal_output', '\r\n[Session ended]\r\n', namespace='/terminal', to=sid)
             socketio.emit('terminal_exit', {}, namespace='/terminal', to=sid)
             _close_terminal(sid)
+
+
+@app.route('/api/terminal/status')
+def api_terminal_status():
+    ok, reason = ptyutil.terminal_runtime()
+    return jsonify({'ok': ok, 'reason': reason})
 
 
 @socketio.on('connect', namespace='/terminal')
