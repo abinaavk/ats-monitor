@@ -2,13 +2,15 @@
 
 The operator registers a GitHub OAuth App once (client ID only: no secret, no callback URL, "Enable Device Flow" ticked), pastes its
 client ID, and approves a short code on github.com. The resulting token lets the deploy dialog list the account's repositories.
+Cloning and pulling is NOT done with this token: each server's service user is logged in to GitHub with the GitHub CLI
+(`sudo -u <service user> -H gh auth login`), and ATS gives git gh as its credential helper (ATS ats_github.py).
 
 Where things live and what never happens (each is tested):
-  * The token is stored in this Monitor's private security database (mode 0600) and is NEVER sent to the browser, logged, or
-    placed in a URL or command line by this module.
-  * The browser only ever says "I picked owner/name". For a private repository the Monitor itself builds the credentialed clone URL
-    at deploy time, after checking that the connected account can see that exact repository.
-  * A deploy to a Global server gets the credentialed URL from THIS Monitor before it is forwarded (the Global's Monitor has no token).
+  * The token is stored in this Monitor's private security database (mode 0600) and is NEVER sent to the browser, logged,
+    placed in a URL or command line, or sent to ATS on any server.
+  * The browser only ever says "I picked owner/name". At deploy time the Monitor checks that the connected account can see that
+    exact repository and sends ATS the plain https://github.com/owner/name.git URL, private or public.
+  * A deploy to a Global server is resolved the same way by THIS Monitor before it is forwarded (the Global's Monitor has no token).
   * These routes always run on this Monitor, whichever server is selected: /api/github/ is not forwarded to Global servers.
   * Redirects are never followed, so the token cannot be sent to another host.
 
@@ -268,9 +270,11 @@ def branches(full_name):
     return {'branches': [str(b['name']) for b in chunk if isinstance(b, dict) and b.get('name')][:100]}
 
 
-def credentialed_url(repo_url, full_name):
-    """The URL to clone `full_name`: plain for a public repository, with the token for a private one.
-    `repo_url` must be the plain https://github.com/owner/name URL of that same repository."""
+def clone_url(repo_url, full_name):
+    """The URL to clone `full_name`: always the plain https://github.com/owner/name.git, never with a token. A private
+    repository is cloned through gh, logged in as the service user on the target server.
+    `repo_url` must be the plain https://github.com/owner/name URL of that same repository, and the connected account must
+    be able to see it (so a typo or a revoked connection stops the deploy here, with a reason)."""
     found = CLONE_RE.fullmatch(repo_url or '')
     if not found or not isinstance(full_name, str) or not REPO_RE.fullmatch(full_name) or '%s/%s' % found.groups() != full_name:
         raise GithubError('The repository URL does not match the repository picked from GitHub. Pick it again.', 'validation')
@@ -278,9 +282,7 @@ def credentialed_url(repo_url, full_name):
     detail = _api('/repos/%s' % full_name, token)
     if not isinstance(detail, dict):
         raise GithubError('GitHub sent an answer that could not be understood', 'failed', 502)
-    if not detail.get('private'):
-        return 'https://github.com/%s.git' % full_name
-    return 'https://%s@github.com/%s.git' % (token, full_name)
+    return 'https://github.com/%s.git' % full_name
 
 
 def apply_to_body(body):
@@ -290,7 +292,7 @@ def apply_to_body(body):
         return body
     body = dict(body)
     full_name = body.pop('github_repo')
-    body['repo_url'] = credentialed_url(body.get('repo_url'), full_name)
+    body['repo_url'] = clone_url(body.get('repo_url'), full_name)
     return body
 
 

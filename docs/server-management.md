@@ -94,14 +94,23 @@ token is kept in the Monitor's private security database and is never sent to th
 your login and repository names. *Disconnect* deletes it here; to revoke it at GitHub remove the app at
 github.com/settings/applications.
 
-**Private repositories.** Picking one sends only `owner/name` to the Monitor. The Monitor checks the connected account can see exactly
-that repository and builds the clone URL with the token itself (for a deploy to a Global server it does this before forwarding, since
-a Global has no token). Typing a different URL drops the link, so the token is only ever attached to what was picked.
+**Private repositories are cloned through the GitHub CLI, not with this token.** On each server, log the service user in to
+GitHub once (choose HTTPS when asked):
 
-Be aware that, as with any private repository whose URL carries a token, the token is then stored in that service's repository URL in
-ATS's database and in the clone's `.git/config`, so **the deployed application can read it**. With a `repo`-scope token that means
-access to your other repositories. Only deploy private code you trust this way, or give the service a narrower credential (a
-fine-grained token or deploy key limited to that repository) in the URL yourself instead of using the picker.
+    sudo -u <service user> -H gh auth login
+
+ATS then gives git `gh` as its credential helper for github.com only, so repository URLs stay plain
+(`https://github.com/owner/name.git`): no token in ATS's database, the clone's `.git/config`, process arguments or logs.
+`ats server doctor` shows whether `gh` is logged in. If it is not, a private clone or pull stops with the exact command to run.
+
+Picking a repository sends only `owner/name` to the Monitor. The Monitor checks that the connected account can see exactly that
+repository and sends ATS the plain URL (for a Global server it does this before forwarding). The Monitor's token never leaves it.
+
+Services deployed earlier with a token in their URL switch over by themselves: on their next update, once `gh` can read the
+repository, ATS removes the token from the database and `.git/config`. If `gh` is not ready the token URL keeps working.
+
+Note that the service user's `gh` login is readable by the applications that run as that user, as a token in the URL was before.
+Use a GitHub account (or a fine-grained token given to `gh auth login --with-token`) that can read only what that server deploys.
 
 The picker is available when adding a service; changing an existing service's repository is still done by editing the URL.
 
