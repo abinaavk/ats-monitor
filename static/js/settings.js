@@ -124,11 +124,11 @@ $('stDevices').addEventListener('click',event=>{
 });
 // The host settings dialog (manage.js) needs ATS on the selected server to answer first.
 async function openHostSettings(tab) {
-    try {
-        await window.fetchManage(true);
-        if(!window.mgReady || !window.mgReady()) throw new Error('Host settings are unavailable: ATS on this server did not answer. Check it on the Services page.');
-        window.openSettings(tab);
-    } catch(error) {message(error.message,true);}
+    // Opens at once: the dialog shows its own loading state, and a slow or failed ATS answer inside it with Retry.
+    // (It used to reload the whole service list first, silently, and said "ATS did not answer" when that list was
+    // merely still loading.)
+    if (typeof window.openSettings === 'function') window.openSettings(tab);
+    else message('Host settings are still loading; try again in a moment.', true);
 }
 $('stHostSettings').addEventListener('click',()=>openHostSettings());
 const field = (label, value) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
