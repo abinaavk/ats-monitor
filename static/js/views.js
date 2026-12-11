@@ -312,12 +312,16 @@ function vwMetrics(d) {
 const vwLog = { type: 'ats', lines: [], level: 'all', filter: '', paused: false, follow: true, sig: '', seq: 0, inflight: null };
 const VW_LOG_LINE = /^(\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2}:\d{2}))(?:[,.]\d+)?\s*[|-]\s*(?:[A-Za-z][\w.]*\s*[|-]\s*)?(DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL)\s*[|-]\s?(.*)$/;
 
-function vwParseLog(line, type) {
+function vwParseLog(line, type, zonedStamp) {
     if (type === 'metrics') return { raw: true, level: line.startsWith('#') ? 'comment' : 'info', text: line };
     const m = VW_LOG_LINE.exec(line);
     if (m) {
         const lvl = m[3] === 'ERROR' || m[3] === 'CRITICAL' ? 'error' : m[3].startsWith('WARN') ? 'warn' : 'info';
-        return { stamp: m[1], time: m[2], label: m[3] === 'WARNING' ? 'WARN' : m[3], level: lvl, text: m[4] };
+        // The server writes its own local time; with the zoned time it also sends, show the reader's local time instead.
+        const at = zonedStamp ? new Date(zonedStamp) : null, ok = at && !isNaN(at);
+        return { stamp: ok ? at.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' (server: ' + m[1] + ')' : m[1],
+                 time: ok ? at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : m[2],
+                 label: m[3] === 'WARNING' ? 'WARN' : m[3], level: lvl, text: m[4] };
     }
     const lvl = /\b(error|failed|traceback|exception|critical)\b/i.test(line) ? 'error' : /\bwarn(ing)?\b/i.test(line) ? 'warn' : 'info';
     return { raw: true, level: lvl, text: line };
@@ -338,7 +342,8 @@ async function fetchLogs(force = false) {
     if (mine !== vwLog.seq || type !== vwLog.type) return;
     if (!d) { tabFailure('activity', true); return; }
     tabFailure('activity', false);
-    vwLog.lines = (Array.isArray(d.lines) ? d.lines : []).map(l => vwParseLog(String(l), type));
+    const stamps = Array.isArray(d.stamps) ? d.stamps : [];          // an older Global sends none: its own clock is shown then
+    vwLog.lines = (Array.isArray(d.lines) ? d.lines : []).map((l, i) => vwParseLog(String(l), type, stamps[i]));
     renderLogs();
     stamp();
 }

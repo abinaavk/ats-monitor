@@ -107,14 +107,17 @@ def api_audit():
             for line in lines[-n:]:
                 line = line.strip()
                 if not line: continue
-                try: 
-                    entries.append(json.loads(line))
-                except: 
+                try:
+                    entry = json.loads(line)
+                    if isinstance(entry, dict):
+                        entry['timestamp'] = zoned(entry.get('timestamp'))
+                    entries.append(entry)
+                except ValueError:
                     entries.append({
-                        'target': line, 
-                        'action': 'LOG', 
-                        'user': 'system', 
-                        'timestamp': datetime.datetime.now().strftime('%H:%M'),
+                        'target': line,
+                        'action': 'LOG',
+                        'user': 'system',
+                        'timestamp': None,           # a plain line carries no time of its own (it used to get "now" as HH:MM)
                         'details': 'Plain entry'
                     })
         except: pass
@@ -158,6 +161,30 @@ def systemd_active(name):
         r = subprocess.run(['systemctl', 'is-active', '--quiet', name], timeout=1)
         return r.returncode == 0
     except: return False
+
+_NAIVE_LOCAL = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$')
+_LOG_STAMP = re.compile(r'^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:[,.]\d+)?\s')
+
+def zoned(value):
+    """A time this server wrote in its local time without a zone ("2026-12-11T15:58:00", Python's datetime.now()) gets this
+    server's UTC offset, so a browser in another time zone shows the real moment. Anything else is returned unchanged, in
+    particular SQLite CURRENT_TIMESTAMP ("2026-12-11 15:58:00", with a space): that is UTC, and the browser reads it as UTC."""
+    if isinstance(value, str) and _NAIVE_LOCAL.match(value):
+        try:
+            return datetime.datetime.fromisoformat(value).astimezone().isoformat(timespec='seconds')
+        except ValueError:
+            return value
+    return value
+
+def log_stamp(line):
+    """The zoned time of a log line ("2026-12-11 15:58:00 - ATS - INFO - ..."; Python logging writes local time), or None."""
+    found = _LOG_STAMP.match(line)
+    if not found:
+        return None
+    try:
+        return datetime.datetime.strptime(found.group(1) + ' ' + found.group(2), '%Y-%m-%d %H:%M:%S').astimezone().isoformat(timespec='seconds')
+    except ValueError:
+        return None
 
 def tail_file(path, n=300):
     if not os.path.exists(path): return ""
@@ -328,8 +355,9 @@ def api_overview():
 def api_logs():
     t = request.args.get('type', 'ats')
     paths = {'ats': LOG_FILE, 'security': SEC_FILE, 'metrics': METRICS_FILE}
-    content = tail_file(paths.get(t, LOG_FILE), 400)
-    return jsonify({'lines': content.splitlines(), 'type': t})
+    lines = tail_file(paths.get(t, LOG_FILE), 400).splitlines()
+    # Each line's own time with this server's offset, so the viewer can show it in the reader's time zone.
+    return jsonify({'lines': lines, 'type': t, 'stamps': [log_stamp(l) for l in lines] if t != 'metrics' else []})
 
 _SECRET_COLUMN = re.compile(r'secret|token|password|passwd|credential|api_?key', re.I)
 _URL_CREDENTIALS = re.compile(r'(https?://)[^/@\s]+@')
@@ -355,7 +383,7 @@ def api_database():
     allowed = ['services', 'backups', 'deployments', 'metrics_history', 'remote_configs']
     if table not in allowed: return jsonify({'error': 'denied'}), 400
     rows = dbq(f'SELECT * FROM {table} ORDER BY rowid DESC LIMIT 100', fetch_all=True) or []
-    rows = [_hide_secrets(row) for row in rows]
+    rows = [{k: zoned(v) for k, v in _hide_secrets(row).items()} for row in rows]
     cols = list(rows[0].keys()) if rows else []
     counts = {}
     for name in allowed:

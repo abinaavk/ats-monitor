@@ -26,6 +26,11 @@ data = {{"services.list": {{"services": [svc] + more}}, "services.get": svc, "se
 print(json.dumps({{"t": "result", "ok": True, "data": data}}))
 ''')
 sqlite3.connect(home / 'ats.db').executescript('CREATE TABLE services (id INTEGER PRIMARY KEY, name TEXT, port INTEGER, domain TEXT, runtime TEXT);')
+# The audit trail and the ATS log as this (UTC) server writes them: an older ATS with no zone, a current one with its offset.
+_now = datetime.datetime.now()
+(home / 'audit.trace').write_text(json.dumps({'timestamp': (_now - datetime.timedelta(minutes=1)).isoformat(), 'action': 'RESTART', 'target': 'web', 'user': 'root', 'metadata': {}}) + '\n'
+                                  + json.dumps({'timestamp': _now.astimezone().isoformat(timespec='seconds'), 'action': 'DEPLOY_SUCCESS', 'target': 'web', 'user': 'root', 'metadata': {}}) + '\n')
+(home / 'ats.log').write_text(_now.strftime('%Y-%m-%d %H:%M:%S') + ' - ATS - INFO - LOG_MARKER service started\n')
 os.environ.update(ATS_HOME=str(home), ATS_SECURITY_DB=str(home / 'security.sqlite3'), ATS_COOKIE_SECURE='false', ATS_ACCESS_PASSWORD='password',
                   ATS_CLUSTER_DB=str(home / 'cluster.sqlite3'), ATS_MONITOR_JOBS_DIR=str(home / 'jobs'), ATS_CLI=shlex.join([sys.executable, str(fake)]))
 sys.path.append(os.environ.get('ATS_MODULE_DIR', str(Path(__file__).resolve().parents[2] / 'ats')))
@@ -34,7 +39,7 @@ ats_cluster.Store(os.environ['ATS_CLUSTER_DB']).configure('local', 'times-test',
 from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
 import app as host
-host.DB_FILE = str(home / 'ats.db')
+host.DB_FILE, host.AUDIT_FILE, host.LOG_FILE = str(home / 'ats.db'), str(home / 'audit.trace'), str(home / 'ats.log')
 server = make_server('127.0.0.1', 0, host.app, threaded=True); threading.Thread(target=server.serve_forever, daemon=True).start()
 origin = 'http://127.0.0.1:' + str(server.server_port)
 results = []
@@ -67,6 +72,27 @@ try:
             check(expected in panel, f'{zone}: and its Created date shows the same local time')
             check(not errors, f'{zone}: no uncaught JavaScript errors {errors}')
             ctx.close()
+        # Activity in India: the audit trail (old and new format) and the ATS log show the reader's own clock.
+        ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block', timezone_id='Asia/Kolkata')
+        for pattern in ('https://fonts.googleapis.com/**', 'https://fonts.gstatic.com/**', 'https://cdn.jsdelivr.net/**', 'https://cdn.socket.io/**'): ctx.route(pattern, lambda r: r.abort())
+        page = ctx.new_page()
+        csrf = re.search(r'name="csrf_token" value="([^"]+)"', ctx.request.get(origin + '/login').text())[1]
+        assert ctx.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
+        page.goto(origin); page.wait_for_selector('#activeServer:not([disabled])')
+        page.evaluate("document.querySelector('.nav-link[data-tab=activity]').click()")
+        page.evaluate("document.querySelector('#actTabs [data-act-pane=audit]').click()")
+        page.wait_for_selector('.vw-ev-t', timeout=8000)
+        local = lambda minutes: page.evaluate("(m) => new Date(Date.now() - m * 60000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})", minutes)
+        shown = page.evaluate("[...document.querySelectorAll('.vw-ev-t')].map(e => e.innerText.trim())")
+        check(shown and shown[0] in (local(0), local(1)), f'Asia/Kolkata: a new audit entry shows the local time {local(0)} ({shown})')
+        check(len(shown) > 1 and shown[1] in (local(1), local(2)), f'Asia/Kolkata: an older entry without a zone shows the local time too ({shown})')
+        page.evaluate("document.querySelector('#actTabs [data-act-pane=atslog]').click()")
+        page.wait_for_function("document.getElementById('logViewer').innerText.includes('LOG_MARKER')", timeout=8000)
+        logtime = page.locator('#logViewer .vw-ll-t').first.inner_text().strip()
+        check(logtime[:5] in (local(0), local(1)), f'Asia/Kolkata: an ATS log line shows the local time ({logtime})')
+        title = page.locator('#logViewer .vw-ll-t').first.get_attribute('title') or ''
+        check('(server:' in title, f'Asia/Kolkata: and its tooltip keeps the server\'s own time ({title})')
+        ctx.close()
         # Default order on the Services page: newest deploy first, never deployed last (desktop table and phone cards).
         for width, height in ((1440, 900), (390, 844)):
             ctx = browser.new_context(viewport={'width': width, 'height': height}, service_workers='block', timezone_id='Asia/Kolkata')
