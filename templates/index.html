@@ -32,7 +32,7 @@
       <div class="brand-mark" aria-hidden="true"></div>
       <div>
         <div class="brand-name">ATS Monitor</div>
-        <div class="brand-host">gaiaserver</div>
+        <div class="brand-host">{{ server_name }}</div>
       </div>
     </div>
     <nav class="nav-links" aria-label="Sections">
@@ -320,7 +320,7 @@
     <button class="term-btn" id="term-keys-btn" aria-pressed="false" title="Show or hide the on-screen key bar">Keys</button>
     <button class="term-btn" id="term-full-btn" aria-pressed="false" title="Hide the sidebar and fill the screen">Expand</button>
     <span style="flex:1"></span>
-    <span class="term-hint">bash · gaiaserver</span>
+    <span class="term-hint">bash · {{ server_name }}</span>
   </div>
   <div class="term-body">
     <div id="terminal-container"></div>

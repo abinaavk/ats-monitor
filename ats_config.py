@@ -1,0 +1,108 @@
+"""This server's ATS settings, read from the same file ATS itself uses, so the Monitor never assumes a user, a folder or a disk.
+
+Precedence for each value: the Monitor's own environment variable > ATS's settings file > a value derived from it > a
+generic default. The file is found the way ATS finds it: ATS_CONFIG_FILE, else /etc/ats/config-<ATS_INSTANCE>.yml,
+else /etc/ats/config.yml. It is a flat "key: value" YAML file; PyYAML is used when installed, and a small reader for that
+flat form otherwise (the Global adapter must run with Flask alone).
+"""
+import os
+import re
+import time
+from pathlib import Path
+
+CONFIG_DIR = '/etc/ats'
+_cache = {'at': 0.0, 'path': None, 'mtime': None, 'data': {}}
+CACHE_SECONDS = 30
+
+
+def config_path():
+    explicit = os.environ.get('ATS_CONFIG_FILE')
+    if explicit:
+        return explicit
+    instance = re.sub(r'[^A-Za-z0-9_-]', '', os.environ.get('ATS_INSTANCE', ''))
+    return os.path.join(CONFIG_DIR, f'config-{instance}.yml' if instance else 'config.yml')
+
+
+def _parse(text):
+    try:
+        import yaml
+        data = yaml.safe_load(text) or {}
+        return data if isinstance(data, dict) else {}
+    except ImportError:
+        pass
+    data = {}
+    for line in text.splitlines():
+        line = line.split(' #', 1)[0].rstrip()
+        if not line or line.lstrip().startswith('#') or line.startswith((' ', '\t')) or ':' not in line:
+            continue
+        key, value = line.split(':', 1)
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in '\'"':
+            value = value[1:-1]
+        data[key.strip()] = value
+    return data
+
+
+def settings():
+    """ATS's settings file as a dict ({} when it is missing or unreadable). Re-read when the file changes."""
+    path = config_path()
+    now = time.monotonic()
+    try:
+        mtime = os.stat(path).st_mtime
+    except OSError:
+        mtime = None
+    if _cache['path'] == path and _cache['mtime'] == mtime and now - _cache['at'] < CACHE_SECONDS:
+        return dict(_cache['data'])
+    data = {}
+    if mtime is not None:
+        try:
+            data = _parse(Path(path).read_text())
+        except (OSError, UnicodeDecodeError, ValueError):
+            data = {}
+        except Exception:                      # a malformed file must never take the Monitor down
+            data = {}
+    _cache.update(at=now, path=path, mtime=mtime, data=data)
+    return dict(data)
+
+
+def _get(env, key):
+    value = os.environ.get(env) if env else None
+    if value:
+        return value
+    value = settings().get(key)
+    return str(value) if value not in (None, '') else None
+
+
+def service_user():
+    return _get('ATS_SERVICE_USER', 'service_user')
+
+
+def ats_home():
+    """Where ATS keeps ats.db and its logs."""
+    home = _get('ATS_HOME', 'ats_home')
+    if home:
+        return home
+    user = service_user()
+    return f'/home/{user}/ats' if user else None
+
+
+def storage_root():
+    """Where services are deployed (<root>/api/<name>) and backups are kept (<root>/backups)."""
+    return _get('ATS_DEFAULT_STORAGE', 'default_storage') or '/opt'
+
+
+def backup_dir():
+    return os.environ.get('BACKUP_DIR') or os.path.join(storage_root(), 'backups')
+
+
+def server_name():
+    """The name to show for this server: its ATS cluster name when it has one, else the machine's hostname."""
+    try:
+        from ats_cluster import Store
+        node = Store().node()
+        if node and node.get('name'):
+            return str(node['name'])
+    except Exception:
+        pass
+    import socket
+    return socket.gethostname().split('.')[0] or 'this server'
