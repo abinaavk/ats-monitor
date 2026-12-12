@@ -436,8 +436,8 @@ function shellTouch() {
 }
 
 function openShell(id, name) {
-    if (typeof Terminal === 'undefined' || typeof io === 'undefined') {
-        toast('Terminal libraries failed to load (CDN blocked?)', true);
+    if (typeof Terminal === 'undefined' || typeof FitAddon === 'undefined' || typeof io === 'undefined') {
+        toast('The terminal scripts did not load. Reload the page and try again.', true);
         return;
     }
     const sh = dk.shell;
