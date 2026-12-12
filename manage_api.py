@@ -150,7 +150,7 @@ def _body():
 
 
 def _name(value, field='name'):
-    if not isinstance(value, str) or not NAME_RE.match(value):
+    if not isinstance(value, str) or not NAME_RE.fullmatch(value):
         raise ApiError(f'{field} must match [A-Za-z0-9_-], 1-64 characters')
     return value
 
@@ -175,19 +175,19 @@ def _bool(value, field):
 
 
 def _host(value, field='domain'):
-    if not isinstance(value, str) or not HOST_RE.match(value.strip()):
+    if not isinstance(value, str) or not HOST_RE.fullmatch(value.strip()):
         raise ApiError(f'{field} must be a valid hostname such as app.example.com')
     return value.strip().lower()
 
 
 def _repo(value):
-    if not isinstance(value, str) or not REPO_RE.match(value.strip()):
+    if not isinstance(value, str) or not REPO_RE.fullmatch(value.strip()):
         raise ApiError('repo_url must start with https:// or git@ and contain no spaces')
     return value.strip()
 
 
 def _branch(value):
-    if not isinstance(value, str) or not BRANCH_RE.match(value) or '..' in value or value.endswith(('/', '.lock')):
+    if not isinstance(value, str) or not BRANCH_RE.fullmatch(value) or '..' in value or value.endswith(('/', '.lock')):
         raise ApiError('branch contains characters that are not allowed')
     return value
 
@@ -213,7 +213,7 @@ def _env(value):
         raise ApiError('env has too many entries (max 200)')
     out = {}
     for k, v in value.items():
-        if not isinstance(k, str) or not ENV_KEY_RE.match(k):
+        if not isinstance(k, str) or not ENV_KEY_RE.fullmatch(k):
             raise ApiError(f'env key {str(k)[:40]!r} must match [A-Za-z_][A-Za-z0-9_]*')
         if not isinstance(v, str) or len(v) > 4096 or any(c in v for c in '\x00\r\n'):
             raise ApiError(f'env value for {k} must be a single-line string (max 4096 characters)')
@@ -315,7 +315,7 @@ def _validate_settings(src):
         out['cloudflare_config'] = _abs_path(src['cloudflare_config'], 'cloudflare_config')
     if 'cloudflared_service' in src:
         v = src['cloudflared_service']
-        if not isinstance(v, str) or not UNIT_RE.match(v):
+        if not isinstance(v, str) or not UNIT_RE.fullmatch(v):
             raise ApiError('cloudflared_service must be a systemd unit name')
         out['cloudflared_service'] = v
     if not out:
@@ -570,7 +570,7 @@ def _reap_old_jobs():
     root = jobs_dir()
     cutoff = time.time() - JOB_TTL
     for entry in os.listdir(root):
-        if not JOB_ID_RE.match(entry):
+        if not JOB_ID_RE.fullmatch(entry):
             continue
         d = os.path.join(root, entry)
         try:
@@ -595,7 +595,7 @@ def start_job(op, name, args):
     _reap_children()
     with _jobs_lock():
         for entry in os.listdir(jobs_dir()):
-            if not JOB_ID_RE.match(entry):
+            if not JOB_ID_RE.fullmatch(entry):
                 continue
             m = _read_meta(entry)
             if m and m.get('name') == name:
@@ -821,7 +821,7 @@ def backups_restore():
     src = _body()
     _reject_unknown(src, {'name', 'filename', 'source'}, 'restore')
     name = _name(src.get('name'))
-    if not isinstance(src.get('filename'), str) or not FILENAME_RE.match(src['filename']):
+    if not isinstance(src.get('filename'), str) or not FILENAME_RE.fullmatch(src['filename']):
         raise ApiError('filename is not valid')
     if src.get('source') not in BACKUP_SOURCES:
         raise ApiError('source must be local or gdrive')
@@ -835,10 +835,10 @@ def backups_delete():
     _reject_unknown(src, {'id', 'filename', 'source'}, 'backup delete')
     if 'id' in src:
         bid = src['id']
-        if isinstance(bid, bool) or not (isinstance(bid, int) or (isinstance(bid, str) and BACKUP_ID_RE.match(bid))):
+        if isinstance(bid, bool) or not (isinstance(bid, int) or (isinstance(bid, str) and BACKUP_ID_RE.fullmatch(bid))):
             raise ApiError('id is not valid')
         return _sync('backups.delete', {'id': bid})
-    if not isinstance(src.get('filename'), str) or not FILENAME_RE.match(src['filename']):
+    if not isinstance(src.get('filename'), str) or not FILENAME_RE.fullmatch(src['filename']):
         raise ApiError('filename is not valid')
     if src.get('source') not in BACKUP_SOURCES:
         raise ApiError('source must be local or gdrive')
@@ -961,7 +961,7 @@ def cloudflare_restart():
 # ── jobs ───────────────────────────────────────────────────────────────────
 @bp.route('/jobs/<job_id>')
 def job_get(job_id):
-    if not JOB_ID_RE.match(job_id):
+    if not JOB_ID_RE.fullmatch(job_id):
         raise ApiError('invalid job id')
     since = _int(request.args.get('since', '0'), 'since', 0, 10 ** 9)
     meta = _read_meta(job_id)
@@ -975,7 +975,7 @@ def jobs_list():
     _reap_old_jobs()
     rows = []
     for entry in os.listdir(jobs_dir()):
-        if JOB_ID_RE.match(entry):
+        if JOB_ID_RE.fullmatch(entry):
             m = _read_meta(entry)
             if m:
                 m = _refresh(m)

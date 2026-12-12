@@ -16,6 +16,7 @@ Where things live and what never happens (each is tested):
 
 Standard library only (urllib): nothing to install.
 """
+import http.client
 import json
 import os
 import re
@@ -91,8 +92,12 @@ def _http(method, url, token=None, form=None, accept='application/vnd.github+jso
         with _opener.open(req, timeout=TIMEOUT) as response:
             raw, response_headers = response.read(8_000_000), dict(response.headers)
     except urllib.error.HTTPError as error:
-        status, raw, response_headers = error.code, error.read(200_000), dict(error.headers or {})
-    except (urllib.error.URLError, OSError, TimeoutError) as error:
+        try:
+            status, raw, response_headers = error.code, error.read(200_000), dict(error.headers or {})
+        except (OSError, http.client.HTTPException):
+            status, raw, response_headers = error.code, b'', dict(error.headers or {})
+    except (urllib.error.URLError, OSError, TimeoutError, http.client.HTTPException) as error:
+        # HTTPException: a reply cut short (IncompleteRead) or not HTTP at all (BadStatusLine) - still "cannot reach", never a 500.
         reason = str(getattr(error, 'reason', error))
         raise GithubError('Cannot reach GitHub (' + (reason.replace(token, '***') if token else reason)[:120] + ')', 'unreachable', 502) from None
     try:

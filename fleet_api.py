@@ -3,6 +3,7 @@ alert channels and registry backups. Every route is Local-only, needs the anti-C
 never returns a key, token or webhook secret (a new mapping's secret is returned once, on creation).
 """
 import hashlib
+import http.client
 import hmac
 import json
 import os
@@ -234,6 +235,8 @@ def deliver(url, headers, payload, timeout=10):
             return response.status
     except urllib.error.HTTPError as exc:
         return exc.code
+    except http.client.HTTPException as exc:          # something answered, but not with HTTP: say so instead of a 500
+        raise ValueError(f'{url} did not answer with HTTP ({type(exc).__name__}). Check the tunnel route for the webhook host.') from None
 
 
 @bp.post('/api/mappings/<owner>/<name>/test')
