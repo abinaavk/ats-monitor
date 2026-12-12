@@ -408,32 +408,8 @@ function termSyncViewport() {
     termFit();
 }
 
-// Whether this Monitor process can host the terminal (one gevent-websocket worker). Asked once per page; on a Monitor too old
-// to know the route the terminal just tries, as before.
-let termRuntime = null, termChecking = false;
-async function terminalRuntimeOk() {
-    if (!termRuntime) {
-        termRuntime = fetch('/api/terminal/status', { credentials: 'same-origin' })
-            .then(r => r.ok ? r.json() : { ok: true }).catch(() => ({ ok: true }));
-    }
-    const r = await termRuntime;
-    if (r && r.ok === false) {
-        const statusEl = document.getElementById('term-status');
-        statusEl.textContent = 'UNAVAILABLE'; statusEl.className = 'term-status';
-        termShowOverlay('The terminal cannot run on this Monitor yet', r.reason || 'The Monitor is not running with its own gunicorn configuration.');
-        return false;
-    }
-    return true;
-}
-
-async function initTerminal() {
+function initTerminal() {
     if (!window.atsTarget) { termShowOverlay('Target unavailable', 'Wait for server connectivity or select an available server.'); return; }
-    if (!term) {
-        if (termChecking) return;                 // a second call while the check is running must not open a second terminal
-        termChecking = true;
-        try { if (!await terminalRuntimeOk()) return; } finally { termChecking = false; }
-        if (term) return;
-    }
     if (term) {
         if (socket && !socket.connected) termReconnect();
         return;
