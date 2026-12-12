@@ -410,6 +410,12 @@ function termSyncViewport() {
 
 function initTerminal() {
     if (!window.atsTarget) { termShowOverlay('Target unavailable', 'Wait for server connectivity or select an available server.'); return; }
+    // The terminal libraries are served by this Monitor (static/vendor); if they did not load (an interrupted page load, an
+    // extension blocking scripts) say so instead of failing with "Terminal is not defined".
+    if (typeof Terminal === 'undefined' || typeof FitAddon === 'undefined' || typeof io === 'undefined') {
+        termShowOverlay('Terminal unavailable', 'The terminal scripts did not load. Reload the page; if this keeps happening, check that nothing blocks /static/vendor/ scripts.');
+        return;
+    }
     if (term) {
         if (socket && !socket.connected) termReconnect();
         return;

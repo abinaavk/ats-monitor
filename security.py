@@ -5,6 +5,7 @@ credentials, stored only as SHA-256 digests. No IP/fingerprint authentication.
 """
 import hashlib
 import hmac
+import ipaddress
 import os
 import re
 import secrets
@@ -50,7 +51,7 @@ def database():
 
 def audit(db, action, device=None, detail=None):
     db.execute('INSERT INTO security_audit(at,action,device_id,ip,detail) VALUES(?,?,?,?,?)',
-               (time.time(), action, device, request.remote_addr or 'Unavailable', detail[:300] if isinstance(detail, str) else None))
+               (time.time(), action, device, client_ip() if request else 'Unavailable', detail[:300] if isinstance(detail, str) else None))
 
 
 def record(action, detail=None):
@@ -71,6 +72,24 @@ def record_for_session(auth_id, action, detail=None):
             audit(db, action, row['device_id'] if row else None, detail)
     except Exception:
         current_app.logger.warning('audit entry %s could not be written', action)
+
+
+def client_ip():
+    """The visitor's address. The Monitor listens on loopback only and is reached through the Cloudflare tunnel, so
+    remote_addr is 127.0.0.1 for every visitor: counting failed sign-ins per remote_addr let anyone lock everyone out
+    with ten wrong passwords. For a loopback connection the address Cloudflare saw (CF-Connecting-IP, which a client
+    cannot set through Cloudflare) is used; a direct connection from anywhere else keeps its own address."""
+    remote = request.remote_addr or ''
+    try:
+        loopback = ipaddress.ip_address(remote).is_loopback
+    except ValueError:
+        loopback = False
+    if loopback:
+        try:
+            return str(ipaddress.ip_address((request.headers.get('CF-Connecting-IP') or '').strip()))
+        except ValueError:
+            pass
+    return remote or 'unknown'
 
 
 def same_origin():
@@ -115,7 +134,7 @@ def metadata():
             browser = label + ' ' + match[1]
             break
     kind = 'Tablet' if re.search('iPad|Tablet', ua) else 'Mobile' if re.search('Mobile|Android|iPhone', ua) else 'Desktop' if ua else 'Unknown'
-    return os_name, browser, kind, request.remote_addr or 'Unavailable'
+    return os_name, browser, kind, client_ip()
 
 
 def issue_session(db, device):
@@ -175,7 +194,7 @@ def init_app(app, legacy_password):
         if not isinstance(value,str) or len(value) > 1024:
             return False
         with database() as db:
-            ip = request.remote_addr or 'unknown'
+            ip = client_ip()
             now = time.time()
             db.execute('DELETE FROM login_attempts WHERE at<?', (now-900,))
             if db.execute('SELECT count(*) FROM login_attempts WHERE ip=?', (ip,)).fetchone()[0] >= 10:
