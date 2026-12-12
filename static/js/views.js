@@ -49,13 +49,27 @@ function vwOpenService(name) {
 function vwHighlight(text, needle) {
     const raw = String(text ?? '');
     if (!needle) return esc(raw);
-    const lower = raw.toLowerCase(), parts = [];
-    let at = 0, hit;
-    while ((hit = lower.indexOf(needle, at)) !== -1) {
-        parts.push(esc(raw.slice(at, hit)), '<mark>', esc(raw.slice(hit, hit + needle.length)), '</mark>');
-        at = hit + needle.length;
+    // Lower-case one character at a time and remember where each came from: a few characters ("İ") grow when
+    // lower-cased, so an index into raw.toLowerCase() is not always the same index into raw.
+    let lower = '';
+    const from = [];
+    for (let i = 0; i < raw.length;) {
+        const ch = String.fromCodePoint(raw.codePointAt(i)), low = ch.toLowerCase();
+        for (let k = 0; k < low.length; k++) from.push(i);
+        lower += low;
+        i += ch.length;
     }
-    parts.push(esc(raw.slice(at)));
+    from.push(raw.length);
+    const parts = [];
+    let at = 0, done = 0, hit;
+    while ((hit = lower.indexOf(needle, at)) !== -1) {
+        at = hit + needle.length;
+        const start = Math.max(from[hit], done), end = Math.max(from[at], from[hit] + 1);
+        if (end <= start) continue;                      // inside a character already marked
+        parts.push(esc(raw.slice(done, start)), '<mark>', esc(raw.slice(start, end)), '</mark>');
+        done = end;
+    }
+    parts.push(esc(raw.slice(done)));
     return parts.join('');
 }
 function vwChips(container, items, active, onPick) {
