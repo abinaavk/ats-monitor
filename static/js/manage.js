@@ -1409,8 +1409,7 @@ PANES.resources = {
         const d = P.d, lim = Object.assign({}, DEFAULT_LIMITS, d.limits || {}), def = Object.assign({ workers: 4, max_memory_mb: 512, cpu_quota: 50 }, d.defaults || {});
         P.lim = lim; P.def = def;
         const hint = {
-            workers: d.own_gunicorn_config ? 'Not applied: this app ships its own gunicorn.conf.py, which decides its workers (ATS keeps the port and logs).'
-                : d.runtime === 'python' ? 'Gunicorn worker processes. More workers use more memory.' : 'Used by the Python runtime. Stored for other runtimes but not applied.',
+            workers: d.runtime === 'python' ? 'Gunicorn worker processes. More workers use more memory.' : 'Used by the Python runtime. Stored for other runtimes but not applied.',
             max_memory_mb: d.runtime === 'docker' ? 'Passed to the container as --memory. Over the limit the container is killed.' : 'Systemd MemoryMax for the service. Over the limit the process is killed.',
             cpu_quota: d.runtime === 'docker' ? '100% is one core. Passed to the container as --cpus.' : '100% is one core. Systemd CPUQuota for the service.'
         };

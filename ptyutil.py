@@ -3,7 +3,6 @@
 They exist because a terminal is attached to a program the Monitor does not control: that program may stop reading its input,
 ignore a hang-up, or leave background jobs behind, and none of that may be allowed to stall the server for everyone else.
 """
-import sys
 import fcntl
 import os
 import select
@@ -66,25 +65,3 @@ def hangup(pid, sleep=time.sleep, grace=1.5):
     except (ProcessLookupError, PermissionError):
         pass
     return reaped
-
-
-def terminal_runtime():
-    """(ok, reason): whether this process can host the browser terminal. Its Socket.IO session and the shell live in ONE process
-    and need a worker that keeps WebSockets open, i.e. gunicorn started with this repo's gunicorn.conf.py (one gevent-websocket
-    worker). Started like an ordinary Python app ("--workers N --worker-class sync", what ATS did before it honoured an app's own
-    gunicorn.conf.py) the terminal fails with "400 Invalid session"; this says why instead."""
-    if 'gunicorn.workers.base' not in sys.modules:
-        return True, ''                       # the development server (python app.py) or a test client
-    how = 'Start it with its own configuration: gunicorn --config gunicorn.conf.py app:app. ATS does that by itself from this ' \
-          'version on: update ATS on this server, then use Pull & restart on the Monitor service.'
-    if 'gunicorn.workers.ggevent' not in sys.modules:
-        kind = 'sync' if 'gunicorn.workers.sync' in sys.modules else 'gthread' if 'gunicorn.workers.gthread' in sys.modules else 'non-gevent'
-        return False, f'The Monitor is running with gunicorn {kind} workers, which cannot keep the terminal connection open. ' + how
-    try:
-        import psutil
-        workers = len(psutil.Process(os.getppid()).children())
-    except Exception:
-        workers = 1
-    if workers > 1:
-        return False, f'The Monitor is running {workers} gunicorn workers; the terminal needs exactly one, because the shell lives in one process. ' + how
-    return True, ''
