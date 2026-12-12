@@ -25,6 +25,14 @@ def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+def same_secret(given, expected):
+    """Constant-time compare of a token taken from a request. hmac.compare_digest raises TypeError on non-ASCII str,
+    which turned a garbled X-CSRF-Token header or csrf_token field into a 500 instead of a plain refusal."""
+    if not isinstance(given, str) or not isinstance(expected, str):
+        return False
+    return hmac.compare_digest(given.encode('utf-8', 'surrogatepass'), expected.encode('utf-8', 'surrogatepass'))
+
+
 @contextmanager
 def database():
     conn = sqlite3.connect(current_app.config['ATS_SECURITY_DB'], timeout=15)
@@ -181,7 +189,7 @@ def init_app(app, legacy_password):
 
     def require_change():
         data = request.get_json(silent=True)
-        if not same_origin() or not hmac.compare_digest(request.headers.get('X-CSRF-Token',''), digest('csrf:'+g.auth_token)):
+        if not same_origin() or not same_secret(request.headers.get('X-CSRF-Token',''), digest('csrf:'+g.auth_token)):
             return None, (jsonify(error='Security token invalid. Refresh Settings and try again.'),403)
         if not isinstance(data,dict):
             return None,(jsonify(error='Expected a JSON object'),400)
@@ -245,7 +253,7 @@ def init_app(app, legacy_password):
     def login():
         if request.method == 'POST':
             expected = session.get('login_csrf','')
-            if not same_origin() or not expected or not hmac.compare_digest(request.form.get('csrf_token',''),expected):
+            if not same_origin() or not expected or not same_secret(request.form.get('csrf_token',''),expected):
                 return login_form('Sign-in form refreshed. Enter your password and try again.', 403, renew=True)
             if password_ok(request.form.get('password','')):
                 with database() as db:

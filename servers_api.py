@@ -1,5 +1,4 @@
 """Primary-only server registry and explicit selected-target routing."""
-import hmac
 import json
 import re
 import sqlite3
@@ -119,7 +118,7 @@ def servers():
 
 def guard():
     token = security.digest('csrf:'+getattr(g,'auth_token',''))
-    if not security.same_origin() or not hmac.compare_digest(request.headers.get('X-CSRF-Token',''), token):
+    if not security.same_origin() or not security.same_secret(request.headers.get('X-CSRF-Token',''), token):
         return jsonify(error='Security token invalid; refresh and retry'),403
     if request.content_length and request.content_length>MAX_BODY:
         return jsonify(error='Request too large'),413
