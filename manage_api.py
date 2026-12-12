@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 import time
@@ -586,6 +587,31 @@ def _reap_old_jobs():
             continue
 
 
+SAFE_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+_scope_tool = None          # None: not probed yet; '' : not available; else the systemd-run path
+
+
+def _scope_prefix(jid):
+    """Run a job in its own systemd scope, outside the Monitor's own unit. A job that restarts or updates the Monitor itself
+    (from its own Manage tab) used to live in monitor.service's control group, so systemd killed it with the Monitor: its
+    health check, rollback and result never ran. ATS runs package installs the same way. Without systemd, or without the
+    right to create a scope (a non-root Monitor), the job starts directly as before; ATS_JOB_SCOPE=0 turns it off."""
+    global _scope_tool
+    if _scope_tool is None:
+        _scope_tool = ''
+        tool = shutil.which('systemd-run', path=SAFE_PATH)
+        if tool and os.path.isdir('/run/systemd/system') and os.environ.get('ATS_JOB_SCOPE', '1') != '0':
+            try:
+                probe = subprocess.run([tool, '--scope', '--quiet', '--collect', '--', 'true'], capture_output=True,
+                                       stdin=subprocess.DEVNULL, timeout=15)
+                _scope_tool = tool if probe.returncode == 0 else ''
+            except (OSError, subprocess.SubprocessError):
+                _scope_tool = ''
+    if not _scope_tool:
+        return []
+    return [_scope_tool, '--scope', '--quiet', '--collect', f'--unit=ats-job-{jid}', '--description=ATS Monitor job', '--']
+
+
 def start_job(op, name, args):
     """Spawn `<ATS_CLI> --api op` detached; returns the new job id. 409 if one is running for `name`."""
     raw, argv = ats_command()
@@ -615,7 +641,11 @@ def start_job(op, name, args):
             with open(args_path, 'rb') as stdin, \
                  open(os.path.join(d, 'log.ndjson'), 'ab') as out, \
                  open(os.path.join(d, 'stderr.log'), 'ab') as err:
-                proc = subprocess.Popen(argv + ['--api', op], stdin=stdin, stdout=out, stderr=err,
+                # systemd-run --scope registers the scope and then becomes the command itself (same PID), so the job is
+                # tracked exactly as before.
+                # A command that cannot be found is started directly, so it still fails here, at once, as "unreachable".
+                scope = _scope_prefix(jid) if shutil.which(argv[0]) else []
+                proc = subprocess.Popen(scope + argv + ['--api', op], stdin=stdin, stdout=out, stderr=err,
                                         close_fds=True, start_new_session=True)
         except (FileNotFoundError, PermissionError, OSError) as e:
             _write_json(os.path.join(d, 'meta.json'), dict(meta, status='failed', finished=_now(), result={
