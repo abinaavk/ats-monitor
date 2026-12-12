@@ -89,7 +89,7 @@ def _text(value):
 
 def _ref(value):
     value = (value or '').strip() if isinstance(value, str) else ''
-    return value if REF_RE.match(value) else None
+    return value if REF_RE.fullmatch(value) else None
 
 
 def _parse_labels(raw):
@@ -231,7 +231,7 @@ def container_create():
     if body.get('name') not in (None, '') and not isinstance(body.get('name'), str):
         return _err('invalid container name')
     if name:
-        if not NAME_RE.match(name):
+        if not NAME_RE.fullmatch(name):
             return _err('invalid container name')
         args += ['--name', name]
 
@@ -251,7 +251,7 @@ def container_create():
             it = it.strip() if isinstance(it, str) else ''
             if not it:
                 continue
-            if not rx.match(it):
+            if not rx.fullmatch(it):
                 return _err(f'invalid {label}: {it[:60]}')
             args += [flag, it]
 
