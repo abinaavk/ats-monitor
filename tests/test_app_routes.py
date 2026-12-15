@@ -246,3 +246,32 @@ class HostSmartTests(unittest.TestCase):
         self.assertIsNone(missing)
         self.assertEqual(disks[0]['problems'][0]['text'], '2 reallocated sectors')
         self.assertFalse(broken)
+
+
+CPU_TEMP_SCRIPT = r'''
+import json, sys, types
+import app as host
+host._network_checks = lambda: (True, True)
+fake = types.ModuleType('ats_status')
+fake.expected_mounts = lambda: []
+sys.modules['ats_status'] = fake
+older = host.host_snapshot()['cpu_temp']                 # an ATS that cannot read it
+fake.cpu_temperature = lambda: {'celsius': 39.0, 'high': 85.0, 'critical': 105.0, 'sensor': 'coretemp', 'cores': [39.0, 34.0]}
+reading = host.host_snapshot()['cpu_temp']
+fake.cpu_temperature = lambda: 1 / 0
+broken = host.host_snapshot()['cpu_temp']
+print(json.dumps([older, reading, broken]))
+'''
+
+
+class HostCpuTempTests(unittest.TestCase):
+    def test_the_host_snapshot_carries_the_cpu_temperature_from_ats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, ATS_HOME=tmp, ATS_SECURITY_DB=str(Path(tmp) / 'security.sqlite3'), ATS_COOKIE_SECURE='false',
+                       ATS_ACCESS_PASSWORD='x', PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT), os.environ.get('PYTHONPATH', '')])))
+            done = subprocess.run([sys.executable, '-c', CPU_TEMP_SCRIPT], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        older, reading, broken = json.loads(done.stdout.strip().splitlines()[-1])
+        self.assertIsNone(older)
+        self.assertEqual(reading['celsius'], 39.0)
+        self.assertIsNone(broken)
