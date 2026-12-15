@@ -185,3 +185,32 @@ class OneSourceForServiceUsageTests(unittest.TestCase):
         self.assertTrue(web['sampled_at'])
         self.assertEqual(services['old']['trend'], [])                # a 3-hour-old sample is not shown as current
         self.assertFalse(services['old']['live'])
+
+
+MOUNTS_SCRIPT = r'''
+import json, sys, types
+import app as host
+host._network_checks = lambda: (True, True)              # no pings in a unit test
+fake = types.ModuleType('ats_status')
+fake.expected_mounts = lambda: [{'path': '/mnt/data', 'source': 'UUID=1', 'fstype': 'ext4', 'mounted': False}]
+sys.modules['ats_status'] = fake
+present = host.host_snapshot()['mounts']
+del fake.expected_mounts                                 # an ATS that predates the check
+older = host.host_mounts()
+fake.expected_mounts = lambda: 1 / 0                     # a broken one never breaks the page
+broken = host.host_mounts()
+print(json.dumps([present, older, broken]))
+'''
+
+
+class HostMountsTests(unittest.TestCase):
+    def test_the_host_snapshot_carries_atss_disk_presence_and_survives_without_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, ATS_HOME=tmp, ATS_SECURITY_DB=str(Path(tmp) / 'security.sqlite3'), ATS_COOKIE_SECURE='false',
+                       ATS_ACCESS_PASSWORD='x', PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT), os.environ.get('PYTHONPATH', '')])))
+            done = subprocess.run([sys.executable, '-c', MOUNTS_SCRIPT], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        present, older, broken = json.loads(done.stdout.strip().splitlines()[-1])
+        self.assertEqual(present, [{'path': '/mnt/data', 'source': 'UUID=1', 'fstype': 'ext4', 'mounted': False}])
+        self.assertEqual(older, [])
+        self.assertEqual(broken, [])

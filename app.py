@@ -276,6 +276,16 @@ def host_disks():
             found.append(info)
     return found
 
+def host_mounts():
+    """Every disk /etc/fstab expects and whether it is mounted, read by ATS's own collector so ATS, its alerts and this page
+    agree on what counts as a disk. An ATS that predates the check reports none."""
+    try:
+        import cluster_support  # noqa: F401  (puts the ATS checkout on the import path)
+        import ats_status
+        return ats_status.expected_mounts() if hasattr(ats_status, 'expected_mounts') else []
+    except Exception:
+        return []
+
 # ══════════════════════════════════════════════════════
 #   API
 # ══════════════════════════════════════════════════════
@@ -302,7 +312,7 @@ def host_snapshot():
     except Exception: uptime = "N/A"
     network = cached('network', 30, _network_checks)
     return {'cpu': cpu, 'ram': ram, 'swap': swap, 'load': load, 'uptime': uptime, 'cores': cores,
-            'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux(ats_config.storage_root()), 'disks': host_disks(),
+            'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux(ats_config.storage_root()), 'disks': host_disks(), 'mounts': host_mounts(),
             'internet': network[0], 'dns': network[1], 'cloudflare': systemd_active('cloudflared')}
 
 
