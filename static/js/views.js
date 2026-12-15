@@ -126,7 +126,7 @@ function vwPaintFleet() {
     const html = servers.map(s => {
         // The server you are looking at shows this page's live reading (the tiles' numbers), not the watcher's minute-old snapshot.
         const m = Object.assign({}, s.metrics || {}, s.id === current && vwLiveHost ? vwLiveHost : {});
-        const alerts = (m.alerts || []).length + (m.failed || []).length + (m.missing || []).length, up = s.status === 'up' || (s.id === current && vwLiveHost);
+        const alerts = (m.alerts || []).length + (m.failed || []).length + (m.missing || []).length + (m.disk_health || []).length, up = s.status === 'up' || (s.id === current && vwLiveHost);
         return `<button type="button" class="vw-srv${s.id === current ? ' current' : ''}" data-server="${esc(s.id)}" aria-pressed="${s.id === current}"
                 title="${esc(s.id === current ? 'You are viewing this server' : 'Switch to ' + s.name)}${s.error ? ' · ' + esc(s.error) : ''}">
             <span class="vw-srv-h"><span class="vw-dot ${s.id === current && vwLiveHost ? 'ok' : tone(s)}" aria-hidden="true"></span><b>${esc(s.name)}</b><small>${s.local ? 'Local' : 'Global'}</small></span>
@@ -146,6 +146,10 @@ document.getElementById('ovFleet')?.addEventListener('click', e => {
 
 // Disks /etc/fstab expects that are not mounted: their data is unreachable and anything writing there fills the root disk.
 const vwMissing = d => (Array.isArray(d.mounts) ? d.mounts : []).filter(m => m && !m.mounted);
+
+// SMART health of each physical disk, as ATS reads it. null: smartmontools is missing; undefined: this ATS cannot tell.
+const vwSmart = d => (Array.isArray(d.smart) ? d.smart : []).filter(x => x && typeof x === 'object');
+const vwDiskName = x => `${x.model || 'disk'} (${x.device})`;
 
 function vwDisks(d) {
     const list = Array.isArray(d.disks) && d.disks.length ? d.disks : [d.disk_root, d.disk_storage].filter(Boolean);
@@ -180,6 +184,9 @@ function vwIssues(d, h) {
         if (per >= 1) add(per >= 2 ? 'bad' : 'warn', `Load is ${d.load[0]} on ${d.cores || 1} cores (${per.toFixed(1)} per core)`);
     }
     if (d.swap && d.swap.total > 0 && d.swap.pct >= 60) add(d.swap.pct >= 80 ? 'bad' : 'warn', `Swap is ${vwPct(d.swap.pct)} used`);
+    vwSmart(d).forEach(x => (Array.isArray(x.problems) ? x.problems : []).forEach(p => add(p.level === 'bad' ? 'bad' : 'warn',
+        `Disk ${vwDiskName(x)} ${p.text}${p.level === 'bad' ? ': back up what is on it and plan to replace it' : ''}`)));
+    if (d.smart === null) add('warn', 'Disk health is not watched, so a failing disk gives no warning: install smartmontools (sudo apt install smartmontools)');
     vwMissing(d).forEach(m => add('bad', `Disk ${m.path}${m.source ? ` (${m.source})` : ''} is not mounted: /etc/fstab expects it. Check it is attached, then run sudo mount -a`));
     vwDisks(d).forEach(x => { if (x.pct >= 75) add(x.pct >= 90 ? 'bad' : 'warn', `Disk ${x.path} is ${vwPct(x.pct)} full (${Math.round((x.total - x.used) * 10) / 10} GB free)`); });
     if (d.internet === false) add('bad', 'This server cannot reach the internet');
@@ -189,7 +196,7 @@ function vwIssues(d, h) {
     (vwFleetData || []).filter(x => !x.local).forEach(x => {
         if (x.status === 'down') add('bad', `Server ${x.name} is unreachable`, { server: x.id, label: 'Details', tab: 'settings' });
         else if (x.status === 'up') {
-            const m = x.metrics || {}, n = (m.alerts || []).length + (m.failed || []).length + (m.missing || []).length;
+            const m = x.metrics || {}, n = (m.alerts || []).length + (m.failed || []).length + (m.missing || []).length + (m.disk_health || []).length;
             if (n) add('warn', `Server ${x.name} reports ${n} problem${n === 1 ? '' : 's'}`, { server: x.id, label: 'Switch' });
         }
     });
@@ -301,7 +308,13 @@ function vwMetrics(d) {
     if (d.swap && d.swap.total > 0) res.push([level(d.swap.pct, 60, 80), 'Swap', vwPct(d.swap.pct), 'warning from 60%, failing from 80%']);
     groups.push(['Resources', res]);
     groups.push(['Storage', vwMissing(d).map(m => ['bad', m.path, 'not mounted', `${m.source || m.fstype} in /etc/fstab`])
-        .concat(vwDisks(d).map(x => [level(x.pct, 75, 90), x.path, `${vwPct(x.pct)} · ${Math.round((x.total - x.used) * 10) / 10} GB free`, 'warning from 75%, failing from 90%']))]);
+        .concat(vwDisks(d).map(x => [level(x.pct, 75, 90), x.path, `${vwPct(x.pct)} · ${Math.round((x.total - x.used) * 10) / 10} GB free`, 'warning from 75%, failing from 90%']))
+        .concat(d.smart === null ? [['warn', 'Disk health', 'not watched', 'install smartmontools']] : vwSmart(d).map(x => {
+            const problems = Array.isArray(x.problems) ? x.problems : [];
+            const facts = [x.temperature != null ? `${x.temperature} °C` : '', x.power_on_hours != null ? `${vwNum(x.power_on_hours)} h on` : ''].filter(Boolean).join(' · ');
+            const state = x.available === false ? (x.reason || 'no SMART data') : problems.length ? problems.map(p => p.text).join('; ') : 'healthy';
+            return [problems.some(p => p.level === 'bad') ? 'bad' : problems.length ? 'warn' : 'ok', `Health ${x.device}`, `${state}${facts ? ' · ' + facts : ''}`, `${x.model || ''} · SMART`];
+        }))]);
     groups.push(['Network', [[d.internet ? 'ok' : 'bad', 'Internet', d.internet ? 'reachable' : 'unreachable', 'ping 1.1.1.1'],
         [d.dns ? 'ok' : 'bad', 'DNS', d.dns ? 'resolving' : 'failing', 'ping github.com'],
         [d.cloudflare ? 'ok' : 'warn', 'Cloudflare tunnel', d.cloudflare ? 'running' : 'not running', 'cloudflared service']]]);
