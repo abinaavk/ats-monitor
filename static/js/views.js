@@ -126,7 +126,7 @@ function vwPaintFleet() {
     const html = servers.map(s => {
         // The server you are looking at shows this page's live reading (the tiles' numbers), not the watcher's minute-old snapshot.
         const m = Object.assign({}, s.metrics || {}, s.id === current && vwLiveHost ? vwLiveHost : {});
-        const alerts = (m.alerts || []).length + (m.failed || []).length, up = s.status === 'up' || (s.id === current && vwLiveHost);
+        const alerts = (m.alerts || []).length + (m.failed || []).length + (m.missing || []).length, up = s.status === 'up' || (s.id === current && vwLiveHost);
         return `<button type="button" class="vw-srv${s.id === current ? ' current' : ''}" data-server="${esc(s.id)}" aria-pressed="${s.id === current}"
                 title="${esc(s.id === current ? 'You are viewing this server' : 'Switch to ' + s.name)}${s.error ? ' · ' + esc(s.error) : ''}">
             <span class="vw-srv-h"><span class="vw-dot ${s.id === current && vwLiveHost ? 'ok' : tone(s)}" aria-hidden="true"></span><b>${esc(s.name)}</b><small>${s.local ? 'Local' : 'Global'}</small></span>
@@ -143,6 +143,9 @@ document.getElementById('ovFleet')?.addEventListener('click', e => {
     select.value = b.dataset.server;
     select.dispatchEvent(new Event('change'));           // servers.js switches the target (and reloads the page there)
 });
+
+// Disks /etc/fstab expects that are not mounted: their data is unreachable and anything writing there fills the root disk.
+const vwMissing = d => (Array.isArray(d.mounts) ? d.mounts : []).filter(m => m && !m.mounted);
 
 function vwDisks(d) {
     const list = Array.isArray(d.disks) && d.disks.length ? d.disks : [d.disk_root, d.disk_storage].filter(Boolean);
@@ -177,6 +180,7 @@ function vwIssues(d, h) {
         if (per >= 1) add(per >= 2 ? 'bad' : 'warn', `Load is ${d.load[0]} on ${d.cores || 1} cores (${per.toFixed(1)} per core)`);
     }
     if (d.swap && d.swap.total > 0 && d.swap.pct >= 60) add(d.swap.pct >= 80 ? 'bad' : 'warn', `Swap is ${vwPct(d.swap.pct)} used`);
+    vwMissing(d).forEach(m => add('bad', `Disk ${m.path}${m.source ? ` (${m.source})` : ''} is not mounted: /etc/fstab expects it. Check it is attached, then run sudo mount -a`));
     vwDisks(d).forEach(x => { if (x.pct >= 75) add(x.pct >= 90 ? 'bad' : 'warn', `Disk ${x.path} is ${vwPct(x.pct)} full (${Math.round((x.total - x.used) * 10) / 10} GB free)`); });
     if (d.internet === false) add('bad', 'This server cannot reach the internet');
     if (d.dns === false) add('bad', 'DNS lookups are failing on this server');
@@ -185,7 +189,7 @@ function vwIssues(d, h) {
     (vwFleetData || []).filter(x => !x.local).forEach(x => {
         if (x.status === 'down') add('bad', `Server ${x.name} is unreachable`, { server: x.id, label: 'Details', tab: 'settings' });
         else if (x.status === 'up') {
-            const m = x.metrics || {}, n = (m.alerts || []).length + (m.failed || []).length;
+            const m = x.metrics || {}, n = (m.alerts || []).length + (m.failed || []).length + (m.missing || []).length;
             if (n) add('warn', `Server ${x.name} reports ${n} problem${n === 1 ? '' : 's'}`, { server: x.id, label: 'Switch' });
         }
     });
@@ -296,7 +300,8 @@ function vwMetrics(d) {
     }
     if (d.swap && d.swap.total > 0) res.push([level(d.swap.pct, 60, 80), 'Swap', vwPct(d.swap.pct), 'warning from 60%, failing from 80%']);
     groups.push(['Resources', res]);
-    groups.push(['Storage', vwDisks(d).map(x => [level(x.pct, 75, 90), x.path, `${vwPct(x.pct)} · ${Math.round((x.total - x.used) * 10) / 10} GB free`, 'warning from 75%, failing from 90%'])]);
+    groups.push(['Storage', vwMissing(d).map(m => ['bad', m.path, 'not mounted', `${m.source || m.fstype} in /etc/fstab`])
+        .concat(vwDisks(d).map(x => [level(x.pct, 75, 90), x.path, `${vwPct(x.pct)} · ${Math.round((x.total - x.used) * 10) / 10} GB free`, 'warning from 75%, failing from 90%']))]);
     groups.push(['Network', [[d.internet ? 'ok' : 'bad', 'Internet', d.internet ? 'reachable' : 'unreachable', 'ping 1.1.1.1'],
         [d.dns ? 'ok' : 'bad', 'DNS', d.dns ? 'resolving' : 'failing', 'ping github.com'],
         [d.cloudflare ? 'ok' : 'warn', 'Cloudflare tunnel', d.cloudflare ? 'running' : 'not running', 'cloudflared service']]]);
@@ -661,12 +666,14 @@ function vwRail(d) {
         ['Swap', !d.swap ? mono('N/A') : d.swap.total > 0 ? mono(vwPct(d.swap.pct)) + `<small>of ${esc(vwNum(d.swap.total))} MB</small>` : '<span class="vw-muted">none</span>'],
     ];
     vwSet('railFacts', facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''));
-    vwSet('railDisks', disks.length ? disks.map(x => {
+    const gone = vwMissing(d).map(m => `<div class="vw-disk"><div class="vw-disk-top"><span title="${esc(m.path)}">${esc(m.path)}</span><span class="vw-srv-bad">not mounted</span></div>
+        <small>${esc(m.source || m.fstype)}</small></div>`).join('');
+    vwSet('railDisks', gone + (disks.length ? disks.map(x => {
         const lvl = vwLevel(x.pct, 75, 90);
         return `<div class="vw-disk"><div class="vw-disk-top"><span title="${esc(x.path)}">${esc(x.path)}</span><span class="num">${esc(vwPct(x.pct))}</span></div>
             <span class="vw-meter"><i class="${lvl === 'ok' ? '' : lvl}" style="width:${Math.min(100, x.pct)}%"></i></span>
             <small><span class="num">${esc(x.used)}</span> of <span class="num">${esc(x.total)}</span> GB</small></div>`;
-    }).join('') : '<span class="vw-muted">Not available.</span>');
+    }).join('') : gone ? '' : '<span class="vw-muted">Not available.</span>'));
     const net = (ok, label, soft) => `<li class="${ok ? 'ok' : soft ? 'warn' : 'bad'}" title="${esc(label)}: ${ok ? 'working' : 'failing'}"><span class="vw-dot ${ok ? 'ok' : soft ? 'warn' : 'bad'}" aria-hidden="true"></span>${esc(label)}</li>`;
     vwSet('railNet', net(d.internet, 'Internet') + net(d.dns, 'DNS') + net(d.cloudflare, 'Tunnel', true));
     // the one-line summary of the collapsed bar (narrow screens)

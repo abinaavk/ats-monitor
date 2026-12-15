@@ -42,6 +42,7 @@
         if (status === 'down' && err) { const why = el('div', 'fleet-why', err); why.title = err; state.append(why); }
         const flags = el('div', 'fleet-flags');
         if (metrics?.failed?.length) { const f = el('span', 'srv-badge', `${metrics.failed.length} failed service${metrics.failed.length === 1 ? '' : 's'}`); f.dataset.tone = 'warn'; f.title = metrics.failed.join(', '); flags.append(f); }
+        if (metrics?.missing?.length) { const f = el('span', 'srv-badge', `${metrics.missing.length} disk${metrics.missing.length === 1 ? '' : 's'} not mounted`); f.dataset.tone = 'bad'; f.title = metrics.missing.join(', '); flags.append(f); }
         if (metrics?.alerts?.length) { const f = el('span', 'srv-badge', `${metrics.alerts.length} problem${metrics.alerts.length === 1 ? '' : 's'}`); f.dataset.tone = 'bad'; f.title = metrics.alerts.map(a => `${a.kind}: ${a.name} — ${a.message}`).join('\n'); flags.append(f); }
         if (flags.childElementCount) state.append(flags);
         const cells = [['CPU', metrics?.cpu], ['Memory', metrics?.memory], ['Disk', metrics?.disk]].map(([label, value]) => {
@@ -163,6 +164,9 @@
             const wrap = el('label', 'alert-check'); const box = el('input'); box.type = 'checkbox'; box.dataset.kind = kind; box.checked = config.watch.kinds.includes(kind); wrap.append(box, el('span', '', label)); watch.append(wrap);
         }
         const units = el('label', 'alert-check'); const unitBox = el('input'); unitBox.type = 'checkbox'; unitBox.name = 'watch.failed_units'; unitBox.checked = config.watch.failed_units; units.append(unitBox, el('span', '', 'A systemd service has failed')); watch.append(units);
+        if ('mounts' in config.watch) {     // an ATS that predates the disk check does not offer it
+            const disks = el('label', 'alert-check'); const diskBox = el('input'); diskBox.type = 'checkbox'; diskBox.name = 'watch.mounts'; diskBox.checked = config.watch.mounts; disks.append(diskBox, el('span', '', 'A disk listed in /etc/fstab is not mounted')); watch.append(disks);
+        }
         watch.append(field('Ignore these units (names separated by spaces)', 'watch.ignore_units', config.watch.ignore_units.join(' ')));
         rules.append(watch); form.append(rules);
         const read = () => {
@@ -171,6 +175,7 @@
                 if (input.dataset.kind) { if (input.checked) value.watch.kinds.push(input.dataset.kind); continue; }
                 if (!input.name) continue;
                 if (input.name === 'watch.failed_units') { value.watch.failed_units = input.checked; continue; }
+                if (input.name === 'watch.mounts') { value.watch.mounts = input.checked; continue; }
                 if (input.name === 'watch.ignore_units') { value.watch.ignore_units = input.value; continue; }
                 const [group, key] = input.name.split('.');
                 if (key === 'enabled') value.enabled[group] = input.checked;
