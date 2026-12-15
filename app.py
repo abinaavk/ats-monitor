@@ -286,6 +286,16 @@ def host_mounts():
     except Exception:
         return []
 
+def host_cpu_temp():
+    """The CPU temperature as ATS reads it (its own sensor, with the chip's limits), or None: no sensor, or an older ATS."""
+    try:
+        import cluster_support  # noqa: F401  (puts the ATS checkout on the import path)
+        import ats_status
+        return ats_status.cpu_temperature() if hasattr(ats_status, 'cpu_temperature') else None
+    except Exception:
+        return None
+
+
 def host_smart():
     """(supported, disks): each disk's SMART health as ATS reads it (cached there for ten minutes), or None for disks when
     smartmontools is missing. Not supported when ATS predates the check, so the page shows nothing rather than a warning."""
@@ -325,7 +335,7 @@ def host_snapshot():
     network = cached('network', 30, _network_checks)
     smart_supported, smart = host_smart()
     snapshot = {'cpu': cpu, 'ram': ram, 'swap': swap, 'load': load, 'uptime': uptime, 'cores': cores,
-            'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux(ats_config.storage_root()), 'disks': host_disks(), 'mounts': host_mounts(),
+            'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux(ats_config.storage_root()), 'disks': host_disks(), 'mounts': host_mounts(), 'cpu_temp': host_cpu_temp(),
             'internet': network[0], 'dns': network[1], 'cloudflare': systemd_active('cloudflared')}
     if smart_supported:
         snapshot['smart'] = smart

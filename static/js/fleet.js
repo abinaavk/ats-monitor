@@ -49,6 +49,7 @@
         const cells = [['CPU', metrics?.cpu], ['Memory', metrics?.memory], ['Disk', metrics?.disk]].map(([label, value]) => {
             const td = el('td'); td.dataset.label = label; td.append(meter(label + ' use of ' + server.name, value)); return td;
         });
+        if (typeof metrics?.cpu_temp === 'number') cells[0].append(el('small', 'srv-muted', ` ${Math.round(metrics.cpu_temp)} °C`));
         const up = el('td', '', uptime(metrics?.uptime)); up.dataset.label = 'Uptime';
         const version = el('td'); version.dataset.label = 'Version';
         if (metrics?.ats) {
@@ -159,6 +160,7 @@
         limits.append(field('Down after this many failed checks (1 per minute)', 'thresholds.failures', config.thresholds.failures, 'number', {min: 1, max: 20}),
             field('Disk full at (%)', 'thresholds.disk', config.thresholds.disk, 'number', {min: 50, max: 99}),
             field('Memory full at (%)', 'thresholds.memory', config.thresholds.memory, 'number', {min: 50, max: 99}));
+        if ('cpu_temp' in config.thresholds) limits.append(field('CPU hot at (°C)', 'thresholds.cpu_temp', config.thresholds.cpu_temp, 'number', {min: 50, max: 105}));
         rules.append(limits);
         const watch = el('fieldset', 'alert-channel alert-watch'); watch.append(el('legend', '', 'What to tell me about'));
         for (const [kind, label] of [['deployment', 'A deployment failed'], ['service', 'A service is down'], ['health', 'A health check keeps failing'], ['backup', 'A scheduled backup failed']]) {

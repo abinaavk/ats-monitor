@@ -130,7 +130,7 @@ function vwPaintFleet() {
         return `<button type="button" class="vw-srv${s.id === current ? ' current' : ''}" data-server="${esc(s.id)}" aria-pressed="${s.id === current}"
                 title="${esc(s.id === current ? 'You are viewing this server' : 'Switch to ' + s.name)}${s.error ? ' · ' + esc(s.error) : ''}">
             <span class="vw-srv-h"><span class="vw-dot ${s.id === current && vwLiveHost ? 'ok' : tone(s)}" aria-hidden="true"></span><b>${esc(s.name)}</b><small>${s.local ? 'Local' : 'Global'}</small></span>
-            <span class="vw-srv-m">${up ? metric('CPU', m.cpu) + metric('mem', m.memory) + metric('disk', m.disk) : `<span>${esc(word(s))}</span>`}</span>
+            <span class="vw-srv-m">${up ? metric('CPU', m.cpu) + (typeof m.cpu_temp === 'number' ? `<span><b>${esc(vwDeg(m.cpu_temp))}</b></span>` : '') + metric('mem', m.memory) + metric('disk', m.disk) : `<span>${esc(word(s))}</span>`}</span>
             <span class="vw-srv-f">${m.ats ? `<code>${esc(m.ats)}</code>` : ''}${s.outdated ? ' <span class="vw-srv-warn">update available</span>' : ''}${alerts ? ` <span class="vw-srv-bad">${alerts} problem${alerts === 1 ? '' : 's'}</span>` : ''}</span>
         </button>`;
     }).join('') + (vwFleetWatcherStale ? '<p class="vw-muted vw-fleet-note">The fleet watcher has not run recently: restart ATS on this server to refresh these cards.</p>' : '');
@@ -150,6 +150,12 @@ const vwMissing = d => (Array.isArray(d.mounts) ? d.mounts : []).filter(m => m &
 // SMART health of each physical disk, as ATS reads it. null: smartmontools is missing; undefined: this ATS cannot tell.
 const vwSmart = d => (Array.isArray(d.smart) ? d.smart : []).filter(x => x && typeof x === 'object');
 const vwDiskName = x => `${x.model || 'disk'} (${x.device})`;
+
+// The CPU temperature and its warning / alert levels: 10 °C under the chip's own "high" limit, then the limit itself (85 °C if it has none).
+const vwTemp = d => (d.cpu_temp && typeof d.cpu_temp.celsius === 'number') ? d.cpu_temp : null;
+const vwTempLimit = t => (typeof t.high === 'number' && t.high > 0 ? t.high : 85);
+const vwTempLevel = t => t.celsius >= vwTempLimit(t) ? 'bad' : t.celsius >= vwTempLimit(t) - 10 ? 'warn' : 'ok';
+const vwDeg = v => `${Math.round(v)} °C`;
 
 function vwDisks(d) {
     const list = Array.isArray(d.disks) && d.disks.length ? d.disks : [d.disk_root, d.disk_storage].filter(Boolean);
@@ -183,6 +189,8 @@ function vwIssues(d, h) {
         const per = d.load[0] / (d.cores || 1);
         if (per >= 1) add(per >= 2 ? 'bad' : 'warn', `Load is ${d.load[0]} on ${d.cores || 1} cores (${per.toFixed(1)} per core)`);
     }
+    const temp = vwTemp(d);
+    if (temp && vwTempLevel(temp) !== 'ok') add(vwTempLevel(temp), `CPU is at ${vwDeg(temp.celsius)} (its limit is ${vwDeg(vwTempLimit(temp))}): check its fan, dust and airflow`);
     if (d.swap && d.swap.total > 0 && d.swap.pct >= 60) add(d.swap.pct >= 80 ? 'bad' : 'warn', `Swap is ${vwPct(d.swap.pct)} used`);
     vwSmart(d).forEach(x => (Array.isArray(x.problems) ? x.problems : []).forEach(p => add(p.level === 'bad' ? 'bad' : 'warn',
         `Disk ${vwDiskName(x)} ${p.text}${p.level === 'bad' ? ': back up what is on it and plan to replace it' : ''}`)));
@@ -228,7 +236,7 @@ function vwOverview(d) {
         .map(s => `<i class="${s.status === 'online' ? 'ok' : 'bad'}" title="${esc(s.name)}"></i>`).join(''));
     const cores = d.cores || 1;
     vwSet('ov-cpu', d.cpu == null ? 'N/A' : esc(vwPct(d.cpu)));
-    vwSet('ov-load', esc(d.load ? `load ${d.load[0]} · ${cores} core${cores === 1 ? '' : 's'}` : ''));
+    vwSet('ov-load', esc((d.load ? `load ${d.load[0]} · ${cores} core${cores === 1 ? '' : 's'}` : '') + (vwTemp(d) ? ` · ${vwDeg(vwTemp(d).celsius)}` : '')));
     kpi('ov-cpu', (vwRecent(h.cpu) ?? 0) >= 90 ? 'bad' : '');
     const spark = (id, values) => { const v = values.filter(x => x != null); vwSet(id, v.length >= 2 ? vwSpark(v, { max: 100, min: 0 }) + `<small>last ${Math.max(1, Math.round(v.length * VW_HIST_GAP / 60000))} min</small>` : '<small>trend appears after a minute</small>'); };
     spark('ovCpuSpark', h.cpu);
@@ -239,7 +247,7 @@ function vwOverview(d) {
         spark('ovRamSpark', h.ram);
     } else { vwSet('ov-ram-val', 'N/A'); vwSet('ov-ram-detail', 'psutil is not installed'); vwSet('ovRamSpark', ''); }
     const disks = vwDisks(d), worst = disks.slice().sort((a, b) => b.pct - a.pct)[0];
-    vwLiveHost = { cpu: d.cpu, memory: d.ram ? d.ram.pct : null, disk: worst ? worst.pct : null };
+    vwLiveHost = { cpu: d.cpu, memory: d.ram ? d.ram.pct : null, disk: worst ? worst.pct : null, cpu_temp: vwTemp(d) ? vwTemp(d).celsius : null };
     vwPaintFleet();
     if (worst) {
         vwSet('ov-disk-val', esc(vwPct(worst.pct)));
@@ -305,6 +313,10 @@ function vwMetrics(d) {
         const per = d.load[0] / (d.cores || 1);
         res.push([per >= 2 ? 'bad' : per >= 1 ? 'warn' : 'ok', 'Load', `${d.load[0]} on ${d.cores || 1} cores`, 'per core: warning from 1, failing from 2']);
     }
+    const cpuTemp = vwTemp(d);
+    if (cpuTemp) res.push([vwTempLevel(cpuTemp) === 'ok' ? 'ok' : vwTempLevel(cpuTemp), 'CPU temperature',
+        vwDeg(cpuTemp.celsius) + (cpuTemp.cores && cpuTemp.cores.length ? ` · cores ${cpuTemp.cores.map(c => Math.round(c)).join(', ')}` : ''),
+        `warning from ${vwDeg(vwTempLimit(cpuTemp) - 10)}, failing from ${vwDeg(vwTempLimit(cpuTemp))}${typeof cpuTemp.critical === 'number' ? ` · critical ${vwDeg(cpuTemp.critical)}` : ''}`]);
     if (d.swap && d.swap.total > 0) res.push([level(d.swap.pct, 60, 80), 'Swap', vwPct(d.swap.pct), 'warning from 60%, failing from 80%']);
     groups.push(['Resources', res]);
     groups.push(['Storage', vwMissing(d).map(m => ['bad', m.path, 'not mounted', `${m.source || m.fstype} in /etc/fstab`])
@@ -675,6 +687,7 @@ function vwRail(d) {
         ['Uptime', mono(d.uptime || 'N/A')],
         ['Load', d.load ? mono(d.load.join(' · ')) + `<small>${esc(per.toFixed(2))} per core · ${esc(d.cores || 1)} cores</small>` : mono('N/A')],
         ['CPU', d.cpu == null ? mono('N/A') : mono(vwPct(d.cpu))],
+        ...(vwTemp(d) ? [['CPU temp', `<span class="num ${vwTempLevel(vwTemp(d)) === 'ok' ? '' : 'vw-srv-' + (vwTempLevel(vwTemp(d)) === 'bad' ? 'bad' : 'warn')}">${esc(vwDeg(vwTemp(d).celsius))}</span><small>limit ${esc(vwDeg(vwTempLimit(vwTemp(d))))}</small>`]] : []),
         ['Memory', d.ram ? mono(vwPct(d.ram.pct)) + `<small>${esc(d.ram.used)} of ${esc(d.ram.total)} GB</small>` : mono('N/A')],
         ['Swap', !d.swap ? mono('N/A') : d.swap.total > 0 ? mono(vwPct(d.swap.pct)) + `<small>of ${esc(vwNum(d.swap.total))} MB</small>` : '<span class="vw-muted">none</span>'],
     ];
