@@ -102,6 +102,7 @@ async function fetchOverview() {
 // ── fleet strip: every server at a glance (the primary Local only; it holds the registry) ──
 let vwFleetAt = 0, vwFleetData = [];
 let vwFleetWatcherStale = false, vwLiveHost = null;    // vwLiveHost: this page's own reading of the server being viewed
+let vwLast = null, vwOwn = null;                       // the last overview answer, and the viewed server's own problems in the status card
 async function vwFleet(force = false) {
     const box = document.getElementById('ovFleet');
     if (!box || (!force && Date.now() - vwFleetAt < 30000)) return;
@@ -110,6 +111,7 @@ async function vwFleet(force = false) {
     try { const r = await fetch('/api/fleet'); data = r.ok ? await r.json() : null; } catch { data = null; }
     vwFleetData = data && Array.isArray(data.servers) ? data.servers : [];
     vwFleetWatcherStale = !!(data && data.watcher && data.watcher.stale);
+    if (vwLast) vwStatusCard(vwLast, vwHistory(vwLast));       // the watcher's findings belong in the status card too
     vwPaintFleet();
 }
 
@@ -126,12 +128,14 @@ function vwPaintFleet() {
     const html = servers.map(s => {
         // The server you are looking at shows this page's live reading (the tiles' numbers), not the watcher's minute-old snapshot.
         const m = Object.assign({}, s.metrics || {}, s.id === current && vwLiveHost ? vwLiveHost : {});
-        const alerts = (m.alerts || []).length + (m.failed || []).length + (m.missing || []).length + (m.disk_health || []).length, up = s.status === 'up' || (s.id === current && vwLiveHost);
+        // For that server the count is also the status card's, so the two can never disagree.
+        const own = s.id === current ? vwOwn : null, alerts = own ? own.length : vwReported(m), onlyWarn = !!own && own.every(i => i.tone !== 'bad');
+        const up = s.status === 'up' || (s.id === current && vwLiveHost);
         return `<button type="button" class="vw-srv${s.id === current ? ' current' : ''}" data-server="${esc(s.id)}" aria-pressed="${s.id === current}"
                 title="${esc(s.id === current ? 'You are viewing this server' : 'Switch to ' + s.name)}${s.error ? ' · ' + esc(s.error) : ''}">
             <span class="vw-srv-h"><span class="vw-dot ${s.id === current && vwLiveHost ? 'ok' : tone(s)}" aria-hidden="true"></span><b>${esc(s.name)}</b><small>${s.local ? 'Local' : 'Global'}</small></span>
             <span class="vw-srv-m">${up ? metric('CPU', m.cpu) + (typeof m.cpu_temp === 'number' ? `<span><b>${esc(vwDeg(m.cpu_temp))}</b></span>` : '') + metric('mem', m.memory) + metric('disk', m.disk) : `<span>${esc(word(s))}</span>`}</span>
-            <span class="vw-srv-f">${m.ats ? `<code>${esc(m.ats)}</code>` : ''}${s.outdated ? ' <span class="vw-srv-warn">update available</span>' : ''}${alerts ? ` <span class="vw-srv-bad">${alerts} problem${alerts === 1 ? '' : 's'}</span>` : ''}</span>
+            <span class="vw-srv-f">${m.ats ? `<code>${esc(m.ats)}</code>` : ''}${s.outdated ? ' <span class="vw-srv-warn">update available</span>' : ''}${alerts ? ` <span class="${onlyWarn ? 'vw-srv-warn' : 'vw-srv-bad'}">${alerts} ${onlyWarn ? 'warning' : 'problem'}${alerts === 1 ? '' : 's'}</span>` : ''}</span>
         </button>`;
     }).join('') + (vwFleetWatcherStale ? '<p class="vw-muted vw-fleet-note">The fleet watcher has not run recently: restart ATS on this server to refresh these cards.</p>' : '');
     if (box.innerHTML !== html) box.innerHTML = html;
@@ -179,6 +183,23 @@ function vwHistory(d) {
 }
 const vwRecent = (values, n = 3) => { const v = values.filter(x => x != null).slice(-n); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 
+// How many things the fleet watcher found wrong on a server.
+const vwReported = m => ['alerts', 'failed', 'missing', 'disk_health'].reduce((n, key) => n + ((m && m[key]) || []).length, 0);
+
+// What the watcher found on the server being viewed that /api/overview cannot see: failed systemd units ATS does not manage, and
+// unacknowledged ATS alerts. Anything this page reads live (services, disks, mounts) is left out, so nothing is listed twice.
+function vwWatcherIssues(d, add) {
+    const id = window.atsTarget && window.atsTarget.id, entry = (vwFleetData || []).find(x => x.id === id), m = entry && entry.metrics;
+    if (!m) return;
+    const managed = new Set(d.services.map(s => s.name));
+    (m.failed || []).filter(unit => !managed.has(String(unit).replace(/\.service$/, '')))
+        .forEach(unit => add('warn', `System service ${unit} has failed: run systemctl status ${unit} to see why`, { tab: 'terminal', label: 'Terminal' }));
+    (m.alerts || []).filter(a => a && !(a.kind === 'service' && managed.has(a.name)) && !(a.kind === 'disk' && vwDisks(d).some(x => x.pct >= 75)))
+        .forEach(a => add('bad', `${a.name === 'SYSTEM' ? 'This server' : a.name}: ${a.message || a.kind + ' problem'}`, { tab: 'activity', pane: 'alerts', label: 'Alerts' }));
+    if (!Array.isArray(d.mounts)) (m.missing || []).forEach(path => add('bad', `Disk ${path} is not mounted`));
+    if (d.smart === undefined) (m.disk_health || []).forEach(text => add('bad', `Disk ${text}`));
+}
+
 function vwIssues(d, h) {
     const issues = [], add = (tone, text, action) => issues.push({ tone, text, action });
     d.services.filter(s => s.status !== 'online').forEach(s => add('bad', `${s.name} is not running`, { svc: s.name, label: 'Open' }));
@@ -201,21 +222,23 @@ function vwIssues(d, h) {
     if (d.dns === false) add('bad', 'DNS lookups are failing on this server');
     if (d.cloudflare === false) add('warn', 'The Cloudflare tunnel service is not running: sites routed through it are unreachable', { tab: 'settings', label: 'Settings' });
     if (d.db_exists && !d.db_integrity) add('bad', 'The ATS database failed its integrity check: ' + (d.db_status || 'unknown problem'));
-    (vwFleetData || []).filter(x => !x.local).forEach(x => {
+    vwWatcherIssues(d, add);
+    vwOwn = issues.slice();                              // up to here: this server. Below: the others
+    const current = window.atsTarget && window.atsTarget.id;
+    (vwFleetData || []).filter(x => !x.local && x.id !== current).forEach(x => {
         if (x.status === 'down') add('bad', `Server ${x.name} is unreachable`, { server: x.id, label: 'Details', tab: 'settings' });
         else if (x.status === 'up') {
-            const m = x.metrics || {}, n = (m.alerts || []).length + (m.failed || []).length + (m.missing || []).length + (m.disk_health || []).length;
+            const n = vwReported(x.metrics);
             if (n) add('warn', `Server ${x.name} reports ${n} problem${n === 1 ? '' : 's'}`, { server: x.id, label: 'Switch' });
         }
     });
     return issues.sort((a, b) => (a.tone === 'bad' ? 0 : 1) - (b.tone === 'bad' ? 0 : 1));
 }
 
-function vwOverview(d) {
-    const total = d.services.length, online = d.services.filter(s => s.status === 'online').length, down = total - online;
-    const h = vwHistory(d), issues = vwIssues(d, h);
-    const bad = issues.filter(i => i.tone === 'bad').length, warn = issues.length - bad;
-    // status card: one headline, then every problem with the place to fix it
+// status card: one headline, then every problem with the place to fix it
+function vwStatusCard(d, h) {
+    const total = d.services.length, online = d.services.filter(s => s.status === 'online').length;
+    const issues = vwIssues(d, h), bad = issues.filter(i => i.tone === 'bad').length, warn = issues.length - bad;
     const card = document.getElementById('ovStatus');
     if (card) {
         card.className = 'ov-status ' + (bad ? 'bad' : warn ? 'warn' : 'ok');
@@ -227,6 +250,13 @@ function vwOverview(d) {
             ? `<button type="button" class="term-btn" data-issue="${n}">${esc(i.action.label)}</button>` : ''}</li>`).join(''));
         card.dataset.issues = JSON.stringify(issues.map(i => i.action || null));
     }
+}
+
+function vwOverview(d) {
+    const total = d.services.length, online = d.services.filter(s => s.status === 'online').length, down = total - online;
+    const h = vwHistory(d);
+    vwLast = d;
+    vwStatusCard(d, h);
     // tiles
     const kpi = (id, cls) => document.getElementById(id)?.closest('.vw-kpi')?.setAttribute('class', 'vw-kpi ' + (cls || ''));
     vwSet('ov-online', `${online}<small>/${total}</small>`);
@@ -285,6 +315,7 @@ document.getElementById('ovIssues')?.addEventListener('click', e => {
     if (a.tab) {
         document.querySelector(`.nav-link[data-tab="${a.tab}"]`)?.click();
         if (a.server) document.querySelector('[data-settings="servers"]')?.click();
+        if (a.pane) vwShowActPane(a.pane);
     }
 });
 document.getElementById('ovAllServices')?.addEventListener('click', () => document.querySelector('.nav-link[data-tab="manage"]')?.click());
