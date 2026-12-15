@@ -43,6 +43,7 @@
         const flags = el('div', 'fleet-flags');
         if (metrics?.failed?.length) { const f = el('span', 'srv-badge', `${metrics.failed.length} failed service${metrics.failed.length === 1 ? '' : 's'}`); f.dataset.tone = 'warn'; f.title = metrics.failed.join(', '); flags.append(f); }
         if (metrics?.missing?.length) { const f = el('span', 'srv-badge', `${metrics.missing.length} disk${metrics.missing.length === 1 ? '' : 's'} not mounted`); f.dataset.tone = 'bad'; f.title = metrics.missing.join(', '); flags.append(f); }
+        if (metrics?.disk_health?.length) { const f = el('span', 'srv-badge', `${metrics.disk_health.length} disk health problem${metrics.disk_health.length === 1 ? '' : 's'}`); f.dataset.tone = 'bad'; f.title = metrics.disk_health.join('\n'); flags.append(f); }
         if (metrics?.alerts?.length) { const f = el('span', 'srv-badge', `${metrics.alerts.length} problem${metrics.alerts.length === 1 ? '' : 's'}`); f.dataset.tone = 'bad'; f.title = metrics.alerts.map(a => `${a.kind}: ${a.name} — ${a.message}`).join('\n'); flags.append(f); }
         if (flags.childElementCount) state.append(flags);
         const cells = [['CPU', metrics?.cpu], ['Memory', metrics?.memory], ['Disk', metrics?.disk]].map(([label, value]) => {
@@ -167,6 +168,9 @@
         if ('mounts' in config.watch) {     // an ATS that predates the disk check does not offer it
             const disks = el('label', 'alert-check'); const diskBox = el('input'); diskBox.type = 'checkbox'; diskBox.name = 'watch.mounts'; diskBox.checked = config.watch.mounts; disks.append(diskBox, el('span', '', 'A disk listed in /etc/fstab is not mounted')); watch.append(disks);
         }
+        if ('smart' in config.watch) {      // an ATS that predates the SMART check does not offer it
+            const smart = el('label', 'alert-check'); const smartBox = el('input'); smartBox.type = 'checkbox'; smartBox.name = 'watch.smart'; smartBox.checked = config.watch.smart; smart.append(smartBox, el('span', '', 'A disk reports SMART problems (bad sectors, failing, too hot)')); watch.append(smart);
+        }
         watch.append(field('Ignore these units (names separated by spaces)', 'watch.ignore_units', config.watch.ignore_units.join(' ')));
         rules.append(watch); form.append(rules);
         const read = () => {
@@ -176,6 +180,7 @@
                 if (!input.name) continue;
                 if (input.name === 'watch.failed_units') { value.watch.failed_units = input.checked; continue; }
                 if (input.name === 'watch.mounts') { value.watch.mounts = input.checked; continue; }
+                if (input.name === 'watch.smart') { value.watch.smart = input.checked; continue; }
                 if (input.name === 'watch.ignore_units') { value.watch.ignore_units = input.value; continue; }
                 const [group, key] = input.name.split('.');
                 if (key === 'enabled') value.enabled[group] = input.checked;

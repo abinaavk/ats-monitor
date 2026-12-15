@@ -214,3 +214,35 @@ class HostMountsTests(unittest.TestCase):
         self.assertEqual(present, [{'path': '/mnt/data', 'source': 'UUID=1', 'fstype': 'ext4', 'mounted': False}])
         self.assertEqual(older, [])
         self.assertEqual(broken, [])
+
+
+SMART_SCRIPT = r'''
+import json, sys, types
+import app as host
+host._network_checks = lambda: (True, True)
+fake = types.ModuleType('ats_status')
+fake.expected_mounts = lambda: []
+sys.modules['ats_status'] = fake
+older = 'smart' in host.host_snapshot()                  # an ATS without the check: the page shows nothing
+fake.smart_health = lambda: None
+missing = host.host_snapshot()['smart']                  # smartmontools not installed
+fake.smart_health = lambda: [{'device': '/dev/sda', 'problems': [{'key': 'reallocated', 'level': 'bad', 'value': 2, 'text': '2 reallocated sectors'}]}]
+disks = host.host_snapshot()['smart']
+fake.smart_health = lambda: 1 / 0
+broken = 'smart' in host.host_snapshot()
+print(json.dumps([older, missing, disks, broken]))
+'''
+
+
+class HostSmartTests(unittest.TestCase):
+    def test_the_host_snapshot_carries_smart_health_only_when_ats_can_read_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, ATS_HOME=tmp, ATS_SECURITY_DB=str(Path(tmp) / 'security.sqlite3'), ATS_COOKIE_SECURE='false',
+                       ATS_ACCESS_PASSWORD='x', PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT), os.environ.get('PYTHONPATH', '')])))
+            done = subprocess.run([sys.executable, '-c', SMART_SCRIPT], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        older, missing, disks, broken = json.loads(done.stdout.strip().splitlines()[-1])
+        self.assertFalse(older)
+        self.assertIsNone(missing)
+        self.assertEqual(disks[0]['problems'][0]['text'], '2 reallocated sectors')
+        self.assertFalse(broken)

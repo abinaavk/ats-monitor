@@ -286,6 +286,18 @@ def host_mounts():
     except Exception:
         return []
 
+def host_smart():
+    """(supported, disks): each disk's SMART health as ATS reads it (cached there for ten minutes), or None for disks when
+    smartmontools is missing. Not supported when ATS predates the check, so the page shows nothing rather than a warning."""
+    try:
+        import cluster_support  # noqa: F401  (puts the ATS checkout on the import path)
+        import ats_status
+        if not hasattr(ats_status, 'smart_health'):
+            return False, None
+        return True, ats_status.smart_health()
+    except Exception:
+        return False, None
+
 # ══════════════════════════════════════════════════════
 #   API
 # ══════════════════════════════════════════════════════
@@ -311,9 +323,13 @@ def host_snapshot():
         uptime = f"{days}d {hours}h {mins}m" if days > 0 else f"{hours}h {mins}m"
     except Exception: uptime = "N/A"
     network = cached('network', 30, _network_checks)
-    return {'cpu': cpu, 'ram': ram, 'swap': swap, 'load': load, 'uptime': uptime, 'cores': cores,
+    smart_supported, smart = host_smart()
+    snapshot = {'cpu': cpu, 'ram': ram, 'swap': swap, 'load': load, 'uptime': uptime, 'cores': cores,
             'disk_root': disk_info_linux('/'), 'disk_storage': disk_info_linux(ats_config.storage_root()), 'disks': host_disks(), 'mounts': host_mounts(),
             'internet': network[0], 'dns': network[1], 'cloudflare': systemd_active('cloudflared')}
+    if smart_supported:
+        snapshot['smart'] = smart
+    return snapshot
 
 
 @app.route('/api/host')
