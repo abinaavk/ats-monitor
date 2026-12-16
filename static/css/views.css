@@ -393,9 +393,10 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
     .vw-srv { flex: 0 0 min(72vw, 240px); scroll-snap-align: start; }
     .vw-fleet-note { flex: 0 0 100%; }
 }
-/* one-decimal figures on fleet cards: keep CPU, memory and disk on one line */
+/* fleet card figures: each stays whole, and one that does not fit moves to the next line instead of leaving the card */
 .vw-fleet { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-.vw-srv-m { gap: 0.6rem; flex-wrap: nowrap; white-space: nowrap; }
+.vw-srv-m { gap: 0.2rem 0.6rem; flex-wrap: wrap; }
+.vw-srv-m > span { white-space: nowrap; }
 @media (max-width: 900px) {
     #ovAllServices { min-height: 34px; display: inline-flex; align-items: center; }
 }
