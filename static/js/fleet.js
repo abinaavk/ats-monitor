@@ -87,7 +87,7 @@
         if (fleet.events.length) {
             const events = el('details', 'srv-section'); events.append(el('summary', '', `Recent events (${fleet.events.length})`));
             const ul = el('ul', 'fleet-events');
-            for (const event of fleet.events.slice(0, 12)) { const li = el('li'); li.dataset.kind = event.kind; li.append(el('time', '', clock(event.at)), el('span', '', event.message)); ul.append(li); }
+            for (const event of fleet.events.slice(0, 12)) { const li = el('li'); li.dataset.kind = event.kind; li.append(el('time', '', clock(event.at)), el('span', '', event.message)); if (event.muted) li.append(el('small', 'srv-muted', ' muted: not sent')); ul.append(li); }
             events.append(ul); box.append(events);
         }
     };
@@ -118,9 +118,14 @@
     const poll = () => {
         clearTimeout(timer);
         const panel = $('st-servers');
-        if (panel && !panel.hidden && document.visibilityState === 'visible' && !live) loadFleet();
+        if (panel && !panel.hidden && document.visibilityState === 'visible') {
+            if (!live) loadFleet();
+            if ($('fleetMutes')) renderMutes($('fleetAlerts'));       // muted from the Overview, maybe on another device
+        }
         timer = setTimeout(poll, 30000);
     };
+    // Opening Settings → Servers shows what is muted now, not what was muted when the page loaded.
+    document.addEventListener('click', event => { if (event.target.closest('[data-settings="servers"]') && $('fleetMutes')) renderMutes($('fleetAlerts')); });
 
     // ── alerts ───────────────────────────────────────────────────────────────
     async function renderAlerts() {
@@ -198,12 +203,43 @@
         form.append(submit);
         form.addEventListener('submit', async event => { event.preventDefault(); submit.disabled = true; if (await save()) say('Alert settings saved.'); submit.disabled = false; });
         box.append(form);
+        renderMutes(box);
         const last = data.last;
         if (last) {
             const bad = Object.entries(last.outcome).filter(([, v]) => !v.ok);
             box.append(el('p', 'fleet-note', `Last alert sent ${ago(last.at)}: ` + Object.entries(last.outcome).map(([k, v]) => `${k} ${v.ok ? '✔' : '✖ ' + v.error}`).join(', ')));
             if (bad.length) box.lastChild.dataset.tone = 'warn';
         }
+    }
+
+    // Issues muted from the Overview's ⋯ menu, on any device. While muted, the Overview leaves them out and no alert is sent.
+    async function renderMutes(box) {
+        let mutes;
+        try { mutes = (await api.json('/api/mutes')).mutes || []; } catch { return; }      // an older ATS has no muted issues
+        const section = el('fieldset', 'alert-channel fleet-mutes'); section.id = 'fleetMutes';
+        section.append(el('legend', '', `Muted issues (${mutes.length})`));
+        if (!mutes.length) {
+            section.append(el('p', 'srv-muted', 'Nothing is muted. Use ⋯ beside a warning or error on the Overview to mute it for an hour, a day, or until it is fixed.'));
+        } else {
+            section.append(el('p', 'srv-muted', 'Muted on every device, and no alert is sent for them. One muted as a warning shows again, with its alert, if it becomes an error.'));
+            let servers = fleet?.servers;
+            if (!servers) { try { servers = (await api.json('/api/servers')).servers; } catch { servers = []; } }
+            const names = Object.fromEntries((servers || []).map(server => [server.id, server.name]));
+            const list = el('ul', 'fleet-mute-list');
+            for (const mute of mutes) {
+                const li = el('li');
+                const what = el('span', 'fleet-mute-what');
+                what.append(el('b', '', mute.label || mute.key), el('small', 'srv-muted', `${names[mute.server_id] || 'Unknown server'} · ` + (mute.until === 'fixed' ? 'until fixed' : 'until ' + clock(mute.until)) + (mute.tone === 'warn' ? ' · warning level only' : '')));
+                const undo = btn('Unmute', 'srv-mini', async () => {
+                    undo.disabled = true;
+                    try { await api.change('/api/mutes', {server_id: mute.server_id, key: mute.key}, 'DELETE'); say('Unmuted.'); renderMutes(box); }
+                    catch (error) { undo.disabled = false; say(error.message, true); }
+                });
+                li.append(what, undo); list.append(li);
+            }
+            section.append(list);
+        }
+        (box.querySelector('#fleetMutes') || box.appendChild(el('span'))).replaceWith(section);
     }
 
     // ── registry backup ──────────────────────────────────────────────────────
