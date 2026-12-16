@@ -86,9 +86,9 @@ try:
         text = pane.inner_text()
         check(pane.locator('#hkSecret').count() == 0 and pane.locator('[data-hk=rotate]').count() == 0 and pane.locator('[data-hk=reveal]').count() == 0,
               'a service on a Global shows no empty secret and no Reveal/Copy/Rotate buttons')
-        check('received by your Local server' in text, 'it explains that the Local server receives the deliveries')
+        check('your Local server' in text and 'Delivered by' in text, 'it explains that the Local server receives the deliveries')
         check('https://hooks.example.com/webhook/global-service' in text, 'it shows the real payload URL (the Local\'s webhook host)')
-        check('not mapped' in text.lower() and 'Add a webhook mapping' in text, 'it says the service is not mapped and where to fix it')
+        check('not connected' in text.lower() and pane.locator('[data-hk=connect]').count() == 1, 'it says the service is not connected and offers Connect webhook right there')
         check(all(word in text for word in ('dispatched', 'skipped', 'interrupted')), 'recent deliveries show the outcomes the receiver now produces')
         check(pane.locator('.mg-evtable [class*=warn]').count() >= 2, 'skipped and interrupted deliveries are styled as warnings, not left unstyled')
         # map it from the Global's card, then the pane notices
@@ -100,7 +100,7 @@ try:
         page.evaluate("document.querySelector('.nav-link[data-tab=manage]').click()"); page.wait_for_selector('.mg-row[data-name="global-service"]')
         page.locator('button[data-open="global-service"]').click(); page.locator('#mgt-hook').click(); page.wait_for_selector('#mgHook .mg-hook-sec')
         text = page.locator('#mgHook').inner_text()
-        check('mapped' in text and 'Owner/Remote'.lower() in text.lower() and 'not mapped' not in text.lower(), 'after mapping, the pane shows it as mapped with its repository')
+        check('connected' in text and 'Owner/Remote'.lower() in text.lower() and 'not connected' not in text.lower(), 'after mapping, the pane shows it as connected with its repository')
         page.unroute('**/api/manage/services/global-service/webhook')
 
         # ── C. a service on the Local server ──
