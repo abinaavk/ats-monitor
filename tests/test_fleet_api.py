@@ -84,6 +84,23 @@ class OverviewTests(FleetBase):
         for private in (self.node['secret'], 'secret'):
             self.assertNotIn(private, text)
 
+    def test_a_global_that_cannot_tell_its_version_or_runs_an_old_companion_is_offered_the_update(self):
+        # server2 reported no ATS version (git refused a root-run checkout) and so never showed an Update button; an old
+        # companion left its Deploys & health and resource figures empty without any hint.
+        import ats_status
+        now, mine = time.time(), ats_status.repo_info(Path(ats_status.__file__).parent).get('short')
+        monitor = ats_status.repo_info(Path(fleet_api.__file__).resolve().parent).get('short')
+        for metrics, expected in (({'ats': None, 'companion': monitor}, 'ATS there cannot tell its version'),
+                                  ({'ats': mine, 'companion': 'adb4710'}, f'Monitor companion adb4710 → {monitor}'),
+                                  ({'ats': mine, 'companion': monitor}, None)):
+            with self.subTest(metrics=metrics):
+                self.primary.kv_set('fleet_state', {self.sid: {'status': 'up', 'last_ok': now, 'metrics': dict(metrics, at=now)}})
+                server = {s['id']: s for s in self.client.get('/api/fleet').json['servers']}[self.sid]
+                if expected and mine and monitor:
+                    self.assertTrue(server['outdated']); self.assertIn(expected, server['outdated_reasons'])
+                elif mine and monitor:
+                    self.assertFalse(server['outdated'])
+
     def test_without_watcher_data_the_overview_says_so(self):
         data = self.client.get('/api/fleet').json
         self.assertTrue(data['watcher']['stale'])

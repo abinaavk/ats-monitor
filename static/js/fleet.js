@@ -52,13 +52,14 @@
         if (typeof metrics?.cpu_temp === 'number') cells[0].append(el('small', 'srv-muted', ` ${Math.round(metrics.cpu_temp)} °C`));
         const up = el('td', '', uptime(metrics?.uptime)); up.dataset.label = 'Uptime';
         const version = el('td'); version.dataset.label = 'Version';
-        if (metrics?.ats) {
-            version.append(el('code', 'srv-mono', metrics.ats));
-            if (server.outdated) {
-                const flag = el('span', 'srv-badge', 'Update available'); flag.dataset.tone = 'warn'; version.append(' ', flag);
-                if (server.updatable) version.append(' ', btn('Update', 'srv-mini srv-primary', () => update(server)));
-            } else if (!server.local && !server.outdated) version.append(' ', el('span', 'srv-muted', '✔ current'));
-        } else version.append(el('span', 'srv-muted', metrics?.legacy ? 'older ATS' : '—'));
+        if (metrics?.ats) version.append(el('code', 'srv-mono', metrics.ats));
+        else version.append(el('span', 'srv-muted', metrics?.legacy ? 'older ATS' : metrics ? 'unknown' : '—'));
+        if (server.outdated) {
+            // An unknown version or an old Monitor companion needs the update as much as a different ATS commit does.
+            const flag = el('span', 'srv-badge', 'Update available'); flag.dataset.tone = 'warn'; flag.title = (server.outdated_reasons || []).join('\n'); version.append(' ', flag);
+            if (server.outdated_reasons?.length) version.append(el('small', 'srv-muted fleet-why-update', (server.outdated_reasons || []).join(' · ')));
+            if (server.updatable) version.append(' ', btn('Update', 'srv-mini srv-primary', () => update(server)));
+        } else if (!server.local && metrics?.ats) version.append(' ', el('span', 'srv-muted', '✔ current'));
         tr.append(name, state, ...cells, up, version);
         return tr;
     };
@@ -83,7 +84,7 @@
         table.append(thead, tbody);
         const scroller = el('div', 'fleet-scroll'); scroller.append(table); box.append(scroller);
         const outdated = fleet.servers.filter(s => s.outdated).length;
-        if (outdated) box.append(el('p', 'fleet-note', `${outdated} server${outdated === 1 ? ' is' : 's are'} not on this server's ATS version (${fleet.current.short || 'unknown'}). Update replaces the code with a fast-forward only, checks that it starts, and restarts ATS there; anything unexpected leaves the old version in place.`));
+        if (outdated) box.append(el('p', 'fleet-note', `${outdated} server${outdated === 1 ? ' needs' : 's need'} an update to match this server (ATS ${fleet.current.short || 'unknown'}, Monitor ${fleet.current.companion || 'unknown'}). An old Monitor companion leaves Deploys & health and the resource figures of that server empty. Update replaces the code with a fast-forward only, checks that it starts, and restarts ATS there; anything unexpected leaves the old version in place.`));
         if (fleet.events.length) {
             const events = el('details', 'srv-section'); events.append(el('summary', '', `Recent events (${fleet.events.length})`));
             const ul = el('ul', 'fleet-events');

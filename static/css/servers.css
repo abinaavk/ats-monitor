@@ -308,3 +308,4 @@
   .srv-add .srv-codebox{padding:14px}
   #pairCode button[type=submit]{justify-self:stretch}
 }
+.fleet-why-update { display: block; margin-top: 2px; font-size: 0.75rem; }
