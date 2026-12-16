@@ -200,8 +200,19 @@ function vwWatcherIssues(d, add) {
     if (d.smart === undefined) (m.disk_health || []).forEach(text => add('bad', `Disk ${text}`));
 }
 
+// Warnings and errors the reader chose to hide, kept in this browser. A key leaves the numbers out ("Disk / is #% full"), so a
+// hidden warning stays hidden while its figure moves, and holds the tone and server, so it comes back when it turns into an
+// error or appears on another server. Minimised: the card shows only its headline.
+const VW_MUTED = 'ats.mutedIssues', VW_MIN = 'ats.ovIssuesMin';
+const vwIssueKey = (tone, text) => `${(window.atsTarget && window.atsTarget.id) || 'local'}|${tone}|${String(text).replace(/\d+(\.\d+)?/g, '#')}`;
+function vwMuted() {
+    try { const v = JSON.parse(localStorage.getItem(VW_MUTED) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); }
+}
+function vwSaveMuted(set) { try { localStorage.setItem(VW_MUTED, JSON.stringify([...set].slice(-200))); } catch { /* a convenience only */ } }
+function vwMinimised() { try { return localStorage.getItem(VW_MIN) === '1'; } catch { return false; } }
+
 function vwIssues(d, h) {
-    const issues = [], add = (tone, text, action) => issues.push({ tone, text, action });
+    const issues = [], add = (tone, text, action) => issues.push({ tone, text, action, key: vwIssueKey(tone, text) });
     d.services.filter(s => s.status !== 'online').forEach(s => add('bad', `${s.name} is not running`, { svc: s.name, label: 'Open' }));
     const cpu = vwRecent(h.cpu) ?? d.cpu, ram = vwRecent(h.ram) ?? (d.ram && d.ram.pct);
     if (cpu != null && cpu >= 70) add(cpu >= 90 ? 'bad' : 'warn', `CPU has averaged ${vwPct(cpu)} over the last readings`);
@@ -223,7 +234,8 @@ function vwIssues(d, h) {
     if (d.cloudflare === false) add('warn', 'The Cloudflare tunnel service is not running: sites routed through it are unreachable', { tab: 'settings', label: 'Settings' });
     if (d.db_exists && !d.db_integrity) add('bad', 'The ATS database failed its integrity check: ' + (d.db_status || 'unknown problem'));
     vwWatcherIssues(d, add);
-    vwOwn = issues.slice();                              // up to here: this server. Below: the others
+    const muted = vwMuted();
+    vwOwn = issues.filter(i => !muted.has(i.key));       // up to here: this server (less what the reader hid). Below: the others
     const current = window.atsTarget && window.atsTarget.id;
     (vwFleetData || []).filter(x => !x.local && x.id !== current).forEach(x => {
         if (x.status === 'down') add('bad', `Server ${x.name} is unreachable`, { server: x.id, label: 'Details', tab: 'settings' });
@@ -235,22 +247,57 @@ function vwIssues(d, h) {
     return issues.sort((a, b) => (a.tone === 'bad' ? 0 : 1) - (b.tone === 'bad' ? 0 : 1));
 }
 
-// status card: one headline, then every problem with the place to fix it
+// status card: one headline, then every problem with the place to fix it (less the ones the reader hid; minimised: headline only)
 function vwStatusCard(d, h) {
     const total = d.services.length, online = d.services.filter(s => s.status === 'online').length;
-    const issues = vwIssues(d, h), bad = issues.filter(i => i.tone === 'bad').length, warn = issues.length - bad;
+    const all = vwIssues(d, h), muted = vwMuted(), issues = all.filter(i => !muted.has(i.key)), hidden = all.length - issues.length;
+    const bad = issues.filter(i => i.tone === 'bad').length, warn = issues.length - bad;
     const card = document.getElementById('ovStatus');
     if (card) {
-        card.className = 'ov-status ' + (bad ? 'bad' : warn ? 'warn' : 'ok');
+        const min = vwMinimised();
+        card.className = 'ov-status ' + (bad ? 'bad' : warn ? 'warn' : 'ok') + (min ? ' min' : '');
         document.getElementById('ovStatusTitle').textContent = bad ? `${issues.length} problem${issues.length === 1 ? ' needs' : 's need'} attention`
             : warn ? `${warn} warning${warn === 1 ? '' : 's'}` : 'Everything is healthy';
-        document.getElementById('ovStatusSub').textContent = total
-            ? `${online} of ${total} service${total === 1 ? '' : 's'} running · uptime ${d.uptime || 'unknown'}` : `No services deployed yet · uptime ${d.uptime || 'unknown'}`;
-        vwSet('ovIssues', issues.map((i, n) => `<li class="${i.tone}"><span class="vw-dot ${i.tone}" aria-hidden="true"></span><span>${esc(i.text)}</span>${i.action
-            ? `<button type="button" class="term-btn" data-issue="${n}">${esc(i.action.label)}</button>` : ''}</li>`).join(''));
+        document.getElementById('ovStatusSub').textContent = (total
+            ? `${online} of ${total} service${total === 1 ? '' : 's'} running · uptime ${d.uptime || 'unknown'}` : `No services deployed yet · uptime ${d.uptime || 'unknown'}`)
+            + (hidden ? ` · ${hidden} hidden` : '');
+        const toggle = document.getElementById('ovMin');
+        if (toggle) {
+            toggle.hidden = !all.length;
+            toggle.textContent = min ? (issues.length ? `Show ${issues.length}` : 'Show') : 'Minimise';
+            toggle.setAttribute('aria-expanded', String(!min));
+        }
+        vwSet('ovIssues', issues.map((i, n) => `<li class="${i.tone}"><span class="vw-dot ${i.tone}" aria-hidden="true"></span><span>${esc(i.text)}</span><span class="ov-issue-acts">${i.action
+            ? `<button type="button" class="term-btn" data-issue="${n}">${esc(i.action.label)}</button>` : ''}<button type="button" class="term-btn ov-hide" data-mute="${n}" title="Hide this until it changes or gets worse" aria-label="Hide: ${esc(i.text)}">Hide</button></span></li>`).join('')
+            + (hidden ? `<li class="ov-hidden"><span></span><span class="vw-muted">${hidden} hidden warning${hidden === 1 ? '' : 's'} or error${hidden === 1 ? '' : 's'}</span><span class="ov-issue-acts"><button type="button" class="term-btn" data-unmute="1">Show hidden</button></span></li>` : ''));
         card.dataset.issues = JSON.stringify(issues.map(i => i.action || null));
+        card.dataset.keys = JSON.stringify(issues.map(i => i.key));
     }
 }
+
+// Hide one issue, bring the hidden ones back, or minimise the card; then redraw from the last answer at once.
+function vwRedrawStatus() { if (vwLast) { vwStatusCard(vwLast, vwHistory(vwLast)); vwPaintFleet(); } }
+document.getElementById('ovMin')?.addEventListener('click', () => {
+    try { localStorage.setItem(VW_MIN, vwMinimised() ? '0' : '1'); } catch { /* a convenience only */ }
+    vwRedrawStatus();
+});
+document.getElementById('ovIssues')?.addEventListener('click', e => {
+    const hide = e.target.closest('[data-mute]'), show = e.target.closest('[data-unmute]');
+    if (!hide && !show) return;
+    e.stopImmediatePropagation();
+    const muted = vwMuted();
+    if (hide) {
+        let keys = [];
+        try { keys = JSON.parse(document.getElementById('ovStatus').dataset.keys || '[]'); } catch { keys = []; }
+        const key = keys[Number(hide.dataset.mute)];
+        if (key) muted.add(key);
+    } else {
+        const server = `${(window.atsTarget && window.atsTarget.id) || 'local'}|`;
+        [...muted].filter(k => k.startsWith(server)).forEach(k => muted.delete(k));
+    }
+    vwSaveMuted(muted);
+    vwRedrawStatus();
+});
 
 function vwOverview(d) {
     const total = d.services.length, online = d.services.filter(s => s.status === 'online').length, down = total - online;

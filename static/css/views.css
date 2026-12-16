@@ -362,6 +362,11 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
 .ov-issues li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 0.7rem; align-items: center; font-size: 0.875rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
 .ov-issues li:first-child { border-top: 0; }
 .ov-issues .term-btn { min-height: 30px; }
+.ov-min { margin-left: auto; flex: none; min-height: 30px; }
+.ov-status.min .ov-issues { display: none; }
+.ov-issue-acts { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
+.ov-issues .ov-hide { color: var(--text-3); }
+.ov-issues .ov-hidden { font-size: 0.8125rem; }
 .ov-spark { display: block; margin-top: 0.4rem; }
 .ov-spark svg { width: 100%; height: 26px; display: block; overflow: visible; }
 .ov-spark .line { fill: none; stroke: var(--text-2); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
