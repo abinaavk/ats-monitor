@@ -783,3 +783,5 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 .mg-cfdns { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1rem; }
 .mg-cfdns p { margin: 0; line-height: 1.5; }
 .mg-cfdns .mg-tablewrap { margin-top: 0.2rem; }
+.mg-hook-connect{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.mg-hook-connect code{flex:none}

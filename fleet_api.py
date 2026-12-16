@@ -213,6 +213,71 @@ def create_mapping(sid):
                    events='Just the push event')
 
 
+# ── a Global service's webhook, as its Git & Webhook tab shows it ─────────────
+# The Local receives GitHub's deliveries for every server, so the URL and secret of a service on a Global live here. The tab
+# shows them like a Local service's (reveal, copy, rotate) and connects the service in one click: the repository and branch
+# are read from the service on that Global, never typed.
+def _global_service(store, sid, service):
+    if not isinstance(service, str) or not SERVICE.fullmatch(service):
+        raise ValueError('Invalid service name')
+    server = store.server(sid)
+    if server['local']:
+        raise ValueError('This is for services on a Global server; a Local service has its own webhook settings')
+    return server
+
+
+def _hook(store, node, sid, service):
+    with store.db() as db:
+        row = db.execute('SELECT repository,branch,secret FROM routes WHERE server_id=? AND service=?', (sid, service)).fetchone()
+    host = node.get('webhook')
+    return {'payload_url': f'https://{host}/webhook/{service}' if host else None, 'mapped': bool(row),
+            'repository': row['repository'] if row else None, 'branch': row['branch'] if row else None,
+            'secret': row['secret'] if row else None}
+
+
+@bp.get('/api/servers/<sid>/webhook/<service>')
+@guarded
+def global_hook(sid, service):
+    store, node = local()
+    _global_service(store, sid, service)
+    return jsonify(ok=True, data=_hook(store, node, sid, service))
+
+
+@bp.post('/api/servers/<sid>/webhook/<service>')
+@guarded
+def global_hook_change(sid, service):
+    store, node = local()
+    server = _global_service(store, sid, service)
+    action = body().get('action')
+    if action == 'connect':
+        reply = offload(remote, server, {'kind': 'http', 'method': 'GET', 'path': f'/api/manage/services/{service}'}, timeout=60)
+        data = (reply.get('body') or {}).get('data') if isinstance(reply.get('body'), dict) else None
+        if reply.get('status') != 200 or not isinstance(data, dict):
+            raise ValueError(f"{server['name']} could not read the service {service}: " + str(((reply.get('body') or {}).get('error')) or 'no answer')[:200])
+        from cluster_support import github_repository
+        try:
+            repository = github_repository(data.get('repo_url', ''))
+        except ValueError:
+            raise ValueError(f'{service} on {server["name"]} does not deploy from a github.com repository, so GitHub cannot send its pushes')
+        branch = data.get('branch') or 'main'
+        if mapping_row_or_none(store, repository):
+            raise ValueError(f'{repository} is already mapped to another service. Delete that mapping under Settings → Servers first')
+        store.mapping(repository, sid, service, branch, secrets.token_hex(32))
+        security.record('webhook_mapping_created', activity.describe(server['name'], f'{repository.lower()} → {service}'))
+    elif action == 'rotate':
+        if not store.set_mapping_secret(sid, service, secrets.token_hex(32)):
+            raise ValueError('This service is not connected yet; connect it first')
+        security.record('service_webhook_secret_changed', activity.describe(server['name'], service))
+    else:
+        raise ValueError('Choose connect or rotate')
+    return jsonify(ok=True, data=_hook(store, node, sid, service))
+
+
+def mapping_row_or_none(store, repository):
+    with store.db() as db:
+        return db.execute('SELECT * FROM routes WHERE repository IN (?,?) COLLATE NOCASE', (repository, repository + '.git')).fetchone()
+
+
 @bp.delete('/api/mappings/<owner>/<name>')
 @guarded
 def delete_mapping(owner, name):

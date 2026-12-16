@@ -104,6 +104,23 @@ class ServersTests(unittest.TestCase):
         self.assertTrue(r.json['companion_outdated']);self.assertIn('load',r.json);self.assertNotIn('services',r.json)
         self.assertEqual(self.local_calls,[])
 
+    def test_a_global_services_webhook_is_connected_shown_and_rotated_from_its_tab(self):
+        token=self.client.get('/api/settings').json['csrf_token'];h={'X-CSRF-Token':token}
+        path='/api/servers/'+self.node['id']+'/webhook/global-service'
+        r=self.client.get(path);self.assertEqual(r.status_code,200,r.get_data(as_text=True))
+        self.assertEqual((r.json['data']['mapped'],r.json['data']['secret']),(False,None))
+        self.assertEqual(r.json['data']['payload_url'],'https://hooks.example.com/webhook/global-service')
+        r=self.client.post(path,json={'action':'connect'},headers=h);self.assertEqual(r.status_code,200,r.get_data(as_text=True))
+        first=r.json['data'];self.assertEqual((first['mapped'],first['repository'],first['branch']),(True,'owner/repo','main'))   # read from the Global, ".git" dropped
+        self.assertRegex(first['secret'],'^[0-9a-f]{64}$')
+        self.assertEqual(self.client.get(path).json['data']['secret'],first['secret'])
+        r=self.client.post(path,json={'action':'rotate'},headers=h);self.assertEqual(r.status_code,200)
+        self.assertNotEqual(r.json['data']['secret'],first['secret'])
+        again=self.client.post(path,json={'action':'connect'},headers=h)
+        self.assertEqual(again.status_code,400);self.assertIn('already mapped',again.json['error'])
+        self.assertEqual(self.client.post(path,json={'action':'connect'}).status_code,403)          # no CSRF token: refused
+        self.assertEqual(self.client.get('/api/servers/'+self.local['id']+'/webhook/x').status_code,400)   # a Local service has its own settings
+
     def test_remote_mutation_and_job_stay_on_origin(self):
         r=self.client.post('/api/manage/services/service/action',json={'action':'update'},headers=self.remote_headers)
         self.assertEqual(r.status_code,202,r.get_data(as_text=True));jid=r.json['data']['job_id']

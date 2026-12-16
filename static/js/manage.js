@@ -1657,7 +1657,15 @@ PANES.hook = {
         switch (b.dataset.hk) {
             case 'reveal': P.hookReveal = !P.hookReveal; renderHook(); $('mgHook').querySelector('[data-hk=reveal]')?.focus({ preventScroll: true }); break;
             case 'copy-url': copyText(s.url, 'Webhook URL'); break;
-            case 'copy-central-url': copyText(`https://${P.hookCentral.host}/webhook/${name}`, 'Webhook URL'); break;
+            case 'copy-central-url': copyText(P.hookCentral.payload_url, 'Webhook URL'); break;
+            case 'copy-central-secret': copyText(P.hookCentral.secret, 'Secret'); break;
+            case 'connect': b.disabled = true; await changeCentralHook('connect'); break;
+            case 'rotate-central': {
+                const ok = await confirmDlg({ title: 'Rotate the webhook secret?', danger: true, confirm: 'Rotate secret',
+                    body: '<p>The old secret stops working immediately. Update the secret in the GitHub webhook settings, or deliveries will be rejected with 401 until you do.</p>' });
+                if (ok) await changeCentralHook('rotate');
+                break;
+            }
             case 'copy-map': copyText(`sudo python3 app.py server map --from-service ${P.name}`, 'Command'); break;
             case 'copy-secret': copyText(s.secret, 'Secret'); break;
             case 'rotate': {
@@ -1698,16 +1706,31 @@ async function loadHook() {
     P.hook = r.data;
     P.hookCentral = null;
     if (r.data.listener && r.data.listener.centralized) {
-        // The receiver for a service on a Global runs on the Local, so ask the Local (this page's own server) about it.
-        try {
-            const reply = await fetch('/api/servers', { credentials: 'same-origin' });
-            const list = reply.ok ? await reply.json() : null;
-            const target = list && list.servers.find(x => window.atsTarget && x.id === window.atsTarget.id);
-            P.hookCentral = { host: list && list.webhook, mapping: target && (target.mappings || []).find(m => m.service === P.name) || null, known: !!target };
-        } catch { P.hookCentral = { host: null, mapping: null, known: false }; }
+        // The receiver for a service on a Global runs on the Local, which also keeps its URL and secret: ask it.
+        P.hookCentral = await centralHook();
         if (gen !== P.gen || !$('mgHook')) return;
     }
     renderHook();
+}
+
+async function centralHook() {
+    const sid = window.atsTarget && window.atsTarget.id;
+    try {
+        const reply = await fetch(`/api/servers/${encodeURIComponent(sid)}/webhook/${encodeURIComponent(P.name)}`, { credentials: 'same-origin' });
+        const body = await reply.json().catch(() => null);
+        return reply.ok && body && body.data ? Object.assign({ known: true }, body.data) : { known: false, error: (body && body.error) || 'HTTP ' + reply.status };
+    } catch { return { known: false, error: 'The monitor did not respond' }; }
+}
+
+async function changeCentralHook(action) {
+    const sid = window.atsTarget && window.atsTarget.id;
+    try {
+        const r = await window.atsServers.change(`/api/servers/${encodeURIComponent(sid)}/webhook/${encodeURIComponent(P.name)}`, { action });
+        P.hookCentral = Object.assign({ known: true }, r.data);
+        P.hookReveal = true;
+        renderHook();
+        toast(action === 'connect' ? 'Connected. Copy the URL and secret into GitHub.' : 'Secret rotated. Copy the new one into GitHub.');
+    } catch (error) { toast(error.message || 'Could not change the webhook', true); }
 }
 
 function renderHook() {
@@ -1716,15 +1739,21 @@ function renderHook() {
     if (!s) { el.innerHTML = emptyBlock('No webhook for this service', 'ats did not return webhook details for it.'); return; }
     const mask = '&bull;'.repeat(24);
     const ev = s.last_events || [];
-    const central = l.centralized ? (P.hookCentral || { host: null, mapping: null, known: false }) : null;
-    // A service on a Global has no URL or secret of its own: the Local server receives GitHub's deliveries and forwards them.
-    const centralHtml = central ? `
-            <p class="mg-hint">GitHub's deliveries for a service on this server are received by your <b>Local</b> server, which checks the signature and forwards them here over the signed channel. This server has no URL or secret of its own.</p>
+    const central = l.centralized ? (P.hookCentral || { known: false }) : null;
+    // A service on a Global: the Local receives GitHub's deliveries, checks the signature and forwards them here. Its URL and
+    // secret are kept on the Local and shown here just like a Local service's.
+    const branchOff = central && central.mapped && central.branch && central.branch !== s.branch;
+    const centralHtml = !central ? '' : !central.known ? `<div class="mg-hook-warn" role="note"><b>Could not read this service's webhook from your Local server.</b> ${esc(central.error || '')}</div>` : `
             <dl class="mg-dl mg-dl-wide">
-                ${central.host ? `<dt>Payload URL</dt><dd class="mg-copyrow"><code>https://${esc(central.host)}/webhook/${esc(P.name)}</code><button class="term-btn" data-hk="copy-central-url" aria-label="Copy webhook URL">Copy</button></dd>` : ''}
-                <dt>Central receiver</dt><dd>${!central.known ? flag('warn', 'could not check') : central.mapping ? flag('ok', 'mapped') + ` <span class="mg-muted">${esc(central.mapping.repository)} (branch ${esc(central.mapping.branch)})</span>` : flag('bad', 'not mapped: deliveries are rejected')}</dd>
+                ${central.payload_url ? `<dt>Payload URL</dt><dd class="mg-copyrow"><code>${esc(central.payload_url)}</code><button class="term-btn" data-hk="copy-central-url" aria-label="Copy webhook URL">Copy</button></dd>` : ''}
+                <dt>Secret</dt>${central.mapped
+                    ? `<dd class="mg-copyrow"><code id="hkSecret">${P.hookReveal ? esc(central.secret) : mask}</code>
+                    <span class="mg-secret-actions"><button class="term-btn" data-hk="reveal" aria-controls="hkSecret" aria-label="${P.hookReveal ? 'Hide' : 'Reveal'} webhook secret" aria-pressed="${!!P.hookReveal}">${P.hookReveal ? 'Hide' : 'Reveal'}</button><button class="term-btn" data-hk="copy-central-secret" aria-label="Copy webhook secret">Copy</button><button class="term-btn mg-del" data-hk="rotate-central">Rotate secret</button></span></dd>`
+                    : `<dd><span class="mg-muted">Created when you connect this service.</span></dd>`}
+                <dt>Receiver</dt><dd>${central.mapped ? flag('ok', 'connected') + ` <span class="mg-muted">${esc(central.repository)} · branch ${esc(central.branch)}</span>` : flag('bad', 'not connected: deliveries are rejected')}${branchOff ? ' ' + flag('warn', `this service deploys ${s.branch}`) : ''}</dd>
+                <dt>Delivered by</dt><dd><span class="mg-muted">your Local server, over the signed channel to this server</span></dd>
             </dl>
-            ${central.known && !central.mapping ? `<div class="mg-hook-warn" role="note"><b>Not connected to the webhook receiver yet.</b> Open <b>Settings → Servers</b>, find this server's card and use <b>Add a webhook mapping</b>. The secret is shown once, when the mapping is created: paste it into GitHub then.</div>` : ''}` : '';
+            ${!central.mapped ? `<div class="mg-hook-warn mg-hook-connect" role="note"><span><b>Not connected yet.</b> Connect creates the URL and secret for <code>${esc(s.branch)}</code> of this service's repository. Then add them in GitHub.</span><button class="term-btn srv-primary" data-hk="connect">Connect webhook</button></div>` : ''}`;
     const localHtml = central ? '' : `
             <dl class="mg-dl mg-dl-wide">
                 <dt>Payload URL</dt><dd class="mg-copyrow"><code>${esc(s.url)}</code><button class="term-btn" data-hk="copy-url" aria-label="Copy webhook URL">Copy</button></dd>
@@ -1753,15 +1782,15 @@ function renderHook() {
         </section>
         <section class="mg-hook-sec"><h3 class="mg-hook-title">Recent deliveries</h3>
         ${ev.length ? `<div class="mg-tablewrap"><table class="mg-mini mg-evtable"><thead><tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">Ref</th><th scope="col">Commit</th><th scope="col">Result</th><th scope="col">Message</th></tr></thead><tbody>${ev.slice(0, 20).map(x =>
-            `<tr><td data-label="When" title="${esc(fmtDate(x.timestamp))}">${esc(fmtAgo(x.timestamp))}</td><td data-label="Event">${esc(x.event)}</td><td data-label="Ref">${x.ref ? `<code>${esc(String(x.ref).replace('refs/heads/', ''))}</code>` : '—'}</td><td data-label="Commit">${x.commit ? `<code>${esc(String(x.commit).slice(0, 7))}</code>` : '—'}</td>
+            `<tr><td data-label="When"><time datetime="${esc(String(x.timestamp || ''))}">${esc(fmtDate(x.timestamp))}</time> <span class="mg-muted">${esc(fmtAgo(x.timestamp))}</span></td><td data-label="Event">${esc(x.event)}</td><td data-label="Ref">${x.ref ? `<code>${esc(String(x.ref).replace('refs/heads/', ''))}</code>` : '—'}</td><td data-label="Commit">${x.commit ? `<code>${esc(String(x.commit).slice(0, 7))}</code>` : '—'}</td>
              <td data-label="Result">${flag(RESULT_CLS[x.result] != null ? RESULT_CLS[x.result] : '', esc(String(x.result).replace(/_/g, ' ')))}</td><td data-label="Message" class="mg-evmsg">${esc(x.message)}</td></tr>`).join('')}</tbody></table></div>`
             : emptyBlock('No deliveries yet', 'Once GitHub sends a push, or you press Test webhook, it shows up here.')}</section>
         <details class="mg-details mg-gh"><summary>GitHub setup</summary>
             <ol>
                 <li>In the repository, open <b>Settings</b>, then <b>Webhooks</b>, then <b>Add webhook</b>.</li>
-                <li>Payload URL: <code>${esc(central ? (central.host ? `https://${central.host}/webhook/${P.name}` : 'your Local server\'s webhook address') : s.url)}</code></li>
+                <li>Payload URL: <code>${esc(central ? (central.payload_url || 'your Local server\'s webhook address') : s.url)}</code></li>
                 <li>Content type: <code>application/json</code> (the form-encoded default also works).</li>
-                <li>${central ? 'Secret: the one shown when the mapping was created (to get a new one, delete the mapping and add it again under Settings → Servers).' : 'Secret: the secret shown above.'}</li>
+                <li>${central && !central.mapped ? 'Secret: press Connect webhook above, then copy the secret it shows.' : 'Secret: the secret shown above.'}</li>
                 <li>Events: choose <b>Just the push event</b>. Leave SSL verification enabled.</li>
                 <li>Pushes to <code>${esc(s.branch)}</code> ${s.auto_update ? 'update this service' : 'are recorded only (auto-update is off)'}. Pushes to other branches are ignored.</li>
             </ol></details>`;
@@ -2431,7 +2460,7 @@ function alertsHtml(rows) {
     return rows.map(r => `<article class="mg-op-row"><div><b>${esc(r.name)} · ${esc(r.kind)}</b><span class="mg-st ${r.active ? 'bad' : 'ok'}">${r.active ? 'Active' : 'Resolved'}</span><p>${esc(r.message)}</p><small>${esc(opTime(r.last_seen))}</small></div>${r.acknowledged ? '<span class="mg-muted">Acknowledged</span>' : `<button class="term-btn" data-op-ack="${r.id}">Acknowledge</button>`}</article>`).join('');
 }
 function activityHtml(rows) {
-    return rows.length ? `<div class="mg-activity-list" role="region" aria-label="Activity history" tabindex="0">${rows.map(r => `<article class="mg-op-row"><div><b>${esc(r.action.replaceAll('_', ' '))}</b><p>${esc(r.target)} · ${esc(r.user)}</p></div><time>${esc(r.timestamp.replace('T', ' ').slice(0, 19))}</time></article>`).join('')}</div>` : opEmpty('No activity recorded.');
+    return rows.length ? `<div class="mg-activity-list" role="region" aria-label="Activity history" tabindex="0">${rows.map(r => `<article class="mg-op-row"><div><b>${esc(r.action.replaceAll('_', ' '))}</b><p>${esc(r.target)} · ${esc(r.user)}</p></div><time>${esc(fmtDate(r.timestamp))}</time></article>`).join('')}</div>` : opEmpty('No activity recorded.');
 }
 function resourceChart(rows, key, label, unit) {
     const values = rows.filter(r => Number.isFinite(r[key]));
@@ -2482,7 +2511,7 @@ async function loadOperationsView() {
       <section class="mg-op-section"><h3>Scheduled backups</h3><p class="mg-muted">Local database backups. Retention applies only to backups made by this schedule after a new backup passes archive verification.</p>${d.schedule.legacy_midnight ? '<p class="mg-note">The legacy midnight backup is still active. Saving these settings replaces it for this service, including when the schedule is disabled.</p>' : ''}<div class="mg-op-stats"><div><span>Next run</span><b>${esc(opTime(d.schedule.next_backup))}</b></div><div><span>Last backup</span><b>${esc(opTime(d.schedule.last_backup))}</b></div><div><span>Last archive verification</span><b>${esc(opTime(d.schedule.verified_at))}</b></div></div>${d.schedule.last_error ? `<p class="mg-bad">${esc(d.schedule.last_error)}</p>` : ''}<p class="mg-muted">Archive verification checks checksum and ZIP integrity. An application restore test is still needed to prove recovery.</p><label class="toggle-label"><input name="backup_enabled" type="checkbox" ${c.backup_enabled ? 'checked' : ''}> Enable scheduled backups</label><div class="mg-op-fields">${cfgNumber('interval_hours','Interval (hours)',1,720)}${cfgNumber('retain_count','Scheduled backups to retain',1,100)}</div></section><div class="mg-op-save"><span id="mgOpSaveStatus" role="status"></span><button class="term-btn" type="submit">Save settings</button></div></form>
       <section class="mg-op-section"><h3>Resource history</h3><p class="mg-muted">CPU uses one core = 100%. Missing systemd measurements remain unavailable.</p>${resourceChart(d.samples,'cpu_percent','CPU','%')}${resourceChart(d.samples,'memory_mb','Memory','MB')}
       <details><summary>Recent samples</summary><div class="mg-op-table"><table><thead><tr><th>Time</th><th>CPU</th><th>Memory</th><th>State</th></tr></thead><tbody>${d.samples.slice(-20).reverse().map(x => `<tr><td>${esc(opTime(x.at))}</td><td>${x.cpu_percent == null ? '—' : x.cpu_percent.toFixed(1) + '%'}</td><td>${x.memory_mb == null ? '—' : x.memory_mb.toFixed(1) + ' MB'}</td><td>${esc(x.status)}</td></tr>`).join('')}</tbody></table></div></details></section>
-      <section class="mg-op-section"><h3>Webhook activity</h3><p class="mg-muted">Signed deliveries, branch decisions and deployment outcomes. Manual tests do not check a GitHub signature.</p>${d.webhook_events.length ? d.webhook_events.map(x => `<article class="mg-op-row"><div><b>${esc(x.event || 'unknown')} · ${esc(x.result)}</b><p>Signature: ${esc(x.signature || 'unknown')} · ${esc(x.ref || '—')}</p><p>${esc(x.message)}</p><small>${esc(x.timestamp)}${x.delivery ? ' · ' + esc(x.delivery) : ''}</small></div></article>`).join('') : opEmpty('No deliveries recorded.')}</section>
+      <section class="mg-op-section"><h3>Webhook activity</h3><p class="mg-muted">Signed deliveries, branch decisions and deployment outcomes. Manual tests do not check a GitHub signature.</p>${d.webhook_events.length ? d.webhook_events.map(x => `<article class="mg-op-row"><div><b>${esc(x.event || 'unknown')} · ${esc(x.result)}</b><p>Signature: ${esc(x.signature || 'unknown')} · ${esc(x.ref || '—')}</p><p>${esc(x.message)}</p><small>${esc(fmtDate(x.timestamp))} (${esc(fmtAgo(x.timestamp))})${x.delivery ? ' · ' + esc(x.delivery) : ''}</small></div></article>`).join('') : opEmpty('No deliveries recorded.')}</section>
       <section class="mg-op-section"><h3>Activity history</h3>${activityHtml(d.activity)}</section>`;
     P.dirty.operations = false;
     const form = $('mgOperationsForm');
