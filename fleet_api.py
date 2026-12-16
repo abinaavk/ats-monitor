@@ -102,27 +102,43 @@ def body(required=True):
 
 
 # ── overview ────────────────────────────────────────────────────────────────
+def update_reasons(metrics, mine, monitor):
+    """Why a Global should be updated: its ATS differs from this one's, or cannot tell its version (an ATS that cannot read
+    its own checkout, or one too old to report it), or its Monitor companion differs from this Monitor. An old companion
+    is what leaves Deploys & health and the resource figures of a Global empty, so it counts as much as ATS."""
+    found = []
+    if metrics.get('legacy'):
+        return ['ATS there is too old to report its version']
+    if not metrics.get('ats'):
+        found.append('ATS there cannot tell its version')
+    elif mine.get('short') and metrics['ats'] != mine['short']:
+        found.append(f"ATS {metrics['ats']} → {mine['short']}")
+    if monitor.get('short') and metrics.get('companion') and metrics['companion'] != monitor['short']:
+        found.append(f"Monitor companion {metrics['companion']} → {monitor['short']}")
+    return found
+
 @bp.get('/api/fleet')
 @guarded
 def overview():
     store, node = local()
     status = ats('ats_status')
     mine = status.repo_info(Path(status.__file__).resolve().parent)
+    monitor = status.repo_info(Path(__file__).resolve().parent)          # this Monitor: what a Global's companion should run
     state = store.kv_get('fleet_state', {})
     now = time.time()
     servers = []
     for summary in store.servers():
         entry = state.get(summary['id']) or {}
         metrics = entry.get('metrics') or {}
-        known = bool(metrics.get('ats'))
+        behind = [] if summary['local'] or not metrics else update_reasons(metrics, mine, monitor)
         servers.append({'id': summary['id'], 'name': summary['name'], 'local': bool(summary['local']), 'domain': summary['domain'],
                         'status': entry.get('status', 'unknown'), 'since': entry.get('since'), 'error': entry.get('error'),
                         'last_ok': entry.get('last_ok'), 'metrics': metrics or None, 'legacy': bool(metrics.get('legacy')),
-                        'outdated': bool(known and mine.get('short') and metrics['ats'] != mine['short'] and not summary['local']),
+                        'outdated': bool(behind), 'outdated_reasons': behind,
                         'updatable': bool(not summary['local'] and summary['connected'] and summary['paired'])})
     last = max((s['metrics']['at'] for s in servers if s['metrics']), default=None)
     return jsonify(servers=servers, events=list(reversed(store.kv_get('fleet_events', [])[-30:])),
-                   current={'short': mine.get('short'), 'subject': mine.get('subject')},
+                   current={'short': mine.get('short'), 'subject': mine.get('subject'), 'companion': monitor.get('short')},
                    watcher={'last_run': last, 'stale': last is None or now - last > 180, 'interval': 60})
 
 
