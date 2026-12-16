@@ -33,6 +33,21 @@ def explain(exc, fallback, where=''):
     return (reason or fallback), code
 
 
+HOST_FIELDS = ('cpu', 'ram', 'swap', 'load', 'uptime', 'cores', 'disk_root', 'disk_storage', 'disks', 'mounts', 'cpu_temp',
+               'internet', 'dns', 'cloudflare', 'smart', 'timestamp')
+
+
+def host_from_overview(server):
+    """The "This server" figures of a Global whose Monitor companion predates /api/host, taken from its /api/overview (a
+    superset). Without this, the panel's failed request marked the whole Global offline. Fields the older companion does not
+    collect (disk health, temperature, expected disks) are simply absent. Update the companion to get them."""
+    result = remote(server, {'kind': 'http', 'method': 'GET', 'path': '/api/overview', 'body': None})
+    body = result.get('body') if isinstance(result.get('body'), dict) else {}
+    if result.get('status') != 200:
+        return result
+    return {'status': 200, 'body': dict({k: body[k] for k in HOST_FIELDS if k in body}, companion_outdated=True)}
+
+
 def initialize(app):
     app.register_blueprint(bp)
     import activity
@@ -73,8 +88,13 @@ def initialize(app):
                     body = github_api.apply_to_body(body)
                 except github_api.GithubError as error:
                     return jsonify(ok=False, error=str(error), code=error.code), error.status
-            result = remote(server, {'kind':'http', 'method':request.method,
-                'path':request.full_path.rstrip('?'), 'body':body})
+            try:
+                result = remote(server, {'kind':'http', 'method':request.method,
+                    'path':request.full_path.rstrip('?'), 'body':body})
+            except TransportError:
+                if request.path != '/api/host':
+                    raise
+                result = host_from_overview(server)
             return jsonify(result['body']),result['status']
         except (ValueError, OSError, sqlite3.Error) as exc:
             reason, code = explain(exc, 'Selected server is unavailable or invalid.', 'selected target')
