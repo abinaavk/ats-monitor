@@ -16,18 +16,25 @@ individual features answer "Update ATS on this Local server" instead of failing.
 Manage → Settings → Cloudflare → *Edit config file* lists earlier versions of the tunnel config under *Restore an earlier version*;
 a restore is validated like an edit and the current file is backed up first.
 
+## Muted issues
+
+The Overview status card has Errors / Warnings / Muted tabs (only when there is more than one kind) and a chevron that folds it
+to its headline. ⋯ on a row mutes it for 1 hour, 1 day, or until fixed. Mutes live in the Local's registry (ATS `ats_mutes`), so
+every device sees them and the fleet watcher does not send their alerts; Settings → Alerts lists them with Unmute. A mute made at
+warning level does not hide the same issue once it is an error. `tests/browser_issue_controls.py` covers it in Chromium.
+
 ## Audit trail
 
 Settings → Devices → Security activity shows which device did what on which server: `service_*`, `package_installed`,
 `tunnel_config_edited/restored`, `terminal_opened`, `server_updated`, `server_key_rotated`, `webhook_mapping_*`, `alerts_changed`,
-`registry_backup_created`. Only the server and the name acted on are recorded; request bodies, keystrokes, terminal output and secrets
+`registry_backup_created`, `issue_muted`, `issue_unmuted`. Only the server and the name acted on are recorded; request bodies, keystrokes, terminal output and secrets
 never are. Failed attempts say `failed (HTTP n)`.
 
 ## API (all Local-only; changes need the anti-CSRF token)
 
 `GET /api/fleet`, `POST /api/fleet/refresh`, `POST /api/servers/<id>/update|rotate|mappings`, `POST /api/servers/pair-code`,
 `DELETE /api/mappings/<owner>/<repo>`, `POST /api/mappings/<owner>/<repo>/test`, `GET|PUT /api/alerts`, `POST /api/alerts/test`,
-`GET|POST /api/registry-backup`, `POST /api/registry-backup/offsite`, `GET /api/manage/cloudflare/backups`, `POST /api/manage/cloudflare/restore`.
+`GET|POST|DELETE /api/mutes`, `POST /api/mutes/seen`, `GET|POST /api/registry-backup`, `POST /api/registry-backup/offsite`, `GET /api/manage/cloudflare/backups`, `POST /api/manage/cloudflare/restore`.
 
 ## Tests
 

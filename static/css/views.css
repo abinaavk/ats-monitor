@@ -362,11 +362,24 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
 .ov-issues li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 0.7rem; align-items: center; font-size: 0.875rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
 .ov-issues li:first-child { border-top: 0; }
 .ov-issues .term-btn { min-height: 30px; }
-.ov-min { margin-left: auto; flex: none; min-height: 30px; }
-.ov-status.min .ov-issues { display: none; }
-.ov-issue-acts { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
-.ov-issues .ov-hide { color: var(--text-3); }
-.ov-issues .ov-hidden { font-size: 0.8125rem; }
+/* fold chevron, Errors / Warnings / Muted tabs, one ⋯ per row unfolding its mute choices */
+.ov-fold { margin-left: auto; flex: none; width: 32px; height: 32px; display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: var(--r); background: none; color: var(--text-3); cursor: pointer; }
+.ov-fold:hover { background: var(--surface-2); color: var(--text-1); }
+.ov-fold:focus-visible { outline: 2px solid var(--hl); outline-offset: 1px; }
+.ov-fold svg { transition: transform 0.15s ease; }
+.ov-status.folded .ov-fold svg { transform: rotate(180deg); }
+.ov-status.folded .ov-tabs, .ov-status.folded .ov-issues { display: none; }
+.ov-tabs { margin-top: 0.85rem; }
+.ov-tabs[hidden] { display: none; }
+.ov-issues li { grid-template-columns: 10px minmax(0, 1fr) auto; }
+.ov-issue-t small { display: block; color: var(--text-3); font-size: 0.75rem; margin-top: 0.1rem; }
+.ov-issues li.muted .ov-issue-t { color: var(--text-2); }
+.ov-issue-acts { display: flex; gap: 0.35rem; align-items: center; justify-content: flex-end; }
+.ov-issues .ov-more { min-width: 32px; padding-inline: 0.5rem; color: var(--text-3); font-weight: 700; letter-spacing: 0.05em; }
+.ov-issues .ov-more[aria-expanded="true"] { color: var(--text-1); background: var(--surface-2); }
+.ov-issue-menu { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; padding: 0.15rem 0 0.25rem; }
+.ov-issue-menu .vw-muted { font-size: 0.75rem; margin-right: 0.15rem; }
+.ov-issue-menu .term-btn { min-height: 30px; font-size: 0.8125rem; }
 .ov-spark { display: block; margin-top: 0.4rem; }
 .ov-spark svg { width: 100%; height: 26px; display: block; overflow: visible; }
 .ov-spark .line { fill: none; stroke: var(--text-2); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
@@ -424,3 +437,12 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
     /* Overview fleet row: the first card lines up with the page, not the screen edge */
     .vw-fleet { scroll-padding-inline: var(--pad); }
 }
+
+/* Settings → Alerts: muted issues */
+.fleet-mutes { margin-top: 1rem; }
+.fleet-mute-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.fleet-mute-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.4rem 0; border-top: 1px solid var(--line); }
+.fleet-mute-list li:first-child { border-top: 0; }
+.fleet-mute-what { min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; overflow-wrap: anywhere; }
+.fleet-mute-what b { font-weight: 500; font-size: 0.875rem; }
+.fleet-mute-what small { font-size: 0.75rem; }

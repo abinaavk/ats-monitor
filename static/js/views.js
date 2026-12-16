@@ -110,6 +110,7 @@ async function vwFleet(force = false) {
     let data = null;
     try { const r = await fetch('/api/fleet'); data = r.ok ? await r.json() : null; } catch { data = null; }
     vwFleetData = data && Array.isArray(data.servers) ? data.servers : [];
+    await vwLoadMutes(force);
     vwFleetWatcherStale = !!(data && data.watcher && data.watcher.stale);
     if (vwLast) vwStatusCard(vwLast, vwHistory(vwLast));       // the watcher's findings belong in the status card too
     vwPaintFleet();
@@ -129,7 +130,7 @@ function vwPaintFleet() {
         // The server you are looking at shows this page's live reading (the tiles' numbers), not the watcher's minute-old snapshot.
         const m = Object.assign({}, s.metrics || {}, s.id === current && vwLiveHost ? vwLiveHost : {});
         // For that server the count is also the status card's, so the two can never disagree.
-        const own = s.id === current ? vwOwn : null, alerts = own ? own.length : vwReported(m), onlyWarn = !!own && own.every(i => i.tone !== 'bad');
+        const own = s.id === current ? vwOwn : null, alerts = own ? own.length : vwReported(m, s.id), onlyWarn = !!own && own.every(i => i.tone !== 'bad');
         const up = s.status === 'up' || (s.id === current && vwLiveHost);
         return `<button type="button" class="vw-srv${s.id === current ? ' current' : ''}" data-server="${esc(s.id)}" aria-pressed="${s.id === current}"
                 title="${esc(s.id === current ? 'You are viewing this server' : 'Switch to ' + s.name)}${s.error ? ' · ' + esc(s.error) : ''}">
@@ -183,8 +184,34 @@ function vwHistory(d) {
 }
 const vwRecent = (values, n = 3) => { const v = values.filter(x => x != null).slice(-n); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 
-// How many things the fleet watcher found wrong on a server.
-const vwReported = m => ['alerts', 'failed', 'missing', 'disk_health'].reduce((n, key) => n + ((m && m[key]) || []).length, 0);
+// Muted issues: one list on the primary Local (ATS's ats_mutes), so a warning muted on the phone is muted on the laptop too,
+// and the fleet watcher does not send its alert. Each issue has a stable key ("unit:coturn.service", "disk:/", "load"); a
+// mute holds the tone it was muted at, so a muted warning that turns into an error is shown again.
+let vwMutes = [], vwMutesOk = false, vwMutesAt = 0, vwOwnKeys = [];
+const vwSeenAt = {};
+const VW_RANK = { warn: 1, bad: 2 };
+async function vwLoadMutes(force = false) {
+    if (!force && Date.now() - vwMutesAt < 30000) return;
+    vwMutesAt = Date.now();
+    try {
+        const r = await fetch('/api/mutes');
+        vwMutesOk = r.ok;
+        if (r.ok) { const v = await r.json(); vwMutes = Array.isArray(v.mutes) ? v.mutes : []; }
+    } catch { vwMutesOk = false; }
+}
+const vwMuteOf = (sid, key) => (key && sid ? vwMutes.find(m => m.server_id === sid && m.key === key) : null) || null;
+const vwIsMuted = (sid, key, tone) => { const m = vwMuteOf(sid, key); return !!m && (VW_RANK[tone] || 1) <= (VW_RANK[m.tone] || 1); };
+const vwUntil = m => m.until === 'fixed' ? 'until fixed'
+    : 'until ' + new Date(m.until * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+try { localStorage.removeItem('ats.mutedIssues'); localStorage.removeItem('ats.ovIssuesMin'); } catch { /* old per-browser hiding */ }
+
+// What the fleet watcher found wrong on a server, as issue keys, and how many of those are not muted.
+const vwReportedKeys = m => [
+    ...((m && m.failed) || []).map(u => 'unit:' + u),
+    ...((m && m.alerts) || []).map(a => `alert:${a && a.kind}:${a && a.name}`),
+    ...((m && m.missing) || []).map(p => 'mount:' + p),
+    ...((m && m.disk_health) || []).map(t => 'smart:' + String(t).split(':')[0])];
+const vwReported = (m, sid) => vwReportedKeys(m).filter(k => !vwIsMuted(sid, k, 'bad')).length;
 
 // What the watcher found on the server being viewed that /api/overview cannot see: failed systemd units ATS does not manage, and
 // unacknowledged ATS alerts. Anything this page reads live (services, disks, mounts) is left out, so nothing is listed twice.
@@ -193,110 +220,156 @@ function vwWatcherIssues(d, add) {
     if (!m) return;
     const managed = new Set(d.services.map(s => s.name));
     (m.failed || []).filter(unit => !managed.has(String(unit).replace(/\.service$/, '')))
-        .forEach(unit => add('warn', `System service ${unit} has failed: run systemctl status ${unit} to see why`, { tab: 'terminal', label: 'Terminal' }));
+        .forEach(unit => add('warn', `System service ${unit} has failed: run systemctl status ${unit} to see why`, { tab: 'terminal', label: 'Terminal' }, 'unit:' + unit));
     (m.alerts || []).filter(a => a && !(a.kind === 'service' && managed.has(a.name)) && !(a.kind === 'disk' && vwDisks(d).some(x => x.pct >= 75)))
-        .forEach(a => add('bad', `${a.name === 'SYSTEM' ? 'This server' : a.name}: ${a.message || a.kind + ' problem'}`, { tab: 'activity', pane: 'alerts', label: 'Alerts' }));
-    if (!Array.isArray(d.mounts)) (m.missing || []).forEach(path => add('bad', `Disk ${path} is not mounted`));
-    if (d.smart === undefined) (m.disk_health || []).forEach(text => add('bad', `Disk ${text}`));
+        .forEach(a => add('bad', `${a.name === 'SYSTEM' ? 'This server' : a.name}: ${a.message || a.kind + ' problem'}`, { tab: 'activity', pane: 'alerts', label: 'Alerts' }, `alert:${a.kind}:${a.name}`));
+    if (!Array.isArray(d.mounts)) (m.missing || []).forEach(path => add('bad', `Disk ${path} is not mounted`, null, 'mount:' + path));
+    if (d.smart === undefined) (m.disk_health || []).forEach(text => add('bad', `Disk ${text}`, null, 'smart:' + String(text).split(':')[0]));
 }
-
-// Warnings and errors the reader chose to hide, kept in this browser. A key leaves the numbers out ("Disk / is #% full"), so a
-// hidden warning stays hidden while its figure moves, and holds the tone and server, so it comes back when it turns into an
-// error or appears on another server. Minimised: the card shows only its headline.
-const VW_MUTED = 'ats.mutedIssues', VW_MIN = 'ats.ovIssuesMin';
-const vwIssueKey = (tone, text) => `${(window.atsTarget && window.atsTarget.id) || 'local'}|${tone}|${String(text).replace(/\d+(\.\d+)?/g, '#')}`;
-function vwMuted() {
-    try { const v = JSON.parse(localStorage.getItem(VW_MUTED) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); }
-}
-function vwSaveMuted(set) { try { localStorage.setItem(VW_MUTED, JSON.stringify([...set].slice(-200))); } catch { /* a convenience only */ } }
-function vwMinimised() { try { return localStorage.getItem(VW_MIN) === '1'; } catch { return false; } }
 
 function vwIssues(d, h) {
-    const issues = [], add = (tone, text, action) => issues.push({ tone, text, action, key: vwIssueKey(tone, text) });
-    d.services.filter(s => s.status !== 'online').forEach(s => add('bad', `${s.name} is not running`, { svc: s.name, label: 'Open' }));
+    const current = (window.atsTarget && window.atsTarget.id) || null;
+    const issues = [], add = (tone, text, action, key = null, server = current) =>
+        issues.push({ tone, text, action, key, server, muted: vwIsMuted(server, key, tone) });
+    d.services.filter(s => s.status !== 'online').forEach(s => add('bad', `${s.name} is not running`, { svc: s.name, label: 'Open' }, 'service:' + s.name));
     const cpu = vwRecent(h.cpu) ?? d.cpu, ram = vwRecent(h.ram) ?? (d.ram && d.ram.pct);
-    if (cpu != null && cpu >= 70) add(cpu >= 90 ? 'bad' : 'warn', `CPU has averaged ${vwPct(cpu)} over the last readings`);
-    if (ram != null && ram >= 75) add(ram >= 90 ? 'bad' : 'warn', `Memory is ${vwPct(ram)} used${d.ram ? ` (${d.ram.used} of ${d.ram.total} GB)` : ''}`);
+    if (cpu != null && cpu >= 70) add(cpu >= 90 ? 'bad' : 'warn', `CPU has averaged ${vwPct(cpu)} over the last readings`, null, 'cpu');
+    if (ram != null && ram >= 75) add(ram >= 90 ? 'bad' : 'warn', `Memory is ${vwPct(ram)} used${d.ram ? ` (${d.ram.used} of ${d.ram.total} GB)` : ''}`, null, 'memory');
     if (d.load) {
         const per = d.load[0] / (d.cores || 1);
-        if (per >= 1) add(per >= 2 ? 'bad' : 'warn', `Load is ${d.load[0]} on ${d.cores || 1} cores (${per.toFixed(1)} per core)`);
+        if (per >= 1) add(per >= 2 ? 'bad' : 'warn', `Load is ${d.load[0]} on ${d.cores || 1} cores (${per.toFixed(1)} per core)`, null, 'load');
     }
     const temp = vwTemp(d);
-    if (temp && vwTempLevel(temp) !== 'ok') add(vwTempLevel(temp), `CPU is at ${vwDeg(temp.celsius)} (its limit is ${vwDeg(vwTempLimit(temp))}): check its fan, dust and airflow`);
-    if (d.swap && d.swap.total > 0 && d.swap.pct >= 60) add(d.swap.pct >= 80 ? 'bad' : 'warn', `Swap is ${vwPct(d.swap.pct)} used`);
+    if (temp && vwTempLevel(temp) !== 'ok') add(vwTempLevel(temp), `CPU is at ${vwDeg(temp.celsius)} (its limit is ${vwDeg(vwTempLimit(temp))}): check its fan, dust and airflow`, null, 'temp');
+    if (d.swap && d.swap.total > 0 && d.swap.pct >= 60) add(d.swap.pct >= 80 ? 'bad' : 'warn', `Swap is ${vwPct(d.swap.pct)} used`, null, 'swap');
     vwSmart(d).forEach(x => (Array.isArray(x.problems) ? x.problems : []).forEach(p => add(p.level === 'bad' ? 'bad' : 'warn',
-        `Disk ${vwDiskName(x)} ${p.text}${p.level === 'bad' ? ': back up what is on it and plan to replace it' : ''}`)));
-    if (d.smart === null) add('warn', 'Disk health is not watched, so a failing disk gives no warning: install smartmontools (sudo apt install smartmontools)');
-    vwMissing(d).forEach(m => add('bad', `Disk ${m.path}${m.source ? ` (${m.source})` : ''} is not mounted: /etc/fstab expects it. Check it is attached, then run sudo mount -a`));
-    vwDisks(d).forEach(x => { if (x.pct >= 75) add(x.pct >= 90 ? 'bad' : 'warn', `Disk ${x.path} is ${vwPct(x.pct)} full (${Math.round((x.total - x.used) * 10) / 10} GB free)`); });
-    if (d.internet === false) add('bad', 'This server cannot reach the internet');
-    if (d.dns === false) add('bad', 'DNS lookups are failing on this server');
-    if (d.cloudflare === false) add('warn', 'The Cloudflare tunnel service is not running: sites routed through it are unreachable', { tab: 'settings', label: 'Settings' });
-    if (d.db_exists && !d.db_integrity) add('bad', 'The ATS database failed its integrity check: ' + (d.db_status || 'unknown problem'));
+        `Disk ${vwDiskName(x)} ${p.text}${p.level === 'bad' ? ': back up what is on it and plan to replace it' : ''}`, null, 'smart:' + x.device)));
+    if (d.smart === null) add('warn', 'Disk health is not watched, so a failing disk gives no warning: install smartmontools (sudo apt install smartmontools)', null, 'smart:missing');
+    vwMissing(d).forEach(m => add('bad', `Disk ${m.path}${m.source ? ` (${m.source})` : ''} is not mounted: /etc/fstab expects it. Check it is attached, then run sudo mount -a`, null, 'mount:' + m.path));
+    vwDisks(d).forEach(x => { if (x.pct >= 75) add(x.pct >= 90 ? 'bad' : 'warn', `Disk ${x.path} is ${vwPct(x.pct)} full (${Math.round((x.total - x.used) * 10) / 10} GB free)`, null, 'disk:' + x.path); });
+    if (d.internet === false) add('bad', 'This server cannot reach the internet', null, 'net:internet');
+    if (d.dns === false) add('bad', 'DNS lookups are failing on this server', null, 'net:dns');
+    if (d.cloudflare === false) add('warn', 'The Cloudflare tunnel service is not running: sites routed through it are unreachable', { tab: 'settings', label: 'Settings' }, 'cloudflare');
+    if (d.db_exists && !d.db_integrity) add('bad', 'The ATS database failed its integrity check: ' + (d.db_status || 'unknown problem'), null, 'db');
     vwWatcherIssues(d, add);
-    const muted = vwMuted();
-    vwOwn = issues.filter(i => !muted.has(i.key));       // up to here: this server (less what the reader hid). Below: the others
-    const current = window.atsTarget && window.atsTarget.id;
+    vwOwn = issues.filter(i => !i.muted);                // up to here: this server, less what is muted. Below: the others
+    vwOwnKeys = issues.map(i => i.key).filter(Boolean);
     (vwFleetData || []).filter(x => !x.local && x.id !== current).forEach(x => {
-        if (x.status === 'down') add('bad', `Server ${x.name} is unreachable`, { server: x.id, label: 'Details', tab: 'settings' });
+        if (x.status === 'down') add('bad', `Server ${x.name} is unreachable`, { server: x.id, label: 'Details', tab: 'settings' }, 'reachable', x.id);
         else if (x.status === 'up') {
-            const n = vwReported(x.metrics);
-            if (n) add('warn', `Server ${x.name} reports ${n} problem${n === 1 ? '' : 's'}`, { server: x.id, label: 'Switch' });
+            const n = vwReported(x.metrics, x.id);
+            if (n) add('warn', `Server ${x.name} reports ${n} problem${n === 1 ? '' : 's'}`, { server: x.id, label: 'Switch' }, null, x.id);
         }
     });
-    return issues.sort((a, b) => (a.tone === 'bad' ? 0 : 1) - (b.tone === 'bad' ? 0 : 1));
+    return issues;
 }
 
-// status card: one headline, then every problem with the place to fix it (less the ones the reader hid; minimised: headline only)
+// Status card: a one-line headline, then Errors / Warnings / Muted tabs over the list. The chevron folds the card to its
+// headline (remembered in this browser). Each row has its fix (Open, Terminal…) and one ⋯ that unfolds its mute choices.
+let vwTab = null, vwOpenRow = null, vwRows = [], vwBadSeen = 0;
+const VW_FOLDED = 'ats.ovFolded';
+const vwFolded = () => { try { return localStorage.getItem(VW_FOLDED) === '1'; } catch { return false; } };
+const vwPlural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const vwRowId = i => `${i.server}|${i.key}|${i.text}`;
+
 function vwStatusCard(d, h) {
     const total = d.services.length, online = d.services.filter(s => s.status === 'online').length;
-    const all = vwIssues(d, h), muted = vwMuted(), issues = all.filter(i => !muted.has(i.key)), hidden = all.length - issues.length;
-    const bad = issues.filter(i => i.tone === 'bad').length, warn = issues.length - bad;
+    const all = vwIssues(d, h);
+    const groups = { bad: all.filter(i => !i.muted && i.tone === 'bad'), warn: all.filter(i => !i.muted && i.tone !== 'bad'), muted: all.filter(i => i.muted) };
+    // A new error takes the reader to Errors, whichever tab was open; otherwise the chosen tab stays while it has rows.
+    if (groups.bad.length > vwBadSeen) vwTab = 'bad';
+    vwBadSeen = groups.bad.length;
+    if (!vwTab || !groups[vwTab].length) vwTab = groups.bad.length ? 'bad' : groups.warn.length ? 'warn' : groups.muted.length ? 'muted' : null;
     const card = document.getElementById('ovStatus');
-    if (card) {
-        const min = vwMinimised();
-        card.className = 'ov-status ' + (bad ? 'bad' : warn ? 'warn' : 'ok') + (min ? ' min' : '');
-        document.getElementById('ovStatusTitle').textContent = bad ? `${issues.length} problem${issues.length === 1 ? ' needs' : 's need'} attention`
-            : warn ? `${warn} warning${warn === 1 ? '' : 's'}` : 'Everything is healthy';
-        document.getElementById('ovStatusSub').textContent = (total
-            ? `${online} of ${total} service${total === 1 ? '' : 's'} running · uptime ${d.uptime || 'unknown'}` : `No services deployed yet · uptime ${d.uptime || 'unknown'}`)
-            + (hidden ? ` · ${hidden} hidden` : '');
-        const toggle = document.getElementById('ovMin');
-        if (toggle) {
-            toggle.hidden = !all.length;
-            toggle.textContent = min ? (issues.length ? `Show ${issues.length}` : 'Show') : 'Minimise';
-            toggle.setAttribute('aria-expanded', String(!min));
-        }
-        vwSet('ovIssues', issues.map((i, n) => `<li class="${i.tone}"><span class="vw-dot ${i.tone}" aria-hidden="true"></span><span>${esc(i.text)}</span><span class="ov-issue-acts">${i.action
-            ? `<button type="button" class="term-btn" data-issue="${n}">${esc(i.action.label)}</button>` : ''}<button type="button" class="term-btn ov-hide" data-mute="${n}" title="Hide this until it changes or gets worse" aria-label="Hide: ${esc(i.text)}">Hide</button></span></li>`).join('')
-            + (hidden ? `<li class="ov-hidden"><span></span><span class="vw-muted">${hidden} hidden warning${hidden === 1 ? '' : 's'} or error${hidden === 1 ? '' : 's'}</span><span class="ov-issue-acts"><button type="button" class="term-btn" data-unmute="1">Show hidden</button></span></li>` : ''));
-        card.dataset.issues = JSON.stringify(issues.map(i => i.action || null));
-        card.dataset.keys = JSON.stringify(issues.map(i => i.key));
+    if (!card) return;
+    const folded = vwFolded(), tone = groups.bad.length ? 'bad' : groups.warn.length ? 'warn' : 'ok';
+    card.className = `ov-status ${tone}${folded ? ' folded' : ''}`;
+    document.getElementById('ovStatusTitle').textContent = groups.bad.length || groups.warn.length
+        ? [groups.bad.length ? vwPlural(groups.bad.length, 'error') : '', groups.warn.length ? vwPlural(groups.warn.length, 'warning') : ''].filter(Boolean).join(' · ')
+        : 'Everything is healthy';
+    document.getElementById('ovStatusSub').textContent = (total
+        ? `${online} of ${total} service${total === 1 ? '' : 's'} running · uptime ${d.uptime || 'unknown'}` : `No services deployed yet · uptime ${d.uptime || 'unknown'}`)
+        + (groups.muted.length ? ` · ${groups.muted.length} muted` : '');
+    const fold = document.getElementById('ovFold');
+    if (fold) {
+        fold.hidden = !all.length;
+        fold.setAttribute('aria-expanded', String(!folded));
+        fold.setAttribute('aria-label', folded ? 'Show warnings and errors' : 'Fold warnings and errors');
+        fold.title = fold.getAttribute('aria-label');
     }
+    // Tabs only when there is a choice to make: one kind of issue is simply listed.
+    let tabs = [['bad', 'Errors'], ['warn', 'Warnings'], ['muted', 'Muted']].filter(([k]) => groups[k].length);
+    if (tabs.length < 2) tabs = [];
+    vwSet('ovTabs', tabs.length ? tabs.map(([k, label]) => `<button type="button" class="vw-seg-b${k === vwTab ? ' active' : ''}" role="tab" data-tab="${k}"
+        aria-selected="${k === vwTab}" tabindex="${k === vwTab ? 0 : -1}" aria-controls="ovIssues">${label} <b>${groups[k].length}</b></button>`).join('') : '');
+    document.getElementById('ovTabs').hidden = !tabs.length;
+    vwRows = vwTab ? groups[vwTab] : [];
+    vwSet('ovIssues', vwRows.map((i, n) => {
+        const mute = i.muted ? vwMuteOf(i.server, i.key) : null, open = vwOpenRow === vwRowId(i), canMute = vwMutesOk && i.key && i.server;
+        const choices = i.muted
+            ? `<button type="button" class="term-btn" data-unmute="${n}">Unmute</button>`
+            : `<span class="vw-muted">Mute</span><button type="button" class="term-btn" data-mute="${n}" data-for="1h">1 hour</button><button type="button" class="term-btn" data-mute="${n}" data-for="1d">1 day</button><button type="button" class="term-btn" data-mute="${n}" data-for="fixed">Until fixed</button>`;
+        return `<li class="${i.tone}${i.muted ? ' muted' : ''}"><span class="vw-dot ${i.muted ? '' : i.tone}" aria-hidden="true"></span>
+            <span class="ov-issue-t">${esc(i.text)}${mute ? `<small>Muted ${esc(vwUntil(mute))}</small>` : ''}</span>
+            <span class="ov-issue-acts">${i.action ? `<button type="button" class="term-btn" data-issue="${n}">${esc(i.action.label)}</button>` : ''}${canMute
+                ? `<button type="button" class="term-btn ov-more" data-more="${n}" aria-expanded="${open}" aria-label="More for: ${esc(i.text)}" title="Mute or unmute">⋯</button>` : ''}</span>
+            ${canMute && open ? `<span class="ov-issue-menu">${choices}</span>` : ''}</li>`;
+    }).join(''));
+    card.dataset.issues = JSON.stringify(vwRows.map(i => i.action || null));
+    vwReportSeen();
 }
 
-// Hide one issue, bring the hidden ones back, or minimise the card; then redraw from the last answer at once.
+// Tell the Local which issues this server shows now, so an "until fixed" mute ends once its issue has been gone ten minutes.
+function vwReportSeen() {
+    const sid = window.atsTarget && window.atsTarget.id;
+    if (!sid || !vwMutesOk || !vwMutes.some(m => m.server_id === sid && m.until === 'fixed') || Date.now() - (vwSeenAt[sid] || 0) < 60000) return;
+    vwSeenAt[sid] = Date.now();
+    window.atsServers?.change('/api/mutes/seen', { server_id: sid, present: vwOwnKeys }).then(r => { if (r && r.ended && r.ended.length) vwLoadMutes(true).then(vwRedrawStatus); }).catch(() => {});
+}
+
 function vwRedrawStatus() { if (vwLast) { vwStatusCard(vwLast, vwHistory(vwLast)); vwPaintFleet(); } }
-document.getElementById('ovMin')?.addEventListener('click', () => {
-    try { localStorage.setItem(VW_MIN, vwMinimised() ? '0' : '1'); } catch { /* a convenience only */ }
+function vwSay(text) { const el = document.getElementById('ovStatusSub'); if (el && text) el.textContent = text; }
+
+document.getElementById('ovFold')?.addEventListener('click', () => {
+    try { localStorage.setItem(VW_FOLDED, vwFolded() ? '0' : '1'); } catch { /* a convenience only */ }
     vwRedrawStatus();
 });
-document.getElementById('ovIssues')?.addEventListener('click', e => {
-    const hide = e.target.closest('[data-mute]'), show = e.target.closest('[data-unmute]');
-    if (!hide && !show) return;
+document.getElementById('ovTabs')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-tab]');
+    if (b) { vwTab = b.dataset.tab; vwOpenRow = null; vwRedrawStatus(); document.querySelector(`#ovTabs [data-tab="${vwTab}"]`)?.focus(); }
+});
+document.getElementById('ovTabs')?.addEventListener('keydown', e => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const tabs = [...document.querySelectorAll('#ovTabs [data-tab]')], i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    vwTab = next.dataset.tab; vwOpenRow = null; vwRedrawStatus(); document.querySelector(`#ovTabs [data-tab="${vwTab}"]`)?.focus();
+});
+document.getElementById('ovIssues')?.addEventListener('click', async e => {
+    const more = e.target.closest('[data-more]'), mute = e.target.closest('[data-mute]'), unmute = e.target.closest('[data-unmute]');
+    if (!more && !mute && !unmute) return;
     e.stopImmediatePropagation();
-    const muted = vwMuted();
-    if (hide) {
-        let keys = [];
-        try { keys = JSON.parse(document.getElementById('ovStatus').dataset.keys || '[]'); } catch { keys = []; }
-        const key = keys[Number(hide.dataset.mute)];
-        if (key) muted.add(key);
-    } else {
-        const server = `${(window.atsTarget && window.atsTarget.id) || 'local'}|`;
-        [...muted].filter(k => k.startsWith(server)).forEach(k => muted.delete(k));
+    const button = more || mute || unmute, i = vwRows[Number(button.dataset.more ?? button.dataset.mute ?? button.dataset.unmute)];
+    if (!i) return;
+    if (more) {
+        vwOpenRow = vwOpenRow === vwRowId(i) ? null : vwRowId(i);
+        vwRedrawStatus();
+        document.querySelector(`#ovIssues [data-more="${more.dataset.more}"]`)?.focus();
+        return;
     }
-    vwSaveMuted(muted);
-    vwRedrawStatus();
+    button.disabled = true;
+    try {
+        if (mute) await window.atsServers.change('/api/mutes', { server_id: i.server, key: i.key, duration: mute.dataset.for, label: i.text, tone: i.tone });
+        else await window.atsServers.change('/api/mutes', { server_id: i.server, key: i.key }, 'DELETE');
+        vwOpenRow = null;
+        await vwLoadMutes(true);
+        vwRedrawStatus();
+        document.getElementById('ovFold')?.focus();
+    } catch (error) {
+        button.disabled = false;
+        vwSay('Could not change the mute: ' + (error && error.message || 'unknown error'));
+    }
 });
 
 function vwOverview(d) {

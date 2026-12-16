@@ -24,7 +24,7 @@ ALERT = {'name': 'shop', 'kind': 'backup', 'message': 'Scheduled backup failed'}
 CASES = {
     'nothing wrong': ({}, 'Everything is healthy', '', 0),
     'two failed units': ({'failed': ['apt-daily.service', 'snapd.service']}, '2 warnings', '2 warnings', 2),
-    'a failed unit and an alert': ({'failed': ['snapd.service'], 'alerts': [ALERT]}, '2 problems need attention', '2 problems', 2),
+    'a failed unit and an alert': ({'failed': ['snapd.service'], 'alerts': [ALERT]}, '1 error · 1 warning', '2 problems', 1),     # the Errors tab is open
     'old news about a service that runs again': ({'failed': ['shop.service'], 'alerts': [{'name': 'shop', 'kind': 'service', 'message': 'Service is failed'}]}, 'Everything is healthy', '', 0),
 }
 

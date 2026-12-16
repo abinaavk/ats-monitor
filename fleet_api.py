@@ -328,6 +328,61 @@ def test_mapping(owner, name):
     return jsonify(ok=all(item['ok'] for item in steps), steps=steps)
 
 
+# ── muted issues ────────────────────────────────────────────────────────────
+# One list in the Local's registry for every device: the Overview hides a muted issue and the fleet watcher does not send
+# its alert. ATS's ats_mutes owns the rules (durations, "until fixed", validation).
+def _server_name(store, server_id):
+    try:
+        return store.server(server_id)['name']
+    except ValueError:
+        raise ValueError('Unknown server')
+
+
+@bp.get('/api/mutes')
+@guarded
+def mutes_get():
+    store, _ = local()
+    return jsonify(mutes=ats('ats_mutes').load(store))
+
+
+@bp.post('/api/mutes')
+@guarded
+def mutes_add():
+    store, _ = local()
+    value = body()
+    name = _server_name(store, value.get('server_id'))
+    mute = ats('ats_mutes').add(store, value.get('server_id'), value.get('key'), value.get('duration'), value.get('label'), value.get('tone'))
+    security.record('issue_muted', activity.describe(name, (mute['label'] or mute['key'])[:120] + (' until fixed' if mute['until'] == 'fixed' else f" for {value.get('duration')}")))
+    return jsonify(ok=True, mute=mute)
+
+
+@bp.delete('/api/mutes')
+@guarded
+def mutes_remove():
+    store, _ = local()
+    value = body()
+    key = value.get('key')
+    if key is not None and not isinstance(key, str):
+        raise ValueError('Invalid issue key')
+    name = _server_name(store, value.get('server_id'))
+    removed = ats('ats_mutes').remove(store, value.get('server_id'), key)
+    security.record('issue_unmuted', activity.describe(name, key or 'every muted issue'))
+    return jsonify(ok=True, removed=removed)
+
+
+@bp.post('/api/mutes/seen')
+@guarded
+def mutes_seen():
+    """The issues the Overview shows for one server right now: ends "until fixed" mutes of issues gone for ten minutes."""
+    store, _ = local()
+    value = body()
+    present = value.get('present')
+    if not isinstance(present, list) or len(present) > 500 or not all(isinstance(k, str) and len(k) <= 200 for k in present):
+        raise ValueError('present must be a list of issue keys')
+    _server_name(store, value.get('server_id'))
+    return jsonify(ok=True, ended=ats('ats_mutes').observe(store, value.get('server_id'), present))
+
+
 # ── alert channels ──────────────────────────────────────────────────────────
 @bp.get('/api/alerts')
 @guarded

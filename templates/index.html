@@ -102,8 +102,9 @@
 <section class="tabcontent active vw" id="tab-overview">
   <div class="vw-fleet" id="ovFleet" hidden aria-label="Servers"></div>
   <section class="ov-status pending" id="ovStatus" aria-live="polite" aria-label="Status">
-    <div class="ov-status-h"><span class="ov-status-icon" aria-hidden="true"></span><div><h2 id="ovStatusTitle">Checking this server…</h2><p id="ovStatusSub"><span class="skel skel-half"></span></p></div><button type="button" class="term-btn ov-min" id="ovMin" aria-controls="ovIssues" aria-expanded="true" hidden>Minimise</button></div>
-    <ul class="ov-issues" id="ovIssues"></ul>
+    <div class="ov-status-h"><span class="ov-status-icon" aria-hidden="true"></span><div><h2 id="ovStatusTitle">Checking this server…</h2><p id="ovStatusSub"><span class="skel skel-half"></span></p></div><button type="button" class="ov-fold" id="ovFold" aria-controls="ovTabs ovIssues" aria-expanded="true" aria-label="Fold warnings and errors" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div class="vw-seg ov-tabs" id="ovTabs" role="tablist" aria-label="Warnings and errors" hidden></div>
+    <ul class="ov-issues" id="ovIssues" role="tabpanel" aria-labelledby="ovStatusTitle"></ul>
   </section>
   <div class="vw-kpis ov-kpis" aria-label="Host at a glance">
     <div class="vw-kpi"><span class="vw-kpi-l">Services</span><span class="vw-kpi-v" id="ov-online"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-total"></span><span class="ov-strip" id="ovSvcStrip" aria-hidden="true"></span></div>
