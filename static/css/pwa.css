@@ -1,5 +1,11 @@
-.pwa-install[hidden] { display: none; }
-.pwa-install { position: static; margin: 0 0 1.5rem; max-width: 540px; padding: 12px; display: flex; flex-wrap: wrap; gap: 8px; background: var(--surface); color: var(--text-1); border: 1px solid var(--line-2); border-radius: 8px; box-shadow: 0 6px 24px #0004; font: 15px/1.5 system-ui; }
-.pwa-install button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: 5px; background: var(--surface); color: var(--text-1); font: inherit; cursor: pointer; }
-.pwa-install p { flex-basis: 100%; margin: 0; }
-@media (display-mode: standalone) { .pwa-install { display: none; } }
+/* Settings → App */
+.pwa-card { display: flex; flex-direction: column; gap: 0.85rem; max-width: 560px; }
+.pwa-head { display: flex; align-items: center; gap: 0.85rem; }
+.pwa-head img { border-radius: 12px; flex: none; }
+.pwa-head > div { min-width: 0; flex: 1; }
+.pwa-head h3 { margin: 0; }
+.pwa-head p { margin: 0.15rem 0 0; }
+.pwa-installed { flex: none; color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.pwa-card .term-btn { align-self: flex-start; }
+.pwa-steps { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.35rem; color: var(--text-2); font-size: 0.875rem; }
+.pwa-installed[hidden], .pwa-card [hidden] { display: none; }
