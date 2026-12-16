@@ -92,11 +92,6 @@
   </div>
 </aside>
 
-<aside class="pwa-install" id="pwaInstall" hidden aria-label="Install ATS Monitor">
-<button type="button" id="pwaInstallButton">Install app</button>
-<p id="pwaInstallHelp" hidden></p>
-<button type="button" id="pwaInstallDismiss" aria-label="Dismiss install suggestion">Dismiss</button>
-</aside>
 
 <!-- TAB: OVERVIEW -->
 <section class="tabcontent active vw" id="tab-overview">
@@ -372,8 +367,8 @@
       <label class="st-search"><span class="sr-only">Search settings</span><input id="stSearch" type="search" placeholder="Search settings…" title="Press / to search settings" autocomplete="off" spellcheck="false" aria-controls="stNavList"></label>
       <div id="stNavList">
         <div class="st-group"><p class="st-group-title">Workspace</p>
-          <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-settings="servers" data-keywords="servers global local pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Local &amp; Global control</small></button>
           <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-settings="general" aria-current="page" data-keywords="general this server host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small>Storage, Cloudflare, tools</small></button>
+          <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-settings="servers" data-keywords="servers global local pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Local &amp; Global control</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Security</p>
           <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in"><span>Account</span><small>Profile &amp; password</small></button>
@@ -382,6 +377,7 @@
         </div>
         <div class="st-group"><p class="st-group-title">Preferences</p>
           <button class="term-btn" id="st-nav-appearance" aria-controls="st-appearance" data-settings="appearance" data-keywords="appearance theme dark light colour color graphite paper ink clay"><span>Appearance</span><small>Themes for this browser</small></button>
+          <button class="term-btn" id="st-nav-app" aria-controls="st-app" data-settings="app" data-keywords="app install pwa home screen desktop installed shortcut offline"><span>App</span><small id="stAppNavState">Install on this device</small></button>
         </div>
       </div>
       <p class="st-nomatch" id="stNoMatch" hidden>No settings match your search.</p>
@@ -417,6 +413,15 @@
         <article class="st-card st-status"><h3>Right now</h3><p id="stSecSession" class="st-muted">Checking…</p><div class="st-stats" id="stSecStats"></div></article>
         <div class="st-policy"><article id="stPolicyStandard"><h3>Standard security</h3><p>Password required. Sessions expire after 10 minutes, including while you are active.</p><span class="st-badge">Default for new devices</span></article><article id="stPolicyTrusted"><h3>Trusted device</h3><p>Secure persistent authentication for 30 days. No repeated password entry during that period. Trust can be revoked at any time.</p><span class="st-badge">Enabled per device</span></article></div>
         <p class="st-note">Trust only devices you own and control. Changing a device&rsquo;s mode requires your password and leaves other devices unchanged. Password attempts are rate limited and every change is recorded under Devices.</p>
+      </section>
+      <section class="st-panel" id="st-app" aria-labelledby="st-nav-app" hidden>
+        <h2>App</h2><p>Install ATS Monitor on this device to open it from the home screen or dock, in its own window, like any other app.</p>
+        <article class="st-card pwa-card" id="pwaCard" data-state="checking">
+          <div class="pwa-head"><img src="/static/icons/icon-192.png" alt="" width="48" height="48"><div><h3>ATS Monitor</h3><p class="st-muted" id="pwaStatus">Checking this browser…</p></div>
+            <span class="st-badge pwa-installed" id="pwaInstalledBadge" hidden>✓ Installed</span></div>
+          <button type="button" class="term-btn srv-primary" id="pwaInstallButton" hidden>Install app</button>
+          <ol class="pwa-steps" id="pwaSteps" hidden></ol>
+        </article>
       </section>
       <section class="st-panel" id="st-appearance" aria-labelledby="st-nav-appearance" hidden><h2>Appearance</h2><p>Pick the theme for this browser. It applies immediately and is remembered on this device only.</p>        <div class="theme-picker">
           <button id="theme-btn" class="theme-btn" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="themeDropdown">
