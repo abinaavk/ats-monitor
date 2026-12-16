@@ -92,6 +92,18 @@ class ServersTests(unittest.TestCase):
                 self.assertEqual(r.status_code,200,r.get_data(as_text=True));self.assertIn(marker,r.get_data(as_text=True))
         self.assertEqual(self.local_calls,[])
 
+    def test_a_global_with_an_older_companion_still_shows_its_host_figures(self):
+        # Companions from before /api/host refuse it; the panel then marked the whole Global offline.
+        real=servers_api.remote
+        def older(server,payload,**kw):
+            if payload.get('path')=='/api/host':raise servers_api.TransportError('adapter refused the route','adapter')
+            return real(server,payload,**kw)
+        with patch.object(servers_api,'remote',older):
+            r=self.client.get('/api/host',headers=self.remote_headers)
+        self.assertEqual(r.status_code,200,r.get_data(as_text=True))
+        self.assertTrue(r.json['companion_outdated']);self.assertIn('load',r.json);self.assertNotIn('services',r.json)
+        self.assertEqual(self.local_calls,[])
+
     def test_remote_mutation_and_job_stay_on_origin(self):
         r=self.client.post('/api/manage/services/service/action',json={'action':'update'},headers=self.remote_headers)
         self.assertEqual(r.status_code,202,r.get_data(as_text=True));jid=r.json['data']['job_id']
