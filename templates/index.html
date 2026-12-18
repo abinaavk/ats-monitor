@@ -150,22 +150,33 @@
   </div>
 </section>
 
-<!-- TAB: AI SESSIONS (Claude Code and Codex sessions on the Monitor's own server; read-only, rendered by ai_sessions.js) -->
+<!-- TAB: AI SESSIONS (Claude Code, Codex and Antigravity sessions on every server the Monitor manages, reported by each server's ATS; rendered by ai_sessions.js) -->
 <section class="tabcontent vw" id="tab-ai">
   <p class="ai-note" id="aiNote" hidden></p>
+  <div class="ai-servers" id="aiServerWrap" hidden>
+    <div class="vw-chips ai-chips" id="aiServers" role="group" aria-label="Server"></div>
+  </div>
+  <div class="ai-issues" id="aiIssues" hidden></div>
   <div class="vw-kpis ai-kpis" aria-label="AI sessions at a glance">
-    <div class="vw-kpi"><span class="vw-kpi-l">Running</span><span class="vw-kpi-v" id="aiRunning"><span class="skel skel-val"></span></span><span class="vw-kpi-s">working right now</span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Running</span><span class="vw-kpi-v" id="aiRunning"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiRunningSub">working right now</span></div>
     <div class="vw-kpi"><span class="vw-kpi-l">Open, idle</span><span class="vw-kpi-v" id="aiIdle"><span class="skel skel-val"></span></span><span class="vw-kpi-s">waiting for input</span></div>
-    <div class="vw-kpi"><span class="vw-kpi-l">Today</span><span class="vw-kpi-v" id="aiToday"><span class="skel skel-val"></span></span><span class="vw-kpi-s">sessions active today</span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Tokens today</span><span class="vw-kpi-v" id="aiTokToday"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiTokSub">input, output and cache</span></div>
     <div class="vw-kpi"><span class="vw-kpi-l">History</span><span class="vw-kpi-v" id="aiTotal"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiSplit"></span></div>
   </div>
-  <div class="vw-toolbar">
+  <div class="ai-usage" id="aiUsage" hidden>
+    <div class="ai-usage-head"><h2 class="vw-h">Token use, last 14 days</h2><span class="vw-muted" id="aiUsageSum"></span></div>
+    <div class="ai-chart" id="aiChart" role="img" aria-label="Tokens used each day"></div>
+    <div class="ai-split" id="aiTokSplit"></div>
+  </div>
+  <div class="vw-toolbar ai-toolbar">
     <div class="vw-seg" role="group" aria-label="Tool" id="aiTools">
       <button class="vw-seg-b active" aria-pressed="true" data-ai-tool="all">All</button>
       <button class="vw-seg-b" aria-pressed="false" data-ai-tool="claude">Claude Code</button>
       <button class="vw-seg-b" aria-pressed="false" data-ai-tool="codex">Codex</button>
+      <button class="vw-seg-b" aria-pressed="false" data-ai-tool="agy">Antigravity</button>
     </div>
     <input class="filter-input vw-search" type="search" id="aiFilter" placeholder="Search title, folder or message…" aria-label="Search AI sessions" autocomplete="off" spellcheck="false">
+    <button class="term-btn term-btn-primary ai-new-btn" type="button" id="aiNewBtn">New session</button>
   </div>
   <div class="vw-head"><h2 class="vw-h">Active now</h2><span class="vw-muted" id="aiActiveCount"></span></div>
   <div class="vw-list ai-list" id="aiActive" aria-live="polite">
@@ -181,6 +192,32 @@
 <dialog class="dk-dialog ai-dialog" id="aiDialog" aria-labelledby="aiDialogTitle">
   <div class="dk-dhead"><h2 id="aiDialogTitle">Session</h2><button class="term-btn" type="button" data-close>Close</button></div>
   <div class="ai-dbody" id="aiDialogBody" tabindex="0"></div>
+</dialog>
+<dialog class="dk-dialog dk-dialog-sm ai-dialog ai-new" id="aiNewDialog" aria-labelledby="aiNewTitle">
+  <div class="dk-dhead"><h2 id="aiNewTitle">New session</h2><button class="term-btn" type="button" data-close>Cancel</button></div>
+  <form class="dk-form" id="aiNewForm" autocomplete="off">
+    <label>Server
+      <select class="filter-input" id="aiNewServer" name="server"></select>
+    </label>
+    <div class="ai-new-tools" role="radiogroup" aria-label="Tool" id="aiNewTools">
+      <label class="ai-pick"><input type="radio" name="tool" value="claude" checked><span>Claude Code</span></label>
+      <label class="ai-pick"><input type="radio" name="tool" value="codex"><span>Codex</span></label>
+          <label class="ai-pick"><input type="radio" name="tool" value="agy"><span>Antigravity</span></label>
+    </div>
+    <label>Folder <span class="dk-opt">where it works; empty means the home folder</span>
+      <input class="filter-input" id="aiNewCwd" name="cwd" list="aiNewCwds" placeholder="/home/you/project" spellcheck="false" autocapitalize="off" inputmode="url">
+      <datalist id="aiNewCwds"></datalist>
+    </label>
+    <label>Resume <span class="dk-opt">optional: a session id to continue</span>
+      <input class="filter-input" id="aiNewResume" name="resume" placeholder="Leave empty for a fresh session" spellcheck="false" autocapitalize="off">
+    </label>
+    <p class="vw-muted ai-new-info" id="aiNewInfo"></p>
+    <p class="dk-form-err" id="aiNewErr" role="alert" hidden></p>
+    <div class="dk-form-actions">
+      <button class="term-btn" type="button" data-close>Cancel</button>
+      <button class="term-btn term-btn-primary" type="submit" id="aiNewGo">Start and open</button>
+    </div>
+  </form>
 </dialog>
 
 <!-- TAB: ACTIVITY (audit trail, alerts, logs, raw tables) -->
@@ -337,9 +374,12 @@
 <!-- TAB: TERMINAL -->
 <section class="tabcontent" id="tab-terminal">
   <div class="term-toolbar">
+    <button class="term-btn" id="term-ai-back" type="button" hidden title="Back to the AI Sessions list">&larr; AI Sessions</button>
     <span class="term-status" id="term-status">DISCONNECTED</span>
     <span class="term-target" id="termTarget" aria-live="polite"></span>
     <button class="term-btn" id="term-reconnect-btn" title="Start a new shell session">Reconnect</button>
+    <button class="term-btn" id="term-shell-btn" type="button" hidden title="Leave this session running and open a plain shell">Shell</button>
+    <button class="term-btn mg-del" id="term-ai-stop" type="button" hidden title="End this session on the server">End session</button>
     <span class="term-sep" aria-hidden="true"></span>
     <button class="term-btn" id="term-copy-btn" title="Copy selected text (Ctrl+Shift+C)">Copy</button>
     <button class="term-btn" id="term-paste-btn" title="Paste from clipboard (Ctrl+Shift+V)">Paste</button>
@@ -369,6 +409,7 @@
   <div class="term-keys" id="term-keys" role="toolbar" aria-label="Terminal keys">
     <button type="button" data-key="esc">Esc</button>
     <button type="button" data-key="tab">Tab</button>
+    <button type="button" data-key="stab" aria-label="Shift Tab">⇧Tab</button>
     <button type="button" data-mod="ctrl" aria-pressed="false">Ctrl</button>
     <button type="button" data-mod="alt" aria-pressed="false">Alt</button>
     <button type="button" data-key="up" aria-label="Up">&uarr;</button>

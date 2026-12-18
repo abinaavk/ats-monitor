@@ -41,12 +41,24 @@ existing Cloudflare config setup; see the ATS automatic-global-setup guide.
 
 ## AI Sessions
 
-The **AI Sessions** tab lists the Claude Code and Codex sessions on the machine the Monitor itself runs on: the ones open now
-(with their process) and the history, newest first. It reads `~/.claude/projects` and `~/.codex/sessions` of every login
-(plus `CLAUDE_CONFIG_DIR` / `CODEX_HOME` of running processes), so run the Monitor as root to see every user's sessions.
-`AI_SESSIONS_HOMES` (home folders separated by `:`) limits the search to those homes. The tab is read-only and always describes
-this machine, whichever target server is selected. Opening a session shows its latest messages as text only, cut short, with
-anything that looks like a key or password masked, and a command to resume it. See `ai_sessions.py`.
+The **AI Sessions** tab shows Claude Code, Codex and Antigravity CLI (`agy`) sessions on every server the Monitor manages:
+the ones open now, token use (today, the last 14 days, and per session with its context size), and the history, newest first.
+Each server's ATS reads its own session files (`ats_ai_sessions.py` in ATS) and sends only summaries and text messages: tool
+calls, tool output and thinking stay on the server, and anything that looks like a key or password is masked. The Local server
+is read directly; Globals answer over the signed ATS channel. A server whose ATS is too old is named and skipped, and the rest
+still show. Opening a session shows its messages newest first, text only, and the command to resume it.
+
+**New session** starts Claude Code, Codex or Antigravity on a chosen server and folder (or continues an ended session).
+That server's ATS runs it in its own tmux server, as the AI user (`ATS_AI_USER`, else `ATS_TERMINAL_USER`, else the ATS service
+user; never root unless `ATS_AI_ALLOW_ROOT=1`), in its own systemd scope. It does not use the Monitor's resources, and it keeps
+running when the Monitor restarts or the browser closes. Opening it attaches the Monitor's terminal (xterm.js) to the tmux
+session; closing the view only detaches. It ends only with **End session** in the Monitor, or when the program exits.
+Each server needs `tmux` and the tool installed for the AI user (see "AI sessions" in ATS's `docs/multi-server.md`).
+
+Protection: every route needs the Monitor sign-in; starting and ending need the Monitor's own request header and the same
+origin; Globals are reached only over the signed ATS channel; starts and ends are written to the audit log; ATS accepts only a
+known tool, an existing folder and a session id, and builds the command itself. `AI_SESSIONS_HOMES` (home folders separated
+by `:`) limits which homes are read on the Local server. See `ai_sessions.py`.
 
 ## Reuse
 
