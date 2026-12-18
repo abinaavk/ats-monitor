@@ -1,15 +1,17 @@
 'use strict';
-/* AI Sessions tab: Claude Code, Codex and Antigravity (agy) sessions on every server this Monitor manages. Each server's ATS reads its own
-   session files (and token use) and reports them; ATS can also start a session in tmux that keeps running until it is ended here.
+/* AI Sessions tab: Claude Code, Codex and Antigravity (agy) sessions on the server picked in the Monitor's "Target server"
+   switcher (servers.js; switching reloads the page). That server's ATS reads its own session files and token use and reports
+   them; ATS can also start a session in tmux that keeps running until it is ended here.
    Loaded after main.js and views.js; uses api(), tabFailure(), stamp(), esc(), vwAgo(), vwStamp(), vwBytes(), vwHighlight(), vwSet()
-   and main.js's window.atsOpenAiTerminal(). /api/ai-sessions is not a per-target route (servers.js leaves it alone). */
+   and main.js's window.atsOpenAiTerminal(). */
 
-const ai = { data: null, server: 'all', tool: 'all', query: '', limit: 200, busy: false, open: null, starting: false };
+const ai = { data: null, tool: 'all', query: '', limit: 200, busy: false, open: null, starting: false, range: 14 };
 const AI_TOOL = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity' };
+const AI_TOOLS = ['claude', 'codex', 'agy'];
 const AI_RESUME = { claude: id => 'claude --resume ' + id, codex: id => 'codex resume ' + id, agy: id => 'agy --conversation ' + id };
 const AI_STATUS = { running: ['ok', 'Running'], idle: ['warn', 'Open, idle'], ended: ['', 'Ended'] };
 
-try { ai.server = sessionStorage.getItem('ats.aiServer') || 'all'; } catch (_) { /* a convenience only */ }
+try { ai.range = [14, 30, 365].includes(Number(localStorage.getItem('ats.aiRange'))) ? Number(localStorage.getItem('ats.aiRange')) : 14; } catch (_) { /* a convenience only */ }
 
 async function aiPost(url, body) {
     try {
@@ -17,23 +19,31 @@ async function aiPost(url, body) {
             method: 'POST', body: JSON.stringify(body),
             headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ats-monitor' },
         });
-        if (r.status === 401) { window.atsToLogin(); return { ok: false, error: 'Your session has ended. Sign in again.' }; }
+        if (r.status === 401) { window.atsToLogin(); return { ok: false, error: 'Your sign-in has ended. Sign in again.' }; }
         const d = await r.json().catch(() => ({}));
-        return r.ok ? Object.assign({ ok: true }, d) : { ok: false, error: d.error || `The Monitor answered ${r.status}` };
+        if (r.ok) return Object.assign({ ok: true }, d);
+        return { ok: false, error: d.error || (r.status >= 500 ? `The Monitor could not reach ATS (HTTP ${r.status}). Try again in a moment.` : `The Monitor refused this (HTTP ${r.status}).`) };
     } catch (_) {
         return { ok: false, error: 'Cannot reach the Monitor. Check your connection.' };
     }
+}
+
+// The server this page is about: the one picked in the "Target server" switcher.
+async function aiTarget() {
+    try { await window.atsServerReady; } catch (_) { /* servers.js shows why */ }
+    return window.atsTarget || null;
 }
 
 async function fetchAiSessions(force) {
     if (ai.busy && !force) return;
     ai.busy = true;
     try {
-        const data = await api('/api/ai-sessions?limit=' + ai.limit);
+        const target = await aiTarget();
+        if (!target) { tabFailure('ai', true); return; }
+        const data = await api('/api/ai-sessions?server=' + encodeURIComponent(target.id) + '&limit=' + ai.limit);
         if (!data) { tabFailure('ai', true); return; }
         tabFailure('ai', false);
         ai.data = data;
-        if (ai.server !== 'all' && !(data.servers || []).some(s => s.id === ai.server)) ai.server = 'all';
         stamp();
         renderAiSessions();
     } finally {
@@ -58,17 +68,19 @@ function aiContext(s) {
     if (!s.context || !s.window) return null;
     return Math.max(0, Math.min(100, Math.round(s.context / s.window * 100)));
 }
+function aiDayKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
-// ── list ───────────────────────────────────────────────────
-function aiServers() { return (ai.data && ai.data.servers) || []; }
-function aiServer(id) { return aiServers().find(s => s.id === id); }
-function aiMulti() { return aiServers().length > 1; }
+// ── the target server ──────────────────────────────────────
+function aiServer() { return ((ai.data && ai.data.servers) || [])[0] || null; }
+function aiServerName() {
+    const s = aiServer(), t = window.atsTarget || {};
+    return (s && s.name) || t.name || 'this server';
+}
 
 function aiMatches(s) {
-    if (ai.server !== 'all' && s.server_id !== ai.server) return false;
     if (ai.tool !== 'all' && s.tool !== ai.tool) return false;
     if (!ai.query) return true;
-    const hay = [s.title, s.cwd, s.project, s.first_prompt, s.last && s.last.text, s.model, s.branch, s.user, s.id, s.server_name]
+    const hay = [s.title, s.cwd, s.project, s.first_prompt, s.last && s.last.text, s.model, s.branch, s.user, s.id]
         .filter(Boolean).join(' ').toLowerCase();
     return ai.query.split(/\s+/).every(word => hay.includes(word));
 }
@@ -78,8 +90,8 @@ function aiLast(s) {
     return (s.last.role === 'user' ? 'You: ' : '') + (s.last.text || '');
 }
 
-function aiCanLaunch(serverId, tool) {
-    const l = (aiServer(serverId) || {}).launch;
+function aiCanLaunch(tool) {
+    const l = (aiServer() || {}).launch;
     return !!(l && l.available && (!tool || (l.tools && l.tools[tool])));
 }
 
@@ -91,7 +103,7 @@ function aiRow(s) {
     const sub = [total ? aiTok(total) + ' tokens' : '', ctx != null ? ctx + '% context' : '', !total && !p && !m ? vwBytes(s.size) : '']
         .filter(Boolean).join(' · ');
     const actions = m ? `<span class="ai-acts">
-            <button type="button" class="term-btn ai-act-open" data-ai-attach="${esc(s.key)}">Open</button>
+            <button type="button" class="term-btn term-btn-primary ai-act-open" data-ai-attach="${esc(s.key)}">Open</button>
             <button type="button" class="term-btn mg-del" data-ai-stop="${esc(s.key)}" aria-label="End this session">End</button>
           </span>` : '';
     return `<div class="ai-row${m ? ' managed' : ''}">
@@ -99,7 +111,7 @@ function aiRow(s) {
           <span class="vw-dot ${tone}" aria-hidden="true"></span>
           <span class="ai-main">
             <span class="ai-title">${vwHighlight(s.title, q)}</span>
-            <span class="ai-meta"><span class="ai-tool ${esc(s.tool)}">${esc(AI_TOOL[s.tool] || s.tool)}</span>${aiMulti() ? `<span class="ai-srv${s.server_local ? '' : ' global'}">${esc(s.server_name)}</span>` : ''}${m ? '<span class="ai-ats" title="Started from the Monitor; ATS keeps it running">kept alive</span>' : ''}<span class="ai-folder" title="${esc(s.cwd)}">${vwHighlight(s.project || s.cwd || 'unknown folder', q)}</span>${s.branch ? `<span class="ai-branch">${esc(s.branch)}</span>` : ''}<span class="sr-only">, ${esc(label)}</span></span>
+            <span class="ai-meta"><span class="ai-tool ${esc(s.tool)}">${esc(AI_TOOL[s.tool] || s.tool)}</span>${m ? '<span class="ai-ats" title="Started from the Monitor; ATS keeps it running">kept alive</span>' : ''}<span class="ai-folder" title="${esc(s.cwd)}">${vwHighlight(s.project || s.cwd || 'unknown folder', q)}</span>${s.branch ? `<span class="ai-branch">${esc(s.branch)}</span>` : ''}<span class="sr-only">, ${esc(label)}</span></span>
             <span class="ai-last">${vwHighlight(aiLast(s), q) || '<i>No messages yet</i>'}</span>
           </span>
           <span class="ai-right"><span class="ai-when" title="${esc(vwStamp(s.updated))}">${esc(when)}</span>${sub ? `<span class="ai-sub">${esc(sub)}</span>` : ''}</span>
@@ -118,48 +130,103 @@ function aiDay(s) {
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-// The servers that count for the figures on top: all of them, or the one picked.
-function aiScope() {
-    const all = aiServers().filter(s => s.ok);
-    return ai.server === 'all' ? all : all.filter(s => s.id === ai.server);
+// ── token use ──────────────────────────────────────────────
+// {day: {total, claude, codex, agy}} for the past year, from ATS's daily history (an older ATS sends only 14 days of totals).
+function aiHistory() {
+    const t = (ai.data && ai.data.tokens) || {};
+    const out = {};
+    for (const d of ((t.history || {}).days) || []) if (d && d.day) out[d.day] = d;
+    for (const d of t.days || []) if (d && d.day && !out[d.day]) out[d.day] = { day: d.day, total: Number(d.total) || 0 };
+    return out;
 }
 
-function aiSum(list, pick) { return list.reduce((n, s) => n + (Number(pick(s)) || 0), 0); }
+function aiPeriodSum(hist, from, to) {
+    const sum = { total: 0, claude: 0, codex: 0, agy: 0 };
+    for (const [day, v] of Object.entries(hist)) {
+        if (day < from || day > to) continue;
+        for (const k of Object.keys(sum)) sum[k] += Number(v[k]) || 0;
+    }
+    return sum;
+}
 
-function renderAiChips() {
-    const list = aiServers();
-    const wrap = document.getElementById('aiServerWrap');
-    if (wrap) wrap.hidden = list.length < 2;
-    if (list.length < 2) return;
-    const count = id => (ai.data.sessions || []).filter(s => (id === 'all' || s.server_id === id) && s.status !== 'ended').length;
-    const chip = (id, name, extra) => `<button type="button" class="vw-chip ai-chip${extra || ''}" data-ai-server="${esc(id)}" aria-pressed="${ai.server === id}">${esc(name)}${count(id) ? ` <b>${count(id)}</b>` : ''}</button>`;
-    vwSet('aiServers', chip('all', 'All servers') + list.map(s => chip(s.id, s.name, s.ok ? '' : ' bad')).join(''));
+// The bars for the chosen period: one per day for 14 or 30 days, one per month for 12 months.
+function aiBars(hist, range) {
+    const now = new Date(), bars = [];
+    if (range === 365) {
+        for (let i = 11; i >= 0; i--) {
+            const m = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const key = aiDayKey(m).slice(0, 7);
+            const last = aiDayKey(new Date(m.getFullYear(), m.getMonth() + 1, 0));
+            const v = aiPeriodSum(hist, key + '-01', last).total;
+            bars.push({ v, label: m.toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3),
+                        title: m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), now: i === 0, tick: true });
+        }
+        return bars;
+    }
+    for (let i = range - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const v = Number((hist[aiDayKey(d)] || {}).total) || 0;
+        const tick = range <= 14 || i % 5 === 0;
+        bars.push({ v, label: String(d.getDate()), title: d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
+                    now: i === 0, tick, first: range > 14 && d.getDate() <= 5 ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' });
+    }
+    return bars;
 }
 
 function renderAiUsage() {
-    const scope = aiScope();
-    const box = document.getElementById('aiUsage');
-    const days = {};
-    for (const s of scope) for (const d of (s.tokens && s.tokens.days) || []) days[d.day] = (days[d.day] || 0) + (Number(d.total) || 0);
-    const keys = Object.keys(days).sort().slice(-14);
-    const max = Math.max(0, ...keys.map(k => days[k]));
-    if (box) box.hidden = !keys.length;
-    if (!keys.length) return;
-    vwSet('aiUsageSum', esc(aiTok(keys.reduce((n, k) => n + days[k], 0)) + ' tokens'));
-    const today = keys[keys.length - 1];
-    vwSet('aiChart', keys.map(k => {
-        const v = days[k], h = max ? Math.max(v ? 4 : 0, Math.round(v / max * 100)) : 0;
-        const d = new Date(k + 'T00:00:00');
-        const label = isNaN(d) ? k : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-        return `<div class="ai-bar${k === today ? ' today' : ''}" title="${esc(label)}: ${esc(vwNum(v))} tokens">
-            <span class="ai-bar-v">${v ? esc(aiTok(v)) : ''}</span>
+    const hist = aiHistory();
+    const now = new Date(), today = aiDayKey(now);
+    const monthStart = today.slice(0, 8) + '01', yearStart = today.slice(0, 5) + '01-01';
+    const back = n => aiDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n + 1));
+    const rangeFrom = ai.range === 365 ? aiDayKey(new Date(now.getFullYear(), now.getMonth() - 11, 1)) : back(ai.range);
+    const span = aiPeriodSum(hist, rangeFrom, today);
+    const month = aiPeriodSum(hist, monthStart, today), year = aiPeriodSum(hist, yearStart, today);
+    const todayUse = Number(((ai.data || {}).tokens || {}).today) || aiPeriodSum(hist, today, today).total;
+
+    vwSet('aiTokMonth', esc(aiTok(month.total)));
+    vwSet('aiTokMonthSub', esc(now.toLocaleDateString('en-GB', { month: 'long' }) + ' so far'));
+
+    vwSet('aiUsageSum', esc(aiTok(span.total)) + ' <small>tokens</small>');
+    vwSet('aiUsageWhen', esc(ai.range === 365 ? 'in the last 12 months' : `in the last ${ai.range} days`));
+    const bars = aiBars(hist, ai.range);
+    const max = Math.max(0, ...bars.map(b => b.v));
+    const chart = document.getElementById('aiChart');
+    if (chart) {
+        chart.style.setProperty('--ai-bars', bars.length);
+        chart.classList.toggle('dense', bars.length > 14);
+        chart.setAttribute('aria-label', `Tokens used ${ai.range === 365 ? 'each month' : 'each day'}, ${aiTok(span.total)} in all`);
+    }
+    vwSet('aiChart', bars.map(b => {
+        const h = max ? Math.max(b.v ? 3 : 0, Math.round(b.v / max * 100)) : 0;
+        return `<div class="ai-bar${b.now ? ' today' : ''}" title="${esc(b.title)}: ${esc(vwNum(b.v))} tokens">
+            <span class="ai-bar-v">${b.v ? esc(aiTok(b.v)) : ''}</span>
             <span class="ai-bar-c"><span style="height:${h}%"></span></span>
-            <span class="ai-bar-l">${esc(isNaN(d) ? k.slice(8) : String(d.getDate()))}</span>
           </div>`;
     }).join(''));
-    const listed = { input: 0, output: 0, cache_read: 0, cache_write: 0, reasoning: 0 };
-    for (const s of scope) for (const k of Object.keys(listed)) listed[k] += Number(((s.tokens || {}).listed || {})[k]) || 0;
-    vwSet('aiTokSplit', '<span class="ai-split-l">Listed sessions</span>' + aiSplit(listed));
+    vwSet('aiChartAxis', bars.map(b => `<span${b.now ? ' class="now"' : ''}>${b.tick ? esc(b.first || b.label) : ''}</span>`).join(''));
+    const axis = document.getElementById('aiChartAxis');
+    if (axis) axis.style.setProperty('--ai-bars', bars.length);
+
+    const period = (name, value, sub) => `<div class="ai-period"><span class="ai-period-l">${esc(name)}</span><b>${esc(aiTok(value))}</b>${sub ? `<span class="vw-muted">${esc(sub)}</span>` : ''}</div>`;
+    vwSet('aiPeriods', period('Today', todayUse) + period('This month', month.total) + period('This year', year.total, String(now.getFullYear())));
+
+    const tools = AI_TOOLS.filter(t => span[t]);
+    const known = tools.reduce((n, t) => n + span[t], 0);
+    vwSet('aiByTool', tools.length ? tools.map(t => {
+        const pct = known ? Math.round(span[t] / known * 100) : 0;
+        return `<div class="ai-tool-row"><span class="ai-tool ${t}">${esc(AI_TOOL[t])}</span>
+            <span class="ai-tool-m"><span class="${t}" style="width:${Math.max(pct, 1)}%"></span></span>
+            <b>${esc(aiTok(span[t]))}</b><span class="vw-muted">${pct || '<1'}%</span></div>`;
+    }).join('') : '');
+
+    const listed = Object.assign({ input: 0, output: 0, cache_read: 0, cache_write: 0, reasoning: 0 }, ((ai.data || {}).tokens || {}).listed);
+    vwSet('aiTokSplit', aiSplit(listed));
+    const partial = (((ai.data || {}).tokens || {}).history || {}).partial || [];
+    const note = document.getElementById('aiUsageNote');
+    if (note) {
+        note.hidden = !partial.length;
+        note.textContent = partial.length ? `ATS on ${partial.join(', ')} reports only its last 14 days. Update ATS there for the month and year.` : '';
+    }
 }
 
 function aiSplit(t) {
@@ -171,52 +238,42 @@ function aiSplit(t) {
 function renderAiSessions() {
     const data = ai.data;
     if (!data) return;
-    renderAiChips();
-    const scope = aiScope();
-    const counts = k => aiSum(scope, s => (s.counts || {})[k]);
-    const inScope = (data.sessions || []).filter(s => ai.server === 'all' || s.server_id === ai.server);
-    const running = inScope.filter(s => s.status === 'running').length, idle = inScope.filter(s => s.status === 'idle').length;
+    const server = aiServer();
+    const sessions = data.sessions || [];
+    const running = sessions.filter(s => s.status === 'running').length, idle = sessions.filter(s => s.status === 'idle').length;
     vwSet('aiRunning', esc(running));
     vwSet('aiIdle', esc(idle));
-    const kept = inScope.filter(s => s.managed).length;
+    const kept = sessions.filter(s => s.managed).length;
     vwSet('aiRunningSub', esc(kept ? `${kept} kept alive by ATS` : 'working right now'));
-    vwSet('aiTokToday', esc(aiTok(aiSum(scope, s => (s.tokens || {}).today))));
-    vwSet('aiTokSub', esc(aiMulti() && ai.server === 'all' ? `across ${scope.length} server${scope.length === 1 ? '' : 's'}` : 'input, output and cache'));
-    vwSet('aiTotal', esc(counts('total')));
-    vwSet('aiSplit', esc(`${counts('claude')} Claude Code · ${counts('codex')} Codex` + (counts('agy') ? ` · ${counts('agy')} Antigravity` : '')));
+    vwSet('aiTokToday', esc(aiTok((data.tokens || {}).today)));
     document.getElementById('aiRunning')?.closest('.vw-kpi')?.classList.toggle('ok', running > 0);
     renderAiUsage();
 
-    // notes and per-server problems
-    const notes = [], issues = [];
-    for (const s of aiServers()) {
-        if (ai.server !== 'all' && s.id !== ai.server) continue;
-        if (!s.ok) issues.push(`<li><b>${esc(s.name)}</b> ${esc(s.error || 'did not answer')}</li>`);
-        else for (const n of s.notes || []) notes.push(aiMulti() ? `${s.name}: ${n}` : n);
-    }
-    const note = document.getElementById('aiNote');
+    // the target server's notes, or why it could not be read
+    const note = document.getElementById('aiNote'), box = document.getElementById('aiIssues');
+    const notes = server && server.ok ? (server.notes || []) : [];
     if (note) { note.hidden = !notes.length; note.textContent = notes.join(' '); }
-    const box = document.getElementById('aiIssues');
-    if (box) { box.hidden = !issues.length; box.innerHTML = issues.length ? `<ul>${issues.join('')}</ul>` : ''; }
-    const newBtn = document.getElementById('aiNewBtn');
-    if (newBtn) {
-        const any = aiServers().some(s => s.launch && s.launch.available);
-        newBtn.disabled = !any;
-        newBtn.title = any ? 'Start Claude Code, Codex or Antigravity on a server' : 'No server can start sessions yet: update ATS there and install tmux';
+    if (box) {
+        const bad = server && !server.ok;
+        box.hidden = !bad;
+        box.innerHTML = bad ? `<b>${esc(server.name)} did not answer.</b> <span>${esc(server.error || 'No answer from its ATS.')}</span>
+            <span class="vw-muted">Pick another server in Target server above, or fix this one and reload.</span>` : '';
     }
 
-    const shown = (data.sessions || []).filter(aiMatches);
+    const counts = (server && server.counts) || {};
+    const shown = sessions.filter(aiMatches);
     const active = shown.filter(s => s.status !== 'ended');
     const history = shown.filter(s => s.status === 'ended');
     const filtered = ai.query || ai.tool !== 'all';
     vwSet('aiActiveCount', active.length ? esc(active.length + ' open') : '');
     vwSet('aiActive', active.length ? active.map(aiRow).join('')
-        : `<div class="vw-empty"><b>No session is running</b>${filtered ? 'Nothing open matches this filter.' : 'Press New session, or start claude, codex or agy on a server, and it shows up here.'}</div>`);
+        : `<div class="vw-empty"><b>No session is open</b>${filtered ? 'Nothing open matches this filter.' : 'Press New session to start one here, or start claude, codex or agy on this server and it shows up here.'}</div>`);
 
-    vwSet('aiHistCount', esc(history.length + (data.more ? ' most recent' : '') + ' session' + (history.length === 1 ? '' : 's')));
+    const split = AI_TOOLS.filter(t => counts[t]).map(t => `${counts[t]} ${AI_TOOL[t]}`).join(', ');
+    vwSet('aiHistCount', esc(`${history.length} ${data.more ? 'most recent' : 'finished'}` + (split && !filtered ? ` · ${split} in all` : '')));
     if (!history.length) {
-        const roots = scope.reduce((n, s) => n + (s.roots || []).length, 0);
-        const where = roots ? 'No finished session matches.' : 'No ~/.claude, ~/.codex or ~/.gemini/antigravity-cli folder was found.';
+        const roots = ((server && server.roots) || []).length;
+        const where = roots ? 'No finished session yet.' : 'No ~/.claude, ~/.codex or ~/.gemini/antigravity-cli folder was found on this server.';
         vwSet('aiHistory', `<div class="vw-list"><div class="vw-empty"><b>No history</b>${esc(filtered ? 'No finished session matches this filter.' : where)}</div></div>`);
     } else {
         const groups = [];
@@ -231,10 +288,9 @@ function renderAiSessions() {
     const more = document.getElementById('aiMore');
     if (more) more.hidden = !data.more || ai.limit >= 1000;
 
-    const rootRows = [];
-    for (const s of scope) for (const r of s.roots || [])
-        rootRows.push(`<li>${aiMulti() ? esc(s.name) + ' · ' : ''}<span class="vw-mono">${esc(r.path)}</span> · ${esc(AI_TOOL[r.tool])} · ${esc(r.user || '?')} · ${esc(r.sessions)} session${r.sessions === 1 ? '' : 's'}</li>`);
-    vwSet('aiRoots', rootRows.join('') || '<li>No Claude Code, Codex or Antigravity folder was found in any home folder.</li>');
+    const rootRows = ((server && server.roots) || []).map(r =>
+        `<li><span class="vw-mono">${esc(r.path)}</span> · ${esc(AI_TOOL[r.tool])} · ${esc(r.user || '?')} · ${esc(r.sessions)} session${r.sessions === 1 ? '' : 's'}</li>`);
+    vwSet('aiRoots', rootRows.join('') || '<li>No Claude Code, Codex or Antigravity folder was found in any home folder on this server.</li>');
 }
 
 // ── one session ────────────────────────────────────────────
@@ -242,7 +298,7 @@ function aiFacts(s, detail) {
     const p = s.process;
     const rows = [
         ['Status', (AI_STATUS[s.status] || AI_STATUS.ended)[1] + (s.managed ? ', kept alive by ATS' : '')],
-        ['Server', aiMulti() ? s.server_name : null],
+        ['Server', s.server_name || aiServerName()],
         ['Tool', (AI_TOOL[s.tool] || s.tool) + (s.version ? ' ' + s.version : '')],
         ['Folder', s.cwd || '—'],
         ['Branch', s.branch],
@@ -294,7 +350,7 @@ function aiActions(s, resume) {
     if (s.managed) {
         btns.push(`<button class="term-btn term-btn-primary" type="button" data-ai-attach="${esc(s.key)}">Open terminal</button>`);
         btns.push(`<button class="term-btn mg-del" type="button" data-ai-stop="${esc(s.key)}">End session</button>`);
-    } else if (s.id && s.status === 'ended' && aiCanLaunch(s.server_id, s.tool)) {
+    } else if (s.id && s.status === 'ended' && aiCanLaunch(s.tool)) {
         btns.push(`<button class="term-btn term-btn-primary" type="button" data-ai-resume="${esc(s.key)}">Continue in a new session</button>`);
     }
     const cmd = resume ? `<div class="ai-resume"><code id="aiResume">${esc(resume)}</code><button class="term-btn" type="button" id="aiCopy">Copy</button></div>` : '';
@@ -337,7 +393,7 @@ async function openAiSession(key) {
 function aiFind(key) { return ((ai.data && ai.data.sessions) || []).find(x => x.key === key); }
 
 function aiAttach(s, name) {
-    const server = aiServer(s.server_id) || {};
+    const server = aiServer() || {};
     document.getElementById('aiDialog')?.close();
     document.getElementById('aiNewDialog')?.close();
     window.atsOpenAiTerminal({ server: s.server_id, serverName: s.server_name || server.name, local: !!(s.server_local ?? server.local),
@@ -345,8 +401,7 @@ function aiAttach(s, name) {
 }
 
 async function aiStopSession(serverId, name, label) {
-    const server = aiServer(serverId);
-    const where = server && aiMulti() ? ` on ${server.name}` : '';
+    const where = ` on ${aiServerName()}`;
     if (!confirm(`End this ${label || 'session'}${where}? Whatever it is doing stops. The conversation stays in History and can be continued later.`)) return false;
     const r = await aiPost('/api/ai-sessions/stop', { server: serverId, name });
     if (!r.ok) { alert(r.error || 'The session could not be ended.'); return false; }
@@ -358,18 +413,20 @@ async function aiStopSession(serverId, name, label) {
     return true;
 }
 
+// What to do so this server can start sessions, from the reason its ATS gave.
+function aiFixSteps(l) {
+    const r = (l.reason || '').toLowerCase(), steps = [];
+    if (/update ats|too old/.test(r)) steps.push('Update ATS on this server (Fleet panel → Update), then reload this page.');
+    if (/tmux/.test(r)) steps.push('Install tmux on this server: <code>sudo apt install tmux</code>');
+    if (/root|no account|does not exist|ai_user/.test(r)) steps.push('Add <code>ai_user: &lt;your login&gt;</code> to <code>/etc/ats/config.yml</code>, using the login that has Claude Code, Codex or Antigravity installed and signed in, then reload.');
+    if (/none of claude|not installed for|was found/.test(r)) steps.push(`Install claude, codex or agy for ${esc(l.user || 'that login')} and sign in once in a terminal, or give its full path as <code>ai_claude_bin</code> in <code>/etc/ats/config.yml</code>.`);
+    if (/turned off/.test(r)) steps.push('Remove <code>ai_launch: false</code> from <code>/etc/ats/config.yml</code> (or ATS_AI_LAUNCH=off from its service).');
+    if (/not running as root/.test(r)) steps.push('Run ATS as root (its systemd service), so it can start sessions as the AI login.');
+    return steps;
+}
+
 function aiNewFill(opts) {
     const form = document.getElementById('aiNewForm');
-    const sel = document.getElementById('aiNewServer');
-    const list = aiServers();
-    sel.innerHTML = list.map(s => {
-        const ok = s.launch && s.launch.available;
-        return `<option value="${esc(s.id)}"${ok ? '' : ' disabled'}>${esc(s.name)}${s.local ? ' · Local' : ''}${ok ? '' : ' (cannot start)'}</option>`;
-    }).join('');
-    const firstOk = list.find(s => s.launch && s.launch.available);
-    const wanted = opts.server || (ai.server !== 'all' ? ai.server : null);
-    sel.value = wanted && aiCanLaunch(wanted) ? wanted : (firstOk ? firstOk.id : '');
-    sel.closest('label').hidden = list.length < 2;
     form.elements.cwd.value = opts.cwd || '';
     form.elements.resume.value = opts.resume || '';
     if (opts.tool) { const t = form.querySelector(`input[name="tool"][value="${opts.tool}"]`); if (t) t.checked = true; }
@@ -378,55 +435,77 @@ function aiNewFill(opts) {
 
 function aiNewSync() {
     const form = document.getElementById('aiNewForm');
-    const id = document.getElementById('aiNewServer').value;
-    const l = (aiServer(id) || {}).launch || {};
+    const server = aiServer() || {};
+    const l = server.launch || (!ai.data ? { available: false, reason: 'Still reading this server. Try again in a moment.' } : server.ok === false
+        ? { available: false, reason: `${server.name || 'This server'} did not answer: ${server.error || 'no answer from its ATS'}` }
+        : { available: false, reason: 'Update ATS on this server to start sessions from here.' });
     const chosen = form.querySelector('input[name="tool"]:checked');
     for (const input of form.querySelectorAll('input[name="tool"]')) {
-        const ok = !!(l.tools && l.tools[input.value]);
+        const ok = !!(l.available && l.tools && l.tools[input.value]);
         input.disabled = !ok;
-        input.closest('.ai-pick').title = ok ? '' : `${AI_TOOL[input.value]} was not found for ${l.user || 'the session user'} on this server`;
+        const note = input.closest('.ai-pick').querySelector('small');
+        if (note) note.textContent = l.available && !ok ? 'not installed' : '';
+        input.closest('.ai-pick').title = ok || !l.available ? '' : `${AI_TOOL[input.value]} was not found for ${l.user || 'the session user'} on this server`;
     }
     if (chosen && chosen.disabled) { const other = form.querySelector('input[name="tool"]:not(:disabled)'); if (other) other.checked = true; }
-    // recent folders on that server
-    const cwds = [...new Set(((ai.data && ai.data.sessions) || []).filter(s => s.server_id === id && s.cwd).map(s => s.cwd))].slice(0, 20);
+    const cwds = [...new Set(((ai.data && ai.data.sessions) || []).filter(s => s.cwd).map(s => s.cwd))].slice(0, 20);
     vwSet('aiNewCwds', cwds.map(c => `<option value="${esc(c)}"></option>`).join(''));
     form.elements.cwd.placeholder = l.home || '/home/you/project';
-    document.getElementById('aiNewInfo').textContent = l.available
-        ? `Runs as ${l.user || 'the session user'}${l.persistent ? ', outside the Monitor and ATS, so it keeps running until you end it here.' : '. ATS keeps it running in tmux until you end it here.'}`
-        : (l.reason || 'This server cannot start sessions.');
-    document.getElementById('aiNewGo').disabled = !l.available || !form.querySelector('input[name="tool"]:checked:not(:disabled)');
+    vwSet('aiNewWhere', `On <b>${esc(aiServerName())}</b>` + (l.available
+        ? ` as <b>${esc(l.user || 'the session user')}</b>. ${l.persistent ? 'It runs outside the Monitor and ATS, so it keeps going until you end it here.' : 'ATS keeps it running in tmux until you end it here.'}`
+        : '. Change the server in Target server at the top.'));
+    const block = document.getElementById('aiNewBlock');
+    if (block) {
+        block.hidden = !!l.available;
+        const steps = aiFixSteps(l);
+        block.innerHTML = l.available ? '' : `<b>Sessions can't be started here yet.</b><p>${esc(l.reason || 'This server cannot start sessions.')}</p>`
+            + (steps.length ? `<ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>` : '');
+    }
+    for (const id of ['aiNewTools']) { const el = document.getElementById(id); if (el) el.hidden = !l.available; }
+    for (const name of ['cwd', 'resume']) { const el = form.elements[name]; if (el) el.closest('label').hidden = !l.available; }
+    const go = document.getElementById('aiNewGo');
+    go.hidden = !l.available;
+    go.disabled = !l.available || !form.querySelector('input[name="tool"]:checked:not(:disabled)');
 }
 
 function aiOpenNew(opts = {}) {
     const dialog = document.getElementById('aiNewDialog');
-    if (!dialog || !ai.data) return;
+    if (!dialog) return;
     document.getElementById('aiNewErr').hidden = true;
     aiNewFill(opts);
     document.getElementById('aiDialog')?.close();
     dialog.showModal();
-    if (!window.matchMedia('(pointer: coarse)').matches) document.getElementById('aiNewCwd').focus();
+    if (aiCanLaunch() && !window.matchMedia('(pointer: coarse)').matches) document.getElementById('aiNewCwd').focus();
 }
 
 async function aiStart(e) {
     e.preventDefault();
     if (ai.starting) return;
     const form = e.target, err = document.getElementById('aiNewErr'), go = document.getElementById('aiNewGo');
-    const server = document.getElementById('aiNewServer').value;
+    const server = (aiServer() || {}).id || (window.atsTarget || {}).id;
     const tool = (form.querySelector('input[name="tool"]:checked') || {}).value;
     const cwd = form.elements.cwd.value.trim(), resume = form.elements.resume.value.trim();
     err.hidden = true;
+    if (!tool) { err.textContent = 'Pick Claude Code, Codex or Antigravity.'; err.hidden = false; return; }
     if (cwd && !cwd.startsWith('/')) { err.textContent = 'The folder must be an absolute path, like /home/you/project.'; err.hidden = false; return; }
     ai.starting = true; go.disabled = true; go.textContent = 'Starting…';
     // size the session like the terminal it opens in, so the first screen is drawn right
     const t = typeof term !== 'undefined' ? term : null;
     try {
         const r = await aiPost('/api/ai-sessions/start', { server, tool, cwd, resume, rows: (t && t.rows) || 40, cols: (t && t.cols) || 120 });
-        if (!r.ok) { err.textContent = r.error; err.hidden = false; return; }
+        if (!r.ok) { err.textContent = String(r.error).startsWith(AI_TOOL[tool]) ? r.error : `${AI_TOOL[tool]} did not start. ${r.error}`; err.hidden = false; return; }
         aiAttach({ server_id: r.server_id || server, server_name: r.server_name, tool: r.tool || tool }, r.name);
         setTimeout(() => fetchAiSessions(true), 1500);
     } finally {
         ai.starting = false; go.textContent = 'Start and open'; go.disabled = false;
     }
+}
+
+function aiSetRange(range) {
+    ai.range = range;
+    try { localStorage.setItem('ats.aiRange', String(range)); } catch (_) { /* optional */ }
+    document.querySelectorAll('[data-ai-range]').forEach(x => { const on = Number(x.dataset.aiRange) === range; x.classList.toggle('active', on); x.setAttribute('aria-pressed', String(on)); });
+    if (ai.data) renderAiUsage();
 }
 
 (() => {
@@ -438,7 +517,7 @@ async function aiStart(e) {
         const stop = e.target.closest('[data-ai-stop]');
         if (stop) { const s = aiFind(stop.dataset.aiStop); if (s && s.managed) aiStopSession(s.server_id, s.managed.name, AI_TOOL[s.tool]); return true; }
         const resume = e.target.closest('[data-ai-resume]');
-        if (resume) { const s = aiFind(resume.dataset.aiResume); if (s) aiOpenNew({ server: s.server_id, tool: s.tool, cwd: s.cwd, resume: s.id }); return true; }
+        if (resume) { const s = aiFind(resume.dataset.aiResume); if (s) aiOpenNew({ tool: s.tool, cwd: s.cwd, resume: s.id }); return true; }
         return false;
     };
     dialog.addEventListener('click', async e => {
@@ -456,13 +535,7 @@ async function aiStart(e) {
     document.getElementById('tab-ai')?.addEventListener('click', e => {
         if (onAction(e)) return;
         const row = e.target.closest('[data-ai-key]');
-        if (row) { openAiSession(row.dataset.aiKey); return; }
-        const chip = e.target.closest('[data-ai-server]');
-        if (chip) {
-            ai.server = chip.dataset.aiServer;
-            try { sessionStorage.setItem('ats.aiServer', ai.server); } catch (_) { /* optional */ }
-            renderAiSessions();
-        }
+        if (row) openAiSession(row.dataset.aiKey);
     });
     document.getElementById('aiFilter')?.addEventListener('input', e => { ai.query = e.target.value.trim().toLowerCase(); renderAiSessions(); });
     document.querySelectorAll('[data-ai-tool]').forEach(b => b.addEventListener('click', () => {
@@ -470,11 +543,12 @@ async function aiStart(e) {
         document.querySelectorAll('[data-ai-tool]').forEach(x => { const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', String(on)); });
         renderAiSessions();
     }));
+    document.querySelectorAll('[data-ai-range]').forEach(b => b.addEventListener('click', () => aiSetRange(Number(b.dataset.aiRange))));
+    aiSetRange(ai.range);
     document.getElementById('aiMore')?.addEventListener('click', () => { ai.limit = Math.min(1000, ai.limit + 200); fetchAiSessions(true); });
     document.getElementById('aiNewBtn')?.addEventListener('click', () => aiOpenNew());
     const nd = document.getElementById('aiNewDialog');
     nd?.addEventListener('click', e => { if (e.target === nd || e.target.closest('[data-close]')) nd.close(); });
-    document.getElementById('aiNewServer')?.addEventListener('change', aiNewSync);
     document.getElementById('aiNewTools')?.addEventListener('change', aiNewSync);
     document.getElementById('aiNewForm')?.addEventListener('submit', aiStart);
     // A reload that lands on this tab (switching server, or a saved tab) has already run refreshActive before this file loaded.

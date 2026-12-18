@@ -117,7 +117,29 @@ class ListTests(Base):
         data = self.client.get('/api/ai-sessions?server=local').get_json()
         self.assertEqual([s['title'] for s in data['sessions']], ['Only'])
         self.assertFalse(data['multi'])
+        self.assertEqual(self.client.get('/api/ai-sessions?server=primary-id').status_code, 200)   # the page's target id
+        self.servers(LOCAL, GLOBAL)
         self.assertEqual(self.client.get('/api/ai-sessions?server=nope').status_code, 404)
+
+    def test_the_page_asks_for_its_target_and_gets_a_year_of_token_use_by_tool(self):
+        self.servers(LOCAL, GLOBAL, OLD)
+        data = report('gaiaserver', [], 500, [{'day': '2026-12-18', 'total': 500}])
+        data['tokens']['history'] = {'span': 366, 'capped': False, 'days': {
+            '2026-01-05': {'total': 70, 'claude': 70}, '2026-12-18': {'total': 500, 'claude': 300, 'codex': 150, 'agy': 50},
+            'bad': {'total': 9}, '2026-12-17': 'x'}}
+        self.local_module(data)
+        old = report('old-box', [], 40, [{'day': '2026-12-17', 'total': 40}])
+        with mock.patch('cluster_support.remote', return_value=old) as remote:
+            local = self.client.get('/api/ai-sessions?server=loc1').get_json()
+            older = self.client.get('/api/ai-sessions?server=old1').get_json()
+        self.assertEqual([s['id'] for s in local['servers']], ['loc1'])           # only the target is read
+        self.assertEqual(remote.call_count, 1)
+        self.assertEqual(local['tokens']['history'], {'partial': [], 'days': [
+            {'day': '2026-01-05', 'total': 70, 'claude': 70, 'codex': 0, 'agy': 0},
+            {'day': '2026-12-18', 'total': 500, 'claude': 300, 'codex': 150, 'agy': 50}]})
+        # an ATS from before the yearly history: its 14 days still count, and the page is told the rest is missing
+        self.assertEqual(older['tokens']['history'], {'partial': ['old-box'], 'days': [
+            {'day': '2026-12-17', 'total': 40, 'claude': 0, 'codex': 0, 'agy': 0}]})
 
     def test_an_ats_without_the_collector_is_named_not_fatal(self):
         self.servers(LOCAL)

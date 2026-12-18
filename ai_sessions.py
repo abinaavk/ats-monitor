@@ -139,12 +139,15 @@ def api_ai_sessions():
     except Exception:
         return jsonify(error='The server list could not be read'), 503
     chosen = every if wanted in ('all', '') else [s for s in every if s['id'] == wanted]
+    if not chosen and len(every) == 1 and every[0]['id'] == 'local':
+        chosen = every                      # a lone Monitor with no server registry: whatever the page targets is this server
     if not chosen:
         return jsonify(error='Unknown server'), 404
     results = parallel([(read_server, (server, limit)) for server in chosen])
     out_servers, sessions = [], []
     counts = dict.fromkeys(('running', 'idle', 'today', 'total', 'claude', 'codex', 'agy'), 0)
     days, listed, today, more = {}, dict.fromkeys(TOKEN_FIELDS, 0), 0, False
+    history, partial = {}, []
     for server, data in zip(chosen, results):
         row = {'id': server['id'], 'name': server['name'], 'local': bool(server['local'])}
         if not isinstance(data, dict):
@@ -168,6 +171,8 @@ def api_ai_sessions():
                 days[item['day']] = days.get(item['day'], 0) + _num(item.get('total'))
         for key in TOKEN_FIELDS:
             listed[key] += _num((tokens.get('listed') or {}).get(key))
+        if not _add_history(history, tokens):
+            partial.append(server['name'])
         for s in data.get('sessions') or []:
             if isinstance(s, dict):
                 s['server_id'], s['server_name'], s['server_local'] = server['id'], server['name'], bool(server['local'])
@@ -178,7 +183,28 @@ def api_ai_sessions():
     chart = sorted(days)[-14:]
     return jsonify(servers=out_servers, sessions=sessions, counts=counts, limit=limit, more=more,
                    multi=len(every) > 1, scanned_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-                   tokens={'today': today, 'days': [{'day': d, 'total': days[d]} for d in chart], 'listed': listed})
+                   tokens={'today': today, 'days': [{'day': d, 'total': days[d]} for d in chart], 'listed': listed,
+                           'history': {'days': [dict(history[d], day=d) for d in sorted(history)], 'partial': partial}})
+
+
+def _add_history(into, tokens):
+    """Fold one server's daily token use for the past year into `into` ({day: {total, claude, codex, agy}}).
+
+    An ATS from before the yearly history sends only its last 14 days; those still count (as totals) and False is
+    returned so the page can say that server's month and year are short."""
+    known = (tokens.get('history') or {}).get('days') if isinstance(tokens.get('history'), dict) else None
+    if isinstance(known, dict):
+        for day, used in known.items():
+            if isinstance(day, str) and re.match(r'^\d{4}-\d{2}-\d{2}$', day) and isinstance(used, dict):
+                slot = into.setdefault(day, dict.fromkeys(('total',) + TOOLS, 0))
+                for key in slot:
+                    slot[key] += _num(used.get(key))
+        return True
+    for item in tokens.get('days') or []:
+        if isinstance(item, dict) and isinstance(item.get('day'), str) and re.match(r'^\d{4}-\d{2}-\d{2}$', item['day']):
+            slot = into.setdefault(item['day'], dict.fromkeys(('total',) + TOOLS, 0))
+            slot['total'] += _num(item.get('total'))
+    return not tokens
 
 
 @bp.route('/api/ai-sessions/<tool>/<session_id>')
@@ -210,7 +236,7 @@ def api_ai_session(tool, session_id):
 
 def _guard():
     if request.headers.get('X-Requested-With') != 'ats-monitor' or not security.same_origin():
-        return jsonify(error='Cross-origin operation rejected'), 403
+        return jsonify(error='The Monitor only takes this from its own page. Reload the page and try again.'), 403
     return None
 
 
