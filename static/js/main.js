@@ -125,6 +125,7 @@ const TAB_META = {
     manage:   ['Services',  'Deploy, configure and operate the services on this server.'],
     docker:   ['Docker',    'Containers, images, volumes and networks on this server.'],
     terminal: ['Terminal',  'Interactive shell on the server. Sessions end after 10 minutes idle.'],
+    ai:       ['AI Sessions', 'Claude Code and Codex sessions on the Monitor\'s own server: running now and past ones.'],
     activity: ['Activity',  'What happened: the audit trail, alerts, ATS logs and the raw tables.'],
     settings: ['Settings',  'This server, your account, devices and preferences.']
 };
@@ -608,6 +609,7 @@ function refreshActive(force = false) {
     if (activeTab === 'docker' && typeof fetchDocker === 'function') fetchDocker();
     if (activeTab === 'manage' && typeof fetchManage === 'function') fetchManage(force);
     if (activeTab === 'settings' && typeof fetchSettings === 'function') fetchSettings(force);
+    if (activeTab === 'ai' && typeof fetchAiSessions === 'function') fetchAiSessions(force);
 }
 
 setInterval(refreshActive, 5000);

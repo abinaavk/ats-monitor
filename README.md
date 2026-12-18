@@ -39,6 +39,15 @@ a fresh key is verified. Secrets are never returned by the API or stored in
 browser storage. Global CLI option 12 now offers automatic API service and
 existing Cloudflare config setup; see the ATS automatic-global-setup guide.
 
+## AI Sessions
+
+The **AI Sessions** tab lists the Claude Code and Codex sessions on the machine the Monitor itself runs on: the ones open now
+(with their process) and the history, newest first. It reads `~/.claude/projects` and `~/.codex/sessions` of every login
+(plus `CLAUDE_CONFIG_DIR` / `CODEX_HOME` of running processes), so run the Monitor as root to see every user's sessions.
+`AI_SESSIONS_HOMES` (home folders separated by `:`) limits the search to those homes. The tab is read-only and always describes
+this machine, whichever target server is selected. Opening a session shows its latest messages as text only, cut short, with
+anything that looks like a key or password masked, and a command to resume it. See `ai_sessions.py`.
+
 ## Reuse
 
 TODO: Confirm whether this project is intended for reuse and choose a project license. Existing dependency/font/vendor notices keep their own terms; they do not license this entire repository.

@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/static/css/servers.css">
 <link rel="stylesheet" href="/static/css/views.css">
 <link rel="stylesheet" href="/static/css/system.css">
+<link rel="stylesheet" href="/static/css/ai.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/static/vendor/xterm.css">
@@ -40,6 +41,7 @@
       <button class="nav-link" data-tab="manage">Services</button>
       <button class="nav-link" data-tab="docker">Docker</button>
       <button class="nav-link" data-tab="terminal">Terminal</button>
+      <button class="nav-link" data-tab="ai">AI Sessions</button>
       <button class="nav-link" data-tab="activity">Activity<span class="nav-badge" id="activityBadge" hidden></span></button>
       <button class="nav-link" data-tab="settings">Settings</button>
     </nav>
@@ -66,6 +68,7 @@
   <button class="tb-btn" data-tab="manage"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h7M15 6h2M3 14h2M10 14h7"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="7.5" cy="14" r="2.5"/></svg><span>Services</span></button>
   <button class="tb-btn" data-tab="docker"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2.5 17 6.2v7.6L10 17.5 3 13.8V6.2z"/><path d="M3 6.2 10 10l7-3.8M10 10v7.5"/></svg><span>Docker</span></button>
   <button class="tb-btn" data-tab="terminal"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="13"/><path d="m6 8 3 2-3 2M11 13h3"/></svg><span>Terminal</span></button>
+  <button class="tb-btn" data-tab="ai" aria-label="AI Sessions"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6z"/><path d="M15.5 13l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg><span>AI</span></button>
   <button class="tb-btn" data-tab="activity"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 10h3l2-5 4 10 2-5h4"/></svg><span>Activity</span><span class="nav-badge" id="activityBadgeTb" hidden></span></button>
 </nav>
 
@@ -146,6 +149,39 @@
     <div id="mgList" aria-live="polite"></div>
   </div>
 </section>
+
+<!-- TAB: AI SESSIONS (Claude Code and Codex sessions on the Monitor's own server; read-only, rendered by ai_sessions.js) -->
+<section class="tabcontent vw" id="tab-ai">
+  <p class="ai-note" id="aiNote" hidden></p>
+  <div class="vw-kpis ai-kpis" aria-label="AI sessions at a glance">
+    <div class="vw-kpi"><span class="vw-kpi-l">Running</span><span class="vw-kpi-v" id="aiRunning"><span class="skel skel-val"></span></span><span class="vw-kpi-s">working right now</span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Open, idle</span><span class="vw-kpi-v" id="aiIdle"><span class="skel skel-val"></span></span><span class="vw-kpi-s">waiting for input</span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Today</span><span class="vw-kpi-v" id="aiToday"><span class="skel skel-val"></span></span><span class="vw-kpi-s">sessions active today</span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">History</span><span class="vw-kpi-v" id="aiTotal"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiSplit"></span></div>
+  </div>
+  <div class="vw-toolbar">
+    <div class="vw-seg" role="group" aria-label="Tool" id="aiTools">
+      <button class="vw-seg-b active" aria-pressed="true" data-ai-tool="all">All</button>
+      <button class="vw-seg-b" aria-pressed="false" data-ai-tool="claude">Claude Code</button>
+      <button class="vw-seg-b" aria-pressed="false" data-ai-tool="codex">Codex</button>
+    </div>
+    <input class="filter-input vw-search" type="search" id="aiFilter" placeholder="Search title, folder or message…" aria-label="Search AI sessions" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="vw-head"><h2 class="vw-h">Active now</h2><span class="vw-muted" id="aiActiveCount"></span></div>
+  <div class="vw-list ai-list" id="aiActive" aria-live="polite">
+    <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
+  </div>
+  <div class="vw-head ai-hist-head"><h2 class="vw-h">History</h2><span class="vw-muted" id="aiHistCount"></span></div>
+  <div class="ai-history" id="aiHistory">
+    <div class="vw-list"><div class="vw-row skel-card"><div class="skel skel-full"></div></div><div class="vw-row skel-card"><div class="skel skel-half"></div></div></div>
+  </div>
+  <div class="ai-more"><button class="term-btn" type="button" id="aiMore" hidden>Show older sessions</button></div>
+  <details class="ai-where"><summary class="vw-muted">Where these come from</summary><ul class="vw-muted" id="aiRoots"></ul></details>
+</section>
+<dialog class="dk-dialog ai-dialog" id="aiDialog" aria-labelledby="aiDialogTitle">
+  <div class="dk-dhead"><h2 id="aiDialogTitle">Session</h2><button class="term-btn" type="button" data-close>Close</button></div>
+  <div class="ai-dbody" id="aiDialogBody" tabindex="0"></div>
+</dialog>
 
 <!-- TAB: ACTIVITY (audit trail, alerts, logs, raw tables) -->
 <section class="tabcontent vw" id="tab-activity">
@@ -528,6 +564,7 @@
 <script src="/static/js/manage.js"></script>
 <script src="/static/js/github.js"></script>
 <script src="/static/js/settings.js"></script>
+<script src="/static/js/ai_sessions.js"></script>
 
 </body>
 </html>
