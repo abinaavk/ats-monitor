@@ -41,19 +41,24 @@ existing Cloudflare config setup; see the ATS automatic-global-setup guide.
 
 ## AI Sessions
 
-The **AI Sessions** tab shows Claude Code, Codex and Antigravity CLI (`agy`) sessions on every server the Monitor manages:
-the ones open now, token use (today, the last 14 days, and per session with its context size), and the history, newest first.
+The **AI Sessions** tab shows Claude Code, Codex and Antigravity CLI (`agy`) sessions on the server picked in **Target
+server** at the top (the same switcher every other page uses): the ones open now, token use (today, this month, this year, a
+chart of the last 14 or 30 days or 12 months split by tool, and per session with its context size), and the history, newest first.
 Each server's ATS reads its own session files (`ats_ai_sessions.py` in ATS) and sends only summaries and text messages: tool
 calls, tool output and thinking stay on the server, and anything that looks like a key or password is masked. The Local server
 is read directly; Globals answer over the signed ATS channel. A server whose ATS is too old is named and skipped, and the rest
 still show. Opening a session shows its messages newest first, text only, and the command to resume it.
 
-**New session** starts Claude Code, Codex or Antigravity on a chosen server and folder (or continues an ended session).
-That server's ATS runs it in its own tmux server, as the AI user (`ATS_AI_USER`, else `ATS_TERMINAL_USER`, else the ATS service
-user; never root unless `ATS_AI_ALLOW_ROOT=1`), in its own systemd scope. It does not use the Monitor's resources, and it keeps
+**New session** starts Claude Code, Codex or Antigravity on the target server in a chosen folder (or continues an ended
+session). When the server cannot start one, the dialog says why and what to do. That server's ATS runs it in its own tmux
+server, as the AI user (`ai_user:` in `/etc/ats/config.yml`, else `ATS_TERMINAL_USER`, else the ATS service user; never root
+unless `ai_allow_root: true`), in its own systemd scope. A program that quits right after starting (often: not signed in
+for that login) fails the start with its own last lines on screen. It does not use the Monitor's resources, and it keeps
 running when the Monitor restarts or the browser closes. Opening it attaches the Monitor's terminal (xterm.js) to the tmux
 session; closing the view only detaches. It ends only with **End session** in the Monitor, or when the program exits.
-Each server needs `tmux` and the tool installed for the AI user (see "AI sessions" in ATS's `docs/multi-server.md`).
+Each server needs `tmux` and the tool installed and signed in for the AI user (see "AI sessions" in ATS's
+`docs/multi-server.md`). Set the AI options in `/etc/ats/config.yml`, not only in a service unit: the Monitor reaches the Local
+ATS through `sudo`, which drops the environment.
 
 Protection: every route needs the Monitor sign-in; starting and ending need the Monitor's own request header and the same
 origin; Globals are reached only over the signed ATS channel; starts and ends are written to the audit log; ATS accepts only a

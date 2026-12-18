@@ -150,44 +150,59 @@
   </div>
 </section>
 
-<!-- TAB: AI SESSIONS (Claude Code, Codex and Antigravity sessions on every server the Monitor manages, reported by each server's ATS; rendered by ai_sessions.js) -->
+<!-- TAB: AI SESSIONS (Claude Code, Codex and Antigravity sessions on the target server, reported by that server's ATS; rendered by ai_sessions.js) -->
 <section class="tabcontent vw" id="tab-ai">
+  <div class="ai-issues" id="aiIssues" role="status" hidden></div>
   <p class="ai-note" id="aiNote" hidden></p>
-  <div class="ai-servers" id="aiServerWrap" hidden>
-    <div class="vw-chips ai-chips" id="aiServers" role="group" aria-label="Server"></div>
-  </div>
-  <div class="ai-issues" id="aiIssues" hidden></div>
   <div class="vw-kpis ai-kpis" aria-label="AI sessions at a glance">
     <div class="vw-kpi"><span class="vw-kpi-l">Running</span><span class="vw-kpi-v" id="aiRunning"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiRunningSub">working right now</span></div>
     <div class="vw-kpi"><span class="vw-kpi-l">Open, idle</span><span class="vw-kpi-v" id="aiIdle"><span class="skel skel-val"></span></span><span class="vw-kpi-s">waiting for input</span></div>
-    <div class="vw-kpi"><span class="vw-kpi-l">Tokens today</span><span class="vw-kpi-v" id="aiTokToday"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiTokSub">input, output and cache</span></div>
-    <div class="vw-kpi"><span class="vw-kpi-l">History</span><span class="vw-kpi-v" id="aiTotal"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiSplit"></span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Tokens today</span><span class="vw-kpi-v" id="aiTokToday"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiTokTodaySub">input, output and cache</span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Tokens this month</span><span class="vw-kpi-v" id="aiTokMonth"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiTokMonthSub"></span></div>
   </div>
-  <div class="ai-usage" id="aiUsage" hidden>
-    <div class="ai-usage-head"><h2 class="vw-h">Token use, last 14 days</h2><span class="vw-muted" id="aiUsageSum"></span></div>
-    <div class="ai-chart" id="aiChart" role="img" aria-label="Tokens used each day"></div>
-    <div class="ai-split" id="aiTokSplit"></div>
-  </div>
-  <div class="vw-toolbar ai-toolbar">
-    <div class="vw-seg" role="group" aria-label="Tool" id="aiTools">
-      <button class="vw-seg-b active" aria-pressed="true" data-ai-tool="all">All</button>
-      <button class="vw-seg-b" aria-pressed="false" data-ai-tool="claude">Claude Code</button>
-      <button class="vw-seg-b" aria-pressed="false" data-ai-tool="codex">Codex</button>
-      <button class="vw-seg-b" aria-pressed="false" data-ai-tool="agy">Antigravity</button>
+  <div class="ai-layout">
+    <div class="vw-toolbar ai-toolbar">
+      <div class="vw-seg ai-tools" role="group" aria-label="Tool" id="aiTools">
+        <button class="vw-seg-b active" aria-pressed="true" data-ai-tool="all">All</button>
+        <button class="vw-seg-b" aria-pressed="false" data-ai-tool="claude">Claude Code</button>
+        <button class="vw-seg-b" aria-pressed="false" data-ai-tool="codex">Codex</button>
+        <button class="vw-seg-b" aria-pressed="false" data-ai-tool="agy">Antigravity</button>
+      </div>
+      <input class="filter-input vw-search" type="search" id="aiFilter" placeholder="Search title, folder or message…" aria-label="Search AI sessions" autocomplete="off" spellcheck="false">
+      <button class="term-btn term-btn-primary ai-new-btn" type="button" id="aiNewBtn"><span aria-hidden="true">+</span> New session</button>
     </div>
-    <input class="filter-input vw-search" type="search" id="aiFilter" placeholder="Search title, folder or message…" aria-label="Search AI sessions" autocomplete="off" spellcheck="false">
-    <button class="term-btn term-btn-primary ai-new-btn" type="button" id="aiNewBtn">New session</button>
+    <section class="ai-block ai-active-block" aria-labelledby="aiActiveH">
+      <div class="vw-head"><h2 class="vw-h" id="aiActiveH">Active now</h2><span class="vw-muted" id="aiActiveCount"></span></div>
+      <div class="vw-list ai-list" id="aiActive" aria-live="polite">
+        <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
+      </div>
+    </section>
+    <section class="ai-usage" id="aiUsage" aria-labelledby="aiUsageH">
+      <div class="ai-usage-head">
+        <h2 class="vw-h" id="aiUsageH">Token use</h2>
+        <div class="vw-seg ai-range" role="group" aria-label="Period" id="aiRange">
+          <button class="vw-seg-b active" aria-pressed="true" data-ai-range="14">14 days</button>
+          <button class="vw-seg-b" aria-pressed="false" data-ai-range="30">30 days</button>
+          <button class="vw-seg-b" aria-pressed="false" data-ai-range="365">12 months</button>
+        </div>
+      </div>
+      <div class="ai-usage-total"><span class="ai-usage-n" id="aiUsageSum"><span class="skel skel-val"></span></span><span class="vw-muted" id="aiUsageWhen"></span></div>
+      <div class="ai-chart" id="aiChart" role="img" aria-label="Tokens used"></div>
+      <div class="ai-chart-axis vw-muted" id="aiChartAxis" aria-hidden="true"></div>
+      <div class="ai-periods" id="aiPeriods"></div>
+      <div class="ai-by-tool" id="aiByTool"></div>
+      <details class="ai-usage-more"><summary class="vw-muted">Kinds of tokens in the sessions listed</summary><div class="ai-split" id="aiTokSplit"></div></details>
+      <p class="vw-muted ai-usage-note" id="aiUsageNote" hidden></p>
+    </section>
+    <section class="ai-block ai-history-block" aria-labelledby="aiHistH">
+      <div class="vw-head"><h2 class="vw-h" id="aiHistH">History</h2><span class="vw-muted" id="aiHistCount"></span></div>
+      <div class="ai-history" id="aiHistory">
+        <div class="vw-list"><div class="vw-row skel-card"><div class="skel skel-full"></div></div><div class="vw-row skel-card"><div class="skel skel-half"></div></div></div>
+      </div>
+      <div class="ai-more"><button class="term-btn" type="button" id="aiMore" hidden>Show older sessions</button></div>
+      <details class="ai-where"><summary class="vw-muted">Where these come from</summary><ul class="vw-muted" id="aiRoots"></ul></details>
+    </section>
   </div>
-  <div class="vw-head"><h2 class="vw-h">Active now</h2><span class="vw-muted" id="aiActiveCount"></span></div>
-  <div class="vw-list ai-list" id="aiActive" aria-live="polite">
-    <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
-  </div>
-  <div class="vw-head ai-hist-head"><h2 class="vw-h">History</h2><span class="vw-muted" id="aiHistCount"></span></div>
-  <div class="ai-history" id="aiHistory">
-    <div class="vw-list"><div class="vw-row skel-card"><div class="skel skel-full"></div></div><div class="vw-row skel-card"><div class="skel skel-half"></div></div></div>
-  </div>
-  <div class="ai-more"><button class="term-btn" type="button" id="aiMore" hidden>Show older sessions</button></div>
-  <details class="ai-where"><summary class="vw-muted">Where these come from</summary><ul class="vw-muted" id="aiRoots"></ul></details>
 </section>
 <dialog class="dk-dialog ai-dialog" id="aiDialog" aria-labelledby="aiDialogTitle">
   <div class="dk-dhead"><h2 id="aiDialogTitle">Session</h2><button class="term-btn" type="button" data-close>Close</button></div>
@@ -196,13 +211,12 @@
 <dialog class="dk-dialog dk-dialog-sm ai-dialog ai-new" id="aiNewDialog" aria-labelledby="aiNewTitle">
   <div class="dk-dhead"><h2 id="aiNewTitle">New session</h2><button class="term-btn" type="button" data-close>Cancel</button></div>
   <form class="dk-form" id="aiNewForm" autocomplete="off">
-    <label>Server
-      <select class="filter-input" id="aiNewServer" name="server"></select>
-    </label>
+    <p class="ai-new-where" id="aiNewWhere"></p>
+    <div class="ai-new-block" id="aiNewBlock" role="alert" hidden></div>
     <div class="ai-new-tools" role="radiogroup" aria-label="Tool" id="aiNewTools">
-      <label class="ai-pick"><input type="radio" name="tool" value="claude" checked><span>Claude Code</span></label>
-      <label class="ai-pick"><input type="radio" name="tool" value="codex"><span>Codex</span></label>
-          <label class="ai-pick"><input type="radio" name="tool" value="agy"><span>Antigravity</span></label>
+      <label class="ai-pick"><input type="radio" name="tool" value="claude" checked><span>Claude Code</span><small></small></label>
+      <label class="ai-pick"><input type="radio" name="tool" value="codex"><span>Codex</span><small></small></label>
+      <label class="ai-pick"><input type="radio" name="tool" value="agy"><span>Antigravity</span><small></small></label>
     </div>
     <label>Folder <span class="dk-opt">where it works; empty means the home folder</span>
       <input class="filter-input" id="aiNewCwd" name="cwd" list="aiNewCwds" placeholder="/home/you/project" spellcheck="false" autocapitalize="off" inputmode="url">

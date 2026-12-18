@@ -131,7 +131,7 @@ const TAB_META = {
     manage:   ['Services',  'Deploy, configure and operate the services on this server.'],
     docker:   ['Docker',    'Containers, images, volumes and networks on this server.'],
     terminal: ['Terminal',  'Interactive shell on the server. Sessions end after 10 minutes idle.'],
-    ai:       ['AI Sessions', 'Claude Code, Codex and Antigravity sessions on your servers: running now, token use and history. Start one here and ATS keeps it running.'],
+    ai:       ['AI Sessions', 'Claude Code, Codex and Antigravity sessions on the target server: open now, token use by day, month and year, and history. Start one here and ATS keeps it running.'],
     activity: ['Activity',  'What happened: the audit trail, alerts, ATS logs and the raw tables.'],
     settings: ['Settings',  'This server, your account, devices and preferences.']
 };
