@@ -29,6 +29,7 @@
         return cell;
     };
     let fleet = null, live = null, timer = null;
+    const partName = b => b.part === 'ats' ? 'ATS' : 'Monitor companion';
     const row = (server, live) => {
         const status = live?.status || server.status;
         const metrics = live?.metrics || server.metrics;
@@ -59,7 +60,15 @@
             const flag = el('span', 'srv-badge', 'Update available'); flag.dataset.tone = 'warn'; flag.title = (server.outdated_reasons || []).join('\n'); version.append(' ', flag);
             if (server.outdated_reasons?.length) version.append(el('small', 'srv-muted fleet-why-update', (server.outdated_reasons || []).join(' · ')));
             if (server.updatable) version.append(' ', btn('Update', 'srv-mini srv-primary', () => update(server)));
-        } else if (!server.local && metrics?.ats) version.append(' ', el('span', 'srv-muted', '✔ current'));
+        } else if (!server.local && metrics?.ats && !metrics?.update_blocked?.length) version.append(' ', el('span', 'srv-muted', '✔ current'));
+        // That server's own background check (ATS) found it cannot fetch a part of its code: say so before anyone presses Update.
+        // The row only flags it; which part and the fix are listed under the table, where a sentence has room.
+        const blocked = metrics?.update_blocked || [];
+        if (blocked.length) {
+            const flag = el('span', 'srv-badge', 'Update blocked'); flag.dataset.tone = 'bad';
+            flag.title = blocked.map(b => `${partName(b)}: ${b.error}`).join('\n');
+            version.append(' ', flag);
+        }
         tr.append(name, state, ...cells, up, version);
         return tr;
     };
@@ -85,6 +94,15 @@
         const scroller = el('div', 'fleet-scroll'); scroller.append(table); box.append(scroller);
         const outdated = fleet.servers.filter(s => s.outdated).length;
         if (outdated) box.append(el('p', 'fleet-note', `${outdated} server${outdated === 1 ? ' needs' : 's need'} an update to match this server (ATS ${fleet.current.short || 'unknown'}, Monitor ${fleet.current.companion || 'unknown'}). An old Monitor companion leaves Deploys & health and the resource figures of that server empty. Update replaces the code with a fast-forward only, checks that it starts, and restarts ATS there; anything unexpected leaves the old version in place.`));
+        const blocked = fleet.servers.filter(s => s.metrics?.update_blocked?.length);
+        if (blocked.length) {
+            const n = el('p', 'fleet-note', `Update would fail on ${blocked.length === 1 ? '1 server' : blocked.length + ' servers'}: it cannot fetch part of its own code. "server doctor" there runs the same check.`); n.dataset.tone = 'warn';
+            const list = el('ul', 'fleet-blocked');
+            for (const s of blocked) for (const b of s.metrics.update_blocked) {
+                const li = el('li'); li.append(el('strong', '', s.name), ` · ${partName(b)}: ${b.fix || b.error}`); list.append(li);
+            }
+            box.append(n, list);
+        }
         if (fleet.events.length) {
             const events = el('details', 'srv-section'); events.append(el('summary', '', `Recent events (${fleet.events.length})`));
             const ul = el('ul', 'fleet-events');
