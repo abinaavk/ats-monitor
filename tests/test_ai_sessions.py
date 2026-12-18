@@ -1,15 +1,17 @@
-"""The AI Sessions tab: Claude Code and Codex session files, running processes, and the two read-only routes.
+"""The AI Sessions tab: every server's sessions through its ATS, starting and closing sessions, and the sign-in.
 
-ai_sessions.py imports only Flask, so most checks import it directly against a temporary home folder (AI_SESSIONS_HOMES)
-with processes() replaced. The sign-in check imports the whole app, which is a singleton, so it runs in a subprocess.
+ai_sessions.py imports only Flask and the Monitor's own modules, so most checks mount its blueprint on a bare Flask app
+with the server list, ATS's collector and the signed transport replaced. The sign-in check imports the whole app, which
+is a singleton, so it runs in a subprocess.
 """
 import json
 import os
 from pathlib import Path
+import pwd
 import subprocess
 import sys
 import tempfile
-import time
+import types
 import unittest
 from unittest import mock
 
@@ -18,270 +20,260 @@ from flask import Flask
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import ai_sessions
+import manage_api
+import remote_terminal
+from cluster_support import TransportError
 
 CLAUDE_ID = '1b6c7a52-3f0e-4c1e-9a55-0d2f6c1b9e01'
-CODEX_ID = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
-OLD_CODEX_ID = '5973b6c0-94b8-487b-a530-2aeb6098ae0e'
+LOCAL = {'id': 'loc1', 'name': 'gaiaserver', 'local': True, 'connected': 1, 'secret': None}
+GLOBAL = {'id': 'glo1', 'name': 'edge', 'local': False, 'connected': 1, 'secret': 'k'}
+OLD = {'id': 'old1', 'name': 'old-box', 'local': False, 'connected': 1, 'secret': 'k'}
+OFF = {'id': 'off1', 'name': 'offline', 'local': False, 'connected': 0, 'secret': 'k'}
 
 
-def jsonl(path, records):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(''.join(json.dumps(r) + '\n' for r in records))
-    return path
+def report(host, sessions, today, days, running=0, launch=True):
+    return {'server': host, 'scanned_at': '2026-12-18T10:00:00Z', 'sessions': sessions,
+            'counts': {'running': running, 'idle': 0, 'today': len(sessions), 'total': len(sessions),
+                       'claude': len(sessions), 'codex': 0},
+            'tokens': {'today': today, 'days': days, 'listed': {'input': 1, 'output': 2, 'cache_read': 3, 'cache_write': 4,
+                                                                'reasoning': 0, 'total': today}},
+            'roots': [], 'more': False, 'notes': [], 'process_scan': True,
+            'launch': {'available': True, 'user': 'gaia', 'tools': {'claude': True, 'codex': False}} if launch else None}
 
 
-def claude_records(cwd='/srv/gaia-songs'):
-    base = {'cwd': cwd, 'gitBranch': 'main', 'version': '2.1.0', 'sessionId': CLAUDE_ID, 'isSidechain': False}
-    return [
-        dict(base, type='user', isMeta=True, timestamp='2026-12-18T09:00:00Z',
-             message={'role': 'user', 'content': '<local-command-caveat>Caveat: ignore</local-command-caveat>'}),
-        dict(base, type='user', timestamp='2026-12-18T09:00:01Z',
-             message={'role': 'user', 'content': 'Fix the upload page so big songs work. My key is sk-ant-abcdefghijklmnopqrstuvwx'}),
-        dict(base, type='assistant', timestamp='2026-12-18T09:00:05Z',
-             message={'role': 'assistant', 'model': 'claude-test-model', 'content': [
-                 {'type': 'thinking', 'thinking': 'private reasoning'},
-                 {'type': 'text', 'text': 'Looking at the upload route.'},
-                 {'type': 'tool_use', 'name': 'Read', 'input': {'file_path': '/srv/gaia-songs/app.py'}}]}),
-        dict(base, type='user', timestamp='2026-12-18T09:00:06Z',
-             message={'role': 'user', 'content': [{'type': 'tool_result', 'content': 'SECRET FILE CONTENTS'}]}),
-        dict(base, type='user', timestamp='2026-12-18T09:00:07Z',
-             message={'role': 'user', 'content': '<command-name>/model</command-name>\n<command-args>opus</command-args>'}),
-        dict(base, type='assistant', timestamp='2026-12-18T09:01:00Z',
-             message={'role': 'assistant', 'model': 'claude-test-model', 'content': [
-                 {'type': 'text', 'text': 'Done: uploads now stream to disk. password=hunter22 was in the config.'}]}),
-    ]
+def session(key, status, updated, title):
+    return {'key': key, 'tool': 'claude', 'id': CLAUDE_ID, 'status': status, 'updated_ts': updated, 'title': title,
+            'tokens': {'total': 10}}
 
 
-def codex_records(cwd='/srv/gaia-leaf'):
-    return [
-        {'timestamp': '2026-12-18T10:00:00Z', 'type': 'session_meta', 'payload': {
-            'id': CODEX_ID, 'timestamp': '2026-12-18T10:00:00Z', 'cwd': cwd, 'cli_version': '0.50.0',
-            'git': {'branch': 'mobile'}}},
-        {'timestamp': '2026-12-18T10:00:00Z', 'type': 'response_item', 'payload': {
-            'type': 'message', 'role': 'user', 'content': [{'type': 'input_text', 'text': '<environment_context>cwd</environment_context>'}]}},
-        {'timestamp': '2026-12-18T10:00:01Z', 'type': 'turn_context', 'payload': {'cwd': cwd, 'model': 'codex-test-model'}},
-        {'timestamp': '2026-12-18T10:00:01Z', 'type': 'response_item', 'payload': {
-            'type': 'message', 'role': 'user', 'content': [{'type': 'input_text', 'text': 'Make the leaf page work on phones'}]}},
-        {'timestamp': '2026-12-18T10:00:01Z', 'type': 'event_msg', 'payload': {'type': 'user_message', 'message': 'Make the leaf page work on phones'}},
-        {'timestamp': '2026-12-18T10:00:03Z', 'type': 'response_item', 'payload': {
-            'type': 'function_call', 'name': 'shell', 'arguments': '{"command":["ls"]}', 'call_id': 'c1'}},
-        {'timestamp': '2026-12-18T10:00:04Z', 'type': 'response_item', 'payload': {
-            'type': 'function_call_output', 'call_id': 'c1', 'output': 'SECRET OUTPUT'}},
-        {'timestamp': '2026-12-18T10:00:09Z', 'type': 'response_item', 'payload': {
-            'type': 'message', 'role': 'assistant', 'content': [{'type': 'output_text', 'text': 'The layout now stacks on phones.'}]}},
-        {'timestamp': '2026-12-18T10:00:09Z', 'type': 'event_msg', 'payload': {'type': 'agent_message', 'message': 'The layout now stacks on phones.'}},
-    ]
-
-
-def old_codex_records():
-    return [
-        {'id': OLD_CODEX_ID, 'timestamp': '2025-05-01T08:00:00Z', 'instructions': None, 'git': {'branch': 'old'}},
-        {'record_type': 'state'},
-        {'type': 'message', 'role': 'user', 'content': [{'type': 'input_text', 'text': 'Old format question'}]},
-        {'type': 'message', 'role': 'assistant', 'content': [{'type': 'output_text', 'text': 'Old format answer'}]},
-    ]
-
-
-class Fixture(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.home = Path(self.tmp.name) / 'home'
-        claude_dir = self.home / '.claude' / 'projects' / '-srv-gaia-songs'
-        self.claude_file = jsonl(claude_dir / f'{CLAUDE_ID}.jsonl', claude_records())
-        jsonl(claude_dir / 'agent-1234abcd.jsonl', claude_records())          # a sub-agent transcript: not a session
-        day = self.home / '.codex' / 'sessions' / '2026' / '12' / '18'
-        self.codex_file = jsonl(day / f'rollout-2026-12-18T10-00-00-{CODEX_ID}.jsonl', codex_records())
-        old = self.home / '.codex' / 'sessions' / '2025' / '05' / '01'
-        self.old_file = jsonl(old / f'rollout-2025-05-01T08-00-00-{OLD_CODEX_ID}.jsonl', old_codex_records())
-        stale = time.time() - 3 * 86400
-        os.utime(self.old_file, (stale, stale))
-        recent = time.time() - 600
-        os.utime(self.claude_file, (recent, recent))
-        os.utime(self.codex_file, (recent - 60, recent - 60))
-        self.env = mock.patch.dict(os.environ, {'AI_SESSIONS_HOMES': str(self.home)})
-        self.env.start()
-        for name in ('CLAUDE_CONFIG_DIR', 'CODEX_HOME'):
-            os.environ.pop(name, None)
-        ai_sessions._cache.clear()
+        self.app = Flask(__name__)
+        self.app.register_blueprint(ai_sessions.bp)
+        self.client = self.app.test_client()
+        self.records = []
+        patches = [mock.patch.object(ai_sessions, 'offload', side_effect=lambda f, *a, **k: f(*a, **k)),
+                   mock.patch.object(ai_sessions.security, 'record', side_effect=lambda *a: self.records.append(a)),
+                   mock.patch.object(ai_sessions.security, 'same_origin', return_value=True)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
 
-    def tearDown(self):
-        self.env.stop()
-        self.tmp.cleanup()
+    def servers(self, *items):
+        p = mock.patch.object(ai_sessions, 'servers', return_value=list(items))
+        p.start()
+        self.addCleanup(p.stop)
 
-    def by_tool(self, data):
-        return {s['tool'] + (':old' if s['id'] == OLD_CODEX_ID else ''): s for s in data['sessions']}
+    def local_module(self, data=None, detail=None):
+        module = types.SimpleNamespace(collect=mock.Mock(return_value=data), session=mock.Mock(return_value=detail))
+        p = mock.patch.object(ai_sessions, 'collector', return_value=module)
+        p.start()
+        self.addCleanup(p.stop)
+        return module
 
 
-class ListTests(Fixture):
-    def test_both_tools_and_both_codex_formats_are_listed_with_their_details(self):
-        with mock.patch.object(ai_sessions, 'processes', return_value=[]):
-            data = ai_sessions.collect()
-        self.assertEqual(data['counts']['total'], 3)                   # the agent-*.jsonl file is not counted
-        self.assertEqual((data['counts']['claude'], data['counts']['codex']), (1, 2))
-        s = self.by_tool(data)
-        claude = s['claude']
-        self.assertEqual((claude['id'], claude['cwd'], claude['project'], claude['branch']), (CLAUDE_ID, '/srv/gaia-songs', 'gaia-songs', 'main'))
-        self.assertEqual(claude['model'], 'claude-test-model')
-        self.assertTrue(claude['title'].startswith('Fix the upload page'))
-        self.assertNotIn('sk-ant-abcdefghijklmnopqrstuvwx', json.dumps(data))         # keys are masked even in titles
-        self.assertEqual(claude['last']['role'], 'assistant')
-        self.assertIn('[hidden]', claude['last']['text'])
-        self.assertNotIn('hunter22', claude['last']['text'])
-        codex = s['codex']
-        self.assertEqual((codex['id'], codex['cwd'], codex['branch'], codex['model']), (CODEX_ID, '/srv/gaia-leaf', 'mobile', 'codex-test-model'))
-        self.assertEqual(codex['title'], 'Make the leaf page work on phones')         # not the environment context
-        self.assertEqual(codex['last']['text'], 'The layout now stacks on phones.')
-        old = s['codex:old']
-        self.assertEqual((old['title'], old['last']['text'], old['branch']), ('Old format question', 'Old format answer', 'old'))
-        self.assertTrue(all(x['status'] == 'ended' for x in data['sessions']))
-        self.assertEqual([x['tool'] for x in data['roots']], ['claude', 'codex'])
-        self.assertNotIn('SECRET', json.dumps(data))
+class ListTests(Base):
+    def test_every_servers_sessions_are_merged_with_their_server_and_token_use(self):
+        self.servers(LOCAL, GLOBAL, OLD, OFF)
+        local = self.local_module(report('gaiaserver', [session('claude:a', 'ended', 100, 'Local old'),
+                                                        session('claude:b', 'running', 50, 'Local running')], 500,
+                                         [{'day': '2026-12-17', 'total': 200}, {'day': '2026-12-18', 'total': 500}], running=1))
+        calls = []
 
-    def test_a_running_process_is_matched_to_its_file_and_an_unmatched_one_is_still_shown(self):
-        os.utime(self.claude_file, None)                                # written just now: working
-        procs = [
-            {'pid': 4242, 'kind': 'claude', 'user': 'gaia', 'cwd': '/srv/gaia-songs', 'started_ts': time.time() - 3600,
-             'started': None, 'cpu': 3.0, 'rss': 1, 'tty': 'pts/1', 'args': 'claude', 'headless': False, 'resume_id': None,
-             'open_files': [], 'config_dir': None, 'home': None},
-            {'pid': 5151, 'kind': 'codex', 'user': 'gaia', 'cwd': '/srv/elsewhere', 'started_ts': time.time() - 10,
-             'started': None, 'cpu': 0.0, 'rss': 1, 'tty': '', 'args': 'codex', 'headless': False, 'resume_id': None,
-             'open_files': [], 'config_dir': None, 'home': None},
-            {'pid': 6161, 'kind': 'codex', 'user': 'gaia', 'cwd': '/', 'started_ts': time.time() - 99999,
-             'started': None, 'cpu': 0.0, 'rss': 1, 'tty': '', 'args': 'codex resume x', 'headless': False,
-             'resume_id': OLD_CODEX_ID, 'open_files': [], 'config_dir': None, 'home': None},
-        ]
-        with mock.patch.object(ai_sessions, 'processes', return_value=procs):
-            data = ai_sessions.collect()
-        s = self.by_tool(data)
-        self.assertEqual(s['claude']['status'], 'running')
-        self.assertEqual(s['claude']['process']['pid'], 4242)
-        self.assertEqual(s['codex:old']['status'], 'idle')              # found by the id on its command line
-        self.assertEqual(s['codex:old']['process']['pid'], 6161)
-        self.assertEqual(s['codex']['status'], 'ended')                 # its folder matches no live process
-        fresh = [x for x in data['sessions'] if x.get('no_file')]
-        self.assertEqual([x['process']['pid'] for x in fresh], [5151])
-        self.assertEqual(data['sessions'][0]['tool'], 'claude')        # running first
-        self.assertEqual((data['counts']['running'], data['counts']['idle']), (1, 2))
-
-    def test_without_psutil_recent_writes_count_as_running(self):
-        os.utime(self.codex_file, None)
-        with mock.patch.object(ai_sessions, 'processes', return_value=None):
-            data = ai_sessions.collect()
-        self.assertEqual(self.by_tool(data)['codex']['status'], 'running')
-        self.assertFalse(data['process_scan'])
-        self.assertTrue(any('psutil' in n for n in data['notes']))
-
-    def test_the_limit_is_honoured_and_reports_more(self):
-        with mock.patch.object(ai_sessions, 'processes', return_value=[]):
-            data = ai_sessions.collect(limit=1)
-        self.assertEqual(len(data['sessions']), 1)
-        self.assertTrue(data['more'])
-
-    def test_an_empty_or_broken_file_does_not_break_the_list(self):
-        broken = self.home / '.claude' / 'projects' / '-tmp' / 'deadbeef-0000-0000-0000-000000000000.jsonl'
-        broken.parent.mkdir(parents=True)
-        broken.write_bytes(b'not json\n\x00\xff{"type": "user"\n')
-        (broken.parent / 'feedface-0000-0000-0000-000000000000.jsonl').write_text('')
-        with mock.patch.object(ai_sessions, 'processes', return_value=[]):
-            data = ai_sessions.collect()
-        self.assertEqual(data['counts']['total'], 5)
-        self.assertIn('Untitled session', [s['title'] for s in data['sessions']])
-
-
-class DetailRouteTests(Fixture):
-    def setUp(self):
-        super().setUp()
-        app = Flask(__name__)
-        app.register_blueprint(ai_sessions.bp)
-        self.client = app.test_client()
-        patcher = mock.patch.object(ai_sessions, 'processes', return_value=[])
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
-    def test_an_opened_session_shows_text_and_tool_names_only(self):
-        res = self.client.get(f'/api/ai-sessions/claude/{CLAUDE_ID}')
-        self.assertEqual(res.status_code, 200)
+        def fake_remote(server, payload, timeout=None):
+            calls.append((server['id'], payload, timeout))
+            if server['id'] == 'old1':
+                raise TransportError('Global operation failed', 'protocol')
+            return report('edge-host', [session('claude:c', 'idle', 300, 'Edge idle')], 250,
+                          [{'day': '2026-12-18', 'total': 250}], launch=False)
+        with mock.patch('cluster_support.remote', side_effect=fake_remote):
+            res = self.client.get('/api/ai-sessions?limit=20')
         data = res.get_json()
-        texts = [m['text'] for m in data['messages']]
-        self.assertEqual(texts[0][:12], 'Fix the uplo')
-        self.assertIn('/model opus', texts)
-        self.assertEqual(data['messages'][1]['tools'], ['Read'])
-        body = json.dumps(data)
-        for hidden in ('private reasoning', 'SECRET FILE CONTENTS', 'hunter22', 'sk-ant-abcdefghijklmnopqrstuvwx', 'Caveat'):
-            self.assertNotIn(hidden, body)
-        self.assertEqual(data['resume'], f'cd /srv/gaia-songs && claude --resume {CLAUDE_ID}')
-        codex = self.client.get(f'/api/ai-sessions/codex/{CODEX_ID}').get_json()
-        self.assertEqual([m['text'] for m in codex['messages'] if m['text']],
-                         ['Make the leaf page work on phones', 'The layout now stacks on phones.'])   # each message once
-        self.assertEqual(codex['resume'], f'cd /srv/gaia-leaf && codex resume {CODEX_ID}')
-        self.assertNotIn('SECRET OUTPUT', json.dumps(codex))
+        self.assertEqual(res.status_code, 200)
+        local.collect.assert_called_once_with(20)
+        self.assertEqual(sorted(calls, key=lambda c: c[0]), [(sid, {'kind': 'ai.sessions', 'limit': 20}, ai_sessions.LIST_TIMEOUT)
+                                                             for sid in ('glo1', 'old1')])   # nothing sent to a disconnected one
+        self.assertEqual([s['title'] for s in data['sessions']], ['Local running', 'Edge idle', 'Local old'])
+        first = data['sessions'][0]
+        self.assertEqual((first['server_id'], first['server_name'], first['server_local'], first['key']),
+                         ('loc1', 'gaiaserver', True, 'loc1:claude:b'))
+        self.assertEqual(data['tokens']['today'], 750)
+        self.assertEqual(data['tokens']['days'], [{'day': '2026-12-17', 'total': 200}, {'day': '2026-12-18', 'total': 750}])
+        self.assertEqual(data['tokens']['listed']['cache_write'], 8)
+        self.assertEqual((data['counts']['running'], data['counts']['total']), (1, 3))
+        rows = {s['id']: s for s in data['servers']}
+        self.assertTrue(rows['loc1']['ok'] and rows['glo1']['ok'])
+        self.assertTrue(rows['loc1']['launch']['available'])
+        self.assertFalse(rows['glo1']['launch']['available'])                       # an ATS without starting
+        self.assertIn('Update ATS', rows['glo1']['launch']['reason'])
+        self.assertFalse(rows['old1']['ok'])
+        self.assertIn('too old', rows['old1']['error'])
+        self.assertIn('reconnect', rows['off1']['error'])
+        self.assertTrue(data['multi'])
 
-    def test_unknown_tools_ids_and_paths_are_refused(self):
+    def test_one_server_can_be_chosen_and_a_lone_monitor_still_works(self):
+        self.servers({'id': 'local', 'name': 'box', 'local': True, 'connected': True, 'secret': None})
+        self.local_module(report('box', [session('claude:a', 'ended', 1, 'Only')], 5, []))
+        data = self.client.get('/api/ai-sessions?server=local').get_json()
+        self.assertEqual([s['title'] for s in data['sessions']], ['Only'])
+        self.assertFalse(data['multi'])
+        self.assertEqual(self.client.get('/api/ai-sessions?server=nope').status_code, 404)
+
+    def test_an_ats_without_the_collector_is_named_not_fatal(self):
+        self.servers(LOCAL)
+        with mock.patch.object(ai_sessions, 'collector', return_value=None):
+            data = self.client.get('/api/ai-sessions').get_json()
+        self.assertEqual(data['sessions'], [])
+        self.assertIn('too old', data['servers'][0]['error'])
+
+    def test_with_no_registry_the_monitor_is_its_only_server(self):
+        with mock.patch('cluster_support.registry', return_value=None):
+            listed = ai_sessions.servers()
+        self.assertEqual(len(listed), 1)
+        self.assertTrue(listed[0]['local'])
+
+
+class DetailTests(Base):
+    def test_a_session_opens_from_the_server_it_is_on(self):
+        self.servers(LOCAL, GLOBAL)
+        local = self.local_module(detail={'id': CLAUDE_ID, 'messages': [{'role': 'user', 'text': 'hi'}]})
+        res = self.client.get(f'/api/ai-sessions/claude/{CLAUDE_ID}?server=loc1')
+        self.assertEqual(res.get_json()['server_name'], 'gaiaserver')
+        local.session.assert_called_once_with('claude', CLAUDE_ID)
+        with mock.patch('cluster_support.remote', return_value={'id': CLAUDE_ID, 'messages': []}) as remote:
+            res = self.client.get(f'/api/ai-sessions/claude/{CLAUDE_ID}?server=glo1')
+        self.assertEqual(res.get_json()['server_id'], 'glo1')
+        self.assertEqual(remote.call_args[0][1], {'kind': 'ai.session', 'tool': 'claude', 'id': CLAUDE_ID})
+        with mock.patch('cluster_support.remote', return_value={'missing': True}):
+            self.assertEqual(self.client.get(f'/api/ai-sessions/claude/{CLAUDE_ID}?server=glo1').status_code, 404)
+        with mock.patch('cluster_support.remote', side_effect=TransportError('Global operation failed', 'protocol')):
+            res = self.client.get(f'/api/ai-sessions/claude/{CLAUDE_ID}?server=glo1')
+        self.assertEqual(res.status_code, 502)
+        self.assertIn('too old', res.get_json()['error'])
+
+    def test_bad_tools_ids_and_servers_are_refused(self):
+        self.servers(LOCAL)
+        self.local_module()
         for url in ('/api/ai-sessions/bash/' + CLAUDE_ID, '/api/ai-sessions/claude/..', '/api/ai-sessions/claude/a',
-                    '/api/ai-sessions/claude/..%2F..%2Fetc%2Fpasswd', '/api/ai-sessions/claude/0000aaaa-gone',
-                    f'/api/ai-sessions/codex/{CLAUDE_ID}'):
+                    f'/api/ai-sessions/claude/{CLAUDE_ID}?server=zzz'):
             self.assertEqual(self.client.get(url).status_code, 404, url)
 
-    def test_the_list_route_bounds_its_limit(self):
-        for value, expected in (('abc', ai_sessions.DEFAULT_LIMIT), ('0', 1), ('99999', ai_sessions.MAX_LIMIT), ('2', 2)):
-            self.assertEqual(self.client.get('/api/ai-sessions?limit=' + value).get_json()['limit'], expected, value)
+
+HEADERS = {'X-Requested-With': 'ats-monitor'}
 
 
-class HelperTests(unittest.TestCase):
-    def test_processes_are_told_apart_by_their_command_line(self):
-        c = ai_sessions.classify
-        self.assertEqual(c('claude', ['claude', '--resume', CLAUDE_ID], ''), 'claude')
-        self.assertEqual(c('node', ['node', '/usr/lib/node_modules/@anthropic-ai/claude-code/cli.js'], '/usr/bin/node'), 'claude')
-        self.assertEqual(c('2.1.0', ['/home/gaia/.local/share/claude/versions/2.1.0'], '/home/gaia/.local/share/claude/versions/2.1.0'), 'claude')
-        self.assertEqual(c('codex', ['codex', 'resume', CODEX_ID], ''), 'codex')
-        self.assertEqual(c('node', ['node', '/usr/lib/node_modules/@openai/codex/bin/codex.js'], ''), 'codex')
-        self.assertEqual(c('codex-x86_64-unknown-linux-musl', ['/x/codex-x86_64-unknown-linux-musl'], ''), 'codex')
-        for name, argv in (('vim', ['vim', 'claude.md']), ('node', ['node', 'server.js']), ('python3', ['python3', 'codex.py']),
-                           ('grep', ['grep', 'claude']), ('bash', ['bash', '-c', 'claude'])):
-            self.assertIsNone(c(name, argv, ''), argv)
-        self.assertEqual(ai_sessions._resume_id('claude', ['claude', '--resume', CLAUDE_ID]), CLAUDE_ID)
-        self.assertEqual(ai_sessions._resume_id('claude', ['claude', f'--session-id={CLAUDE_ID}']), CLAUDE_ID)
-        self.assertEqual(ai_sessions._resume_id('codex', ['codex', 'exec', 'resume', CODEX_ID]), CODEX_ID)
-        self.assertIsNone(ai_sessions._resume_id('claude', ['claude', '--resume', '../../etc']))
+class ControlTests(Base):
+    def test_starting_on_this_server_goes_through_atss_cli(self):
+        self.servers(LOCAL, GLOBAL)
+        with mock.patch.object(manage_api, 'ats_call', return_value={'name': 'ai-claude-0123abcd', 'tool': 'claude'}) as call:
+            res = self.client.post('/api/ai-sessions/start', json={'server': 'loc1', 'tool': 'claude', 'cwd': '/srv/app',
+                                                                  'rows': 40, 'cols': 120}, headers=HEADERS)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.get_json()['server_id'], 'loc1')
+        call.assert_called_once_with('ai.start', {'tool': 'claude', 'cwd': '/srv/app', 'resume': None, 'rows': 40, 'cols': 120},
+                                     timeout=30)
+        self.assertEqual(self.records[-1][0], 'ai_session_started')
 
-    def test_secrets_are_masked(self):
-        for secret in ('ghp_' + 'a' * 36, 'github_pat_' + 'b' * 30, 'xoxb-1234567890-abcdef', 'AKIA' + 'A' * 16,
-                       'AIza' + 'c' * 35, 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart', 'sk-proj-' + 'd' * 24):
-            self.assertNotIn(secret, ai_sessions.mask(f'use {secret} now'), secret)
-        self.assertEqual(ai_sessions.mask('https://user:pass123@example.com/x'), 'https://***@example.com/x')
-        self.assertEqual(ai_sessions.mask('DB_PASSWORD="s3cret value"'), 'DB_PASSWORD=[hidden]')
-        self.assertEqual(ai_sessions.mask('Authorization: Bearer abcdefghijklmnop'), 'Authorization: Bearer [hidden]')
-        self.assertIn('[private key hidden]', ai_sessions.mask('-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----'))
-        self.assertEqual(ai_sessions.mask('the token budget is fine'), 'the token budget is fine')
-        self.assertEqual(ai_sessions.claude_folder_name('/home/gaia/my.app'), '-home-gaia-my-app')
-        self.assertEqual(ai_sessions.resume_command('claude', CLAUDE_ID, "/srv/it's here"), f"cd '/srv/it'\"'\"'s here' && claude --resume {CLAUDE_ID}")
+    def test_starting_and_closing_on_a_global_use_the_signed_channel(self):
+        self.servers(LOCAL, GLOBAL)
+        with mock.patch('cluster_support.remote', return_value={'name': 'ai-codex-0123abcd'}) as remote:
+            self.client.post('/api/ai-sessions/start', json={'server': 'glo1', 'tool': 'codex', 'resume': CLAUDE_ID}, headers=HEADERS)
+            self.client.post('/api/ai-sessions/stop', json={'server': 'glo1', 'name': 'ai-codex-0123abcd'}, headers=HEADERS)
+        self.assertEqual(remote.call_args_list[0][0][1], {'tool': 'codex', 'cwd': None, 'resume': CLAUDE_ID, 'kind': 'ai.start'})
+        self.assertEqual(remote.call_args_list[1][0][1], {'name': 'ai-codex-0123abcd', 'kind': 'ai.stop'})
+        self.assertEqual([r[0] for r in self.records], ['ai_session_started', 'ai_session_closed'])
+
+    def test_antigravity_starts_and_attaches_like_the_others(self):
+        self.servers(LOCAL, GLOBAL)
+        with mock.patch('cluster_support.remote', return_value={'name': 'ai-agy-0123abcd'}) as remote:
+            res = self.client.post('/api/ai-sessions/start', json={'server': 'glo1', 'tool': 'agy', 'cwd': '/srv/app'}, headers=HEADERS)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(remote.call_args[0][1], {'tool': 'agy', 'cwd': '/srv/app', 'resume': None, 'kind': 'ai.start'})
+        self.assertEqual(ai_sessions._NAME.match('ai-agy-0123abcd').group(1), 'agy')
+
+    def test_requests_from_elsewhere_and_bad_input_never_reach_ats(self):
+        self.servers(LOCAL)
+        with mock.patch.object(manage_api, 'ats_call') as call:
+            self.assertEqual(self.client.post('/api/ai-sessions/start', json={'tool': 'claude'}).status_code, 403)
+            with mock.patch.object(ai_sessions.security, 'same_origin', return_value=False):
+                self.assertEqual(self.client.post('/api/ai-sessions/start', json={'tool': 'claude'}, headers=HEADERS).status_code, 403)
+            for body in ({'tool': 'bash'}, {'tool': 'claude', 'cwd': 'relative'}, {'tool': 'claude', 'resume': '$(x)'}):
+                self.assertEqual(self.client.post('/api/ai-sessions/start', json=body, headers=HEADERS).status_code, 400, body)
+            for name in ('ai-claude-xyz', '../x', None):
+                self.assertEqual(self.client.post('/api/ai-sessions/stop', json={'name': name}, headers=HEADERS).status_code, 400)
+            self.assertEqual(self.client.post('/api/ai-sessions/stop', json={'name': 'ai-claude-0123abcd'}).status_code, 403)
+        call.assert_not_called()
+
+    def test_atss_reason_is_shown_when_it_refuses(self):
+        self.servers(LOCAL, OLD)
+        with mock.patch.object(manage_api, 'ats_call', side_effect=manage_api.ApiError('tmux is not installed on this server')):
+            res = self.client.post('/api/ai-sessions/start', json={'tool': 'claude'}, headers=HEADERS)
+        self.assertEqual((res.status_code, res.get_json()['error']), (502, 'tmux is not installed on this server'))
+        with mock.patch.object(manage_api, 'ats_call', side_effect=manage_api.ApiError('Unsupported operation', 'unsupported')):
+            res = self.client.post('/api/ai-sessions/start', json={'tool': 'claude'}, headers=HEADERS)
+        self.assertIn('too old', res.get_json()['error'])
+        with mock.patch('cluster_support.remote', side_effect=TransportError('Global operation failed', 'protocol')):
+            res = self.client.post('/api/ai-sessions/start', json={'server': 'old1', 'tool': 'claude'}, headers=HEADERS)
+        self.assertIn('too old', res.get_json()['error'])
+        self.assertEqual(self.records[-1][0], 'ai_session_start_failed')
+
+
+class AttachTests(unittest.TestCase):
+    def test_a_global_terminal_asks_for_the_ai_session_by_name(self):
+        payloads = []
+
+        def call(server, payload, timeout=None):
+            payloads.append(payload)
+            if payload['kind'] == 'term.open':
+                return {'sid': 'a' * 32, 'user': 'gaia'}
+            return {'data': '', 'next': 0, 'exited': True}
+        out, done, spawned = [], [], []
+        relay = remote_terminal.Relay(GLOBAL, out.append, lambda: done.append(1), lambda: True, target='ai',
+                                      name='ai-claude-0123abcd', spawn=spawned.append, sleep=lambda s: None, call=call,
+                                      run=lambda f, *a, **k: f(*a, **k))
+        relay.start(30, 100)
+        spawned[0]()                                         # the reader; the writer loop is not needed here
+        self.assertEqual(payloads[0], {'kind': 'term.open', 'rows': 30, 'cols': 100, 'target': 'ai', 'name': 'ai-claude-0123abcd'})
+        self.assertIn('Session view closed', ''.join(out))
+
+    def test_this_servers_terminal_attaches_only_to_a_known_name(self):
+        entry = pwd.getpwuid(os.geteuid())
+        module = types.SimpleNamespace(LaunchError=ValueError,
+                                       attach=mock.Mock(return_value=(entry, ['tmux', 'attach-session'], {'HOME': '/'})))
+        with mock.patch.object(ai_sessions, 'launcher', return_value=module):
+            self.assertEqual(ai_sessions.attach_local('ai-claude-0123abcd')[0], ['tmux', 'attach-session'])
+            for bad in ('x', '../y', None, 'ai-bash-0123abcd'):
+                with self.assertRaises(ValueError):
+                    ai_sessions.attach_local(bad)
+        with mock.patch.object(ai_sessions, 'launcher', return_value=None):
+            with self.assertRaisesRegex(ValueError, 'too old'):
+                ai_sessions.attach_local('ai-claude-0123abcd')
 
 
 SIGN_IN_SCRIPT = r'''
 import json, app as host
 client = host.app.test_client()
 out = {}
-for url in ('/api/ai-sessions', '/api/ai-sessions/claude/1b6c7a52-3f0e-4c1e-9a55-0d2f6c1b9e01'):
-    res = client.get(url)
+for method, url in (('get', '/api/ai-sessions'), ('get', '/api/ai-sessions/claude/1b6c7a52-3f0e-4c1e-9a55-0d2f6c1b9e01'),
+                    ('post', '/api/ai-sessions/start'), ('post', '/api/ai-sessions/stop')):
+    res = getattr(client, method)(url, json={'tool': 'claude'}, headers={'X-Requested-With': 'ats-monitor'})
     out[url] = [res.status_code, res.get_data(as_text=True)]
 print(json.dumps(out))
 '''
 
 
 class SignInTests(unittest.TestCase):
-    def test_both_routes_need_the_monitor_sign_in(self):
+    def test_every_route_needs_the_monitor_sign_in(self):
         with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp) / 'home'
-            jsonl(home / '.claude' / 'projects' / '-srv' / f'{CLAUDE_ID}.jsonl', claude_records())
             env = dict(os.environ, ATS_HOME=tmp, ATS_SECURITY_DB=str(Path(tmp) / 'security.sqlite3'), ATS_COOKIE_SECURE='false',
-                       ATS_ACCESS_PASSWORD='x', AI_SESSIONS_HOMES=str(home),
+                       ATS_ACCESS_PASSWORD='x',
                        PYTHONPATH=os.pathsep.join(filter(None, [str(ROOT), os.environ.get('PYTHONPATH', '')])))
             done = subprocess.run([sys.executable, '-c', SIGN_IN_SCRIPT], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual(done.returncode, 0, done.stderr[-600:])
         results = json.loads(done.stdout.strip().splitlines()[-1])
+        self.assertEqual(len(results), 4)
         for url, (status, body) in results.items():
             self.assertEqual(status, 401, url)
-            self.assertNotIn('Fix the upload', body)
 
 
 if __name__ == '__main__':

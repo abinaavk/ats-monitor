@@ -58,7 +58,7 @@ import servers_api
 servers_api.initialize(app)
 import fleet_api
 fleet_api.initialize(app)
-# AI Sessions tab: read-only list of Claude Code and Codex sessions on this machine (see ai_sessions.py)
+# AI Sessions tab: every server's Claude Code, Codex and Antigravity sessions, read and started by that server's ATS (see ai_sessions.py)
 import ai_sessions
 app.register_blueprint(ai_sessions.bp)
 
@@ -557,7 +557,8 @@ def _read_pty(sid, fd):
             tail = decoder.decode(b'', final=True)
             if tail:
                 socketio.emit('terminal_output', tail, namespace='/terminal', to=sid)
-            socketio.emit('terminal_output', '\r\n[Session ended]\r\n', namespace='/terminal', to=sid)
+            ended = 'Session view closed' if _term_sessions[sid].get('ai') else 'Session ended'
+            socketio.emit('terminal_output', f'\r\n[{ended}]\r\n', namespace='/terminal', to=sid)
             socketio.emit('terminal_exit', {}, namespace='/terminal', to=sid)
             _close_terminal(sid)
 
@@ -574,14 +575,18 @@ def on_term_connect(auth=None):
     import activity
     security.record_for_session(session.get('auth_id'), 'terminal_opened',
                                 activity.describe(activity.server_label(request.args.get('server') if node else None)))
+    ai_name = request.args.get('name') if request.args.get('target') == 'ai' else None
     if node and request.args.get('server') != node['id']:
         # A Global: relay this browser terminal to a session on that server over the signed channel.
         import remote_terminal
         auth_id = session.get('auth_id')
         remote_terminal.attach(socketio, _term_sessions, sid, request.args.get('server'), auth_id,
                                namespace='/terminal', output_event='terminal_output', exit_event='terminal_exit',
-                               authorized=lambda: _terminal_authorized(auth_id), info_event='terminal_info')
+                               authorized=lambda: _terminal_authorized(auth_id), info_event='terminal_info',
+                               target='ai' if ai_name else 'shell', name=ai_name)
         return
+    if request.args.get('target') == 'ai':
+        return _attach_ai_locally(sid, ai_name)
     # An absent legacy default must not kill an otherwise usable shell.
     cwd = ATS_HOME if os.path.isdir(ATS_HOME) and os.access(ATS_HOME, os.X_OK) else os.path.expanduser('~')
     if not os.path.isdir(cwd):
@@ -610,6 +615,42 @@ def on_term_connect(auth=None):
         user = ''
     # The toolbar says which account the shell runs as (sent once the connection is up, not from inside connect).
     socketio.start_background_task(lambda: socketio.emit('terminal_info', {'user': user}, namespace='/terminal', to=sid))
+
+
+def _attach_ai_locally(sid, name):
+    """Show a Claude Code, Codex or Antigravity session that ATS keeps in tmux on this server: the terminal runs `tmux attach` as the
+    AI sessions account, so closing it only detaches and the session keeps running."""
+    import ai_sessions
+
+    def refuse(message):
+        def tell():
+            socketio.emit('terminal_output', f'\r\n[{message}]\r\n', namespace='/terminal', to=sid)
+            socketio.emit('terminal_exit', {}, namespace='/terminal', to=sid)
+        socketio.start_background_task(tell)
+    try:
+        argv, entry, env = ai_sessions.attach_local(name)
+    except ValueError as exc:
+        return refuse('Could not open the session: ' + str(exc)[:300])
+    try:
+        pid, fd = pty.fork()
+    except OSError as exc:
+        app.logger.warning('Terminal PTY allocation failed: %s', exc)
+        return False
+    if pid == 0:
+        try:
+            if os.geteuid() == 0 and entry.pw_uid != 0:
+                os.initgroups(entry.pw_name, entry.pw_gid)
+                os.setgid(entry.pw_gid)
+                os.setuid(entry.pw_uid)
+            os.chdir(entry.pw_dir if os.path.isdir(entry.pw_dir) else '/')
+            os.execvpe(argv[0], argv, env)
+        except OSError:
+            os.write(2, b'Unable to open the session.\r\n')
+        os._exit(1)
+    ptyutil.set_nonblocking(fd)
+    _term_sessions[sid] = {'fd': fd, 'pid': pid, 'auth_id': session.get('auth_id'), 'ai': True}
+    socketio.start_background_task(_read_pty, sid, fd)
+    socketio.start_background_task(lambda: socketio.emit('terminal_info', {'user': entry.pw_name}, namespace='/terminal', to=sid))
 
 
 @socketio.on('terminal_input', namespace='/terminal')

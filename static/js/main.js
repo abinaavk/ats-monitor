@@ -10,13 +10,19 @@ let fitAddon = null;
 let socket = null;
 let termInactivityTimer = null;
 const TERM_TIMEOUT = 10 * 60 * 1000; // 10 minutes
+// What the terminal shows: a fresh shell on the target server, or the view of an AI session that ATS keeps running in tmux
+// ({kind:'ai', server, name, label}). Closing that view (or the page) only detaches; the session ends from AI Sessions.
+let termMode = { kind: 'shell' };
+let termSwitching = false;
 
 function resetTermTimeout() {
     clearTimeout(termInactivityTimer);
     termInactivityTimer = setTimeout(() => {
         if (socket && socket.connected) {
             socket.disconnect();
-            if (term) termShowOverlay('Session timed out', 'Closed after 10 minutes without typing. Start a new session to continue.');
+            if (term) termShowOverlay(termMode.kind === 'ai' ? 'View closed' : 'Session timed out', termMode.kind === 'ai'
+                ? 'Closed after 10 minutes without typing. The session keeps running; open it again to carry on.'
+                : 'Closed after 10 minutes without typing. Start a new session to continue.');
         }
     }, TERM_TIMEOUT);
 }
@@ -125,7 +131,7 @@ const TAB_META = {
     manage:   ['Services',  'Deploy, configure and operate the services on this server.'],
     docker:   ['Docker',    'Containers, images, volumes and networks on this server.'],
     terminal: ['Terminal',  'Interactive shell on the server. Sessions end after 10 minutes idle.'],
-    ai:       ['AI Sessions', 'Claude Code and Codex sessions on the Monitor\'s own server: running now and past ones.'],
+    ai:       ['AI Sessions', 'Claude Code, Codex and Antigravity sessions on your servers: running now, token use and history. Start one here and ATS keeps it running.'],
     activity: ['Activity',  'What happened: the audit trail, alerts, ATS logs and the raw tables.'],
     settings: ['Settings',  'This server, your account, devices and preferences.']
 };
@@ -180,7 +186,7 @@ document.querySelectorAll('.nav-link').forEach(btn => {
         lastStamp = 0; staleError = false; paintFreshness();
 
         if (activeTab === 'terminal') {
-            if (!socket || !socket.connected) initTerminal();
+            if (!termSwitching && (!socket || !socket.connected)) initTerminal();
             resetTermTimeout();
             if (term && fitAddon) setTimeout(() => { termFit(); term.focus(); }, 50);
         } else {
@@ -330,7 +336,7 @@ function termKeySeq(name) {
     return {
         esc: '\x1b', tab: '\t',
         up: arrow('A'), down: arrow('B'), right: arrow('C'), left: arrow('D'),
-        home: '\x1b[H', end: '\x1b[F', pgup: '\x1b[5~', pgdn: '\x1b[6~'
+        stab: '\x1b[Z', home: '\x1b[H', end: '\x1b[F', pgup: '\x1b[5~', pgdn: '\x1b[6~'
     }[name];
 }
 
@@ -384,6 +390,7 @@ function termHideOverlay() { document.getElementById('term-overlay').hidden = tr
 
 function termReconnect() {
     if (!term || !socket) { initTerminal(); return; }
+    termPaintMode();
     termHideOverlay();
     term.reset();
     if (socket.connected) socket.disconnect();
@@ -407,6 +414,149 @@ function termSyncViewport() {
         tab.style.top = tab.style.height = tab.style.bottom = '';
     }
     termFit();
+}
+
+// One socket per view: a fresh shell on the target server, or the view of one AI session (termMode).
+function termCreateSocket() {
+    if (socket) { socket.off(); if (socket.io) socket.io.off(); socket.disconnect(); }
+    const ai = termMode.kind === 'ai';
+    const query = ai ? { server: termMode.server, target: 'ai', name: termMode.name } : { server: window.atsTarget.id };
+    socket = io('/terminal', { autoConnect: false, forceNew: true, query, reconnectionAttempts: 3 });
+
+    // Always say which server this shell is on: a command typed into the wrong server is the costly mistake here.
+    const paintTarget = user => {
+        const el = document.getElementById('termTarget'), t = window.atsTarget || {};
+        if (!el) return;
+        if (ai) {
+            el.classList.toggle('global', !termMode.local);
+            el.innerHTML = `${esc(termMode.label || 'AI session')} on <b>${esc(termMode.serverName || 'server')}</b>${user ? ' as <b>' + esc(user) + '</b>' : ''}`;
+            return;
+        }
+        const name = (document.querySelector('#activeServer option:checked')?.textContent || '').replace(/ · (Local|Global)$/, '') || 'this server';
+        el.classList.toggle('global', !t.local);
+        el.innerHTML = `Shell on <b>${esc(name)}</b> · ${t.local ? 'Local' : 'Global server'}${user ? ' as <b>' + esc(user) + '</b>' : ''}`;
+    };
+    paintTarget('');
+    socket.on('terminal_info', info => paintTarget(info && typeof info.user === 'string' ? info.user : ''));
+    socket.on('connect', () => {
+        const statusEl = document.getElementById('term-status');
+        statusEl.textContent = 'CONNECTED';
+        statusEl.className = 'term-status connected';
+        termHideOverlay();
+        if (termWasConnected && !ai) term.write('\r\n\x1b[2m[reconnected: new shell session]\x1b[0m\r\n');
+        termWasConnected = true;
+        termFit();
+        socket.emit('terminal_resize', {cols: term.cols, rows: term.rows});
+        resetTermTimeout();
+        if (activeTab === 'terminal') term.focus();
+    });
+
+    socket.on('connect_error', () => {
+        const statusEl = document.getElementById('term-status');
+        statusEl.textContent = 'CONNECTION FAILED';
+        statusEl.className = 'term-status';
+        termShowOverlay('Unable to connect', 'Check your connection and sign in again if your session expired. Then start a new session.');
+    });
+
+    socket.on('terminal_exit', () => {
+        socket.disconnect();
+        const statusEl = document.getElementById('term-status');
+        statusEl.textContent = ai ? 'VIEW CLOSED' : 'SESSION ENDED';
+        statusEl.className = 'term-status';
+        if (ai) termShowOverlay('View closed', 'The session ended, or it was closed from AI Sessions. If it is still running there, open it again.');
+        else termShowOverlay('Session ended', 'Start a new session to open a fresh shell.');
+    });
+
+    socket.on('terminal_output', (data) => {
+        term.write(String(data));
+    });
+
+    socket.io.on('reconnect_failed', () => {
+        document.getElementById('term-status').textContent = 'CONNECTION FAILED';
+        termShowOverlay('Unable to reconnect', 'The terminal connection could not be restored. Start a new session to retry. If this repeats, the server connection needs attention.');
+    });
+
+    socket.on('disconnect', (reason) => {
+        const statusEl = document.getElementById('term-status');
+        statusEl.textContent = 'DISCONNECTED';
+        statusEl.className = 'term-status';
+        if (reason === 'io client disconnect') return;
+        clearTimeout(termInactivityTimer);
+        const reconnecting = socket.active;
+        if (ai) termShowOverlay('Connection lost', 'The session keeps running on the server. Reattach to carry on where it is.');
+        else termShowOverlay('Connection lost', reconnecting
+            ? 'Trying to reconnect. A new connection starts a fresh shell, so unfinished commands are gone.'
+            : 'The server closed the connection. Start a new session to reconnect.');
+    });
+
+}
+
+// Paint the toolbar for the current view (shell or AI session).
+function termPaintMode() {
+    const ai = termMode.kind === 'ai';
+    document.getElementById('tab-terminal')?.classList.toggle('ai-view', ai);
+    const back = document.getElementById('term-ai-back'), stop = document.getElementById('term-ai-stop'), shell = document.getElementById('term-shell-btn');
+    if (back) back.hidden = !ai;
+    if (stop) stop.hidden = !ai;
+    if (shell) shell.hidden = !ai;
+    const re = document.getElementById('term-reconnect-btn');
+    if (re) { re.textContent = ai ? 'Reattach' : 'Reconnect'; re.title = ai ? 'Attach to this session again' : 'Start a new shell session'; }
+    const ob = document.getElementById('term-overlay-btn');
+    if (ob) ob.textContent = ai ? 'Reattach' : 'Start new session';
+    const hint = document.querySelector('#tab-terminal .term-hint');
+    if (hint) { if (!hint.dataset.shell) hint.dataset.shell = hint.textContent; hint.textContent = ai ? 'tmux · kept running by ATS' : hint.dataset.shell; }
+}
+
+// Show a view in the terminal tab: {kind:'shell'} or {kind:'ai', server, serverName, local, name, label}.
+function termSwitch(mode) {
+    termMode = mode;
+    termWasConnected = false;
+    termPaintMode();
+    if (term) {
+        term.reset();
+        termHideOverlay();
+        termCreateSocket();
+        socket.connect();
+    }
+    const nav = document.querySelector('.nav-link[data-tab="terminal"]');
+    termSwitching = !!term;                                    // a live socket for the new view exists: the tab must not start another
+    try { if (activeTab !== 'terminal' && nav) nav.click(); } finally { termSwitching = false; }
+    if (!term) initTerminal();                                 // first use: builds the terminal and connects with termMode
+    setTimeout(() => { termFit(); if (term) term.focus(); }, 50);
+}
+window.atsOpenAiTerminal = opts => termSwitch(Object.assign({ kind: 'ai' }, opts));
+window.atsOpenShell = () => termSwitch({ kind: 'shell' });
+
+// Phones: a vertical swipe scrolls. While the program has the mouse (tmux, Claude Code, Codex) it gets wheel events, which
+// is what a mouse wheel would send; otherwise xterm's own scrollback moves.
+function termTouchScroll(el) {
+    let lastY = null, acc = 0, moved = false;
+    el.addEventListener('touchstart', e => { if (e.touches.length === 1) { lastY = e.touches[0].clientY; acc = 0; moved = false; } }, { passive: true });
+    el.addEventListener('touchmove', e => {
+        if (lastY === null || e.touches.length !== 1 || !term) return;
+        const y = e.touches[0].clientY, dy = lastY - y;
+        lastY = y;
+        const tracking = term.modes && term.modes.mouseTrackingMode && term.modes.mouseTrackingMode !== 'none';
+        const cell = (term.options.fontSize || 14) * 1.25;
+        acc += dy;
+        if (Math.abs(acc) < cell) return;
+        moved = true;
+        const lines = Math.trunc(acc / cell);
+        acc -= lines * cell;
+        if (tracking) {
+            const rect = el.getBoundingClientRect();
+            const col = Math.max(1, Math.min(term.cols, Math.floor((e.touches[0].clientX - rect.left) / (rect.width / term.cols)) + 1));
+            const row = Math.max(1, Math.min(term.rows, Math.floor((y - rect.top) / (rect.height / term.rows)) + 1));
+            const btn = lines > 0 ? 65 : 64;            // content moves up when the finger goes up: wheel down
+            termSend(`\x1b[<${btn};${col};${row}M`.repeat(Math.min(Math.abs(lines), 10)));
+        } else {
+            term.scrollLines(lines);
+        }
+        e.preventDefault();
+    }, { passive: false });
+    el.addEventListener('touchend', () => { lastY = null; }, { passive: true });
+    // a swipe is not a tap: keep the soft keyboard from popping up after scrolling
+    el.addEventListener('click', e => { if (moved) { e.preventDefault(); moved = false; } }, true);
 }
 
 function initTerminal() {
@@ -449,66 +599,7 @@ function initTerminal() {
     setTimeout(termFit, 150);
     setTimeout(termFit, 500);
 
-    socket = io('/terminal', { autoConnect: false, forceNew: true, query: {server: window.atsTarget.id}, reconnectionAttempts: 3 });
-
-    // Always say which server this shell is on: a command typed into the wrong server is the costly mistake here.
-    const paintTarget = user => {
-        const el = document.getElementById('termTarget'), t = window.atsTarget || {};
-        if (!el) return;
-        const name = (document.querySelector('#activeServer option:checked')?.textContent || '').replace(/ · (Local|Global)$/, '') || 'this server';
-        el.classList.toggle('global', !t.local);
-        el.innerHTML = `Shell on <b>${esc(name)}</b> · ${t.local ? 'Local' : 'Global server'}${user ? ' as <b>' + esc(user) + '</b>' : ''}`;
-    };
-    paintTarget('');
-    socket.on('terminal_info', info => paintTarget(info && typeof info.user === 'string' ? info.user : ''));
-    socket.on('connect', () => {
-        const statusEl = document.getElementById('term-status');
-        statusEl.textContent = 'CONNECTED';
-        statusEl.className = 'term-status connected';
-        termHideOverlay();
-        if (termWasConnected) term.write('\r\n\x1b[2m[reconnected: new shell session]\x1b[0m\r\n');
-        termWasConnected = true;
-        termFit();
-        socket.emit('terminal_resize', {cols: term.cols, rows: term.rows});
-        resetTermTimeout();
-        if (activeTab === 'terminal') term.focus();
-    });
-
-    socket.on('connect_error', () => {
-        const statusEl = document.getElementById('term-status');
-        statusEl.textContent = 'CONNECTION FAILED';
-        statusEl.className = 'term-status';
-        termShowOverlay('Unable to connect', 'Check your connection and sign in again if your session expired. Then start a new session.');
-    });
-
-    socket.on('terminal_exit', () => {
-        socket.disconnect();
-        const statusEl = document.getElementById('term-status');
-        statusEl.textContent = 'SESSION ENDED';
-        statusEl.className = 'term-status';
-        termShowOverlay('Session ended', 'Start a new session to open a fresh shell.');
-    });
-
-    socket.on('terminal_output', (data) => {
-        term.write(String(data));
-    });
-
-    socket.io.on('reconnect_failed', () => {
-        document.getElementById('term-status').textContent = 'CONNECTION FAILED';
-        termShowOverlay('Unable to reconnect', 'The terminal connection could not be restored. Start a new session to retry. If this repeats, the server connection needs attention.');
-    });
-
-    socket.on('disconnect', (reason) => {
-        const statusEl = document.getElementById('term-status');
-        statusEl.textContent = 'DISCONNECTED';
-        statusEl.className = 'term-status';
-        if (reason === 'io client disconnect') return;
-        clearTimeout(termInactivityTimer);
-        const reconnecting = socket.active;
-        termShowOverlay('Connection lost', reconnecting
-            ? 'Trying to reconnect. A new connection starts a fresh shell, so unfinished commands are gone.'
-            : 'The server closed the connection. Start a new session to reconnect.');
-    });
+    termCreateSocket();
 
     term.onData(data => {
         termSend(termApplyMods(data));
@@ -524,6 +615,7 @@ function initTerminal() {
         window.visualViewport.addEventListener('scroll', termSyncViewport);
     }
     if (window.ResizeObserver) new ResizeObserver(termFit).observe(document.getElementById('terminal-container'));
+    termTouchScroll(document.getElementById('terminal-container'));
 
     // Ctrl+C copies when text is selected (otherwise it is SIGINT); Ctrl+Shift+C always copies.
     // Ctrl+Shift+V is left to the browser's native paste event, which xterm handles.
@@ -547,6 +639,11 @@ function initTerminal() {
     // toolbar
     document.getElementById('term-clear-btn').addEventListener('click', () => { term.clear(); term.focus(); });
     document.getElementById('term-reconnect-btn').addEventListener('click', termReconnect);
+    document.getElementById('term-ai-back')?.addEventListener('click', () => document.querySelector('.nav-link[data-tab="ai"]')?.click());
+    document.getElementById('term-shell-btn')?.addEventListener('click', () => window.atsOpenShell());
+    document.getElementById('term-ai-stop')?.addEventListener('click', () => {
+        if (termMode.kind === 'ai' && typeof aiStopSession === 'function') aiStopSession(termMode.server, termMode.name, termMode.label);
+    });
     document.getElementById('term-overlay-btn').addEventListener('click', termReconnect);
     document.getElementById('term-copy-btn').addEventListener('click', termCopy);
     document.getElementById('term-paste-btn').addEventListener('click', termPaste);
@@ -592,6 +689,7 @@ function initTerminal() {
         term.focus();
     });
 
+    termPaintMode();
     socket.connect();
 }
 
