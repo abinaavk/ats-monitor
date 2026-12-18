@@ -406,7 +406,7 @@ def register_shell(socketio, ns='/docker-shell', app=None):
         except OSError:
             pass
         if pid:
-            ptyutil.hangup(pid)             # SIGHUP the group first so background jobs end too, force only if ignored
+            ptyutil.hangup(pid, sleep=socketio.sleep)   # SIGHUP first so background jobs end too; yield to the event loop while waiting
 
     @socketio.on('connect', namespace=ns)
     def _connect():

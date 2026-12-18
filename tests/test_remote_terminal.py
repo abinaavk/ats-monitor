@@ -158,6 +158,32 @@ class RelayTests(RelayBase):
         self.assertNotIn('secret-looking-detail', remote_terminal.reason(KeyError('secret-looking-detail')))
 
 
+class BigPasteTests(unittest.TestCase):
+    def test_a_paste_bigger_than_one_batch_arrives_whole_and_in_order(self):
+        import base64
+        from remote_terminal import MAX_BATCH
+        got, done = bytearray(), threading.Event()
+        paste = ''.join(f'{n:06d}' + 'x' * 44 + '\n' for n in range(2500))            # about 125 KB, in one onData
+        def call(server, payload, timeout=None):
+            if payload['kind'] == 'term.input':
+                chunk = base64.b64decode(payload['data'])
+                self.assertLessEqual(len(chunk), MAX_BATCH)
+                got.extend(chunk)
+                if len(got) >= len(paste):
+                    done.set()
+                return {'written': len(chunk)}
+            return {}
+        relay = Relay({'id': 'a' * 32, 'name': 'x'}, lambda text: None, lambda: None, lambda: True,
+                      spawn=lambda f: threading.Thread(target=f, daemon=True).start(), sleep=lambda s: time.sleep(0.001),
+                      call=call, run=lambda function, *a, **k: function(*a, **k))
+        relay.sid = 'sid'
+        relay.write(paste)
+        threading.Thread(target=relay._writer, daemon=True).start()
+        self.assertTrue(done.wait(10), f'only {len(got)} of {len(paste)} bytes arrived')
+        relay.closed = True
+        self.assertEqual(bytes(got), paste.encode())
+
+
 class AttachTests(unittest.TestCase):
     def sockets(self):
         sio = MagicMock()

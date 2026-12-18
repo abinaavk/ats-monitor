@@ -83,12 +83,10 @@
 .ai-main { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
 .ai-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ai-meta { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-size: 0.75rem; color: var(--text-3); }
-.ai-tool, .ai-srv, .ai-ats { flex-shrink: 0; font-family: var(--mono); font-size: 0.625rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+.ai-tool, .ai-ats { flex-shrink: 0; font-family: var(--mono); font-size: 0.625rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
     padding: 1px 6px; border-radius: 4px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line-2); }
 .ai-tool.claude { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
 .ai-tool.agy { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
-.ai-srv { text-transform: none; letter-spacing: 0; font-weight: 500; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-srv.global { border-style: dashed; }
 .ai-ats { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
 .ai-folder { font-family: var(--mono); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .ai-branch { flex-shrink: 0; font-family: var(--mono); color: var(--text-3); }
@@ -142,8 +140,6 @@
 .dk-form .ai-pick { flex-direction: row; align-items: center; gap: 0.5rem; border: 1px solid var(--line-2); border-radius: var(--r); padding: 0.6rem 0.75rem; cursor: pointer; color: var(--text-1); }
 .ai-pick:has(input:checked) { border-color: var(--text-1); box-shadow: inset 0 0 0 1px var(--text-1); }
 .ai-pick:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
-.ai-new-info { font-size: 0.75rem; margin: -0.3rem 0 0; }
-.ai-new-info:empty { display: none; }
 .ai-new-where { margin: 0; font-size: 0.8125rem; color: var(--text-2); line-height: 1.5; }
 .ai-new-where b { color: var(--text-1); font-weight: 600; }
 .ai-new-block { border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--r); background: var(--warn-soft);

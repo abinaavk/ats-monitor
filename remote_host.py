@@ -110,6 +110,12 @@ def deliver(host, value, path, method, arguments):
         result = {'status': 202, 'body': {'ok': True, 'data': {'job_id': job, 'op': 'webhook.deliver', 'name': name}}}
     except manage.ApiError as error:
         result = _refusal(manage.HTTP_STATUS.get(error.code, 500), str(error.error)[:300])
+    except Exception:
+        # The job never started (disk full, permissions...): drop the 'running' marker so a redelivery can try again,
+        # instead of answering "outcome unknown" to that delivery for good.
+        with store.db() as db:
+            db.execute("DELETE FROM seen WHERE scope='deployment' AND nonce=? AND state='running'", (delivery,))
+        raise
     with store.db() as db:
         db.execute("UPDATE seen SET state='done',result=? WHERE scope='deployment' AND nonce=?", (json.dumps(result), delivery))
     return result
