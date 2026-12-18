@@ -58,6 +58,9 @@ import servers_api
 servers_api.initialize(app)
 import fleet_api
 fleet_api.initialize(app)
+# AI Sessions tab: read-only list of Claude Code and Codex sessions on this machine (see ai_sessions.py)
+import ai_sessions
+app.register_blueprint(ai_sessions.bp)
 
 # sid → {fd, pid}
 _term_sessions = {}
