@@ -5,13 +5,13 @@
    Loaded after main.js and views.js; uses api(), tabFailure(), stamp(), esc(), vwAgo(), vwStamp(), vwBytes(), vwHighlight(), vwSet()
    and main.js's window.atsOpenAiTerminal(). */
 
-const ai = { data: null, tool: 'all', query: '', limit: 200, busy: false, open: null, starting: false, range: 14 };
+const ai = { data: null, tool: 'all', query: '', limit: 200, busy: false, open: null, starting: false, range: 7, pick: null };
 const AI_TOOL = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity' };
 const AI_TOOLS = ['claude', 'codex', 'agy'];
 const AI_RESUME = { claude: id => 'claude --resume ' + id, codex: id => 'codex resume ' + id, agy: id => 'agy --conversation ' + id };
 const AI_STATUS = { running: ['ok', 'Running'], idle: ['warn', 'Open, idle'], ended: ['', 'Ended'] };
 
-try { ai.range = [14, 30, 365].includes(Number(localStorage.getItem('ats.aiRange'))) ? Number(localStorage.getItem('ats.aiRange')) : 14; } catch (_) { /* a convenience only */ }
+try { const r = Number(localStorage.getItem('ats.aiRange')); ai.range = [1, 7, 30, 365].includes(r) ? r : 7; } catch (_) { /* a convenience only */ }
 
 async function aiPost(url, body) {
     try {
@@ -143,87 +143,184 @@ function aiHistory() {
     const out = {};
     for (const d of ((t.history || {}).days) || []) if (d && d.day) out[d.day] = d;
     for (const d of t.days || []) if (d && d.day && !out[d.day]) out[d.day] = { day: d.day, total: Number(d.total) || 0 };
+    const today = aiDayKey(aiNow()), now = Number(t.today) || 0;
+    if (now > ((out[today] || {}).total || 0)) out[today] = Object.assign({}, out[today], { day: today, total: now });
     return out;
 }
 
 function aiPeriodSum(hist, from, to) {
-    const sum = { total: 0, claude: 0, codex: 0, agy: 0 };
+    const sum = { total: 0, claude: 0, codex: 0, agy: 0, days: 0 };
     for (const [day, v] of Object.entries(hist)) {
         if (day < from || day > to) continue;
-        for (const k of Object.keys(sum)) sum[k] += Number(v[k]) || 0;
+        for (const k of ['total', 'claude', 'codex', 'agy']) sum[k] += Number(v[k]) || 0;
+        if (Number(v.total)) sum.days++;
     }
     return sum;
 }
 
-// The bars for the chosen period: one per day for 14 or 30 days, one per month for 12 months.
+function aiDateOf(key) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d || 1); }
+function aiShift(days) { const n = aiNow(); return aiDayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + days)); }
+
+// The chosen period and the one just before it, as day keys.
+function aiPeriod(range) {
+    const now = aiNow(), to = aiDayKey(now);
+    if (range === 365) return { from: aiDayKey(new Date(now.getFullYear(), now.getMonth() - 11, 1)), to, label: 'in the last 12 months' };
+    if (range === 1) return { from: to, to, prevFrom: aiShift(-1), prevTo: aiShift(-1), label: 'today', prevLabel: 'yesterday' };
+    return { from: aiShift(1 - range), to, prevFrom: aiShift(1 - 2 * range), prevTo: aiShift(-range),
+             label: `in the last ${range} days`, prevLabel: `the ${range} days before` };
+}
+
+// One bar a day for 7 or 30 days, one a month for the year, and for Today the last 7 days with today picked.
 function aiBars(hist, range) {
     const now = aiNow(), bars = [];
     if (range === 365) {
         for (let i = 11; i >= 0; i--) {
             const m = new Date(now.getFullYear(), now.getMonth() - i, 1);
             const key = aiDayKey(m).slice(0, 7);
-            const last = aiDayKey(new Date(m.getFullYear(), m.getMonth() + 1, 0));
-            const v = aiPeriodSum(hist, key + '-01', last).total;
-            bars.push({ v, label: m.toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3),
-                        title: m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), now: i === 0, tick: true });
+            const sum = aiPeriodSum(hist, key + '-01', aiDayKey(new Date(m.getFullYear(), m.getMonth() + 1, 0)));
+            bars.push(Object.assign(sum, { label: m.toLocaleDateString('en-GB', { month: 'narrow' }),
+                title: m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + (i === 0 ? ' so far' : ''), now: i === 0, tick: true }));
         }
         return bars;
     }
-    for (let i = range - 1; i >= 0; i--) {
+    const n = range === 1 ? 7 : range;
+    for (let i = n - 1; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-        const v = Number((hist[aiDayKey(d)] || {}).total) || 0;
-        const tick = range <= 14 || i % 5 === 0;
-        bars.push({ v, label: String(d.getDate()), title: d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
-                    now: i === 0, tick, first: range > 14 && d.getDate() <= 5 ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' });
+        const v = hist[aiDayKey(d)] || {};
+        const sum = { total: Number(v.total) || 0, claude: Number(v.claude) || 0, codex: Number(v.codex) || 0, agy: Number(v.agy) || 0 };
+        const label = n <= 7 ? d.toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2) : String(d.getDate());
+        bars.push(Object.assign(sum, { label, now: i === 0, tick: n <= 7 || i % 5 === 0,
+            title: i === 0 ? 'Today' : i === 1 ? 'Yesterday' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) }));
     }
     return bars;
 }
 
+// The pieces of one bar or total by tool; whatever an older ATS could not split shows as "other".
+function aiParts(v) {
+    const parts = AI_TOOLS.filter(t => v[t]).map(t => [t, v[t]]);
+    const rest = (v.total || 0) - parts.reduce((n, [, x]) => n + x, 0);
+    if (rest > 0) parts.push(['other', rest]);
+    return parts;
+}
+function aiPartsText(v) {
+    const parts = aiParts(v);
+    if (parts.length < 2 && !(parts[0] && parts[0][0] !== 'other')) return '';
+    return parts.map(([t, x]) => `<span class="ai-sel-p"><i class="${t}" aria-hidden="true"></i>${esc(AI_TOOL[t] || 'Other')} <b>${esc(aiTok(x))}</b></span>`).join('');
+}
+
+function aiSel(bars) {
+    const b = bars[ai.pick] || bars[bars.length - 1];
+    if (!b) return '';
+    return `<span class="ai-sel-t">${esc(b.title)}</span><b class="ai-sel-n">${esc(aiTok(b.total))}</b>${aiPartsText(b) || '<span class="vw-muted">tokens</span>'}`;
+}
+
+function aiStat(name, value, sub) {
+    return `<div class="ai-stat"><span class="ai-stat-l">${esc(name)}</span><b>${esc(value)}</b>${sub ? `<span class="vw-muted">${esc(sub)}</span>` : ''}</div>`;
+}
+
+// The sessions with the most tokens among those active in the period. A session's count is its whole life, so a long one started earlier counts in full.
+function aiTop(from) {
+    const list = ((ai.data && ai.data.sessions) || []).filter(s => {
+        const d = vwDate(s.updated);
+        return d && aiDayKey(d) >= from && aiTokTotal(s.tokens) > 0;
+    }).sort((a, b) => aiTokTotal(b.tokens) - aiTokTotal(a.tokens)).slice(0, 5);
+    if (!list.length) return '<p class="vw-muted ai-top-none">No sessions with token counts in this period.</p>';
+    const max = aiTokTotal(list[0].tokens) || 1;
+    return list.map(s => {
+        const n = aiTokTotal(s.tokens);
+        return `<button type="button" class="ai-top-row" data-ai-key="${esc(s.key)}">
+            <span class="ai-top-t"><span class="ai-tool ${esc(s.tool)}">${esc(AI_TOOL[s.tool] || s.tool)}</span><span class="ai-top-name">${esc(s.title || s.project || 'Untitled')}</span></span>
+            <b>${esc(aiTok(n))}</b>
+            <span class="ai-top-m"><span class="${esc(s.tool)}" style="width:${Math.max(2, Math.round(n / max * 100))}%"></span></span>
+            <span class="ai-top-s vw-muted">${esc([s.project || '', vwAgo(s.updated)].filter(Boolean).join(' · '))}</span>
+          </button>`;
+    }).join('');
+}
+
 function renderAiUsage() {
-    const hist = aiHistory();
+    const hist = aiHistory(), range = ai.range;
     const now = aiNow(), today = aiDayKey(now);
-    const monthStart = today.slice(0, 8) + '01', yearStart = today.slice(0, 5) + '01-01';
-    const back = n => aiDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n + 1));
-    const rangeFrom = ai.range === 365 ? aiDayKey(new Date(now.getFullYear(), now.getMonth() - 11, 1)) : back(ai.range);
-    const span = aiPeriodSum(hist, rangeFrom, today);
-    const month = aiPeriodSum(hist, monthStart, today), year = aiPeriodSum(hist, yearStart, today);
-    const todayUse = Number(((ai.data || {}).tokens || {}).today) || aiPeriodSum(hist, today, today).total;
+    const per = aiPeriod(range);
+    const span = aiPeriodSum(hist, per.from, per.to);
+    const month = aiPeriodSum(hist, today.slice(0, 8) + '01', today);
 
     vwSet('aiTokMonth', esc(aiTok(month.total)));
     vwSet('aiTokMonthSub', esc(now.toLocaleDateString('en-GB', { month: 'long' }) + ' so far'));
 
     vwSet('aiUsageSum', esc(aiTok(span.total)) + ' <small>tokens</small>');
-    vwSet('aiUsageWhen', esc(ai.range === 365 ? 'in the last 12 months' : `in the last ${ai.range} days`));
-    const bars = aiBars(hist, ai.range);
-    const max = Math.max(0, ...bars.map(b => b.v));
+    vwSet('aiUsageWhen', esc(per.label));
+
+    // change from the period before, when there is one to compare with
+    const delta = document.getElementById('aiUsageDelta');
+    if (delta) {
+        const prev = per.prevFrom ? aiPeriodSum(hist, per.prevFrom, per.prevTo).total : 0;
+        const show = !!(per.prevFrom && prev && span.total);
+        delta.hidden = !show;
+        if (show) {
+            const pct = Math.round((span.total - prev) / prev * 100);
+            delta.className = 'ai-delta ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : '');
+            delta.textContent = `${pct > 0 ? '+' : ''}${pct}% vs ${per.prevLabel}`;
+            delta.title = `${vwNum(prev)} tokens ${per.prevLabel}`;
+        }
+    }
+
+    // a few numbers that say more than the total alone
+    const bars = aiBars(hist, range);
+    const busiest = bars.reduce((a, b) => (b.total > (a ? a.total : 0) ? b : a), null);
+    let stats = '';
+    if (range === 1) {
+        const y = aiPeriodSum(hist, aiShift(-1), aiShift(-1)).total;
+        const week = aiPeriodSum(hist, aiShift(-7), aiShift(-1));
+        stats = aiStat('Yesterday', aiTok(y)) + aiStat('Per day', aiTok(Math.round(week.total / 7)), '7-day average')
+              + aiStat('Sessions', String(((ai.data && ai.data.sessions) || []).filter(s => { const d = vwDate(s.updated); return d && aiDayKey(d) === today; }).length), 'active today');
+    } else if (range === 365) {
+        const months = bars.filter(b => b.total).length;
+        stats = aiStat('Per month', aiTok(months ? Math.round(span.total / months) : 0), months ? `average of ${months}` : '')
+              + aiStat('Busiest month', busiest ? aiTok(busiest.total) : '—', busiest ? busiest.title.replace(' so far', '') : '')
+              + aiStat('Days used', String(span.days), 'in 12 months');
+    } else {
+        stats = aiStat('Per day', aiTok(Math.round(span.total / range)), 'average')
+              + aiStat('Busiest day', busiest ? aiTok(busiest.total) : '—', busiest ? busiest.title : '')
+              + aiStat('Days used', `${span.days} of ${range}`);
+    }
+    vwSet('aiStats', stats);
+
+    // the chart: bars split by tool, tap or hover one to see it
+    const max = Math.max(0, ...bars.map(b => b.total));
+    if (ai.pick == null || ai.pick >= bars.length) ai.pick = bars.length - 1;
     const chart = document.getElementById('aiChart');
     if (chart) {
         chart.style.setProperty('--ai-bars', bars.length);
         chart.classList.toggle('dense', bars.length > 14);
-        chart.setAttribute('aria-label', `Tokens used ${ai.range === 365 ? 'each month' : 'each day'}, ${aiTok(span.total)} in all`);
+        chart.setAttribute('aria-label', `Tokens used ${range === 365 ? 'each month' : 'each day'}`);
     }
-    vwSet('aiChart', bars.map(b => {
-        const h = max ? Math.max(b.v ? 3 : 0, Math.round(b.v / max * 100)) : 0;
-        return `<div class="ai-bar${b.now ? ' today' : ''}" title="${esc(b.title)}: ${esc(vwNum(b.v))} tokens">
-            <span class="ai-bar-v">${b.v ? esc(aiTok(b.v)) : ''}</span>
-            <span class="ai-bar-c"><span style="height:${h}%"></span></span>
-          </div>`;
+    vwSet('aiChart', bars.map((b, i) => {
+        const h = max ? Math.max(b.total ? 3 : 0, b.total / max * 100) : 0;
+        const segs = aiParts(b).map(([t, x]) => `<span class="${t}" style="flex:${x}"></span>`).join('');
+        return `<button type="button" class="ai-bar${b.now ? ' today' : ''}${i === ai.pick ? ' picked' : ''}" data-ai-bar="${i}"
+              aria-pressed="${i === ai.pick}" aria-label="${esc(b.title)}: ${esc(vwNum(b.total))} tokens">
+            <span class="ai-bar-c"><span class="ai-bar-s" style="height:${h.toFixed(1)}%">${segs}</span></span>
+          </button>`;
     }).join(''));
-    vwSet('aiChartAxis', bars.map(b => `<span${b.now ? ' class="now"' : ''}>${b.tick ? esc(b.first || b.label) : ''}</span>`).join(''));
+    vwSet('aiChartAxis', bars.map((b, i) => `<span class="${b.now ? 'now' : ''}${i === ai.pick ? ' picked' : ''}">${b.tick ? esc(b.label) : ''}</span>`).join(''));
     const axis = document.getElementById('aiChartAxis');
     if (axis) axis.style.setProperty('--ai-bars', bars.length);
+    vwSet('aiSel', aiSel(bars));
 
-    const period = (name, value, sub) => `<div class="ai-period"><span class="ai-period-l">${esc(name)}</span><b>${esc(aiTok(value))}</b>${sub ? `<span class="vw-muted">${esc(sub)}</span>` : ''}</div>`;
-    vwSet('aiPeriods', period('Today', todayUse) + period('This month', month.total) + period('This year', year.total, String(now.getFullYear())));
-
-    const tools = AI_TOOLS.filter(t => span[t]);
-    const known = tools.reduce((n, t) => n + span[t], 0);
-    vwSet('aiByTool', tools.length ? tools.map(t => {
-        const pct = known ? Math.round(span[t] / known * 100) : 0;
-        return `<div class="ai-tool-row"><span class="ai-tool ${t}">${esc(AI_TOOL[t])}</span>
+    // by tool, for the whole period
+    const tools = aiParts(span);
+    const known = tools.reduce((n, [, x]) => n + x, 0);
+    const split = tools.some(([t]) => t !== 'other');
+    vwSet('aiByTool', tools.length && !split ? '<p class="vw-muted ai-top-none">This ATS does not split tokens by tool. Update ATS on this server to see it.</p>'
+        : tools.length ? tools.map(([t, x]) => {
+        const pct = known ? Math.round(x / known * 100) : 0;
+        return `<div class="ai-tool-row"><span class="ai-tool ${t}">${esc(AI_TOOL[t] || 'Other')}</span>
             <span class="ai-tool-m"><span class="${t}" style="width:${Math.max(pct, 1)}%"></span></span>
-            <b>${esc(aiTok(span[t]))}</b><span class="vw-muted">${pct || '<1'}%</span></div>`;
-    }).join('') : '');
+            <b>${esc(aiTok(x))}</b><span class="vw-muted">${pct || '<1'}%</span></div>`;
+    }).join('') : '<p class="vw-muted ai-top-none">No tokens used in this period.</p>');
+
+    vwSet('aiTopWhen', esc(range === 1 ? 'today' : range === 365 ? 'this year' : `last ${range} days`));
+    vwSet('aiTop', aiTop(per.from));
 
     const listed = Object.assign({ input: 0, output: 0, cache_read: 0, cache_write: 0, reasoning: 0 }, ((ai.data || {}).tokens || {}).listed);
     vwSet('aiTokSplit', aiSplit(listed));
@@ -237,6 +334,13 @@ function renderAiUsage() {
         note.hidden = !said.length;
         note.textContent = said.join(' ');
     }
+}
+
+function aiPickBar(i) {
+    ai.pick = i;
+    document.querySelectorAll('#aiChart .ai-bar').forEach((b, j) => { b.classList.toggle('picked', j === i); b.setAttribute('aria-pressed', String(j === i)); });
+    document.querySelectorAll('#aiChartAxis span').forEach((s, j) => s.classList.toggle('picked', j === i));
+    vwSet('aiSel', aiSel(aiBars(aiHistory(), ai.range)));
 }
 
 function aiSplit(t) {
@@ -514,6 +618,7 @@ async function aiStart(e) {
 
 function aiSetRange(range) {
     ai.range = range;
+    ai.pick = null;
     try { localStorage.setItem('ats.aiRange', String(range)); } catch (_) { /* optional */ }
     document.querySelectorAll('[data-ai-range]').forEach(x => { const on = Number(x.dataset.aiRange) === range; x.classList.toggle('active', on); x.setAttribute('aria-pressed', String(on)); });
     if (ai.data) renderAiUsage();
@@ -545,6 +650,8 @@ function aiSetRange(range) {
     dialog.addEventListener('close', () => { ai.open = null; });
     document.getElementById('tab-ai')?.addEventListener('click', e => {
         if (onAction(e)) return;
+        const bar = e.target.closest('[data-ai-bar]');
+        if (bar) { aiPickBar(Number(bar.dataset.aiBar)); return; }
         const row = e.target.closest('[data-ai-key]');
         if (row) openAiSession(row.dataset.aiKey);
     });
@@ -555,6 +662,11 @@ function aiSetRange(range) {
         renderAiSessions();
     }));
     document.querySelectorAll('[data-ai-range]').forEach(b => b.addEventListener('click', () => aiSetRange(Number(b.dataset.aiRange))));
+    // on a PC, pointing at a bar shows it too
+    document.getElementById('aiChart')?.addEventListener('mouseover', e => {
+        const bar = e.target.closest('[data-ai-bar]');
+        if (bar && window.matchMedia('(hover: hover)').matches && Number(bar.dataset.aiBar) !== ai.pick) aiPickBar(Number(bar.dataset.aiBar));
+    });
     aiSetRange(ai.range);
     document.getElementById('aiMore')?.addEventListener('click', () => { ai.limit = Math.min(1000, ai.limit + 200); fetchAiSessions(true); });
     document.getElementById('aiNewBtn')?.addEventListener('click', () => aiOpenNew());

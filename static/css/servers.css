@@ -199,6 +199,7 @@
 .fleet-head .srv-hint{flex:1 1 280px;margin:0}
 .fleet-note{margin:0;font-size:.86rem;color:var(--text-2);overflow-wrap:anywhere}
 .fleet-note[data-tone=warn]{color:var(--warn)}.fleet-note[data-tone=bad]{color:var(--bad)}
+.fleet-blocked{margin:.35rem 0 0;padding-left:1.1rem;font-size:.86rem;color:var(--text-2);overflow-wrap:anywhere}.fleet-blocked li+li{margin-top:.35rem}.fleet-blocked strong{color:var(--text-1)}
 .fleet-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
 .fleet-table{width:100%;border-collapse:collapse;font-size:.88rem}
 .fleet-table th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
