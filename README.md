@@ -42,8 +42,9 @@ existing Cloudflare config setup; see the ATS automatic-global-setup guide.
 ## AI Sessions
 
 The **AI Sessions** tab shows Claude Code, Codex and Antigravity CLI (`agy`) sessions on the server picked in **Target
-server** at the top (the same switcher every other page uses): the ones open now, token use (today, this month, this year, a
-chart of the last 14 or 30 days or 12 months split by tool, and per session with its context size), and the history, newest first.
+server** at the top (the same switcher every other page uses): the ones open now, token use (today, the last 7 or 30 days or
+the year, as a chart split by tool where you tap or point at a bar to see that day or month, with the change from the period
+before, the busiest day, use by tool and the sessions that used the most), and the history, newest first.
 Each server's ATS reads its own session files (`ats_ai_sessions.py` in ATS) and sends only summaries and text messages: tool
 calls, tool output and thinking stay on the server, and anything that looks like a key or password is masked. The Local server
 is read directly; Globals answer over the signed ATS channel. A server whose ATS is too old is named and skipped, and the rest

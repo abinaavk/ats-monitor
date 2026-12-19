@@ -181,16 +181,27 @@
       <div class="ai-usage-head">
         <h2 class="vw-h" id="aiUsageH">Token use</h2>
         <div class="vw-seg ai-range" role="group" aria-label="Period" id="aiRange">
-          <button class="vw-seg-b active" aria-pressed="true" data-ai-range="14">14 days</button>
+          <button class="vw-seg-b" aria-pressed="false" data-ai-range="1">Today</button>
+          <button class="vw-seg-b active" aria-pressed="true" data-ai-range="7">7 days</button>
           <button class="vw-seg-b" aria-pressed="false" data-ai-range="30">30 days</button>
-          <button class="vw-seg-b" aria-pressed="false" data-ai-range="365">12 months</button>
+          <button class="vw-seg-b" aria-pressed="false" data-ai-range="365">Year</button>
         </div>
       </div>
-      <div class="ai-usage-total"><span class="ai-usage-n" id="aiUsageSum"><span class="skel skel-val"></span></span><span class="vw-muted" id="aiUsageWhen"></span></div>
-      <div class="ai-chart" id="aiChart" role="img" aria-label="Tokens used"></div>
-      <div class="ai-chart-axis vw-muted" id="aiChartAxis" aria-hidden="true"></div>
-      <div class="ai-periods" id="aiPeriods"></div>
+      <div class="ai-usage-total">
+        <span class="ai-usage-n" id="aiUsageSum"><span class="skel skel-val"></span></span>
+        <span class="vw-muted" id="aiUsageWhen"></span>
+        <span class="ai-delta" id="aiUsageDelta" hidden></span>
+      </div>
+      <div class="ai-stats" id="aiStats"></div>
+      <div class="ai-chart-box" id="aiChartBox">
+        <div class="ai-chart" id="aiChart" role="group" aria-label="Tokens used"></div>
+        <div class="ai-chart-axis vw-muted" id="aiChartAxis" aria-hidden="true"></div>
+        <div class="ai-sel" id="aiSel" aria-live="polite"></div>
+      </div>
+      <h3 class="ai-usage-h">By tool</h3>
       <div class="ai-by-tool" id="aiByTool"></div>
+      <h3 class="ai-usage-h">Top sessions <span class="vw-muted" id="aiTopWhen"></span></h3>
+      <div class="ai-top" id="aiTop"></div>
       <details class="ai-usage-more"><summary class="vw-muted">Kinds of tokens in the sessions listed</summary><div class="ai-split" id="aiTokSplit"></div></details>
       <p class="vw-muted ai-usage-note" id="aiUsageNote" hidden></p>
     </section>
