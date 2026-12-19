@@ -38,9 +38,9 @@ async function fetchAiSessions(force) {
     if (ai.busy && !force) return;
     ai.busy = true;
     try {
+        // A Monitor without a server registry has no Target server; it is then simply this server ('local').
         const target = await aiTarget();
-        if (!target) { tabFailure('ai', true); return; }
-        const data = await api('/api/ai-sessions?server=' + encodeURIComponent(target.id) + '&limit=' + ai.limit);
+        const data = await api('/api/ai-sessions?server=' + encodeURIComponent(target ? target.id : 'local') + '&limit=' + ai.limit);
         if (!data) { tabFailure('ai', true); return; }
         tabFailure('ai', false);
         ai.data = data;
@@ -67,6 +67,12 @@ function aiTokTotal(t) {
 function aiContext(s) {
     if (!s.context || !s.window) return null;
     return Math.max(0, Math.min(100, Math.round(s.context / s.window * 100)));
+}
+// "Today" as the server counts it: ATS keys token use by the server's own date, which differs from the browser's near
+// midnight when the two are in different time zones. The last day the server sent is its today; noon avoids DST edges.
+function aiNow() {
+    const days = (((ai.data || {}).tokens || {}).days || []).map(d => d && d.day).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d || '')).sort();
+    return days.length ? new Date(days[days.length - 1] + 'T12:00:00') : new Date();
 }
 function aiDayKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
@@ -137,7 +143,7 @@ function aiHistory() {
     const out = {};
     for (const d of ((t.history || {}).days) || []) if (d && d.day) out[d.day] = d;
     for (const d of t.days || []) if (d && d.day && !out[d.day]) out[d.day] = { day: d.day, total: Number(d.total) || 0 };
-    const today = aiDayKey(new Date()), now = Number(t.today) || 0;
+    const today = aiDayKey(aiNow()), now = Number(t.today) || 0;
     if (now > ((out[today] || {}).total || 0)) out[today] = Object.assign({}, out[today], { day: today, total: now });
     return out;
 }
@@ -153,11 +159,11 @@ function aiPeriodSum(hist, from, to) {
 }
 
 function aiDateOf(key) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d || 1); }
-function aiShift(days) { const n = new Date(); return aiDayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + days)); }
+function aiShift(days) { const n = aiNow(); return aiDayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() + days)); }
 
 // The chosen period and the one just before it, as day keys.
 function aiPeriod(range) {
-    const now = new Date(), to = aiDayKey(now);
+    const now = aiNow(), to = aiDayKey(now);
     if (range === 365) return { from: aiDayKey(new Date(now.getFullYear(), now.getMonth() - 11, 1)), to, label: 'in the last 12 months' };
     if (range === 1) return { from: to, to, prevFrom: aiShift(-1), prevTo: aiShift(-1), label: 'today', prevLabel: 'yesterday' };
     return { from: aiShift(1 - range), to, prevFrom: aiShift(1 - 2 * range), prevTo: aiShift(-range),
@@ -166,7 +172,7 @@ function aiPeriod(range) {
 
 // One bar a day for 7 or 30 days, one a month for the year, and for Today the last 7 days with today picked.
 function aiBars(hist, range) {
-    const now = new Date(), bars = [];
+    const now = aiNow(), bars = [];
     if (range === 365) {
         for (let i = 11; i >= 0; i--) {
             const m = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -233,7 +239,7 @@ function aiTop(from) {
 
 function renderAiUsage() {
     const hist = aiHistory(), range = ai.range;
-    const now = new Date(), today = aiDayKey(now);
+    const now = aiNow(), today = aiDayKey(now);
     const per = aiPeriod(range);
     const span = aiPeriodSum(hist, per.from, per.to);
     const month = aiPeriodSum(hist, today.slice(0, 8) + '01', today);
@@ -318,11 +324,15 @@ function renderAiUsage() {
 
     const listed = Object.assign({ input: 0, output: 0, cache_read: 0, cache_write: 0, reasoning: 0 }, ((ai.data || {}).tokens || {}).listed);
     vwSet('aiTokSplit', aiSplit(listed));
-    const partial = (((ai.data || {}).tokens || {}).history || {}).partial || [];
+    const history = ((ai.data || {}).tokens || {}).history || {};
+    const partial = history.partial || [], capped = history.capped || [];
     const note = document.getElementById('aiUsageNote');
     if (note) {
-        note.hidden = !partial.length;
-        note.textContent = partial.length ? `ATS on ${partial.join(', ')} reports only its last 14 days. Update ATS there for the month and year.` : '';
+        const said = [];
+        if (partial.length) said.push(`ATS on ${partial.join(', ')} reports only its last 14 days. Update ATS there for the month and year.`);
+        if (capped.length) said.push(`${capped.join(', ')} has more session files this year than ATS reads, so its month and year are lower than the real use.`);
+        note.hidden = !said.length;
+        note.textContent = said.join(' ');
     }
 }
 
@@ -522,7 +532,8 @@ function aiFixSteps(l) {
     const r = (l.reason || '').toLowerCase(), steps = [];
     if (/update ats|too old/.test(r)) steps.push('Update ATS on this server (Fleet panel → Update), then reload this page.');
     if (/tmux/.test(r)) steps.push('Install tmux on this server: <code>sudo apt install tmux</code>');
-    if (/root|no account|does not exist|ai_user/.test(r)) steps.push('Add <code>ai_user: &lt;your login&gt;</code> to <code>/etc/ats/config.yml</code>, using the login that has Claude Code, Codex or Antigravity installed and signed in, then reload.');
+    // 'would run as root' needs ai_user; 'not running as root' (below) needs ATS itself to run as root, not ai_user.
+    if (/would run as root|no account|does not exist|ai_user/.test(r)) steps.push('Add <code>ai_user: &lt;your login&gt;</code> to <code>/etc/ats/config.yml</code>, using the login that has Claude Code, Codex or Antigravity installed and signed in, then reload.');
     if (/none of claude|not installed for|was found/.test(r)) steps.push(`Install claude, codex or agy for ${esc(l.user || 'that login')} and sign in once in a terminal, or give its full path as <code>ai_claude_bin</code> in <code>/etc/ats/config.yml</code>.`);
     if (/turned off/.test(r)) steps.push('Remove <code>ai_launch: false</code> from <code>/etc/ats/config.yml</code> (or ATS_AI_LAUNCH=off from its service).');
     if (/not running as root/.test(r)) steps.push('Run ATS as root (its systemd service), so it can start sessions as the AI login.');
@@ -565,7 +576,7 @@ function aiNewSync() {
         block.innerHTML = l.available ? '' : `<b>Sessions can't be started here yet.</b><p>${esc(l.reason || 'This server cannot start sessions.')}</p>`
             + (steps.length ? `<ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>` : '');
     }
-    for (const id of ['aiNewTools']) { const el = document.getElementById(id); if (el) el.hidden = !l.available; }
+    const tools = document.getElementById('aiNewTools'); if (tools) tools.hidden = !l.available;
     for (const name of ['cwd', 'resume']) { const el = form.elements[name]; if (el) el.closest('label').hidden = !l.available; }
     const go = document.getElementById('aiNewGo');
     go.hidden = !l.available;

@@ -11,7 +11,7 @@ import security
 NAME = r'([A-Za-z0-9_-]{1,64})'
 ACTIONS = {'start', 'stop', 'restart', 'update', 'rebuild', 'reinstall_deps'}
 
-# (method, path pattern, action, how to name the target: 'path' group 1, 'body:<field>' or None)
+# (method, path pattern, action, how to name the target: 'path' group 1, 'body:<field>[,<fallback>...]' or None)
 RULES = [
     ('POST', r'/api/manage/services', 'service_deployed', 'body:name'),
     ('PATCH', rf'/api/manage/services/{NAME}', 'service_edited', 'path'),
@@ -22,7 +22,7 @@ RULES = [
     ('POST', rf'/api/manage/services/{NAME}/webhook/test', 'service_webhook_tested', 'path'),
     ('POST', r'/api/manage/backups', 'service_backup_created', 'body:name'),
     ('POST', r'/api/manage/backups/restore', 'service_backup_restored', 'body:name'),
-    ('DELETE', r'/api/manage/backups', 'service_backup_deleted', 'body:name'),
+    ('DELETE', r'/api/manage/backups', 'service_backup_deleted', 'body:filename,id'),   # a delete names the backup, not a service
     ('PUT', r'/api/manage/cloudflare/config', 'tunnel_config_edited', None),
     ('POST', r'/api/manage/cloudflare/restore', 'tunnel_config_restored', 'body:name'),
     ('POST', r'/api/manage/cloudflare/sync', 'tunnel_routes_synced', None),
@@ -62,8 +62,13 @@ def classify(method, path, body, action_hint=None):
         if target == 'path':
             thing = found.group(1)
         elif target and target.startswith('body:') and isinstance(body, dict):
-            value = body.get(target[5:])
-            thing = value if isinstance(value, str) and SAFE_VALUE.fullmatch(value) else None
+            for field in target[5:].split(','):           # the first of the listed fields that is present
+                value = body.get(field)
+                if isinstance(value, int) and not isinstance(value, bool):
+                    value = str(value)
+                if isinstance(value, str) and SAFE_VALUE.fullmatch(value):
+                    thing = value
+                    break
         return action, thing
     found = re.fullmatch(rf'/api/manage/services/{NAME}/action', path)
     if method == 'POST' and found and isinstance(body, dict) and isinstance(body.get('action'), str) and body['action'] in ACTIONS:

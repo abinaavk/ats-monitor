@@ -132,8 +132,9 @@ def server_name():
 
 def _server_name():
     try:
-        from ats_cluster import Store
-        node = Store().node()
+        # Through registry(): a single-server Monitor must not create /etc/ats/cluster.sqlite3 just to show a name.
+        from cluster_support import configured_node
+        node = configured_node()
         if node and node.get('name'):
             return str(node['name'])
     except Exception:

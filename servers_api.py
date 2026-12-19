@@ -101,6 +101,14 @@ def initialize(app):
             return jsonify(ok=False, error=reason + ' No operation was sent to Local.', code=code),503
 
 
+def existing():
+    """The registry, only if it already exists: a request about a server must never create /etc/ats/cluster.sqlite3."""
+    store = registry(Store)
+    if store is None:
+        raise ValueError('No server registry on this Monitor; configure it with "ATS server configure" first')
+    return store
+
+
 @bp.route('/api/servers', methods=['GET','POST'])
 def servers():
     try:
@@ -153,7 +161,7 @@ def update_server(sid):
     if not isinstance(value, dict):
         return jsonify(error='Expected server name and HTTPS API origin'),400
     try:
-        Store().update_server(sid, value.get('name'), value.get('domain'))
+        existing().update_server(sid, value.get('name'), value.get('domain'))
         return jsonify(ok=True)
     except (ValueError, OSError, sqlite3.Error) as exc:
         reason, code = explain(exc, 'Check the name, HTTPS origin and Global connectivity.', 'update')
@@ -186,7 +194,7 @@ def connection(sid, action):
     if error:
         return error
     try:
-        Store().connection(sid,action)
+        existing().connection(sid,action)
         return jsonify(ok=True)
     except (ValueError,OSError,sqlite3.Error) as exc:
         messages = {'disconnect': 'Disconnect failed. Check the Local registry permissions and server identity.',
@@ -200,7 +208,7 @@ def connection(sid, action):
 @bp.get('/api/servers/<sid>/health')
 def health(sid):
     try:
-        server=Store().server(sid)
+        server=existing().server(sid)
         result = {'management_ready': True}
         if not server['local']:
             result = remote(server,{'kind':'health'})
@@ -214,7 +222,7 @@ def health(sid):
 def test_server(sid):
     """Step-by-step connection test: signed health, adapter readiness, then a real service read."""
     try:
-        server = Store().server(sid)
+        server = existing().server(sid)
     except (ValueError, OSError, sqlite3.Error):
         return jsonify(error='Unknown server'), 404
     steps = []

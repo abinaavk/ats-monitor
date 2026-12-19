@@ -612,8 +612,10 @@ def _scope_prefix(jid):
     return [_scope_tool, '--scope', '--quiet', '--collect', f'--unit=ats-job-{jid}', '--description=ATS Monitor job', '--']
 
 
-def start_job(op, name, args):
-    """Spawn `<ATS_CLI> --api op` detached; returns the new job id. 409 if one is running for `name`."""
+def start_job(op, name, args, lock=None):
+    """Spawn `<ATS_CLI> --api op` detached; returns the new job id. 409 if one is running for the same lock: `name` for a
+    service; system jobs pass their own lock ("system:docker"), so they never collide with a service of that name."""
+    lock = lock or name
     raw, argv = ats_command()
     if not argv:
         raise _bridge_error('ATS_CLI is empty or malformed', 'unreachable')
@@ -624,7 +626,7 @@ def start_job(op, name, args):
             if not JOB_ID_RE.fullmatch(entry):
                 continue
             m = _read_meta(entry)
-            if m and m.get('name') == name:
+            if m and m.get('lock', m.get('name')) == lock:
                 m = _refresh(m)
                 if m.get('status') == 'running':
                     raise ApiError(f'a job is already running for {name} ({m.get("op")})', 'busy', job_id=entry)
@@ -635,7 +637,7 @@ def start_job(op, name, args):
         fd = os.open(args_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'w') as f:
             json.dump(args, f)
-        meta = {'server_id': _origin_server(), 'id': jid, 'op': op, 'name': name, 'status': 'running', 'started': _now(),
+        meta = {'server_id': _origin_server(), 'id': jid, 'op': op, 'name': name, 'lock': lock, 'status': 'running', 'started': _now(),
                 'finished': None, 'pid': None, 'ticks': None, 'result': None}
         try:
             with open(args_path, 'rb') as stdin, \
@@ -706,7 +708,7 @@ def dependency_install():
     name = src.get('name')
     if name not in ('docker', 'rclone'):
         raise ApiError('only docker and rclone can be installed from here')
-    return _job_accepted(start_job('system.install', name, {'name': name}), 'system.install', name)
+    return _job_accepted(start_job('system.install', name, {'name': name}, lock='system:' + name), 'system.install', name)
 
 
 @bp.route('/domains/check')
@@ -924,7 +926,7 @@ def cloudflare_config_set():
     if not isinstance(base, str) or not re.fullmatch('[0-9a-f]{64}', base):
         raise ApiError('base_sha256 is required: reload the file and try again')
     args = {'content': content, 'base_sha256': base, 'restart': _bool(src['restart'], 'restart') if 'restart' in src else True}
-    return _job_accepted(start_job('cloudflare.config.set', 'cloudflare', args), 'cloudflare.config.set', 'cloudflare')
+    return _job_accepted(start_job('cloudflare.config.set', 'cloudflare', args, lock='system:cloudflare'), 'cloudflare.config.set', 'cloudflare')
 
 
 @bp.route('/cloudflare/backups', methods=['GET'])
@@ -942,7 +944,7 @@ def cloudflare_restore():
     if not isinstance(base, str) or not re.fullmatch('[0-9a-f]{64}', base):
         raise ApiError('base_sha256 is required: reload the file and try again')
     args = {'name': name, 'base_sha256': base, 'restart': _bool(src['restart'], 'restart') if 'restart' in src else True}
-    return _job_accepted(start_job('cloudflare.config.restore', 'cloudflare', args), 'cloudflare.config.restore', 'cloudflare')
+    return _job_accepted(start_job('cloudflare.config.restore', 'cloudflare', args, lock='system:cloudflare'), 'cloudflare.config.restore', 'cloudflare')
 
 
 @bp.route('/cloudflare/sync', methods=['POST'])

@@ -147,7 +147,7 @@ def api_ai_sessions():
     out_servers, sessions = [], []
     counts = dict.fromkeys(('running', 'idle', 'today', 'total', 'claude', 'codex', 'agy'), 0)
     days, listed, today, more = {}, dict.fromkeys(TOKEN_FIELDS, 0), 0, False
-    history, partial = {}, []
+    history, partial, capped = {}, [], []
     for server, data in zip(chosen, results):
         row = {'id': server['id'], 'name': server['name'], 'local': bool(server['local'])}
         if not isinstance(data, dict):
@@ -171,8 +171,11 @@ def api_ai_sessions():
                 days[item['day']] = days.get(item['day'], 0) + _num(item.get('total'))
         for key in TOKEN_FIELDS:
             listed[key] += _num((tokens.get('listed') or {}).get(key))
-        if not _add_history(history, tokens):
+        complete = _add_history(history, tokens)
+        if complete == 'short':
             partial.append(server['name'])
+        elif complete == 'capped':
+            capped.append(server['name'])
         for s in data.get('sessions') or []:
             if isinstance(s, dict):
                 s['server_id'], s['server_name'], s['server_local'] = server['id'], server['name'], bool(server['local'])
@@ -184,27 +187,29 @@ def api_ai_sessions():
     return jsonify(servers=out_servers, sessions=sessions, counts=counts, limit=limit, more=more,
                    multi=len(every) > 1, scanned_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                    tokens={'today': today, 'days': [{'day': d, 'total': days[d]} for d in chart], 'listed': listed,
-                           'history': {'days': [dict(history[d], day=d) for d in sorted(history)], 'partial': partial}})
+                           'history': {'days': [dict(history[d], day=d) for d in sorted(history)], 'partial': partial, 'capped': capped}})
 
 
 def _add_history(into, tokens):
     """Fold one server's daily token use for the past year into `into` ({day: {total, claude, codex, agy}}).
 
-    An ATS from before the yearly history sends only its last 14 days; those still count (as totals) and False is
-    returned so the page can say that server's month and year are short."""
+    Returns how complete that server's year is: 'full'; 'capped' when ATS read only its newest session files (a very busy
+    server), so the year is too low; or 'short' for an ATS from before the yearly history, which sends only its last 14
+    days (still counted, as totals) or no token use at all. The page says which servers' month and year fall short."""
     known = (tokens.get('history') or {}).get('days') if isinstance(tokens.get('history'), dict) else None
     if isinstance(known, dict):
+        capped = bool(tokens['history'].get('capped'))
         for day, used in known.items():
             if isinstance(day, str) and re.match(r'^\d{4}-\d{2}-\d{2}$', day) and isinstance(used, dict):
                 slot = into.setdefault(day, dict.fromkeys(('total',) + TOOLS, 0))
                 for key in slot:
                     slot[key] += _num(used.get(key))
-        return True
+        return 'capped' if capped else 'full'
     for item in tokens.get('days') or []:
         if isinstance(item, dict) and isinstance(item.get('day'), str) and re.match(r'^\d{4}-\d{2}-\d{2}$', item['day']):
             slot = into.setdefault(item['day'], dict.fromkeys(('total',) + TOOLS, 0))
             slot['total'] += _num(item.get('total'))
-    return not tokens
+    return 'short'
 
 
 @bp.route('/api/ai-sessions/<tool>/<session_id>')

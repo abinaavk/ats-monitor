@@ -157,8 +157,11 @@ class Relay:
                 data = bytearray()
                 while self.pending and len(data) + len(self.pending[0]) <= MAX_BATCH:
                     data += self.pending.popleft()
-                if not data:                      # a single oversized item: send its first slice
-                    data = bytearray(self.pending.popleft()[:MAX_BATCH])
+                if not data:                      # a single oversized item (a big paste): send it in slices, in order
+                    item = self.pending.popleft()
+                    data = bytearray(item[:MAX_BATCH])
+                    if len(item) > MAX_BATCH:
+                        self.pending.appendleft(item[MAX_BATCH:])
                 try:
                     self.run(self.call, self.server, {'kind': 'term.input', 'sid': self.sid, 'data': base64.b64encode(bytes(data)).decode()},
                              timeout=15)

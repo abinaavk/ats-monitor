@@ -204,9 +204,14 @@ def host_cpu_percent():
     """Busy CPU averaged since the previous reading (the page asks every few seconds), as the fleet view measures it.
     A first or long-delayed reading takes a short sample instead of returning psutil's meaningless first value."""
     now = datetime.datetime.now().timestamp()
+    # psutil measures "since the last call" for the whole process, so a second tab polling a moment after the first would
+    # get an average over a few milliseconds. Readings closer together than this share the last one.
+    if now - _cpu_seen['at'] < 2 and _cpu_seen.get('value') is not None:
+        return _cpu_seen['value']
     recent = now - _cpu_seen['at'] < 120
-    _cpu_seen['at'] = now
-    return psutil.cpu_percent(interval=None if recent else 0.25)
+    value = psutil.cpu_percent(interval=None if recent else 0.25)
+    _cpu_seen.update(at=now, value=value)
+    return value
 
 def _ping(host):
     """False, never a 500, when ping is missing (minimal servers) or hangs on DNS."""
