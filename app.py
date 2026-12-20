@@ -93,7 +93,9 @@ BACKUP_DIR   = ats_config.backup_dir()
 # ══════════════════════════════════════════════════════
 
 @app.route('/')
-def index(): return render_template('index.html', server_name=ats_config.server_name())
+def index():
+    return render_template('index.html', server_name=ats_config.server_name(),
+                           device_trusted=security.current_device_is_trusted())
 
 @app.route('/api/audit')
 

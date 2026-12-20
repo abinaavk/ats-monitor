@@ -21,7 +21,9 @@ function showSession() {
 }
 async function refreshSession() {
     try { const response = await fetch('/api/auth/status',{credentials:'same-origin'}); if (response.status===401) { window.atsToLogin(); return; }
+          if (!response.ok) return;
           session = await response.json(); } catch (_) { /* keep the last known state */ }
+    if (typeof session?.trusted === 'boolean') $('hdrSignOut').hidden = session.trusted;
     showSession();
 }
 function message(text, error=false) { $('stMessage').textContent=text; $('stMessage').classList.toggle('error',error); }
