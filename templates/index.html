@@ -47,8 +47,13 @@
     </nav>
     <div class="nav-controls">
       <div class="side-actions">
-        <button class="logout-btn hdr-settings" id="hdrSettings" type="button" aria-label="Settings" title="Settings"><svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></svg></button>
-        <a class="logout-btn" href="/logout" title="Sign out">Sign out</a>
+        <button class="hdr-settings" id="hdrSettings" type="button" aria-label="Settings" title="Settings">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 3h4l.6 2.8 1.8 1 2.7-.9 2 3.5-2.1 1.9v2.1l2.1 1.9-2 3.5-2.7-1-1.8 1-.6 2.8h-4l-.6-2.8-1.8-1-2.7 1-2-3.5L5 13.4v-2.1L2.9 9.4l2-3.5 2.7.9 1.8-1L10 3Z"/>
+            <circle cx="12" cy="12.35" r="3"/>
+          </svg>
+        </button>
+        <a class="logout-btn" id="hdrSignOut" href="{{ url_for('logout') }}"{% if device_trusted %} hidden{% endif %}>Sign out</a>
       </div>
     </div>
   </div>
@@ -473,7 +478,7 @@
           <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-settings="servers" data-keywords="servers global local pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Local &amp; Global control</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Security</p>
-          <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in"><span>Account</span><small>Profile &amp; password</small></button>
+          <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in sign out log out"><span>Account</span><small>Profile &amp; password</small></button>
           <button class="term-btn" id="st-nav-security" aria-controls="st-security" data-settings="security" data-keywords="security authentication policy trusted standard session expire"><span>Security</span><small>Authentication policies</small></button>
           <button class="term-btn" id="st-nav-devices" aria-controls="st-devices" data-settings="devices" data-keywords="devices browsers trusted revoke log out sessions activity audit"><span>Devices</span><small>Sessions &amp; trusted access</small></button>
         </div>
@@ -506,7 +511,7 @@
               <div class="st-meter" aria-hidden="true"><span id="stPwBar"></span></div><p class="st-muted" id="stPwHint">No minimum length. Longer passwords are stronger.</p>
               <label for="stNewPw2">Repeat new password</label><input class="filter-input" id="stNewPw2" type="password" maxlength="1024" required autocomplete="new-password">
               <button class="term-btn" type="submit">Change password…</button></form></article>
-          <article class="st-card"><h3>This session</h3><p id="stSessionInfo" class="st-muted">Checking…</p></article>
+          <article class="st-card"><h3>This session</h3><p id="stSessionInfo" class="st-muted">Checking…</p><a class="term-btn st-sign-out" id="stSignOut" href="{{ url_for('logout') }}">Sign out</a></article>
         </div>
       </section>
       <section class="st-panel" id="st-security" aria-labelledby="st-nav-security" hidden>

@@ -143,7 +143,29 @@ try:
             page.goto(origin + '/#settings/devices')
             page.wait_for_selector('#st-devices:not([hidden])')
             assert page.locator('#st-nav-devices').get_attribute('aria-current') == 'page'
-            report['interactions'] = ['search', 'keyboard', 'jump tiles', 'profile save', 'dialog focus and cancel', 'device details', 'host retry', 'deep link']
+            # Trust via the real Settings UI; the header action must disappear without reloading.
+            assert page.locator('#hdrSignOut').is_visible()
+            page.locator('.st-device.is-current [data-device-action=trust]').click()
+            page.locator('#stPassword').fill('password')
+            page.locator('#stConfirmSubmit').click()
+            page.wait_for_selector('#hdrSignOut[hidden]', state='attached')
+            assert context.request.get(origin + '/api/auth/status').json()['trusted']
+            home = context.request.get(origin + '/').text()
+            assert re.search(r'id="hdrSignOut"[^>]*\bhidden\b', home), 'trusted header must start hidden'
+            for width, height in [(320, 740), (1440, 1000)]:
+                page.set_viewport_size({'width': width, 'height': height})
+                page.goto(origin + '/')
+                assert not page.locator('#hdrSignOut').is_visible()
+                gear = page.get_by_role('button', name='Settings', exact=True).and_(page.locator('#hdrSettings'))
+                bounds = gear.bounding_box()
+                assert bounds and bounds['width'] >= 44 and bounds['height'] >= 44
+                gear.click()
+                page.locator('#st-nav-account').click()
+                assert page.locator('#stSignOut').is_visible()
+            page.locator('#stSignOut').click()
+            page.wait_for_url(origin + '/login')
+            assert context.request.get(origin + '/api/auth/status').status == 401
+            report['interactions'] = ['search', 'keyboard', 'jump tiles', 'profile save', 'dialog focus and cancel', 'device details', 'host retry', 'deep link', 'trusted sign-out placement and logout']
         print(json.dumps(report, indent=2), flush=True)
         assert not report['errors'], report['errors']
         context.close()

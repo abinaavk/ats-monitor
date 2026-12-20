@@ -1,5 +1,15 @@
 /* Settings: one layout per available width, shared by all six sections. */
 #tab-settings { font-family:var(--sans); }
+.hdr-settings {
+    display:inline-grid; place-items:center; flex:none; width:44px; height:44px; padding:0;
+    background:var(--surface); border:1px solid var(--line-2); border-radius:var(--r-lg);
+    color:var(--text-1); cursor:pointer;
+}
+.hdr-settings:hover, .hdr-settings.active { color:var(--hl); border-color:var(--hl); }
+.hdr-settings.active { background:var(--surface-2); }
+#hdrSignOut[hidden] { display:none; }
+.side-actions { align-items:center; }
+.st-sign-out { display:inline-flex; align-items:center; text-decoration:none; }
 .st-layout { display:grid; grid-template-columns:208px minmax(0,1fr); gap:24px; align-items:start; width:100%; }
 .st-content { min-width:0; }
 .st-nav { position:sticky; align-self:start; padding:10px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--surface); min-width:0; }

@@ -103,6 +103,11 @@ def same_origin():
     return request.headers.get('Sec-Fetch-Site') not in ('cross-site', 'same-site') and (not origin or (urlsplit(origin).netloc == request.host and urlsplit(origin).scheme == expected_scheme))
 
 
+def current_device_is_trusted():
+    auth = g.auth
+    return bool(auth and auth['trusted_until'] and auth['trusted_until'] > time.time())
+
+
 def valid_session(token):
     if not isinstance(token, str) or len(token) > 200:
         return None
@@ -317,7 +322,7 @@ def init_app(app, legacy_password):
 
     @app.get('/api/auth/status')
     def auth_status():
-        return jsonify(authenticated=True,trusted=bool(g.auth['trusted_until'] and g.auth['trusted_until']>time.time()),expires_at=g.auth['expires_at'])
+        return jsonify(authenticated=True,trusted=current_device_is_trusted(),expires_at=g.auth['expires_at'])
 
     @app.route('/api/settings',methods=['GET','PATCH'])
     def settings():
