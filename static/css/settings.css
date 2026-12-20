@@ -1,12 +1,13 @@
 /* Settings: one layout per available width, shared by all six sections. */
 #tab-settings { font-family:var(--sans); }
 .hdr-settings {
-    display:inline-grid; place-items:center; flex:none; width:44px; height:44px; padding:0;
+    display:none; place-items:center; flex:none; width:44px; height:44px; padding:0;
     background:var(--surface); border:1px solid var(--line-2); border-radius:var(--r-lg);
     color:var(--text-1); cursor:pointer;
 }
 .hdr-settings:hover, .hdr-settings.active { color:var(--hl); border-color:var(--hl); }
 .hdr-settings.active { background:var(--surface-2); }
+@media (max-width:900px) { .hdr-settings { display:inline-grid; } }
 #hdrSignOut[hidden] { display:none; }
 .side-actions { align-items:center; }
 .st-sign-out { display:inline-flex; align-items:center; text-decoration:none; }

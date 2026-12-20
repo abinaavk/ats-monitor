@@ -223,7 +223,6 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
 .nav-badge[hidden] { display: none; }
 .tb-btn { position: relative; }
 .tb-btn .nav-badge { position: absolute; top: 5px; left: calc(50% + 6px); margin: 0; }
-.hdr-settings { display: none; }
 
 /* one freshness control instead of two clocks */
 .fresh { display: inline-flex; align-items: center; gap: 0.45rem; background: none; border: 1px solid transparent; border-radius: var(--r); padding: 0.3rem 0.55rem; cursor: pointer; font-family: var(--mono); font-size: 0.75rem; color: var(--text-3); }
@@ -305,8 +304,6 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
 .dk-empty p { color: var(--text-3); max-width: 520px; margin: 0 auto 1.1rem; font-size: 0.875rem; }
 
 @media (max-width: 900px) {
-    .hdr-settings { display: inline-flex; width: 40px; padding: 0; }
-    .hdr-settings.active { color: var(--hl); border-color: var(--hl); }
     /* compact header: the server picker is one slim row with its status beside it */
     .server-control { flex-wrap: nowrap; gap: 8px; padding: 8px var(--pad); }
     .server-picker { flex: 1 1 auto; }

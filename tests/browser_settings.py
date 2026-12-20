@@ -156,10 +156,17 @@ try:
                 page.set_viewport_size({'width': width, 'height': height})
                 page.goto(origin + '/')
                 assert not page.locator('#hdrSignOut').is_visible()
-                gear = page.get_by_role('button', name='Settings', exact=True).and_(page.locator('#hdrSettings'))
-                bounds = gear.bounding_box()
-                assert bounds and bounds['width'] >= 44 and bounds['height'] >= 44
-                gear.click()
+                gear = page.locator('#hdrSettings')
+                if width <= 900:
+                    bounds = gear.bounding_box()
+                    icon = gear.locator('svg').bounding_box()
+                    assert bounds and icon and bounds['width'] >= 44 and bounds['height'] >= 44
+                    for origin_key, length in (('x', 'width'), ('y', 'height')):
+                        assert abs(bounds[origin_key] + bounds[length]/2 - icon[origin_key] - icon[length]/2) <= 1
+                    gear.click()
+                else:
+                    assert not gear.is_visible()
+                    page.locator('.nav-link[data-tab=settings]').click()
                 page.locator('#st-nav-account').click()
                 assert page.locator('#stSignOut').is_visible()
             page.locator('#stSignOut').click()
