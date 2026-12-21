@@ -310,3 +310,15 @@
   #pairCode button[type=submit]{justify-self:stretch}
 }
 .fleet-why-update { display: block; margin-top: 2px; font-size: 0.75rem; }
+/* Remove server dialog (Settings → Servers → Danger zone) */
+.srv-remove ul{margin:0 0 16px;padding-left:20px;font:.9375rem/1.6 var(--sans);color:var(--text-2)}
+.srv-remove li{overflow-wrap:anywhere}
+.srv-remove code{font-family:var(--mono);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);padding:1px 6px;color:var(--text-1);user-select:all}
+.st-dialog .srv-remove-force{display:flex;gap:10px;align-items:flex-start;font-weight:400;color:var(--warn)}
+.st-dialog .srv-remove-force input{margin-top:5px;flex:none}
+.st-dialog .srv-remove-force[hidden]{display:none}
+.st-dialog .srv-remove-error{color:var(--bad);margin:0}
+.term-btn.srv-bad:disabled{opacity:.45;cursor:not-allowed}
+.srv-danger-actions{display:flex;gap:8px;flex-wrap:wrap}
+.srv-danger-actions .term-btn{min-height:42px}
+@media (max-width:640px){.srv-danger-actions .term-btn{flex:1 1 140px}}

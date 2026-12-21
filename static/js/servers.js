@@ -254,11 +254,15 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
                 });
                 details.append(form); more.append(details);
             }
-            if (!server.local && server.paired) {
+            if (!server.local) {
                 const details = el('details', 'srv-section srv-danger');
                 details.append(el('summary', '', 'Danger zone'));
-                details.append(el('p', 'srv-hint', 'Revoking invalidates this Global\'s key on the Global itself, then removes the saved copy here. You will need a fresh pairing file to use it again.'));
-                details.append(button('Revoke access…', 'srv-bad', () => connectionAction(server, 'revoke')));
+                if (server.paired) details.append(el('p', 'srv-hint', 'Revoking invalidates this Global\'s key on the Global itself, then removes the saved copy here. You will need a fresh pairing file to use it again.'));
+                details.append(el('p', 'srv-hint', 'Removing forgets this server here: its key is revoked on it first, and its webhook mappings and muted issues are deleted. Services on it keep running.'));
+                const row = el('div', 'srv-danger-actions');
+                if (server.paired) row.append(button('Revoke access…', 'srv-bad', () => connectionAction(server, 'revoke')));
+                row.append(button('Remove server…', 'srv-bad', () => openRemove(server)));
+                details.append(row);
                 more.append(details);
             }
             if (server.local) more.append(el('span', 'srv-muted srv-note', 'Local identity is set in the ATS CLI (server configuration).'));
@@ -285,6 +289,76 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         }
         summarize(data.servers);
     };
+    // Remove a Global: shows what goes with it, asks for its name typed exactly, and offers "Remove anyway" only after the
+    // Global could not revoke its key (offline, tunnel down). Nothing is removed until the typed name matches.
+    const removeDialog = document.getElementById('srvRemove');
+    let removing = null;
+    async function openRemove(server) {
+        if (!removeDialog) return;
+        removing = {server, force: false};
+        const $ = id => document.getElementById(id);
+        $('srvRemoveTitle').textContent = `Remove ${server.name}?`;
+        $('srvRemoveBody').replaceChildren(el('p', '', 'Reading what this server has here…'));
+        $('srvRemoveConfirm').hidden = true; $('srvRemoveForceRow').hidden = true; $('srvRemoveForce').checked = false;
+        $('srvRemoveError').hidden = true; $('srvRemoveName').value = ''; $('srvRemoveExpect').textContent = server.name;
+        $('srvRemoveGo').textContent = `Remove ${server.name}`; $('srvRemoveGo').disabled = true;
+        removeDialog.showModal();
+        let impact;
+        try { impact = await json(`/api/servers/${server.id}/removal`); }
+        catch (error) { if (removing?.server === server) { $('srvRemoveBody').replaceChildren(el('p', '', error.message)); } return; }
+        if (removing?.server !== server) return;
+        const list = el('ul');
+        list.append(el('li', '', impact.paired ? `Its key is revoked on ${impact.name}, so this Monitor can no longer reach it.`
+            : `It has no saved key here (access was already revoked), so nothing is sent to it.`));
+        const routes = impact.routes || [];
+        list.append(el('li', '', routes.length ? `${routes.length} webhook mapping${routes.length === 1 ? '' : 's'} deleted: ${routes.map(r => r.service + ' (' + r.repository + ')').join(', ')}. Pushes to ${routes.length === 1 ? 'that repository' : 'those repositories'} stop deploying.`
+            : 'No webhook mappings point at it.'));
+        if (impact.mutes) list.append(el('li', '', `${impact.mutes} muted issue${impact.mutes === 1 ? '' : 's'} deleted.`));
+        $('srvRemoveBody').replaceChildren(el('p', '', `This removes ${impact.name} from this Monitor:`), list,
+            el('p', '', `Services on ${impact.name} keep running. To manage it again, pair it with a fresh pairing file.`));
+        $('srvRemoveConfirm').hidden = false;
+        if (!window.matchMedia('(pointer: coarse)').matches) $('srvRemoveName').focus();
+    }
+    if (removeDialog) {
+        const $ = id => document.getElementById(id);
+        const sync = () => { $('srvRemoveGo').disabled = !removing || $('srvRemoveName').value !== removing.server.name
+            || (!$('srvRemoveForceRow').hidden && !$('srvRemoveForce').checked); };
+        $('srvRemoveName').addEventListener('input', sync);
+        $('srvRemoveForce').addEventListener('change', sync);
+        $('srvRemoveCancel').addEventListener('click', () => removeDialog.close());
+        removeDialog.addEventListener('click', event => { if (event.target === removeDialog) removeDialog.close(); });
+        removeDialog.addEventListener('close', () => { removing = null; });
+        $('srvRemoveForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!removing || $('srvRemoveName').value !== removing.server.name) return;
+            const {server} = removing, go = $('srvRemoveGo'), err = $('srvRemoveError');
+            const force = !$('srvRemoveForceRow').hidden && $('srvRemoveForce').checked;
+            go.disabled = true; go.textContent = force ? 'Removing…' : `Revoking its key on ${server.name}…`; err.hidden = true;
+            try {
+                const settings = await json('/api/settings');
+                const response = await originalFetch(`/api/servers/${server.id}/remove`, {method: 'POST', credentials: 'same-origin',
+                    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': settings.csrf_token}, body: JSON.stringify({name: $('srvRemoveName').value, force})});
+                if (response.status === 401) { window.atsToLogin(); return; }
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    err.textContent = data.error || `The server could not be removed (HTTP ${response.status}).`; err.hidden = false;
+                    if (data.force_offered) $('srvRemoveForceRow').hidden = false;
+                    return;
+                }
+                removeDialog.close();
+                const note = data.revoked === false ? ` Its key is still valid on ${data.name}; rotate it there.` : '';
+                if (window.atsTarget?.id === server.id || activeId() === server.id) {
+                    try { localStorage.removeItem(selectedKey); } catch (error) { /* convenience only */ }
+                    location.reload(); return;
+                }
+                await load(); show(`${data.name} was removed.` + note, data.revoked === false);
+            } catch (error) {
+                err.textContent = error.message || 'Cannot reach the Monitor.'; err.hidden = false;
+            } finally {
+                if (removing?.server === server) { go.textContent = `Remove ${server.name}`; sync(); }
+            }
+        });
+    }
     async function connectionAction(server, action) {
         if (action === 'revoke' && !confirm(`Revoke ${server.name}? New credentials must be generated on that Global server to pair again.`)) return;
         show(action === 'disconnect' ? 'Disconnecting…' : action === 'revoke' ? 'Revoking access on Global…' : 'Verifying Global connectivity…');
