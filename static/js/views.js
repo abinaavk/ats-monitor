@@ -661,7 +661,8 @@ function renderAudit() {
     const needle = vwAudit.filter;
     const shown = all.filter(e => (vwAudit.kind === 'all' || e.kinds[vwAudit.kind]) &&
         (!needle || [e.action, vwActionLabel(e.action), e.target, e.user, vwAuditDetail(e)].join(' ').toLowerCase().includes(needle)));
-    document.getElementById('auditCount').textContent = shown.length === all.length ? `${vwNum(all.length)} entries` : `${vwNum(shown.length)} of ${vwNum(all.length)} entries`;
+    const entries = n => `${vwNum(n)} ${n === 1 ? 'entry' : 'entries'}`;
+    document.getElementById('auditCount').textContent = shown.length === all.length ? entries(all.length) : `${vwNum(shown.length)} of ${entries(all.length)}`;
     if (!shown.length) {
         list.innerHTML = `<div class="vw-events"><div class="vw-empty"><b>${all.length ? 'Nothing matches' : 'No audit records yet'}</b>${all.length ? 'Change the search or the filter.' : 'Deploys, updates, backups and configuration changes appear here.'}</div></div>`;
         return;

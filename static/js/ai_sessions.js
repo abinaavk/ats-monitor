@@ -580,6 +580,8 @@ function aiNewSync() {
     for (const name of ['cwd', 'resume']) { const el = form.elements[name]; if (el) el.closest('label').hidden = !l.available; }
     const go = document.getElementById('aiNewGo');
     go.hidden = !l.available;
+    // With nothing to start, the header's Cancel is the only way out: a second Cancel under the notice was a duplicate.
+    const footer = go.closest('.dk-form-actions'); if (footer) footer.hidden = !l.available;
     go.disabled = !l.available || !form.querySelector('input[name="tool"]:checked:not(:disabled)');
 }
 

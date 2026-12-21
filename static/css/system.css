@@ -101,7 +101,7 @@
 .vw-kpis, .vw-fleet, .vw-groups, .vw-cards { gap: var(--s2); }
 .vw-kpis, .vw-fleet, .ov-status { margin-bottom: var(--s4); }
 .vw-kpi-l, .vw-spark-l, .mg-sum dt, .rail-sub, .vw-day, .vw-fact > span:first-child, .ov-sub {
-    font-family: var(--mono); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
+    font-family: var(--mono); font-size: var(--fs-micro); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
 }
 .vw-srv.current { border-color: var(--line-3); box-shadow: none; background: var(--surface-2); }
 .ov-status { border-left-width: 1px; }
@@ -146,7 +146,7 @@
 .mg-meter-v { font-size: 0.75rem; color: var(--text-2); min-width: 3ch; }
 
 /* ── service panel: a tighter two-column grid, thin dividers ───────────────────────────── */
-#mgPanel .sec-label { border-top: 1px solid var(--line); padding-top: var(--s3); margin-top: var(--s4); font-size: 0.6875rem; }
+#mgPanel .sec-label { border-top: 1px solid var(--line); padding-top: var(--s3); margin-top: var(--s4); font-size: var(--fs-micro); }
 #mgPanel .sec-label::after { display: none; }
 #mgPanel .mg-cols { gap: var(--s4); }
 #mgPanel .mg-dl { grid-template-columns: 112px minmax(0, 1fr); gap: var(--s1) var(--s3); align-items: baseline; }
@@ -165,7 +165,7 @@
 .rail-dl { display: grid; grid-template-columns: auto 1fr; gap: var(--s1) var(--s3); font-size: 0.8125rem; margin: 0; }
 .rail-dl dt { color: var(--text-3); }
 .rail-dl dd { text-align: right; min-width: 0; }
-.rail-dl dd small { display: block; font-size: 0.6875rem; color: var(--text-3); font-family: var(--mono); }
+.rail-dl dd small { display: block; font-size: var(--fs-micro); color: var(--text-3); font-family: var(--mono); }
 .rail-sub { margin: var(--s4) 0 var(--s2); }
 .rail .vw-disks { gap: var(--s2); }
 body[data-tab="terminal"] .rail { display: none; }
@@ -226,7 +226,7 @@ body[data-tab="terminal"] .rail { display: none; }
     /* their dotted underline is a border: with the taller box it would sit far below the words, so use a text underline */
     a.mg-dom, .vw-domain a, .mg-dl a, .mg-ph-sub a { border-bottom-color: transparent !important; text-decoration: underline dotted var(--text-3); text-underline-offset: 3px; }
     .ov-checks > summary, .mg-more > summary, details > summary { min-height: 44px; display: flex; align-items: center; }
-    .vw-badge, .dk-st-l { font-size: 11px; }
+    .vw-badge, .dk-st-l { font-size: var(--fs-micro); }
     .mg-slider, .mg-slider input { height: 44px !important; min-height: 44px !important; }
     .mg-tick { top: 30px !important; }
     /* breathing room under the fixed bottom tab bar and the home indicator */
@@ -262,7 +262,7 @@ body[data-tab="terminal"] .rail { display: none; }
 :root:is([data-theme="jetblack"], [data-theme="midnight"]) .srv-badge[data-tone=warn] { color: color-mix(in srgb, var(--warn) 85%, #fff); }
 :root:is([data-theme="jetblack"], [data-theme="midnight"]) .srv-badge[data-tone=ok] { color: color-mix(in srgb, var(--ok) 85%, #fff); }
 /* nothing smaller than 11px */
-.dk-st-l, .vw-badge, .server-picker label { font-size: 11px; }
+.dk-st-l, .vw-badge, .server-picker label { font-size: var(--fs-micro); }
 
 /* ── fleet table in a narrow card (Settings → Servers beside the pinned panel) ───────────── */
 .fleet-scroll { container-type: inline-size; }
@@ -271,4 +271,98 @@ body[data-tab="terminal"] .rail { display: none; }
     .fleet-meter { flex-direction: column; align-items: flex-start; gap: 4px; min-width: 52px; }
     .fleet-bar { flex: none; width: 52px; min-width: 0; height: 6px; }
     .fleet-table td:nth-child(2) { white-space: normal; max-width: 200px; }
+}
+
+
+/* ── Phone polish (360–430px) ── last in this file, so it settles the layers of earlier mobile rules in one place.
+   Only existing tokens are used; the one new value, --fs-micro, lives in style.css :root.
+   Checked with tests/browser_mobile.py (no page scrolls sideways, no clipped controls, text ≥ 12px, tap targets ≥ 44px). */
+
+/* ── everywhere ─────────────────────────────────────────────────────────────────────────── */
+.dk-form-actions[hidden] { display: none !important; }
+/* Search boxes read like every other input: the AI and Activity ones were monospace, the rest sans. */
+.vw-search { font-family: var(--sans); }
+/* Container status stripe: the same left-border accent as the Overview status card, so it follows the card's rounded
+   corner instead of a 3px bar that stuck out past it. */
+.dk-card { border-left: 3px solid var(--line-2); }
+.dk-card::before { display: none; }
+.dk-card.running { border-left-color: var(--ok); }
+.dk-card.warn, .dk-card.paused { border-left-color: var(--warn); }
+
+@media (max-width: 600px) {
+    :root { --fs-micro: 0.75rem; }                 /* mono caps labels, badges and tags: 12px, never 10–11px on a phone */
+
+    /* ── type ── */
+    .nav-link span, .mobile-nav .nav-link span { font-size: 0.75rem; }
+    .st-panel small, .srv-card small, .fleet small, small.srv-muted { font-size: 0.75rem; }
+    dt { font-size: max(0.75rem, 1em); }
+
+    /* ── tap targets: 44px, the size a thumb can hit without zooming ── */
+    .ov-fold { width: 44px; height: 44px; }
+    .ov-issues .ov-more { min-width: 44px; min-height: 44px; }
+    .dk-kebab { width: 44px; height: 44px; }
+    .logout-btn, .theme-btn { height: 44px; }
+    .dk-tab { min-height: 44px; display: inline-flex; align-items: center; }
+    .term-keys button { min-height: 44px; min-width: 44px; }
+    .vw-namebtn, .vw-namebtn.vw-inline, .vw-srv-n a, .vw-row a { min-height: 44px; display: inline-flex; align-items: center; }
+    .mg-ptab { min-width: 44px; justify-content: center; }
+    .mg-link.mg-sl-btn { min-width: 44px; min-height: 44px; }
+
+    /* ── choice rows: every choice visible at once (no hidden swipe row), as even outlined chips ── */
+    #stNavList { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    #stNavList .st-group { display: contents; }
+    #stNavList .term-btn { min-height: 44px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r);
+                           font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+    #stNavList .term-btn.active { border-color: var(--hl); background: var(--hl-soft); }
+    #st-nav-app { grid-column: 1 / -1; }      /* 7 sections in 3 columns: the last (App) fills its row */
+    #actTabs, #mgChips { display: flex !important; flex-wrap: wrap; gap: 6px; padding: 0; border: 0; background: none; }
+    #actTabs .vw-seg-b, #mgChips .dk-chip { flex: 1 1 auto; min-height: 44px; padding: 0 12px; white-space: nowrap;
+                                            border: 1px solid var(--line); border-radius: var(--r); font-size: 0.875rem; }
+    #actTabs .vw-seg-b.active { border-color: var(--hl); background: var(--hl-soft); color: var(--text-1); }
+
+    /* ── tab strips that scroll: fade the edge so the cut-off tab reads as "more this way" ── */
+    .mg-ptabs, .dk-tabs {
+        overflow-x: auto; scrollbar-width: none; padding-inline-end: 28px;
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+                mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    }
+    .dk-tabs { display: flex; flex-wrap: nowrap; }
+    .dk-tab { flex: none; white-space: nowrap; }
+
+    /* ── Overview: server cards side by side instead of a strip that cut the second card mid-word ── */
+    .vw-fleet { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible;
+                margin: 0 0 1rem !important; padding: 0 !important; scroll-snap-type: none; }
+    .vw-srv { flex: none; min-width: 0; }
+    .vw-fleet-note { grid-column: 1 / -1; }
+    .vw-kpi-s { white-space: normal; overflow: visible; text-overflow: clip; }
+
+    /* ── service panel actions: two even columns, labels on one line ── */
+    .mg-acts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .mg-acts .mg-lg, .mg-acts .mg-more > summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mg-acts:has(> [data-pa="stop"]) .mg-more { grid-column: 1 / -1; }
+    .mg-acts .mg-more > summary { width: 100%; justify-content: center; }
+
+    /* ── Settings → Servers: one button style per card (the Local card's), full width ── */
+    .srv-sections { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .srv-sections .srv-section { flex: none; }
+    .srv-sections .srv-section > summary, .srv-sections > .term-btn {
+        width: 100%; justify-content: center; border-radius: var(--r); min-height: 44px; padding: 0 14px; font-size: 0.9375rem;
+    }
+    .srv-sections .srv-section[open] > summary { display: flex; }
+    .srv-danger-actions .term-btn { flex: 1 1 100%; }
+    .srv-foot > .srv-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .srv-foot > .srv-actions .term-btn, .srv-sections .srv-section > summary, .srv-sections > .term-btn {
+        width: 100%; margin: 0; border-radius: var(--r); font-weight: 500; font-size: 0.9375rem;
+    }
+
+    /* ── Fleet cards: every value on the right, under one rule ── */
+    .fleet-table td { justify-content: space-between; text-align: right; }
+    .fleet-table td::before { text-align: left; }
+    .fleet-meter { flex: 0 1 auto !important; align-items: flex-end !important; }
+    .fleet-table td[data-label="Version"] { justify-content: flex-end !important; }
+    .fleet-table td[data-label="Version"] .fleet-why-update { margin-left: 0 !important; text-align: right; }
+    .fleet-table td[data-label="Version"]::before { margin-right: auto; }
+}
+@media (max-width: 359px) {
+    #stNavList { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }     /* "Appearance" needs more than a third of 320px */
 }
