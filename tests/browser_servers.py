@@ -110,7 +110,7 @@ try:
                 page.locator('#stSearch').fill('password')
                 assert page.locator('#stNavList [data-settings]:not([hidden])').count()==1 and page.locator('[data-settings=account]').is_visible(),(width,theme,'search')
                 page.locator('#stSearch').fill('zzzz');assert page.locator('#stNoMatch').is_visible(),(width,theme,'no-match message')
-                page.locator('#stSearch').fill('');assert page.locator('#stNavList [data-settings]:not([hidden])').count()==6,(width,theme,'search reset')
+                page.locator('#stSearch').fill('');assert page.locator('#stNavList [data-settings]:not([hidden])').count()==7,(width,theme,'search reset')
                 # Fleet panel: overview table (stacked cards on phones), alerts, backup and one-time-code form all fit the viewport.
                 for panel in ('#fleetOverview','#fleetAlerts','#fleetBackup','#pairCode'):
                     assert page.locator(panel).is_visible(),(width,theme,panel,'missing')

@@ -50,6 +50,7 @@ try:
                 page.evaluate('window.__oldDocument = true')
                 page.locator('#activeServer').select_option(other)
                 page.wait_for_function('window.__oldDocument === undefined')          # the page has really been reloaded (a fresh document)
+                page.wait_for_function('window.atsServerReady !== undefined')       # servers.js has run in the new document
                 page.evaluate('window.atsServerReady')                                # and the app has finished starting and restoring the page
                 page.wait_for_timeout(400)
                 return page.evaluate(STATE)

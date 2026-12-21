@@ -60,7 +60,7 @@ function fmtBytes(n) {
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
     return (i === 0 || v >= 100 ? Math.round(v) : v.toFixed(1)) + ' ' + u[i];
 }
-function fmtMem(mb) { return mb >= 1024 && mb % 1024 === 0 ? (mb / 1024) + ' GB' : mb + ' MB'; }
+function fmtMem(mb) { if (mb == null || mb === '' || !Number.isFinite(+mb)) return '—'; mb = +mb; return mb >= 1024 && mb % 1024 === 0 ? (mb / 1024) + ' GB' : mb + ' MB'; }
 // ATS's database stamps rows with SQLite CURRENT_TIMESTAMP: UTC, written without a zone ("2026-12-10 09:30:00"). A browser reads a
 // zoneless time as LOCAL time, so in India every deploy looked 5 h 30 min older than it was (and the Overview, which already read
 // it as UTC, disagreed with this page). Times with a zone (the Monitor's jobs: "...+00:00") are read as they are.
@@ -1155,14 +1155,17 @@ const flag = (cls, text) => `<span class="mg-flag ${cls}">${text}</span>`;
 // ── Overview ───────────────────────────────────────────────
 function liveCellsHtml(r, d) {
     const run = isRunning(curSvc());
-    const cell = (l, v, pct, sub) => `<div><span class="dk-st-l">${l}</span><span class="mg-live-v">${v}</span>${pct == null ? '' : `<span class="dk-bar"><i class="${pct > 90 ? 'crit' : pct > 75 ? 'warn' : ''}" style="width:${clamp(pct, 0, 100)}%"></i></span>`}<span class="mg-live-s">${sub || '&nbsp;'}</span></div>`;
+    // A value the server did not send shows as "—" with no bar, never "NaN MB" or a full bar from width:NaN%.
+    const cell = (l, v, pct, sub) => `<div><span class="dk-st-l">${l}</span><span class="mg-live-v">${v}</span>${pct == null || !Number.isFinite(pct) ? '' : `<span class="dk-bar"><i class="${pct > 90 ? 'crit' : pct > 75 ? 'warn' : ''}" style="width:${clamp(pct, 0, 100)}%"></i></span>`}<span class="mg-live-s">${sub || '&nbsp;'}</span></div>`;
     if (!r || !run) {
         const dash = '<span class="mg-muted">&mdash;</span>';
         return cell('CPU', dash, null, run ? 'reading...' : 'not running') + cell('Memory', dash, null, 'limit ' + fmtMem(d.max_memory_mb)) + cell('Processes', dash, null, '') + cell('Uptime', dash, null, '');
     }
     const quota = (r.limits && r.limits.cpu_quota) || d.cpu_quota || 100;
-    return cell('CPU', num(r.cpu_pct) + '%', r.cpu_pct / quota * 100, 'of ' + quota + '% quota') +
-        cell('Memory', fmtMem(Math.round(r.mem_mb)), r.mem_mb / (r.mem_limit_mb || d.max_memory_mb) * 100, 'of ' + fmtMem(r.mem_limit_mb || d.max_memory_mb)) +
+    const known = v => v != null && v !== '' && Number.isFinite(+v);
+    const memLimit = r.mem_limit_mb || d.max_memory_mb;
+    return cell('CPU', known(r.cpu_pct) ? r.cpu_pct + '%' : '—', known(r.cpu_pct) ? r.cpu_pct / quota * 100 : null, 'of ' + quota + '% quota') +
+        cell('Memory', known(r.mem_mb) ? fmtMem(Math.round(r.mem_mb)) : '—', known(r.mem_mb) && known(memLimit) ? r.mem_mb / memLimit * 100 : null, known(memLimit) ? 'of ' + fmtMem(memLimit) : 'no limit set') +
         cell('Processes', num(r.pids), null, (r.limits && r.limits.workers ? r.limits.workers + ' workers' : '')) +
         cell('Uptime', fmtUptime(r.uptime_s), null, 'since last start');
 }
@@ -1181,7 +1184,7 @@ PANES.overview = {
                     <div class="sec-label">Service</div>
                     ${dl([['Runtime', esc(RT[d.runtime] || d.runtime)], ['Domain', d.domain ? `<a href="https://${esc(d.domain)}" target="_blank" rel="noopener noreferrer">${esc(d.domain)}</a>` : '—'],
                         ['Port', num(d.port) + (d.docker ? ' &rarr; container ' + num(d.docker.container_port) : '')], ['Path', `<code>${esc(d.path)}</code>`],
-                        ['Resources', `${d.workers} workers, ${fmtMem(d.max_memory_mb)}, ${d.cpu_quota}% CPU`], ['Updates', d.auto_update ? 'automatic on push' : 'manual only'],
+                        ['Resources', [d.workers != null ? `${d.workers} workers` : '', d.max_memory_mb != null ? fmtMem(d.max_memory_mb) : '', d.cpu_quota != null ? `${d.cpu_quota}% CPU` : ''].filter(Boolean).join(', ') || '—'], ['Updates', d.auto_update ? 'automatic on push' : 'manual only'],
                         d.docker ? ['Container', `<code>${esc(d.docker.container)}</code> from <code>${esc(d.docker.image)}</code>`] : null,
                         ['Created', esc(fmtDate(d.created_at))]])}
                 </section>

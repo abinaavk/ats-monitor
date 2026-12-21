@@ -19,7 +19,7 @@
 #stNavList { display:flex; flex-direction:column; gap:16px; min-width:0; }
 .st-group { display:flex; flex-direction:column; gap:4px; min-width:0; }
 .st-group[hidden],.st-nav [data-settings][hidden],.st-panel[hidden] { display:none; }
-.st-group-title { margin:0 8px 4px; font-size:.6875rem; letter-spacing:.08em; text-transform:uppercase; color:var(--text-3); font-weight:600; }
+.st-group-title { margin:0 8px 4px; font-size:var(--fs-micro); letter-spacing:.08em; text-transform:uppercase; color:var(--text-3); font-weight:600; }
 .st-nav .term-btn { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:4px; min-width:0; min-height:52px; padding:10px; border-color:transparent; font:.875rem/1.4 var(--sans); text-align:left; white-space:normal; }
 .st-nav .term-btn span { font-weight:600; }
 .st-nav .term-btn small { font-size:.75rem; color:var(--text-3); }
@@ -48,7 +48,7 @@
 #stHostOverview > .st-card:first-child .st-facts > div:nth-child(3) { grid-column:1/-1; }
 .st-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:16px; margin:0; }
 .st-facts > div { min-width:0; }
-.st-facts dt { font-size:.6875rem; text-transform:uppercase; letter-spacing:.05em; color:var(--text-3); margin-bottom:5px; }
+.st-facts dt { font-size:var(--fs-micro); text-transform:uppercase; letter-spacing:.05em; color:var(--text-3); margin-bottom:5px; }
 .st-facts dd { margin:0; font-size:.875rem; line-height:1.5; overflow-wrap:anywhere; display:flex; flex-wrap:wrap; gap:4px 6px; min-width:0; }
 .st-facts code,.st-card code { font:.8125rem/1.5 var(--mono); background:var(--bg-2); border:1px solid var(--line); border-radius:var(--r); padding:2px 6px; overflow-wrap:anywhere; min-width:0; max-width:100%; }
 .st-panel .st-target { margin:16px 0 0; font-size:.875rem; }
@@ -60,7 +60,7 @@
 .st-profile > div:last-child { min-width:0; }
 .st-profile h3 { margin-bottom:4px; }
 .st-profile p { margin:0!important; }
-.st-avatar { flex:none; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:600 1.2rem var(--sans); color:var(--hl); background:var(--hl-soft); border:1px solid var(--hl); }
+.st-avatar { flex:none; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:600 1.25rem var(--sans); color:var(--hl); background:var(--hl-soft); border:1px solid var(--hl); }
 .st-pw { display:flex; gap:8px; align-items:flex-start; }
 .st-pw input { flex:1; min-width:0; }
 .st-mini { min-height:44px; padding:0 14px!important; align-self:stretch; margin-bottom:16px; }
@@ -71,7 +71,7 @@
 .st-status { margin-top:20px; }
 .st-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .st-stat { padding:12px; border:1px solid var(--line); border-radius:var(--r); background:var(--bg-2); display:flex; flex-direction:column; gap:4px; }
-.st-stat b { font-size:1.4rem; line-height:1.1; }
+.st-stat b { font-size:1.5rem; line-height:1.1; }
 .st-stat span { font-size:.75rem; color:var(--text-3); overflow-wrap:anywhere; }
 .st-policy { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:16px; margin:20px 0 0; }
 .st-policy article { padding:18px; border:1px solid var(--line); background:var(--bg-2); border-radius:var(--r); display:flex; flex-direction:column; align-items:flex-start; min-width:0; }
@@ -121,7 +121,7 @@
 .st-tile { text-align:left; display:flex; flex-direction:column; gap:4px; padding:14px 16px; border:1px solid var(--line); background:var(--surface); border-radius:var(--r); color:var(--text-1); cursor:pointer; font-family:var(--sans); min-width:0; }
 .st-tile:hover { border-color:var(--hl); }
 .st-tile:focus-visible { outline:2px solid var(--hl); outline-offset:3px; }
-.st-tile small { font-size:.6875rem; letter-spacing:.06em; text-transform:uppercase; color:var(--text-3); }
+.st-tile small { font-size:var(--fs-micro); letter-spacing:.06em; text-transform:uppercase; color:var(--text-3); }
 .st-tile b { font-size:1rem; font-weight:600; overflow-wrap:anywhere; }
 .st-tile span { font-size:.75rem; color:var(--text-3); }
 /* The app's main sidebar consumes desktop width too. Move Settings navigation

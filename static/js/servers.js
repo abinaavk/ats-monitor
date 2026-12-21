@@ -130,7 +130,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             const [idRow, idValue] = fact('Server ID', idCode, idCopy);
             idValue.classList.add('srv-idrow');
             const [adapterRow, adapterValue] = fact('Management', server.local ? 'Local · runs here' : '—');
-            const [lastRow, lastValue] = fact('Last check', server.local ? 'N/A · local' : '—');
+            const [lastRow, lastValue] = fact('Last check', server.local ? 'Not needed · this server' : '—');
             const mapped = server.mappings || [];
             const [mapRow, mapValue] = fact('GitHub webhooks');
             if (mapped.length) {
