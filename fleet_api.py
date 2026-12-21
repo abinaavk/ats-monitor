@@ -215,7 +215,9 @@ def update_local(server):
     import manage_api
     unit = own_unit()
     try:
-        result = offload(manage_api.ats_call, 'ats.update', {'also_restart': [unit] if unit else []}, timeout=300)
+        # Called directly, not through offload(): under gevent, subprocess is already cooperative, and a threadpool thread
+        # cannot start one at all ("child watchers are only available on the default loop").
+        result = manage_api.ats_call('ats.update', {'also_restart': [unit] if unit else []}, timeout=300)
     except manage_api.ApiError as exc:
         text = str(exc.error or '')
         if 'unknown op' in text.lower() or 'unsupported' in text.lower():

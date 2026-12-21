@@ -107,12 +107,26 @@ def reason(exc, server):
     return text[:300]
 
 
-def read_server(server, limit):
+def local_launch():
+    """This server's launch state, worked out on the gevent event loop (it runs tmux), for collect() in a worker thread.
+
+    Under gevent a worker thread cannot start a subprocess ("child watchers are only available on the default loop"), so an
+    ATS that read it inside collect() there silently answered "Update ATS". None when this ATS predates launch_state()."""
+    module = collector()
+    if module is None or not hasattr(module, 'launch_state'):
+        return None
+    try:
+        return module.launch_state()
+    except Exception:
+        return None
+
+
+def read_server(server, limit, launch=None):
     if server['local']:
         module = collector()
         if module is None:
             raise RuntimeError(OUTDATED)
-        return module.collect(limit)
+        return module.collect(limit, launch=launch) if launch is not None else module.collect(limit)
     if not server.get('secret') or not server.get('connected'):
         raise RuntimeError('Disconnected: reconnect it in Settings → Servers')
     from cluster_support import remote
@@ -143,7 +157,8 @@ def api_ai_sessions():
         chosen = every                      # a lone Monitor with no server registry: whatever the page targets is this server
     if not chosen:
         return jsonify(error='Unknown server'), 404
-    results = parallel([(read_server, (server, limit)) for server in chosen])
+    launch = local_launch() if any(server['local'] for server in chosen) else None
+    results = parallel([(read_server, (server, limit, launch if server['local'] else None)) for server in chosen])
     out_servers, sessions = [], []
     counts = dict.fromkeys(('running', 'idle', 'today', 'total', 'claude', 'codex', 'agy'), 0)
     days, listed, today, more = {}, dict.fromkeys(TOKEN_FIELDS, 0), 0, False
@@ -295,7 +310,8 @@ def api_start():
     except LookupError:
         return jsonify(error='Unknown server'), 404
     try:
-        started = offload(_control, 'ai.start', args, server)
+        # The Local's runs the ATS CLI (a subprocess): gevent's subprocess is cooperative, and a worker thread cannot start one.
+        started = _control('ai.start', args, server) if server['local'] else offload(_control, 'ai.start', args, server)
     except Exception as exc:
         security.record('ai_session_start_failed', f'{_label(server)} · {tool}')
         return jsonify(error=_control_error(exc, server)), 502
@@ -319,7 +335,7 @@ def api_stop():
     except LookupError:
         return jsonify(error='Unknown server'), 404
     try:
-        result = offload(_control, 'ai.stop', {'name': name}, server)
+        result = _control('ai.stop', {'name': name}, server) if server['local'] else offload(_control, 'ai.stop', {'name': name}, server)
     except Exception as exc:
         return jsonify(error=_control_error(exc, server)), 502
     security.record('ai_session_closed', f'{_label(server)} · {name}')
