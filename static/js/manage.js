@@ -1072,9 +1072,14 @@ async function panelAction(act) {
             if (await confirmDlg({ title: 'Restart ' + name + '?', body: `<p>Restarting drops in-flight requests on <b>${esc(name)}</b> for a few seconds.</p>`, confirm: 'Restart service', danger: true })) runSync('restart', 'Restarted');
             return;
         case 'update': {
-            const how = s.runtime === 'docker' ? 'pull the latest code, rebuild the Docker image and restart the container' : 'pull the latest code, reinstall dependencies if they changed and restart the service';
-            if (!await confirmDlg({ title: 'Pull and restart ' + name + '?', body: `<p>This will ${how}. The service is briefly unavailable while it restarts.</p>`, confirm: 'Pull &amp; restart' })) return;
-            adoptJob(await POST(svcPath(name, '/action'), { action: 'update' }), 'Updating', true);
+            const docker = s.runtime === 'docker';
+            const how = docker ? 'pull the latest code, rebuild the Docker image and restart the container' : 'pull the latest code, reinstall dependencies if they changed and restart the service';
+            // confirmDlg escapes its labels itself: plain text here ('&amp;' showed up literally on the button).
+            const answer = await confirmDlg({ title: 'Pull and restart ' + name + '?', body: `<p>This will ${how}. The service is briefly unavailable while it restarts.</p>`, confirm: 'Pull & restart',
+                checks: [{ id: 'fresh', label: docker ? 'Also rebuild the image from scratch (no build cache)' : 'Also reinstall dependencies, even if they did not change' }] });
+            if (!answer) return;
+            const fresh = !!answer.checks.fresh;
+            adoptJob(await POST(svcPath(name, '/action'), { action: fresh ? 'reinstall_deps' : 'update' }), fresh ? 'Reinstalling' : 'Updating', true);
             return;
         }
         case 'redeploy': return openRedeploy();

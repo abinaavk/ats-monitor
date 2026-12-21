@@ -60,6 +60,13 @@
             const flag = el('span', 'srv-badge', 'Update available'); flag.dataset.tone = 'warn'; flag.title = (server.outdated_reasons || []).join('\n'); version.append(' ', flag);
             if (server.outdated_reasons?.length) version.append(el('small', 'srv-muted fleet-why-update', (server.outdated_reasons || []).join(' · ')));
             if (server.updatable) version.append(' ', btn('Update', 'srv-mini srv-primary', () => update(server)));
+        } else if (server.local && server.updatable) {
+            // This server: ATS pulled by hand but never restarted still runs its old code. Update pulls and restarts.
+            if (server.restart_needed) {
+                const flag = el('span', 'srv-badge', 'Restart needed'); flag.dataset.tone = 'warn';
+                flag.title = 'ATS on this server has newer code on disk than the copy that is running.'; version.append(' ', flag);
+            }
+            version.append(' ', btn('Update', 'srv-mini' + (server.restart_needed ? ' srv-primary' : ''), () => update(server)));
         } else if (!server.local && metrics?.ats && !metrics?.update_blocked?.length) version.append(' ', el('span', 'srv-muted', '✔ current'));
         // That server's own background check (ATS) found it cannot fetch a part of its code: say so before anyone presses Update.
         // The row only flags it; which part and the fix are listed under the table, where a sentence has room.
@@ -124,11 +131,30 @@
         } catch (error) { say(error.message, true); }
         finally { const again = $('fleetRefresh'); if (again) again.disabled = false; }
     }
+    // After ATS and this Monitor restart, wait until the Monitor answers again, then reload so the page runs the new code.
+    async function reconnect(name) {
+        say(`${name}: ATS and this Monitor are restarting. This page reconnects by itself…`);
+        const until = Date.now() + 120000;
+        await new Promise(r => setTimeout(r, 5000));
+        while (Date.now() < until) {
+            try { const r = await fetch('/api/auth/status', {cache: 'no-store', credentials: 'same-origin'}); if (r.ok || r.status === 401) { location.reload(); return; } } catch (_) { /* still restarting */ }
+            await new Promise(r => setTimeout(r, 2000));
+        }
+        say(`The Monitor has not answered for two minutes. On the server, run: sudo systemctl status ats monitor`, true);
+    }
     async function update(server) {
-        if (!confirm(`Update ATS on ${server.name}? It fetches the latest code, checks it starts, then restarts ATS there (a few seconds). Nothing changes if the check fails.`)) return;
+        const question = server.local
+            ? `Update ATS on ${server.name} (this server)? It pulls the latest ATS, checks it starts, then restarts ATS and this Monitor (about 10 seconds; the page reconnects by itself). Nothing changes if the check fails.`
+            : `Update ATS on ${server.name}? It fetches the latest code, checks it starts, then restarts ATS there (a few seconds). Nothing changes if the check fails.`;
+        if (!confirm(question)) return;
         say(`Updating ${server.name}…`);
         try {
             const done = (await api.change(`/api/servers/${server.id}/update`, {targets: 'both'})).result;
+            if (done.local) {
+                const ats = done.ats || {};
+                if (done.restart) { say(`${server.name}: ATS ${ats.changed ? `${ats.before} → ${ats.after}` : 'already current'}.`); return reconnect(server.name); }
+                say(`${server.name}: ATS is already current and running the latest code.`); live = null; setTimeout(loadFleet, 500); return;
+            }
             const parts = ['ats', 'companion'].filter(k => done[k]).map(k => done[k].changed ? `${k}: ${done[k].before} → ${done[k].after}` : `${k}: already current`);
             say(`${server.name} updated (${parts.join('; ')})${done.restart ? '. ATS is restarting there.' : '.'}`);
             live = null; setTimeout(loadFleet, done.restart ? 6000 : 500);
