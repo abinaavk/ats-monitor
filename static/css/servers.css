@@ -244,6 +244,10 @@
   .fleet-table td{border:0;padding:4px 0;display:flex;gap:12px;align-items:center;justify-content:space-between}
   .fleet-table td::before{content:attr(data-label);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);flex:none;min-width:5.5em}
   .fleet-meter{flex:1;justify-content:flex-end}.fleet-why{max-width:60vw}
+  /* Version holds the commit, badges and Update: wrap them under the label instead of pushing Update off the screen */
+  .fleet-table td[data-label="Version"]{flex-wrap:wrap;justify-content:flex-start;row-gap:8px}
+  .fleet-table td[data-label="Version"] .fleet-why-update{flex-basis:100%;margin-left:calc(5.5em + 12px)}
+  .fleet-table td[data-label="Version"] .srv-mini{min-height:44px;margin-left:auto}
   .alert-channel .term-btn,.backup-form .term-btn,.srv-map .srv-mini{min-height:44px!important}
 }
 
