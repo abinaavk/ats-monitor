@@ -161,6 +161,35 @@ class ServersTests(unittest.TestCase):
         self.assertEqual(r.status_code,200)
         self.assertEqual(self.local_calls,[])
 
+    def test_remove_needs_the_exact_name_revokes_the_global_key_and_forgets_its_mappings(self):
+        sid=self.node['id'];h={'X-CSRF-Token':self.client.get('/api/settings').json['csrf_token']}
+        self.primary.mapping('owner/repo',sid,'global-service','main',secrets.token_hex(32))
+        impact=self.client.get(f'/api/servers/{sid}/removal')
+        self.assertEqual(impact.status_code,200,impact.get_data(as_text=True))
+        self.assertEqual([r['service'] for r in impact.json['routes']],['global-service'])
+        self.assertNotIn(self.node['secret'],impact.get_data(as_text=True))
+        self.assertEqual(self.client.post(f'/api/servers/{sid}/remove',json={'name':'Global'}).status_code,403)
+        for typed in ('global','Glob',''):
+            self.assertEqual(self.client.post(f'/api/servers/{sid}/remove',json={'name':typed},headers=h).status_code,400)
+        self.assertIn(sid,[s['id'] for s in self.client.get('/api/servers').json['servers']])
+        r=self.client.post(f'/api/servers/{sid}/remove',json={'name':'Global'},headers=h)
+        self.assertEqual(r.status_code,200,r.get_data(as_text=True))
+        self.assertEqual((r.json['revoked'],r.json['routes']),(True,1))
+        self.assertNotEqual(self.global_store.node()['secret'],self.node['secret'])    # the Global replaced its key
+        self.assertNotIn(sid,[s['id'] for s in self.client.get('/api/servers').json['servers']])
+        self.assertEqual(self.client.post(f'/api/servers/{self.local["id"]}/remove',json={'name':'Local','force':True},headers=h).status_code,400)
+
+    def test_remove_offers_remove_anyway_only_after_the_global_cannot_revoke(self):
+        sid=self.node['id'];h={'X-CSRF-Token':self.client.get('/api/settings').json['csrf_token']}
+        with patch('ats_cluster.remote',side_effect=servers_api.TransportError('Cannot reach Global','timeout')):
+            r=self.client.post(f'/api/servers/{sid}/remove',json={'name':'Global'},headers=h)
+            self.assertEqual(r.status_code,409,r.get_data(as_text=True));self.assertTrue(r.json['force_offered'])
+            self.assertIn('Nothing was removed',r.json['error'])
+            self.assertIn(sid,[s['id'] for s in self.client.get('/api/servers').json['servers']])
+            r=self.client.post(f'/api/servers/{sid}/remove',json={'name':'Global','force':True},headers=h)
+        self.assertEqual(r.status_code,200,r.get_data(as_text=True));self.assertIs(r.json['revoked'],False)
+        self.assertNotIn(sid,[s['id'] for s in self.client.get('/api/servers').json['servers']])
+
     def test_health_distinguishes_api_listener_from_management_adapter(self):
         path='/api/servers/'+self.node['id']+'/health'
         self.assertTrue(self.client.get(path).json['management_ready'])

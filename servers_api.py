@@ -205,6 +205,48 @@ def connection(sid, action):
         return jsonify(error=base + (' Reason: ' + reason if reason else ''), code=code),400
 
 
+@bp.get('/api/servers/<sid>/removal')
+def removal(sid):
+    """What removing a Global deletes here (its webhook mappings and mutes), shown before the operator confirms."""
+    try:
+        store = existing()
+        if not hasattr(store, 'removal'):
+            return jsonify(error='Update ATS on this server to remove servers from here'),503
+        return jsonify(store.removal(sid))
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        reason, code = explain(exc, 'This server could not be read from the registry.', 'removal')
+        return jsonify(error=reason, code=code),400
+
+
+@bp.post('/api/servers/<sid>/remove')
+def remove(sid):
+    """Remove a Global: ATS revokes its key on the Global, then forgets it, its webhook mappings and its mutes here.
+
+    The body is {"name": <the server name typed by the operator>, "force": bool}. When the Global cannot confirm the
+    revocation nothing changes and the answer is 409 with force_offered, so the page can offer "Remove anyway"."""
+    error = guard()
+    if error:
+        return error
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not isinstance(body.get('name'), str):
+        return jsonify(error='Type the server name to confirm'),400
+    force = body.get('force') is True
+    try:
+        store = existing()
+        if not hasattr(store, 'remove'):
+            return jsonify(error='Update ATS on this server to remove servers from here'),503
+        result = store.remove(sid, body['name'], force=force)
+    except TransportError as exc:
+        reason, code = explain(exc, 'The Global could not revoke its key. Nothing was removed.', 'remove')
+        return jsonify(error=reason, code=code, force_offered=True),409
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        reason, code = explain(exc, 'The server could not be removed. Nothing was changed.', 'remove')
+        return jsonify(error=reason, code=code),400
+    key = {True: 'key revoked', False: 'key NOT revoked (removed anyway)', None: 'no key saved'}[result.get('revoked')]
+    security.record('server_removed', f"{result.get('name')} · {key} · {result.get('routes', 0)} mappings · {result.get('mutes', 0)} mutes")
+    return jsonify(result)
+
+
 @bp.get('/api/servers/<sid>/health')
 def health(sid):
     try:
