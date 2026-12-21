@@ -77,7 +77,8 @@ class OverviewTests(FleetBase):
         data = self.client.get('/api/fleet').json
         by_id = {s['id']: s for s in data['servers']}
         self.assertTrue(by_id[self.sid]['outdated'] and by_id[self.sid]['updatable'])
-        self.assertFalse(by_id[local]['outdated'] or by_id[local]['updatable'])
+        self.assertFalse(by_id[local]['outdated'])
+        self.assertTrue(by_id[local]['updatable'])          # this server updates itself from its own row (ats.update)
         self.assertFalse(data['watcher']['stale'])
         self.assertEqual(data['events'][0]['kind'], 'down')
         text = json.dumps(data)
@@ -135,13 +136,45 @@ class UpdateAndRotationTests(FleetBase):
         self.assertIn('server updated', self.audit()[0]['action'].replace('_', ' '))
         self.assertIn('ats', self.audit()[0]['detail'])
 
-    def test_update_refuses_bad_targets_the_local_itself_and_old_globals(self):
+    def test_update_refuses_bad_targets_and_old_globals(self):
         self.assertEqual(self.post(f'/api/servers/{self.sid}/update', {'targets': 'rm -rf'}).status_code, 400)
-        self.assertEqual(self.post(f"/api/servers/{self.primary.node()['id']}/update").status_code, 400)
         with patch.object(ats_update, 'update', side_effect=ats_update.UpdateError('ats: the checkout has local changes; commit or discard them first')):
             response = self.post(f'/api/servers/{self.sid}/update')
         self.assertEqual(response.status_code, 400)
         self.assertIn('local changes', response.json['error'])
+
+    def test_the_local_updates_through_its_cli_and_restarts_itself_and_ats(self):
+        import manage_api
+        local_id = self.primary.node()['id']
+        done = {'ats': {'changed': True, 'before': 'aaaaaaa', 'after': 'bbbbbbb', 'commits': []}, 'restart': ['ats.service', 'monitor.service']}
+        with patch.object(manage_api, 'ats_call', return_value=done) as call, patch.object(fleet_api, 'own_unit', return_value='monitor.service'):
+            response = self.post(f'/api/servers/{local_id}/update')
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(call.call_args[0][:2], ('ats.update', {'also_restart': ['monitor.service']}))
+        self.assertTrue(response.json['result']['local'])
+        self.assertIs(response.json['result']['restart'], True)
+        self.assertIn('restarting', self.audit()[0]['detail'])
+
+    def test_the_local_says_when_it_is_current_or_too_old_for_the_button(self):
+        import manage_api
+        local_id = self.primary.node()['id']
+        with patch.object(manage_api, 'ats_call', return_value={'ats': {'changed': False}, 'restart': []}):
+            response = self.post(f'/api/servers/{local_id}/update')
+        self.assertEqual((response.status_code, response.json['result']['restart']), (200, False))
+        with patch.object(manage_api, 'ats_call', side_effect=manage_api.ApiError('unknown op ats.update')):
+            response = self.post(f'/api/servers/{local_id}/update')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('Update it once by hand', response.json['error'])
+        with patch.object(manage_api, 'ats_call', side_effect=manage_api.ApiError('ats: the checkout has local changes; commit or discard them first', 'conflict')):
+            response = self.post(f'/api/servers/{local_id}/update')
+        self.assertIn('local changes', response.json['error'])
+
+    def test_the_local_row_offers_update_and_says_when_a_restart_is_needed(self):
+        with patch.object(ats_update, 'local_state', return_value={'unit': 'ats.service', 'stale': True}):
+            rows = {s['local']: s for s in self.client.get('/api/fleet').json['servers']}
+        self.assertTrue(rows[True]['updatable'])
+        self.assertTrue(rows[True]['restart_needed'])
+        self.assertFalse(rows[False]['restart_needed'])
 
     def test_rotation_swaps_the_key_on_both_sides_and_the_saved_one_still_works(self):
         old = self.node['secret']

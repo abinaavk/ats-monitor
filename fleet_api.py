@@ -131,11 +131,13 @@ def overview():
         entry = state.get(summary['id']) or {}
         metrics = entry.get('metrics') or {}
         behind = [] if summary['local'] or not metrics else update_reasons(metrics, mine, monitor)
+        here = local_update_state() if summary['local'] else {}
         servers.append({'id': summary['id'], 'name': summary['name'], 'local': bool(summary['local']), 'domain': summary['domain'],
                         'status': entry.get('status', 'unknown'), 'since': entry.get('since'), 'error': entry.get('error'),
                         'last_ok': entry.get('last_ok'), 'metrics': metrics or None, 'legacy': bool(metrics.get('legacy')),
                         'outdated': bool(behind), 'outdated_reasons': behind,
-                        'updatable': bool(not summary['local'] and summary['connected'] and summary['paired'])})
+                        'updatable': bool(here.get('available') if summary['local'] else summary['connected'] and summary['paired']),
+                        'restart_needed': bool(here.get('stale'))})
     last = max((s['metrics']['at'] for s in servers if s['metrics']), default=None)
     return jsonify(servers=servers, events=list(reversed(store.kv_get('fleet_events', [])[-30:])),
                    current={'short': mine.get('short'), 'subject': mine.get('subject'), 'companion': monitor.get('short')},
@@ -167,7 +169,7 @@ def update_global(sid):
         raise ValueError('Choose ats, companion or both')
     server = store.server(sid)
     if server['local']:
-        raise ValueError('Update this Local server with git pull and a restart; Monitor cannot restart itself.')
+        return update_local(server)
     try:
         result = remote(server, {'kind': 'update', 'targets': targets, 'restart': True}, timeout=100)
     except TransportError as exc:
@@ -177,6 +179,53 @@ def update_global(sid):
     changed = [name for name in ('ats', 'companion') if (result.get(name) or {}).get('changed')]
     security.record('server_updated', activity.describe(server['name'], ', '.join(changed) or 'already current'))
     return jsonify(ok=True, result=result)
+
+
+def own_unit():
+    """This Monitor's systemd service ('monitor.service'), read from its cgroup, or None outside systemd."""
+    try:
+        with open('/proc/self/cgroup') as handle:
+            for line in handle:
+                leaf = line.strip().rsplit('/', 1)[-1]
+                if re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9@_.:-]{0,127}\.service', leaf):
+                    return leaf
+    except OSError:
+        pass
+    return None
+
+
+def local_update_state():
+    """{'available', 'stale'} for this server's own row: whether its ATS can update itself from here, and whether the
+    ATS daemon still runs older code than its checkout (pulled by hand, never restarted). Never raises."""
+    try:
+        module = ats('ats_update')
+    except Exception:
+        return {'available': False, 'stale': False}
+    if not hasattr(module, 'local_update'):
+        return {'available': False, 'stale': False}
+    try:
+        return {'available': True, 'stale': bool(module.local_state().get('stale'))}
+    except Exception:
+        return {'available': True, 'stale': False}
+
+
+def update_local(server):
+    """Update ATS on this server through its root-only CLI; systemd restarts ATS and this Monitor a few seconds after
+    the reply, so the page reconnects by itself."""
+    import manage_api
+    unit = own_unit()
+    try:
+        result = offload(manage_api.ats_call, 'ats.update', {'also_restart': [unit] if unit else []}, timeout=300)
+    except manage_api.ApiError as exc:
+        text = str(exc.error or '')
+        if 'unknown op' in text.lower() or 'unsupported' in text.lower():
+            raise ValueError('ATS on this server is older than this button. Update it once by hand '
+                             '(git pull in the ATS folder, then sudo systemctl restart ats monitor); after that this button works.') from None
+        raise ValueError(text[:300] or 'ATS could not update itself on this server.') from None
+    changed = (result.get('ats') or {}).get('changed')
+    security.record('server_updated', activity.describe(server['name'], 'ats' if changed else 'already current')
+                    + (' · restarting' if result.get('restart') else ''))
+    return jsonify(ok=True, result=dict(result, local=True, restart=bool(result.get('restart'))))
 
 
 @bp.post('/api/servers/<sid>/rotate')
