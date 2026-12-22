@@ -856,3 +856,24 @@ button { font-family: inherit; color: inherit; }
 .tab-error{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 14px;border:1px solid var(--bad);border-radius:var(--r);background:var(--bad-soft);color:var(--text-1);font-size:.875rem;line-height:1.45}
 .tab-error-text{overflow-wrap:anywhere;min-width:0;flex:1 1 260px}
 .tabcontent.load-failed .skel,.tabcontent.load-failed .skel-card,.tabcontent.load-failed [aria-busy=true]{display:none}
+
+/* ── loading: the bar at the top for anything you started, a spinner block for a view fetching something new ── */
+.ats-progress { position: fixed; inset: 0 0 auto 0; width: 100%; height: 3px; margin: 0; padding: 0; border: 0; overflow: hidden;
+    background: transparent; z-index: 10000; pointer-events: none; }
+.ats-progress[hidden] { display: none; }
+.ats-progress::before { content: ""; position: absolute; top: 0; left: -40%; width: 40%; height: 100%; background: var(--accent);
+    border-radius: 0 2px 2px 0; animation: atsProgress 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+@keyframes atsProgress { 0% { left: -40%; width: 30%; } 50% { width: 45%; } 100% { left: 100%; width: 30%; } }
+body.ats-busy { cursor: progress; }
+.ats-loading-block { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; min-height: 9rem;
+    padding: 1.5rem 1rem; color: var(--text-2); font-size: 0.875rem; text-align: center; }
+.ats-loading-block .ats-slow { flex-basis: 100%; color: var(--text-3); font-size: 0.8125rem; max-width: 34rem; margin: 0 auto; }
+.ats-loading-block .ats-slow[hidden] { display: none; }
+.ats-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--accent); flex-shrink: 0;
+    animation: atsSpin 0.8s linear infinite; }
+@keyframes atsSpin { to { transform: rotate(360deg); } }
+.is-refreshing { opacity: 0.55; transition: opacity 0.15s; }
+@media (prefers-reduced-motion: reduce) {
+    .ats-progress::before { animation-duration: 2.4s; }
+    .ats-spin { animation-duration: 1.6s; }
+}

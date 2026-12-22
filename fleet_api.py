@@ -102,18 +102,69 @@ def body(required=True):
 
 
 # ── overview ────────────────────────────────────────────────────────────────
-def update_reasons(metrics, mine, monitor):
-    """Why a Global should be updated: its ATS differs from this one's, or cannot tell its version (an ATS that cannot read
-    its own checkout, or one too old to report it), or its Monitor companion differs from this Monitor. An old companion
-    is what leaves Deploys & health and the resource figures of a Global empty, so it counts as much as ATS."""
+_HASH = re.compile(r'^[0-9a-f]{7,40}$')
+_ancestry = {}
+_ancestry_lock = threading.Lock()
+
+
+def _git_ok(repo, *args):
+    """(exit code, output) of a read-only git command in `repo`, or (None, '') when git cannot run there."""
+    import subprocess
+    try:
+        r = subprocess.run(['git', '-c', f'safe.directory={repo}', '-C', str(repo), *args], capture_output=True, text=True,
+                           timeout=5, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        return None, ''
+    return r.returncode, r.stdout.strip()
+
+
+def behind(repo, theirs, ours):
+    """True only when commit `theirs` (a Global's short hash) is strictly older than this server's checkout `ours` or the
+    origin branch this checkout knows: then an Update really brings something.
+
+    Comparing hashes for equality flagged a Global that had just updated itself from GitHub to a commit newer than this
+    server's checkout: "Update available" stayed after every Update, which said "already current". A commit this checkout
+    does not know is newer than anything here (or from elsewhere), so it is not called behind either."""
+    if not ours or not isinstance(theirs, str) or not theirs or ours.startswith(theirs) or theirs.startswith(ours):
+        return False
+    if not repo or not _HASH.match(theirs):
+        return True                                        # no checkout to ask: a different version is all that is known
+    key = (str(repo), theirs, ours)
+    with _ancestry_lock:
+        if key in _ancestry:
+            return _ancestry[key]
+    code, full = _git_ok(repo, 'rev-parse', '--verify', '--quiet', theirs + '^{commit}')
+    if code is None:
+        found = theirs != ours[:len(theirs)]               # no git here: fall back to "different means behind"
+    elif code or not full:
+        found = False                                      # unknown here: newer than this checkout, never behind it
+    else:
+        targets = [ours]
+        for ref in ('origin/main', 'origin/HEAD'):
+            rc, sha = _git_ok(repo, 'rev-parse', '--verify', '--quiet', ref + '^{commit}')
+            if rc == 0 and sha:
+                targets.append(sha)
+        found = any(full != t and _git_ok(repo, 'merge-base', '--is-ancestor', full, t)[0] == 0 for t in dict.fromkeys(targets))
+    with _ancestry_lock:
+        if len(_ancestry) > 500:
+            _ancestry.clear()
+        _ancestry[key] = found
+    return found
+
+
+def update_reasons(metrics, mine, monitor, ats_repo=None, monitor_repo=None):
+    """Why a Global should be updated: its ATS is older than this one's, or cannot tell its version (an ATS that cannot read
+    its own checkout, or one too old to report it), or its Monitor companion is older than this Monitor. An old companion
+    is what leaves Deploys & health and the resource figures of a Global empty, so it counts as much as ATS.
+    A Global on the same or a newer commit is current: nothing is listed for it."""
     found = []
     if metrics.get('legacy'):
         return ['ATS there is too old to report its version']
     if not metrics.get('ats'):
         found.append('ATS there cannot tell its version')
-    elif mine.get('short') and metrics['ats'] != mine['short']:
+    elif mine.get('short') and behind(ats_repo, metrics['ats'], mine.get('commit') or mine['short']):
         found.append(f"ATS {metrics['ats']} → {mine['short']}")
-    if monitor.get('short') and metrics.get('companion') and metrics['companion'] != monitor['short']:
+    if monitor.get('short') and metrics.get('companion') and behind(monitor_repo, metrics['companion'], monitor.get('commit') or monitor['short']):
         found.append(f"Monitor companion {metrics['companion']} → {monitor['short']}")
     return found
 
@@ -122,20 +173,21 @@ def update_reasons(metrics, mine, monitor):
 def overview():
     store, node = local()
     status = ats('ats_status')
-    mine = status.repo_info(Path(status.__file__).resolve().parent)
-    monitor = status.repo_info(Path(__file__).resolve().parent)          # this Monitor: what a Global's companion should run
+    ats_repo, monitor_repo = Path(status.__file__).resolve().parent, Path(__file__).resolve().parent
+    mine = status.repo_info(ats_repo)
+    monitor = status.repo_info(monitor_repo)          # this Monitor: what a Global's companion should run
     state = store.kv_get('fleet_state', {})
     now = time.time()
     servers = []
     for summary in store.servers():
         entry = state.get(summary['id']) or {}
         metrics = entry.get('metrics') or {}
-        behind = [] if summary['local'] or not metrics else update_reasons(metrics, mine, monitor)
+        reasons = [] if summary['local'] or not metrics else update_reasons(metrics, mine, monitor, ats_repo, monitor_repo)
         here = local_update_state() if summary['local'] else {}
         servers.append({'id': summary['id'], 'name': summary['name'], 'local': bool(summary['local']), 'domain': summary['domain'],
                         'status': entry.get('status', 'unknown'), 'since': entry.get('since'), 'error': entry.get('error'),
                         'last_ok': entry.get('last_ok'), 'metrics': metrics or None, 'legacy': bool(metrics.get('legacy')),
-                        'outdated': bool(behind), 'outdated_reasons': behind,
+                        'outdated': bool(reasons), 'outdated_reasons': reasons,
                         'updatable': bool(here.get('available') if summary['local'] else summary['connected'] and summary['paired']),
                         'restart_needed': bool(here.get('stale'))})
     last = max((s['metrics']['at'] for s in servers if s['metrics']), default=None)

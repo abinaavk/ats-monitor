@@ -531,11 +531,24 @@ async function fetchLogs(force = false) {
     if (vwLog.inflight === type) return;
     const mine = ++vwLog.seq;
     vwLog.inflight = type;
+    const viewer = document.getElementById('logViewer');
+    let slow = null;
+    if (viewer && !vwLog.lines.length) {                 // nothing of this log on screen yet: say it is coming, not "empty"
+        viewer.innerHTML = loadingBlock(`Loading ${{ ats: 'the ATS log', security: 'the security log', metrics: 'the metrics' }[type] || 'the log'}…`);
+        viewer.setAttribute('aria-busy', 'true');
+        vwLog.sig = '';
+        slow = loadingSlowLater(viewer);
+    }
     let d;
     try { d = await api('/api/logs?type=' + encodeURIComponent(type) + '&n=400'); }
-    finally { if (vwLog.seq === mine) vwLog.inflight = null; }
+    finally { if (vwLog.seq === mine) vwLog.inflight = null; clearTimeout(slow); }
     if (mine !== vwLog.seq || type !== vwLog.type) return;
-    if (!d) { tabFailure('activity', true); return; }
+    viewer?.removeAttribute('aria-busy');
+    if (!d) {
+        tabFailure('activity', true);
+        if (viewer && !vwLog.lines.length) viewer.innerHTML = `<div class="vw-empty"><b>The log could not be loaded</b>${esc((lastApiError && lastApiError.message) || 'No answer from the server.')} Use Retry above.</div>`;
+        return;
+    }
     tabFailure('activity', false);
     const stamps = Array.isArray(d.stamps) ? d.stamps : [];          // an older Global sends none: its own clock is shown then
     vwLog.lines = (Array.isArray(d.lines) ? d.lines : []).map((l, i) => vwParseLog(String(l), type, stamps[i]));
@@ -577,6 +590,7 @@ function vwSetLogType(type) {
     if (vwLog.type === type && vwLog.lines.length) return;
     vwLog.type = type; vwLog.level = 'all'; vwLog.sig = ''; vwLog.lines = []; vwLog.inflight = null; vwLog.seq++;
     delete document.getElementById('logViewer').dataset.seen;
+    document.getElementById('logLineCount').textContent = 'Loading…';
     if (typeof activeTab !== 'undefined' && activeTab === 'activity') fetchLogs(true);
 }
 document.querySelectorAll('#logFiles [data-logtype]').forEach(btn => btn.addEventListener('click', () => vwSetLogType(btn.dataset.logtype)));

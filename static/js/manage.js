@@ -1522,16 +1522,43 @@ PANES.logs = {
     }
 };
 
+const LOG_LABEL = { stdout: 'stdout', stderr: 'stderr', access: 'access', error: 'error', journal: 'journal' };
+
 async function loadLogs(manual) {
     const L = P.logs, gen = P.gen, name = P.name;
-    if (!L || L.busy) return;
+    if (!L) return;
+    const want = `${L.source}|${L.lines}|${L.grep}`;
+    const fresh = L.first || want !== L.shown;           // another log, length or filter: the lines on screen belong to something else
+    // Follow re-reads every 3 s: one at a time is enough. A click (another source, Refresh) always goes through, so it is never
+    // swallowed while an older read is still on its way, and only the newest answer is drawn.
+    if (L.busy && !fresh && !manual) return;
+    const mine = L.seq = (L.seq || 0) + 1;
     L.busy = true;
+    const before = $('mgLogView'), foot = $('mgLogFoot'), refresh = $('mgLogRefresh');
+    clearTimeout(L.slow);
+    if (before && fresh) {
+        before.innerHTML = loadingBlock(`Loading the ${LOG_LABEL[L.source] || L.source} log${L.grep ? ' (filtered)' : ''}…`);
+        before.setAttribute('aria-busy', 'true');
+        L.slow = loadingSlowLater(before);
+        if (foot) foot.textContent = '';
+    } else if (before && manual) {
+        before.classList.add('is-refreshing');
+        if (foot) foot.textContent = 'Refreshing…';
+    }
+    if (refresh && (fresh || manual)) { refresh.disabled = true; refresh.textContent = 'Loading…'; }
     const q = `?source=${L.source}&lines=${L.lines}` + (L.grep ? '&grep=' + encodeURIComponent(L.grep) : '');
     const r = await GET(svcPath(name, '/logs') + q);
+    if (mine !== L.seq) return;                            // a newer read owns the view now
     L.busy = false;
+    clearTimeout(L.slow);
     if (gen !== P.gen || !$('mgLogView')) return;
-    const view = $('mgLogView');
-    if (!r.ok) { view.innerHTML = `<div class="mg-pad">${errBlock(r, 'logs-retry')}</div>`; $('mgLogFoot').textContent = ''; return; }
+    const view2 = $('mgLogView');
+    view2.classList.remove('is-refreshing');
+    view2.removeAttribute('aria-busy');
+    if ($('mgLogRefresh')) { $('mgLogRefresh').disabled = false; $('mgLogRefresh').textContent = 'Refresh'; }
+    if (!r.ok) { view2.innerHTML = `<div class="mg-pad">${errBlock(r, 'logs-retry')}</div>`; $('mgLogFoot').textContent = ''; L.shown = null; return; }
+    L.shown = want;
+    const view = view2;
     L.data = r.data;
     qsa('[data-src]', $('mgSrcs')).forEach(b => {
         const have = r.data.sources || [], s = have.find(x => x.id === b.dataset.src);

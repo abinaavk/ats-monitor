@@ -228,6 +228,56 @@ window.setActivityBadge = count => {
 
 // The Overview and Activity pages are rendered by views.js.
 
+// ── LOADING BAR ────────────────────────────────────────────
+// Anything you start (a click, a key, picking a tab or a log) that takes more than a moment shows a thin moving bar at the
+// top, so the page never looks stuck while the server is slow. Background refreshes (every few seconds) stay silent: they
+// would make the bar flicker for nothing. It is a popover so it also shows above an open dialog (Docker logs, settings).
+const atsLoading = (() => {
+    const bar = document.createElement('div');
+    bar.id = 'atsProgress'; bar.className = 'ats-progress';
+    bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Loading');
+    const top = typeof bar.showPopover === 'function';
+    if (top) bar.popover = 'manual'; else bar.hidden = true;
+    document.body.appendChild(bar);
+    let pending = 0, lastInput = 0, timer = null, shown = false;
+    const show = () => {
+        timer = null;
+        if (!pending || shown) return;
+        shown = true; document.body.classList.add('ats-busy');
+        if (top) { try { bar.hidePopover(); bar.showPopover(); } catch (_) { /* already shown */ } } else bar.hidden = false;
+    };
+    const hide = () => {
+        clearTimeout(timer); timer = null;
+        if (!shown) return;
+        shown = false; document.body.classList.remove('ats-busy');
+        if (top) { try { bar.hidePopover(); } catch (_) { /* not shown */ } } else bar.hidden = true;
+    };
+    const start = () => { pending++; if (!timer && !shown) timer = setTimeout(show, 250); };
+    const end = () => { pending = Math.max(0, pending - 1); if (!pending) hide(); };
+    for (const type of ['pointerdown', 'click', 'keydown', 'change', 'submit']) addEventListener(type, () => { lastInput = Date.now(); }, true);
+    const inner = window.fetch;
+    window.fetch = function (input, options) {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        const ours = url.startsWith('/') || url.startsWith(location.origin);
+        if (!ours || Date.now() - lastInput > 1500) return inner.apply(this, arguments);
+        start();
+        return inner.apply(this, arguments).then(r => { end(); return r; }, e => { end(); throw e; });
+    };
+    // for work that is not one fetch (a reconnect, a page switch): atsLoading.track(promise)
+    return { track(promise) { start(); return Promise.resolve(promise).finally(end); }, get busy() { return shown; } };
+})();
+window.atsLoading = atsLoading;
+
+// The block a view shows while it fetches something new, with a calm note if the server takes long.
+// loadingBlock('Loading the journal…') → HTML; call loadingSlow(el) after a few seconds to add the note.
+function loadingBlock(text) {
+    return `<div class="ats-loading-block" role="status" aria-live="polite"><span class="ats-spin" aria-hidden="true"></span><span>${esc(text)}</span>`
+        + `<small class="ats-slow" hidden>This is taking longer than usual: the server is busy. It shows up here as soon as it arrives.</small></div>`;
+}
+function loadingSlowLater(container, ms = 6000) {
+    return setTimeout(() => { const note = container && container.querySelector('.ats-loading-block .ats-slow'); if (note) note.hidden = false; }, ms);
+}
+
 // ── SAFE FETCH ─────────────────────────────────────────────
 // Returns the parsed answer, or null on ANY failure. Why it failed is kept in lastApiError so the tab can say so
 // (the backend's own explanation, such as "Selected server is unavailable", used to be thrown away).

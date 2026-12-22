@@ -299,7 +299,7 @@ function confirmDialog(title, msg, offerForce, onGo, verb) {
 function openText(title, tools) {
     $('dkTextTitle').textContent = title;
     $('dkTextTools').innerHTML = tools || '';
-    $('dkTextBody').textContent = 'Loading…';
+    $('dkTextBody').innerHTML = loadingBlock('Loading…');
     $('dkText').showModal();
 }
 $('dkText').addEventListener('close', () => { clearInterval(dk.logTimer); dk.logTimer = null; });
@@ -309,16 +309,23 @@ async function openLogs(id, name) {
         `<select class="filter-input" id="dkTail" aria-label="Lines"><option>100</option><option selected>300</option><option>1000</option><option>5000</option></select>
          <label class="toggle-label"><input type="checkbox" id="dkFollow"><span>Follow</span></label>
          <button class="term-btn" id="dkLogCopy">Copy</button>`);
-    const load = async () => {
-        const body = $('dkTextBody');
+    let seq = 0;
+    const load = async (fresh) => {
+        const body = $('dkTextBody'), mine = ++seq;
         const atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 40;
+        let slow = null;
+        if (fresh === true || !body.dataset.first) {       // first open or another length: show it is loading, not the old lines
+            body.innerHTML = loadingBlock(`Loading the last ${$('dkTail').value} lines…`);
+            slow = loadingSlowLater(body);
+        }
         const r = await dkApi(`/api/docker/containers/${encodeURIComponent(id)}/logs?tail=${$('dkTail').value}`);
-        if (!$('dkText').open) return;
+        clearTimeout(slow);
+        if (!$('dkText').open || mine !== seq) return;
         body.textContent = r.ok ? (r.lines.join('\n') || '(no output)') : r.error;
         if (atEnd || body.dataset.first !== id) { body.scrollTop = body.scrollHeight; body.dataset.first = id; }
     };
     $('dkTextBody').dataset.first = '';
-    $('dkTail').addEventListener('change', load);
+    $('dkTail').addEventListener('change', () => load(true));
     $('dkFollow').addEventListener('change', e => {
         clearInterval(dk.logTimer);
         dk.logTimer = e.target.checked ? setInterval(load, 3000) : null;

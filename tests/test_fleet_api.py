@@ -70,8 +70,12 @@ class OverviewTests(FleetBase):
         local = self.primary.node()['id']
         import ats_status
         mine = ats_status.repo_info(Path(ats_status.__file__).parent).get('short')
+        # an old commit of this very ATS: only a Global really behind is outdated (a hash merely different is not)
+        import subprocess
+        oldest = subprocess.run(['git', '-C', str(Path(ats_status.__file__).parent), 'rev-list', '--max-parents=0', 'HEAD'],
+                                capture_output=True, text=True).stdout.split()[0][:7]
         self.primary.kv_set('fleet_state', {
-            self.sid: {'status': 'up', 'since': now - 50, 'last_ok': now, 'error': None, 'metrics': {'at': now, 'cpu': 5.0, 'memory': 40.0, 'disk': 55.0, 'ats': 'abc1234', 'companion': 'def5678'}},
+            self.sid: {'status': 'up', 'since': now - 50, 'last_ok': now, 'error': None, 'metrics': {'at': now, 'cpu': 5.0, 'memory': 40.0, 'disk': 55.0, 'ats': oldest, 'companion': 'def5678'}},
             local: {'status': 'up', 'metrics': {'at': now, 'cpu': 1.0, 'memory': 20.0, 'disk': 30.0, 'ats': mine}}})
         self.primary.kv_set('fleet_events', [{'at': now - 5, 'kind': 'down', 'name': 'X', 'message': 'X is unreachable'}])
         data = self.client.get('/api/fleet').json
