@@ -5,13 +5,21 @@
    Loaded after main.js and views.js; uses api(), tabFailure(), stamp(), esc(), vwAgo(), vwStamp(), vwBytes(), vwHighlight(), vwSet()
    and main.js's window.atsOpenAiTerminal(). */
 
-const ai = { data: null, tool: 'all', query: '', limit: 200, busy: false, open: null, starting: false, range: 7, pick: null, resuming: new Set(), bulk: null };
+const ai = { data: null, tool: 'all', query: '', limit: 200, busy: false, open: null, starting: false, range: 7, pick: null, resuming: new Set(), bulk: null,
+             metric: 'cost', show: 'all', sort: 'new', selecting: false, selected: new Set(), menu: null, expanded: new Set(),
+             drafts: {}, sending: new Set(), sent: {} };
 const AI_TOOL = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity' };
 const AI_TOOLS = ['claude', 'codex', 'agy'];
 const AI_RESUME = { claude: id => 'claude --resume ' + id, codex: id => 'codex resume ' + id, agy: id => 'agy --conversation ' + id };
-const AI_STATUS = { running: ['ok', 'Running'], idle: ['warn', 'Open, idle'], ended: ['', 'Ended'] };
+const AI_STATUS = { running: ['ok', 'Running'], idle: ['warn', 'Waiting for you'], ended: ['', 'Ended'] };
+const AI_DAY_ROWS = 10;          // rows shown per day in History until "Show more"
+const AI_FLAT_ROWS = 30;         // rows shown when History is sorted by something other than time
 
-try { const r = Number(localStorage.getItem('ats.aiRange')); ai.range = [1, 7, 30, 365].includes(r) ? r : 7; } catch (_) { /* a convenience only */ }
+try {
+    const r = Number(localStorage.getItem('ats.aiRange')); ai.range = [1, 7, 30, 365].includes(r) ? r : 7;
+    const m = localStorage.getItem('ats.aiMetric'); ai.metric = ['cost', 'fresh', 'total'].includes(m) ? m : 'cost';
+    const o = localStorage.getItem('ats.aiSort'); ai.sort = ['new', 'cost', 'tokens', 'long'].includes(o) ? o : 'new';
+} catch (_) { /* a convenience only */ }
 
 async function aiPost(url, body) {
     try {
@@ -46,6 +54,7 @@ async function fetchAiSessions(force) {
         ai.data = data;
         stamp();
         renderAiSessions();
+        aiWatch(data);
     } finally {
         ai.busy = false;
     }
@@ -68,6 +77,26 @@ function aiContext(s) {
     if (!s.context || !s.window) return null;
     return Math.max(0, Math.min(100, Math.round(s.context / s.window * 100)));
 }
+// Money at API list prices (ATS estimates it per reply from each model's price); a subscription is billed differently.
+function aiMoney(n) {
+    n = Number(n) || 0;
+    if (!n) return '$0';
+    if (n < 0.01) return '<$0.01';
+    return n < 100 ? '$' + n.toFixed(2) : '$' + Math.round(n).toLocaleString('en-US');
+}
+function aiFamily(m) { const k = String(m || ''); return ['fable', 'mythos', 'opus', 'sonnet', 'haiku'].find(f => k.includes(f)) || 'other'; }
+function aiModelName(m) {
+    const x = /claude-(fable|mythos|opus|sonnet|haiku)-(\d+)(?:-(\d+))?/.exec(String(m || ''));
+    return x ? x[1][0].toUpperCase() + x[1].slice(1) + ' ' + x[2] + (x[3] ? '.' + x[3] : '') : (!m || m === 'unknown' ? 'Other' : String(m).slice(0, 30));
+}
+// The measure picked above the chart: estimated cost, new tokens (cache reads left out) or every token.
+function aiVal(v) { return ai.metric === 'cost' ? Number(v.cost) || 0 : ai.metric === 'fresh' ? Number(v.fresh) || 0 : Number(v.total) || 0; }
+function aiFmt(n) { return ai.metric === 'cost' ? aiMoney(n) : aiTok(Math.round(Number(n) || 0)); }
+function aiUnit() { return ai.metric === 'cost' ? 'at API prices' : ai.metric === 'fresh' ? 'new tokens' : 'tokens'; }
+function aiSessVal(s) { return ai.metric === 'cost' ? Number(s.cost) || 0 : ai.metric === 'fresh' ? Number(s.fresh) || 0 : aiTokTotal(s.tokens); }
+function aiHomeFolder(cwd) { return /^\/(root|home\/[^/]+)\/?$/.test(cwd || ''); }
+function aiLong(s) { const a = vwDate(s.started), b = vwDate(s.updated); return a && b ? b - a : 0; }
+
 // "Today" as the server counts it: ATS keys token use by the server's own date, which differs from the browser's near
 // midnight when the two are in different time zones. The last day the server sent is its today; noon avoids DST edges.
 function aiNow() {
@@ -104,30 +133,68 @@ function aiCanLaunch(tool) {
 // A finished session with an id, on a server whose ATS can start that tool: one click starts it again in its folder.
 function aiCanResume(s) { return !!(s.id && s.status === 'ended' && !s.managed && aiCanLaunch(s.tool)); }
 
+// The name a terminal opens a running session by: one ATS keeps, or 'pid-<pid>' for one in another tmux; null otherwise.
+function aiOpenName(s) { return (s.managed && s.managed.name) || (s.status !== 'ended' && s.process && s.process.attach) || null; }
+function aiLaunch() { return (aiServer() || {}).launch || {}; }
+function aiCanSend(s) { return !!(aiLaunch().send && aiOpenName(s)); }
+function aiCanAdopt(s) { return !!(aiLaunch().adopt && s.status !== 'ended' && !aiOpenName(s) && s.id && s.process && !s.process.headless && aiCanLaunch(s.tool)); }
+
+const AI_VERBS = { Bash: 'Running', shell: 'Running', exec_command: 'Running', Read: 'Reading', Edit: 'Editing', MultiEdit: 'Editing',
+    Write: 'Writing', apply_patch: 'Editing', Grep: 'Searching', Glob: 'Finding files', WebFetch: 'Reading the web', WebSearch: 'Searching the web',
+    Task: 'Running a helper agent', Agent: 'Running a helper agent', TodoWrite: 'Updating its plan', NotebookEdit: 'Editing a notebook' };
+function aiDoing(d) {
+    if (!d) return '';
+    if (d.tool === 'thinking') return '<i>Thinking…</i>';
+    const verb = AI_VERBS[d.tool] || (String(d.tool).startsWith('mcp__') ? 'Using ' + String(d.tool).split('__')[1] : 'Using ' + d.tool);
+    return `<b>${esc(verb)}</b>${d.detail ? ` <code>${esc(d.detail)}</code>` : ''}`;
+}
+
 function aiRow(s) {
     const [tone, label] = AI_STATUS[s.status] || AI_STATUS.ended;
-    const q = ai.query, p = s.process, m = s.managed;
-    const total = aiTokTotal(s.tokens), ctx = aiContext(s);
-    const when = p || m ? label : vwAgo(s.updated);
-    const sub = [total ? aiTok(total) + ' tokens' : '', ctx != null ? ctx + '% context' : '', !total && !p && !m ? vwBytes(s.size) : '']
+    const q = ai.query, p = s.process, m = s.managed, open = s.status !== 'ended';
+    const total = aiTokTotal(s.tokens), ctx = aiContext(s), mem = p && (p.tree_rss || p.rss);
+    const when = open ? label : vwAgo(s.updated);
+    // open: its memory, cost and how full its context is; finished: what it cost and used
+    const sub = (open ? [mem ? vwBytes(mem) : '', s.cost > 0 ? aiMoney(s.cost) : '', ctx != null ? ctx + '% context' : '']
+                      : [s.cost > 0 ? aiMoney(s.cost) : '', total ? aiTok(total) + ' tokens' : '', !total && !p && !m ? vwBytes(s.size) : ''])
         .filter(Boolean).join(' · ');
+    const memTitle = p && p.tree_top && p.tree_top.length ? `Memory with its helpers: ${p.tree_top.map(t => `${t.name} ${vwBytes(t.rss)}`).join(', ')}` : '';
+    const pick = ai.selecting && !open, picked = ai.selected.has(s.key), key = esc(s.key);
+    const more = s.id && !pick ? `<button type="button" class="term-btn ai-more-btn" data-ai-menu="${key}" aria-expanded="${ai.menu === s.key}" aria-label="More for ${esc(s.title)}" title="Rename, hide, copy">⋯</button>` : '';
     const busy = ai.resuming.has(s.key);
-    const actions = m ? `<span class="ai-acts">
-            <button type="button" class="term-btn term-btn-primary ai-act-open" data-ai-attach="${esc(s.key)}">Open</button>
-            <button type="button" class="term-btn mg-del" data-ai-stop="${esc(s.key)}" aria-label="End this session">End</button>
-          </span>` : aiCanResume(s) ? `<span class="ai-acts">
-            <button type="button" class="term-btn ai-act-resume" data-ai-go="${esc(s.key)}"${busy ? ' disabled' : ''} aria-label="Resume ${esc(s.title)}">${busy ? 'Starting…' : 'Resume'}</button>
-          </span>` : '';
-    return `<div class="ai-row${m ? ' managed' : ''}${s.interrupted ? ' cut' : ''}">
-        <button type="button" class="ai-hit" data-ai-key="${esc(s.key)}">
-          <span class="vw-dot ${tone}" aria-hidden="true"></span>
+    let acts = '';
+    if (pick) acts = '';
+    else if (m) acts = `<button type="button" class="term-btn term-btn-primary ai-act-open" data-ai-attach="${key}">Open</button>
+            <button type="button" class="term-btn mg-del" data-ai-stop="${key}" aria-label="End this session">End</button>`;
+    else if (open && aiOpenName(s)) acts = `<button type="button" class="term-btn term-btn-primary ai-act-open" data-ai-attach="${key}" title="Opens the tmux it already runs in">Open</button>`;
+    else if (aiCanAdopt(s)) acts = `<button type="button" class="term-btn ai-act-adopt" data-ai-adopt="${key}" title="It runs in a terminal outside tmux: move it into a session ATS keeps">Move to ATS</button>`;
+    else if (aiCanResume(s)) acts = `<button type="button" class="term-btn ai-act-resume" data-ai-go="${key}"${busy ? ' disabled' : ''} aria-label="Resume ${esc(s.title)}">${busy ? 'Starting…' : 'Resume'}</button>`;
+    const folder = s.cwd && !aiHomeFolder(s.cwd) ? `<span class="ai-folder" title="${esc(s.cwd)}">${vwHighlight(s.project || s.cwd, q)}</span>` : '';
+    const branch = s.branch && s.branch !== 'HEAD' && folder ? `<span class="ai-branch">${esc(s.branch)}</span>` : '';
+    const line = open && s.status === 'running' && s.doing ? `<span class="ai-doing">${aiDoing(s.doing)}</span>`
+        : `<span class="ai-last">${vwHighlight(aiLast(s), q) || '<i>No messages yet</i>'}</span>`;
+    const sent = ai.sent[s.key] && Date.now() - ai.sent[s.key] < 8000;
+    const reply = !pick && s.status === 'idle' && aiCanSend(s) ? `<form class="ai-reply" data-ai-reply="${key}">
+            <textarea class="filter-input" name="text" rows="1" maxlength="8000" placeholder="${sent ? 'Sent ✓' : `Reply to ${esc(AI_TOOL[s.tool] || 'it')}…`}"
+              aria-label="Reply to ${esc(s.title)}" enterkeyhint="send">${esc(ai.drafts[s.key] || '')}</textarea>
+            <button type="submit" class="term-btn term-btn-primary"${ai.sending.has(s.key) ? ' disabled' : ''}>${ai.sending.has(s.key) ? 'Sending…' : 'Send'}</button>
+          </form>` : '';
+    const menu = ai.menu === s.key && !pick ? `<div class="ai-menu" role="group" aria-label="More for ${esc(s.title)}">
+            <button type="button" class="term-btn" data-ai-rename="${key}">Rename</button>
+            <button type="button" class="term-btn" data-ai-hide="${key}">${s.hidden ? 'Unhide' : 'Hide'}</button>
+            ${s.id && AI_RESUME[s.tool] ? `<button type="button" class="term-btn" data-ai-copy="${key}">Copy resume command</button>` : ''}
+          </div>` : '';
+    return `<div class="ai-row${m ? ' managed' : ''}${open ? ' open' : ''}${s.interrupted ? ' cut' : ''}${pick ? ' picking' : ''}${picked ? ' picked' : ''}${reply ? ' replying' : ''}">
+        <button type="button" class="ai-hit" ${pick ? `data-ai-pick="${key}" aria-pressed="${picked}"` : `data-ai-key="${key}"`}>
+          ${pick ? `<span class="ai-check" aria-hidden="true"></span>` : `<span class="vw-dot ${tone}" aria-hidden="true"></span>`}
           <span class="ai-main">
             <span class="ai-title">${vwHighlight(s.title, q)}</span>
-            <span class="ai-meta"><span class="ai-tool ${esc(s.tool)}">${esc(AI_TOOL[s.tool] || s.tool)}</span>${s.interrupted ? '<span class="ai-cut-tag" title="It was working when the server restarted">cut off</span>' : ''}${m ? '<span class="ai-ats" title="Started from the Monitor; ATS keeps it running">kept alive</span>' : ''}<span class="ai-folder" title="${esc(s.cwd)}">${vwHighlight(s.project || s.cwd || 'unknown folder', q)}</span>${s.branch ? `<span class="ai-branch">${esc(s.branch)}</span>` : ''}<span class="sr-only">, ${esc(label)}</span></span>
-            <span class="ai-last">${vwHighlight(aiLast(s), q) || '<i>No messages yet</i>'}</span>
+            <span class="ai-meta"><span class="ai-tool ${esc(s.tool)}">${esc(AI_TOOL[s.tool] || s.tool)}</span>${s.interrupted ? '<span class="ai-cut-tag" title="It was working when the server restarted">cut off</span>' : ''}${m ? '<span class="ai-ats" title="Started from the Monitor; ATS keeps it running">kept alive</span>' : open && p && p.attach ? '<span class="ai-ats ext" title="Started elsewhere, inside tmux">own tmux</span>' : ''}${s.hidden ? '<span class="ai-ats">hidden</span>' : ''}${folder}${branch}<span class="sr-only">, ${esc(label)}</span></span>
+            ${line}
           </span>
-          <span class="ai-right"><span class="ai-when" title="${esc(vwStamp(s.updated))}">${esc(when)}</span>${sub ? `<span class="ai-sub">${esc(sub)}</span>` : ''}</span>
-        </button>${actions}
+          <span class="ai-right"><span class="ai-when" title="${esc(open ? label : vwStamp(s.updated))}">${esc(when)}</span>${sub ? `<span class="ai-sub" title="${esc(memTitle)}">${esc(sub)}</span>` : ''}</span>
+        </button>${acts || more ? `<span class="ai-acts">${acts}${more}</span>` : ''}
+        ${reply}${menu}
       </div>`;
 }
 
@@ -155,10 +222,14 @@ function aiHistory() {
 }
 
 function aiPeriodSum(hist, from, to) {
-    const sum = { total: 0, claude: 0, codex: 0, agy: 0, days: 0 };
+    const sum = { total: 0, claude: 0, codex: 0, agy: 0, cost: 0, fresh: 0, models: {}, days: 0 };
     for (const [day, v] of Object.entries(hist)) {
         if (day < from || day > to) continue;
-        for (const k of ['total', 'claude', 'codex', 'agy']) sum[k] += Number(v[k]) || 0;
+        for (const k of ['total', 'claude', 'codex', 'agy', 'cost', 'fresh']) sum[k] += Number(v[k]) || 0;
+        for (const [m, x] of Object.entries(v.models || {})) {
+            const t = sum.models[m] || (sum.models[m] = { cost: 0, fresh: 0 });
+            t.cost += Number(x && x.cost) || 0; t.fresh += Number(x && x.fresh) || 0;
+        }
         if (Number(v.total)) sum.days++;
     }
     return sum;
@@ -192,8 +263,7 @@ function aiBars(hist, range) {
     const n = range === 1 ? 7 : range;
     for (let i = n - 1; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-        const v = hist[aiDayKey(d)] || {};
-        const sum = { total: Number(v.total) || 0, claude: Number(v.claude) || 0, codex: Number(v.codex) || 0, agy: Number(v.agy) || 0 };
+        const sum = aiPeriodSum(hist, aiDayKey(d), aiDayKey(d));
         const label = n <= 7 ? d.toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2) : String(d.getDate());
         bars.push(Object.assign(sum, { label, now: i === 0, tick: n <= 7 || i % 5 === 0,
             title: i === 0 ? 'Today' : i === 1 ? 'Yesterday' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) }));
@@ -202,22 +272,36 @@ function aiBars(hist, range) {
 }
 
 // The pieces of one bar or total by tool; whatever an older ATS could not split shows as "other".
+// [label, value, css class] pieces of a bar or a period: by model for cost and new tokens, by tool for all tokens.
 function aiParts(v) {
-    const parts = AI_TOOLS.filter(t => v[t]).map(t => [t, v[t]]);
-    const rest = (v.total || 0) - parts.reduce((n, [, x]) => n + x, 0);
-    if (rest > 0) parts.push(['other', rest]);
+    if (ai.metric !== 'total') {
+        const byName = {};
+        for (const [m, x] of Object.entries(v.models || {})) {
+            const n = ai.metric === 'cost' ? Number(x.cost) || 0 : Number(x.fresh) || 0;
+            if (!n) continue;
+            const name = aiModelName(m);
+            (byName[name] || (byName[name] = { n: 0, f: aiFamily(m) })).n += n;
+        }
+        const parts = Object.entries(byName).sort((a, b) => b[1].n - a[1].n).map(([name, x]) => [name, x.n, 'f-' + x.f]);
+        const rest = aiVal(v) - parts.reduce((n, p) => n + p[1], 0);
+        if (rest > (ai.metric === 'cost' ? 0.005 : 0)) parts.push(['Other', rest, 'other']);
+        return parts;
+    }
+    const parts = AI_TOOLS.filter(t => v[t]).map(t => [AI_TOOL[t], v[t], t]);
+    const rest = (v.total || 0) - parts.reduce((n, p) => n + p[1], 0);
+    if (rest > 0) parts.push(['Other', rest, 'other']);
     return parts;
 }
 function aiPartsText(v) {
     const parts = aiParts(v);
-    if (parts.length < 2 && !(parts[0] && parts[0][0] !== 'other')) return '';
-    return parts.map(([t, x]) => `<span class="ai-sel-p"><i class="${t}" aria-hidden="true"></i>${esc(AI_TOOL[t] || 'Other')} <b>${esc(aiTok(x))}</b></span>`).join('');
+    if (parts.length < 2 && !(parts[0] && parts[0][2] !== 'other')) return '';
+    return parts.map(([label, x, cls]) => `<span class="ai-sel-p"><i class="${cls}" aria-hidden="true"></i>${esc(label)} <b>${esc(aiFmt(x))}</b></span>`).join('');
 }
 
 function aiSel(bars) {
     const b = bars[ai.pick] || bars[bars.length - 1];
     if (!b) return '';
-    return `<span class="ai-sel-t">${esc(b.title)}</span><b class="ai-sel-n">${esc(aiTok(b.total))}</b>${aiPartsText(b) || '<span class="vw-muted">tokens</span>'}`;
+    return `<span class="ai-sel-t">${esc(b.title)}</span><b class="ai-sel-n">${esc(aiFmt(aiVal(b)))}</b>${aiPartsText(b) || `<span class="vw-muted">${esc(aiUnit())}</span>`}`;
 }
 
 function aiStat(name, value, sub) {
@@ -228,15 +312,15 @@ function aiStat(name, value, sub) {
 function aiTop(from) {
     const list = ((ai.data && ai.data.sessions) || []).filter(s => {
         const d = vwDate(s.updated);
-        return d && aiDayKey(d) >= from && aiTokTotal(s.tokens) > 0;
-    }).sort((a, b) => aiTokTotal(b.tokens) - aiTokTotal(a.tokens)).slice(0, 5);
-    if (!list.length) return '<p class="vw-muted ai-top-none">No sessions with token counts in this period.</p>';
-    const max = aiTokTotal(list[0].tokens) || 1;
+        return d && aiDayKey(d) >= from && aiSessVal(s) > 0;
+    }).sort((a, b) => aiSessVal(b) - aiSessVal(a)).slice(0, 5);
+    if (!list.length) return `<p class="vw-muted ai-top-none">No sessions with ${ai.metric === 'cost' ? 'a known cost' : 'token counts'} in this period.</p>`;
+    const max = aiSessVal(list[0]) || 1;
     return list.map(s => {
-        const n = aiTokTotal(s.tokens);
+        const n = aiSessVal(s);
         return `<button type="button" class="ai-top-row" data-ai-key="${esc(s.key)}">
             <span class="ai-top-t"><span class="ai-tool ${esc(s.tool)}">${esc(AI_TOOL[s.tool] || s.tool)}</span><span class="ai-top-name">${esc(s.title || s.project || 'Untitled')}</span></span>
-            <b>${esc(aiTok(n))}</b>
+            <b>${esc(aiFmt(n))}</b>
             <span class="ai-top-m"><span class="${esc(s.tool)}" style="width:${Math.max(2, Math.round(n / max * 100))}%"></span></span>
             <span class="ai-top-s vw-muted">${esc([s.project || '', vwAgo(s.updated)].filter(Boolean).join(' · '))}</span>
           </button>`;
@@ -250,61 +334,68 @@ function renderAiUsage() {
     const span = aiPeriodSum(hist, per.from, per.to);
     const month = aiPeriodSum(hist, today.slice(0, 8) + '01', today);
 
-    vwSet('aiTokMonth', esc(aiTok(month.total)));
-    vwSet('aiTokMonthSub', esc(now.toLocaleDateString('en-GB', { month: 'long' }) + ' so far'));
+    // the two money tiles: estimated cost when ATS prices it, else tokens (an older ATS, or only unpriced models)
+    const day = aiPeriodSum(hist, today, today);
+    const priced = month.cost > 0 || day.cost > 0;
+    const monthName = now.toLocaleDateString('en-GB', { month: 'long' });
+    vwSet('aiTokToday', esc(priced ? aiMoney(day.cost) : aiTok(day.total)));
+    vwSet('aiTokTodaySub', esc(priced ? `${aiTok(day.fresh)} new tokens · at API prices` : 'tokens, cache included'));
+    vwSet('aiTokMonth', esc(priced ? aiMoney(month.cost) : aiTok(month.total)));
+    vwSet('aiTokMonthSub', esc(priced ? `${aiTok(month.fresh)} new tokens in ${monthName}` : `${monthName} so far`));
 
-    vwSet('aiUsageSum', esc(aiTok(span.total)) + ' <small>tokens</small>');
+    vwSet('aiUsageSum', esc(aiFmt(aiVal(span))) + ` <small>${esc(aiUnit())}</small>`);
     vwSet('aiUsageWhen', esc(per.label));
 
     // change from the period before, when there is one to compare with
     const delta = document.getElementById('aiUsageDelta');
     if (delta) {
-        const prev = per.prevFrom ? aiPeriodSum(hist, per.prevFrom, per.prevTo).total : 0;
-        const show = !!(per.prevFrom && prev && span.total);
+        const prev = per.prevFrom ? aiVal(aiPeriodSum(hist, per.prevFrom, per.prevTo)) : 0;
+        const show = !!(per.prevFrom && prev && aiVal(span));
         delta.hidden = !show;
         if (show) {
-            const pct = Math.round((span.total - prev) / prev * 100);
+            const pct = Math.round((aiVal(span) - prev) / prev * 100);
             delta.className = 'ai-delta ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : '');
             delta.textContent = `${pct > 0 ? '+' : ''}${pct}% vs ${per.prevLabel}`;
-            delta.title = `${vwNum(prev)} tokens ${per.prevLabel}`;
+            delta.title = `${aiFmt(prev)} ${per.prevLabel}`;
         }
     }
 
     // a few numbers that say more than the total alone
     const bars = aiBars(hist, range);
-    const busiest = bars.reduce((a, b) => (b.total > (a ? a.total : 0) ? b : a), null);
+    const busiest = bars.reduce((a, b) => (aiVal(b) > (a ? aiVal(a) : 0) ? b : a), null);
     let stats = '';
     if (range === 1) {
-        const y = aiPeriodSum(hist, aiShift(-1), aiShift(-1)).total;
+        const y = aiVal(aiPeriodSum(hist, aiShift(-1), aiShift(-1)));
         const week = aiPeriodSum(hist, aiShift(-7), aiShift(-1));
-        stats = aiStat('Yesterday', aiTok(y)) + aiStat('Per day', aiTok(Math.round(week.total / 7)), '7-day average')
+        stats = aiStat('Yesterday', aiFmt(y)) + aiStat('Per day', aiFmt(aiVal(week) / 7), '7-day average')
               + aiStat('Sessions', String(((ai.data && ai.data.sessions) || []).filter(s => { const d = vwDate(s.updated); return d && aiDayKey(d) === today; }).length), 'active today');
     } else if (range === 365) {
         const months = bars.filter(b => b.total).length;
-        stats = aiStat('Per month', aiTok(months ? Math.round(span.total / months) : 0), months ? `average of ${months}` : '')
-              + aiStat('Busiest month', busiest ? aiTok(busiest.total) : '—', busiest ? busiest.title.replace(' so far', '') : '')
+        stats = aiStat('Per month', aiFmt(months ? aiVal(span) / months : 0), months ? `average of ${months}` : '')
+              + aiStat('Busiest month', busiest ? aiFmt(aiVal(busiest)) : '—', busiest ? busiest.title.replace(' so far', '') : '')
               + aiStat('Days used', String(span.days), 'in 12 months');
     } else {
-        stats = aiStat('Per day', aiTok(Math.round(span.total / range)), 'average')
-              + aiStat('Busiest day', busiest ? aiTok(busiest.total) : '—', busiest ? busiest.title : '')
+        stats = aiStat('Per day', aiFmt(aiVal(span) / range), 'average')
+              + aiStat('Busiest day', busiest ? aiFmt(aiVal(busiest)) : '—', busiest ? busiest.title : '')
               + aiStat('Days used', `${span.days} of ${range}`);
     }
     vwSet('aiStats', stats);
 
     // the chart: bars split by tool, tap or hover one to see it
-    const max = Math.max(0, ...bars.map(b => b.total));
+    const max = Math.max(0, ...bars.map(aiVal));
     if (ai.pick == null || ai.pick >= bars.length) ai.pick = bars.length - 1;
     const chart = document.getElementById('aiChart');
     if (chart) {
         chart.style.setProperty('--ai-bars', bars.length);
         chart.classList.toggle('dense', bars.length > 14);
-        chart.setAttribute('aria-label', `Tokens used ${range === 365 ? 'each month' : 'each day'}`);
+        chart.setAttribute('aria-label', `${ai.metric === 'cost' ? 'Estimated cost' : ai.metric === 'fresh' ? 'New tokens' : 'Tokens used'} ${range === 365 ? 'each month' : 'each day'}`);
     }
     vwSet('aiChart', bars.map((b, i) => {
-        const h = max ? Math.max(b.total ? 3 : 0, b.total / max * 100) : 0;
-        const segs = aiParts(b).map(([t, x]) => `<span class="${t}" style="flex:${x}"></span>`).join('');
+        const v = aiVal(b);
+        const h = max ? Math.max(v ? 3 : 0, v / max * 100) : 0;
+        const segs = aiParts(b).map(([, x, cls]) => `<span class="${cls}" style="flex:${x}"></span>`).join('');
         return `<button type="button" class="ai-bar${b.now ? ' today' : ''}${i === ai.pick ? ' picked' : ''}" data-ai-bar="${i}"
-              aria-pressed="${i === ai.pick}" aria-label="${esc(b.title)}: ${esc(vwNum(b.total))} tokens">
+              aria-pressed="${i === ai.pick}" aria-label="${esc(b.title)}: ${esc(aiFmt(v))} ${esc(aiUnit())}">
             <span class="ai-bar-c"><span class="ai-bar-s" style="height:${h.toFixed(1)}%">${segs}</span></span>
           </button>`;
     }).join(''));
@@ -313,17 +404,21 @@ function renderAiUsage() {
     if (axis) axis.style.setProperty('--ai-bars', bars.length);
     vwSet('aiSel', aiSel(bars));
 
-    // by tool, for the whole period
+    // by model (cost, new tokens) or by tool (all tokens), for the whole period
     const tools = aiParts(span);
-    const known = tools.reduce((n, [, x]) => n + x, 0);
-    const split = tools.some(([t]) => t !== 'other');
-    vwSet('aiByTool', tools.length && !split ? '<p class="vw-muted ai-top-none">This ATS does not split tokens by tool. Update ATS on this server to see it.</p>'
-        : tools.length ? tools.map(([t, x]) => {
+    const known = tools.reduce((n, p) => n + p[1], 0);
+    const split = tools.some(p => p[2] !== 'other');
+    const byH = document.getElementById('aiByH');
+    if (byH) byH.textContent = ai.metric === 'total' ? 'By tool' : 'By model';
+    const old = ai.metric === 'total' ? 'This ATS does not split tokens by tool.' : `This ATS does not report ${ai.metric === 'cost' ? 'cost' : 'new tokens'} by model.`;
+    vwSet('aiByTool', tools.length && !split ? `<p class="vw-muted ai-top-none">${old} Update ATS on this server to see it.</p>`
+        : !tools.length && ai.metric === 'cost' && span.total ? '<p class="vw-muted ai-top-none">No priced model used in this period (Codex and Antigravity models have no price here), or this ATS predates cost estimates.</p>'
+        : tools.length ? tools.map(([label, x, cls]) => {
         const pct = known ? Math.round(x / known * 100) : 0;
-        return `<div class="ai-tool-row"><span class="ai-tool ${t}">${esc(AI_TOOL[t] || 'Other')}</span>
-            <span class="ai-tool-m"><span class="${t}" style="width:${Math.max(pct, 1)}%"></span></span>
-            <b>${esc(aiTok(x))}</b><span class="vw-muted">${pct || '<1'}%</span></div>`;
-    }).join('') : '<p class="vw-muted ai-top-none">No tokens used in this period.</p>');
+        return `<div class="ai-tool-row"><span class="ai-tool ${cls}">${esc(label)}</span>
+            <span class="ai-tool-m"><span class="${cls}" style="width:${Math.max(pct, 1)}%"></span></span>
+            <b>${esc(aiFmt(x))}</b><span class="vw-muted">${pct || '<1'}%</span></div>`;
+    }).join('') : '<p class="vw-muted ai-top-none">Nothing used in this period.</p>');
 
     vwSet('aiTopWhen', esc(range === 1 ? 'today' : range === 365 ? 'this year' : `last ${range} days`));
     vwSet('aiTop', aiTop(per.from));
@@ -365,8 +460,9 @@ function renderAiSessions() {
     vwSet('aiIdle', esc(idle));
     const kept = sessions.filter(s => s.managed).length;
     vwSet('aiRunningSub', esc(kept ? `${kept} kept alive by ATS` : 'working right now'));
-    vwSet('aiTokToday', esc(aiTok((data.tokens || {}).today)));
     document.getElementById('aiRunning')?.closest('.vw-kpi')?.classList.toggle('ok', running > 0);
+    document.getElementById('aiIdle')?.closest('.vw-kpi')?.classList.toggle('warn', idle > 0);
+    renderAiMem(server);
     renderAiUsage();
 
     // the target server's notes, or why it could not be read
@@ -385,18 +481,46 @@ function renderAiSessions() {
     const counts = (server && server.counts) || {};
     const shown = sessions.filter(aiMatches);
     const active = shown.filter(s => s.status !== 'ended');
-    const history = shown.filter(s => s.status === 'ended');
+    const ended = shown.filter(s => s.status === 'ended');
+    const hiddenN = ended.filter(s => s.hidden).length, cutN = ended.filter(s => s.interrupted && !s.hidden).length;
+    if (ai.show === 'hidden' && !hiddenN) ai.show = 'all';
+    if (ai.show === 'cut' && !cutN) ai.show = 'all';
+    let history = ai.show === 'hidden' ? ended.filter(s => s.hidden) : ended.filter(s => !s.hidden && (ai.show !== 'cut' || s.interrupted));
     const filtered = ai.query || ai.tool !== 'all';
     vwSet('aiActiveCount', active.length ? esc(active.length + ' open') : '');
-    vwSet('aiActive', active.length ? active.map(aiRow).join('')
-        : `<div class="vw-empty"><b>No session is open</b>${filtered ? 'Nothing open matches this filter.' : 'Press New session to start one here, or start claude, codex or agy on this server and it shows up here.'}</div>`);
+    // never redraw the open sessions under someone typing a reply: it would drop the keyboard on a phone
+    if (!aiTyping()) {
+        vwSet('aiActive', active.length ? active.map(aiRow).join('')
+            : `<div class="vw-empty"><b>No session is open</b>${filtered ? 'Nothing open matches this filter.' : 'Press New session to start one here, or start claude, codex or agy on this server and it shows up here.'}</div>`);
+    }
+    const idleKept = sessions.filter(s => s.managed && s.status === 'idle');
+    const endIdle = document.getElementById('aiEndIdle');
+    if (endIdle) { endIdle.hidden = idleKept.length < 2; endIdle.textContent = `End ${idleKept.length} waiting`; }
+    for (const [k, n] of [['cut', cutN], ['hidden', hiddenN]]) {
+        const b = document.querySelector(`[data-ai-show="${k}"]`);
+        if (b) { b.hidden = !n; b.innerHTML = `${k === 'cut' ? 'Cut off' : 'Hidden'} <b>${n}</b>`; }
+    }
+    document.querySelectorAll('[data-ai-show]').forEach(b => { const on = b.dataset.aiShow === ai.show; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    const showSeg = document.getElementById('aiShow');
+    if (showSeg) showSeg.hidden = !hiddenN && !cutN;
+    const sortSel = document.getElementById('aiSort');
+    if (sortSel && sortSel.value !== ai.sort) sortSel.value = ai.sort;
+    const sorters = { cost: (a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0), tokens: (a, b) => aiTokTotal(b.tokens) - aiTokTotal(a.tokens),
+                      long: (a, b) => aiLong(b) - aiLong(a) };
+    if (sorters[ai.sort]) history = history.slice().sort(sorters[ai.sort]);
+    renderAiBulk(history);
 
     const split = AI_TOOLS.filter(t => counts[t]).map(t => `${counts[t]} ${AI_TOOL[t]}`).join(', ');
-    vwSet('aiHistCount', esc(`${history.length} ${data.more ? 'most recent' : 'finished'}` + (split && !filtered ? ` · ${split} in all` : '')));
+    vwSet('aiHistCount', esc(`${history.length} ${ai.show === 'hidden' ? 'hidden' : ai.show === 'cut' ? 'cut off' : data.more ? 'most recent' : 'finished'}` + (split && !filtered && ai.show === 'all' ? ` · ${split} in all` : '')));
     if (!history.length) {
         const roots = ((server && server.roots) || []).length;
         const where = roots ? 'No finished session yet.' : 'No ~/.claude, ~/.codex or ~/.gemini/antigravity-cli folder was found on this server.';
         vwSet('aiHistory', `<div class="vw-list"><div class="vw-empty"><b>No history</b>${esc(filtered ? 'No finished session matches this filter.' : where)}</div></div>`);
+    } else if (ai.sort !== 'new') {
+        // sorted by cost, tokens or length: one list, the top ones first
+        const all = ai.expanded.has('*'), list = all ? history : history.slice(0, AI_FLAT_ROWS);
+        vwSet('aiHistory', `<div class="vw-list ai-list">${list.map(aiRow).join('')}</div>`
+            + (history.length > list.length ? `<button type="button" class="term-btn ai-day-more" data-ai-expand="*">Show ${history.length - list.length} more</button>` : ''));
     } else {
         const groups = [];
         for (const s of history) {
@@ -404,8 +528,12 @@ function renderAiSessions() {
             if (!groups.length || groups[groups.length - 1][0] !== day) groups.push([day, []]);
             groups[groups.length - 1][1].push(s);
         }
-        vwSet('aiHistory', groups.map(([day, list]) =>
-            `<h3 class="ai-day">${esc(day)} <span>${list.length}</span></h3><div class="vw-list ai-list">${list.map(aiRow).join('')}</div>`).join(''));
+        vwSet('aiHistory', groups.map(([day, list]) => {
+            const all = ai.expanded.has(day) || list.length <= AI_DAY_ROWS + 2, shownRows = all ? list : list.slice(0, AI_DAY_ROWS);
+            const cost = list.reduce((n, s) => n + (Number(s.cost) || 0), 0);
+            return `<h3 class="ai-day">${esc(day)} <span>${list.length}</span>${cost >= 0.01 ? `<span class="ai-day-cost">${esc(aiMoney(cost))}</span>` : ''}</h3><div class="vw-list ai-list">${shownRows.map(aiRow).join('')}</div>`
+                + (shownRows.length < list.length ? `<button type="button" class="term-btn ai-day-more" data-ai-expand="${esc(day)}">Show ${list.length - shownRows.length} more from ${esc(day.toLowerCase() === 'today' || day.toLowerCase() === 'yesterday' ? day.toLowerCase() : day)}</button>` : '');
+        }).join(''));
     }
     const more = document.getElementById('aiMore');
     if (more) more.hidden = !data.more || ai.limit >= 1000;
@@ -413,6 +541,199 @@ function renderAiSessions() {
     const rootRows = ((server && server.roots) || []).map(r =>
         `<li><span class="vw-mono">${esc(r.path)}</span> · ${esc(AI_TOOL[r.tool])} · ${esc(r.user || '?')} · ${esc(r.sessions)} session${r.sessions === 1 ? '' : 's'}</li>`);
     vwSet('aiRoots', rootRows.join('') || '<li>No Claude Code, Codex or Antigravity folder was found in any home folder on this server.</li>');
+}
+
+function aiTyping() {
+    const el = document.activeElement;
+    return !!(el && el.closest && el.closest('#aiActive .ai-reply'));
+}
+
+// How much memory the open sessions use (each with its MCP servers, shells and builds) against the server's.
+function renderAiMem(server) {
+    const box = document.getElementById('aiMem');
+    if (!box) return;
+    const m = server && server.ok && server.memory;
+    if (!m || !m.total) { box.hidden = true; return; }
+    const used = Math.max(0, m.total - m.available), mine = Math.min(Number(m.sessions) || 0, used), other = Math.max(0, used - mine);
+    const swapUsed = m.swap_total ? Math.max(0, m.swap_total - m.swap_free) : 0;
+    const low = m.available / m.total < 0.15, swapHigh = m.swap_total && swapUsed / m.swap_total > 0.75;
+    const pct = x => (x / m.total * 100).toFixed(1);
+    box.hidden = false;
+    box.className = 'ai-mem' + (low ? ' bad' : swapHigh ? ' warn' : '');
+    box.innerHTML = `<div class="ai-mem-top"><span><b>${esc(vwBytes(mine))}</b> used by AI sessions</span>
+          <span class="vw-muted">${esc(vwBytes(used))} of ${esc(vwBytes(m.total))} in use${m.swap_total ? ` · swap ${esc(vwBytes(swapUsed))} of ${esc(vwBytes(m.swap_total))}` : ''}</span></div>
+        <div class="ai-mem-bar" role="img" aria-label="AI sessions ${esc(vwBytes(mine))}, everything else ${esc(vwBytes(other))}, free ${esc(vwBytes(m.available))}">
+          <span class="mine" style="width:${pct(mine)}%"></span><span class="rest" style="width:${pct(other)}%"></span></div>
+        ${low ? '<p class="ai-mem-warn">Memory is nearly full. Another session or a big build could freeze the server: end a session you do not need first.</p>'
+            : swapHigh ? `<p class="ai-mem-warn">Swap is ${Math.round(swapUsed / m.swap_total * 100)}% full, so the server is short of memory and may slow down. Ending a waiting session frees about ${esc(vwBytes(m.sessions && sessionsOpen() ? m.sessions / sessionsOpen() : 0))}.</p>` : ''}`;
+}
+function sessionsOpen() { return (((ai.data || {}).sessions) || []).filter(s => s.status !== 'ended' && s.process).length; }
+
+// Select: pick finished sessions to resume or hide together.
+function renderAiBulk(history) {
+    const bar = document.getElementById('aiBulk'), btn = document.getElementById('aiSelect');
+    if (btn) { btn.setAttribute('aria-pressed', String(ai.selecting)); btn.textContent = ai.selecting ? 'Cancel' : 'Select'; btn.hidden = !history.length && !ai.selecting; }
+    for (const k of [...ai.selected]) if (!history.some(s => s.key === k)) ai.selected.delete(k);
+    if (!bar) return;
+    bar.hidden = !ai.selecting;
+    document.body.classList.toggle('ai-selecting', ai.selecting);
+    const picked = history.filter(s => ai.selected.has(s.key)), n = picked.length;
+    const can = picked.filter(aiCanResume).length;
+    document.getElementById('aiBulkN').textContent = n ? `${n} selected` : 'Tap sessions to select';
+    const resume = document.getElementById('aiBulkResume'), hide = document.getElementById('aiBulkHide');
+    resume.disabled = !can; resume.textContent = can > 1 ? `Resume ${can}` : 'Resume';
+    hide.disabled = !n; hide.textContent = ai.show === 'hidden' ? 'Unhide' : 'Hide';
+}
+
+async function aiMeta(items) {
+    const server = aiServer();
+    if (!server || !items.length) return false;
+    const r = await aiPost('/api/ai-sessions/meta', { server: server.id, items });
+    if (!r.ok) { alert(r.error || 'That could not be saved.'); return false; }
+    await fetchAiSessions(true);
+    return true;
+}
+
+async function aiRename(s) {
+    const ask = window.confirmDlg;
+    if (!ask) { const t = prompt('Name for this session', s.title); if (t !== null) aiMeta([{ tool: s.tool, id: s.id, title: t }]); return; }
+    const r = await ask({ title: 'Rename session', confirm: 'Save', fields: [{ id: 'title', label: 'Name', value: s.title }],
+        body: `<p>The name shows on every device. Leave it empty to use the session's own title${s.original_title ? ` (“${esc(s.original_title)}”)` : ''}.</p>` });
+    if (r) aiMeta([{ tool: s.tool, id: s.id, title: r.values.title || '' }]);
+}
+
+async function aiEndWaiting() {
+    const list = (((ai.data || {}).sessions) || []).filter(s => s.managed && s.status === 'idle');
+    if (!list.length) return;
+    const ask = window.confirmDlg || (o => Promise.resolve(confirm(o.title)));
+    const ok = await ask({ title: `End ${list.length} waiting sessions?`, danger: true, confirm: `End ${list.length}`,
+        body: `<p>These are open and waiting for a reply. Ending them frees their memory; each conversation stays in History and can be resumed.</p><ul class="ai-rc">${list.map(s => `<li><span class="ai-rc-t">${esc(s.title)}</span><span class="ai-rc-n">${esc(vwBytes((s.process || {}).tree_rss || (s.process || {}).rss || 0))}</span></li>`).join('')}</ul>` });
+    if (!ok) return;
+    const failed = [];
+    for (const s of list) {
+        const r = await aiPost('/api/ai-sessions/stop', { server: s.server_id, name: s.managed.name });
+        if (!r.ok) failed.push(`${s.title}: ${r.error}`);
+    }
+    await fetchAiSessions(true);
+    if (failed.length) alert(`${failed.length} could not be ended:\n\n${failed.join('\n')}`);
+}
+
+// Move a session that runs in a plain terminal (no tmux, so its screen cannot be opened from here) into one ATS keeps.
+async function aiAdopt(s) {
+    const cost = aiResumeCost([s]);
+    const ask = window.confirmDlg || (o => Promise.resolve(confirm(o.title)));
+    const ok = await ask({ title: 'Move this session to ATS?', confirm: `Move${cost.sum ? ' · ' + aiTok(cost.sum) + ' tokens' : ''}`,
+        body: `<p>It runs in a terminal outside tmux${s.process && s.process.tty ? ` (${esc(s.process.tty)})` : ''}, so its screen cannot be opened from here.
+               Moving <b>ends it there</b> and continues the same conversation in a session ATS keeps, which you can open from any device.</p>
+               <p>Resuming sends the whole conversation again with the first reply: about <b>${esc(aiTok(cost.sum))} tokens</b>.</p>${cost.html}
+               <p class="vw-muted">If it is in the middle of something, wait until it is waiting for you.</p>` });
+    if (!ok) return;
+    const t = typeof term !== 'undefined' ? term : null;
+    const r = await aiPost('/api/ai-sessions/adopt', { server: s.server_id, pid: s.process.pid, resume: s.id, tool: s.tool, cwd: s.cwd || '',
+        rows: (t && t.rows) || 40, cols: (t && t.cols) || 120 });
+    if (!r.ok) { alert(r.error || 'The session could not be moved.'); return; }
+    aiAttach({ server_id: r.server_id || s.server_id, server_name: r.server_name || s.server_name, tool: r.tool || s.tool }, r.name);
+    setTimeout(() => fetchAiSessions(true), 1500);
+}
+
+async function aiSend(form) {
+    const key = form.dataset.aiReply, s = aiFind(key), box = form.elements.text;
+    const text = (box.value || '').trim();
+    if (!s || !text || ai.sending.has(key)) return;
+    ai.sending.add(key);
+    form.querySelector('button').disabled = true; form.querySelector('button').textContent = 'Sending…';
+    const r = await aiPost('/api/ai-sessions/send', { server: s.server_id, name: aiOpenName(s), text });
+    ai.sending.delete(key);
+    if (!r.ok) {
+        form.querySelector('button').disabled = false; form.querySelector('button').textContent = 'Send';
+        alert(r.error || 'The reply could not be sent.');
+        return;
+    }
+    delete ai.drafts[key];
+    ai.sent[key] = Date.now();
+    box.value = ''; box.blur();
+    renderAiSessions();
+    setTimeout(() => fetchAiSessions(true), 1200);
+}
+
+// ── alerts on this device: a session that stops working (done, or waiting for you) while you are not looking ──
+const aiAlert = { on: false, seen: null, pending: {}, timer: null };
+try { aiAlert.on = localStorage.getItem('ats.aiNotify') === '1' && 'Notification' in window && Notification.permission === 'granted'; } catch (_) { /* optional */ }
+
+function aiWatch(data) {
+    if (!aiAlert.on || !data) return;
+    const now = {};
+    for (const s of data.sessions || []) if (s.status !== 'ended' || (aiAlert.seen && aiAlert.seen[s.key])) now[s.key] = s;
+    if (aiAlert.seen) {
+        for (const [key, before] of Object.entries(aiAlert.seen)) {
+            const cur = now[key], status = cur ? cur.status : 'ended';
+            if (before.status === 'running' && status !== 'running') aiAlert.pending[key] = { s: cur || before, status, at: Date.now() };
+            else if (status === 'running') delete aiAlert.pending[key];
+        }
+        // say it once it held for a second look: a session between two steps can look idle for a moment
+        for (const [key, p] of Object.entries(aiAlert.pending)) {
+            const cur = now[key], status = cur ? cur.status : 'ended';
+            if (status === 'running') { delete aiAlert.pending[key]; continue; }
+            if (Date.now() - p.at < 4000) continue;
+            delete aiAlert.pending[key];
+            if (!document.hidden && typeof activeTab !== 'undefined' && activeTab === 'ai') continue;
+            const s = cur || p.s, last = s.last && s.last.text ? s.last.text : '';
+            aiNotify(status === 'idle' ? `${s.title} is waiting for you` : `${s.title} ended`, last, key);
+        }
+    }
+    // a copy of what matters, not the session objects themselves (a later answer must not change what was seen)
+    aiAlert.seen = Object.fromEntries(Object.entries(now).filter(([, s]) => s.status !== 'ended')
+        .map(([k, s]) => [k, { key: k, status: s.status, title: s.title, last: s.last ? { text: s.last.text } : null }]));
+}
+
+async function aiNotify(title, body, tag) {
+    const opts = { body: String(body || '').slice(0, 180), tag: 'ai-' + tag, icon: '/static/icons/icon-192.png', badge: '/static/icons/icon-192.png', data: { tab: 'ai' } };
+    try {
+        const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+        if (reg && reg.showNotification) return reg.showNotification(title, opts);
+        new Notification(title, opts);
+    } catch (_) { /* the browser refused: nothing else to do */ }
+}
+
+// while the Monitor is open on another tab or in the background, look every 30 s (the AI tab itself refreshes every 5 s)
+function aiAlertLoop() {
+    clearInterval(aiAlert.timer);
+    if (!aiAlert.on) return;
+    aiAlert.timer = setInterval(async () => {
+        if (typeof activeTab !== 'undefined' && activeTab === 'ai' && !document.hidden) return;
+        const target = await aiTarget();
+        try {
+            const r = await fetch('/api/ai-sessions?server=' + encodeURIComponent(target ? target.id : 'local') + '&limit=40', { headers: { 'X-Requested-With': 'ats-monitor' } });
+            if (r.ok) aiWatch(await r.json());
+        } catch (_) { /* offline for a moment */ }
+    }, 30000);
+}
+
+function aiAlertPaint() {
+    const btn = document.getElementById('aiNotifyBtn'), state = document.getElementById('aiNotifyState');
+    if (!btn) return;
+    const supported = 'Notification' in window;
+    const denied = supported && Notification.permission === 'denied';
+    btn.disabled = !supported || denied;
+    btn.textContent = aiAlert.on ? 'Turn off' : 'Turn on';
+    btn.setAttribute('aria-pressed', String(aiAlert.on));
+    if (state) state.textContent = !supported ? 'This browser cannot show notifications. On an iPhone, install the app first (above), then turn this on there.'
+        : denied ? 'Notifications are blocked for this site in the browser settings. Allow them there, then come back.'
+        : aiAlert.on ? 'On for this device: you get a notification when an AI session finishes its work or waits for your reply, while the Monitor is open here (also in the background).'
+        : 'Get a notification on this device when an AI session finishes its work or waits for your reply, while the Monitor is open here (also in the background).';
+}
+
+async function aiAlertToggle() {
+    if (aiAlert.on) { aiAlert.on = false; }
+    else {
+        if (!('Notification' in window)) return aiAlertPaint();
+        const granted = Notification.permission === 'granted' || (await Notification.requestPermission()) === 'granted';
+        aiAlert.on = granted;
+        aiAlert.seen = null;
+    }
+    try { localStorage.setItem('ats.aiNotify', aiAlert.on ? '1' : '0'); } catch (_) { /* optional */ }
+    aiAlertPaint();
+    aiAlertLoop();
 }
 
 // The sessions a restart cut off: ATS marks ended sessions last written in the hour before the server started. One
@@ -500,11 +821,15 @@ async function aiResumeOne(s) {
 // Resume all: one after another (each start runs the tool, so not all at once), without opening each terminal; they appear
 // under Active now. A failure is named at the end and the rest still start.
 async function aiResumeAll() {
+    return aiResumeMany(aiCutList((ai.data && ai.data.sessions) || []).filter(aiCanResume));
+}
+
+async function aiResumeMany(list) {
     if (ai.bulk) return;
     const server = aiServer();
-    const list = aiCutList((ai.data && ai.data.sessions) || []).filter(aiCanResume);
     if (!list.length || !server) return;
     if (!await aiConfirmResume(list)) return;
+    ai.selecting = false; ai.selected.clear();
     ai.bulk = { done: 0, total: list.length };
     const failed = [];
     try {
@@ -587,8 +912,16 @@ function aiActions(s, resume) {
     if (s.managed) {
         btns.push(`<button class="term-btn term-btn-primary" type="button" data-ai-attach="${esc(s.key)}">Open terminal</button>`);
         btns.push(`<button class="term-btn mg-del" type="button" data-ai-stop="${esc(s.key)}">End session</button>`);
+    } else if (aiOpenName(s)) {
+        btns.push(`<button class="term-btn term-btn-primary" type="button" data-ai-attach="${esc(s.key)}">Open terminal</button>`);
+    } else if (aiCanAdopt(s)) {
+        btns.push(`<button class="term-btn term-btn-primary" type="button" data-ai-adopt="${esc(s.key)}">Move to ATS</button>`);
     } else if (s.id && s.status === 'ended' && aiCanLaunch(s.tool)) {
         btns.push(`<button class="term-btn term-btn-primary" type="button" data-ai-go="${esc(s.key)}">Resume</button>`);
+    }
+    if (s.id) {
+        btns.push(`<button class="term-btn" type="button" data-ai-rename="${esc(s.key)}">Rename</button>`);
+        btns.push(`<button class="term-btn" type="button" data-ai-hide="${esc(s.key)}">${s.hidden ? 'Unhide' : 'Hide'}</button>`);
     }
     const cmd = resume ? `<div class="ai-resume"><code id="aiResume">${esc(resume)}</code><button class="term-btn" type="button" id="aiCopy">Copy</button></div>` : '';
     return (btns.length ? `<div class="ai-dacts">${btns.join('')}</div>` : '') + cmd;
@@ -634,7 +967,7 @@ function aiAttach(s, name) {
     document.getElementById('aiDialog')?.close();
     document.getElementById('aiNewDialog')?.close();
     window.atsOpenAiTerminal({ server: s.server_id, serverName: s.server_name || server.name, local: !!(s.server_local ?? server.local),
-        name: name || (s.managed && s.managed.name), label: AI_TOOL[s.tool] || 'AI session' });
+        name: name || aiOpenName(s), label: AI_TOOL[s.tool] || 'AI session' });
 }
 
 async function aiStopSession(serverId, name, label) {
@@ -761,6 +1094,28 @@ function aiSetRange(range) {
         if (go) { const s = aiFind(go.dataset.aiGo); if (s) { document.getElementById('aiDialog')?.close(); aiResumeOne(s); } return true; }
         if (e.target.closest('#aiCutAll')) { aiResumeAll(); return true; }
         if (e.target.closest('#aiCutHide')) { aiHideCut(); return true; }
+        const adopt = e.target.closest('[data-ai-adopt]');
+        if (adopt) { const s = aiFind(adopt.dataset.aiAdopt); if (s) { document.getElementById('aiDialog')?.close(); aiAdopt(s); } return true; }
+        const menu = e.target.closest('[data-ai-menu]');
+        if (menu) { ai.menu = ai.menu === menu.dataset.aiMenu ? null : menu.dataset.aiMenu; renderAiSessions(); return true; }
+        const rename = e.target.closest('[data-ai-rename]');
+        if (rename) { const s = aiFind(rename.dataset.aiRename); ai.menu = null; document.getElementById('aiDialog')?.close(); if (s) aiRename(s); return true; }
+        const hide = e.target.closest('[data-ai-hide]');
+        if (hide) { const s = aiFind(hide.dataset.aiHide); ai.menu = null; document.getElementById('aiDialog')?.close(); if (s) aiMeta([{ tool: s.tool, id: s.id, hidden: !s.hidden }]); return true; }
+        const copy = e.target.closest('[data-ai-copy]');
+        if (copy) {
+            const s = aiFind(copy.dataset.aiCopy);
+            const text = s && AI_RESUME[s.tool] ? (s.cwd ? `cd ${s.cwd} && ` : '') + AI_RESUME[s.tool](s.id) : '';
+            navigator.clipboard?.writeText(text).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = text; });
+            return true;
+        }
+        const pick = e.target.closest('[data-ai-pick]');
+        if (pick) { const k = pick.dataset.aiPick; if (ai.selected.has(k)) ai.selected.delete(k); else ai.selected.add(k); renderAiSessions(); return true; }
+        const expand = e.target.closest('[data-ai-expand]');
+        if (expand) { ai.expanded.add(expand.dataset.aiExpand); renderAiSessions(); return true; }
+        if (e.target.closest('#aiEndIdle')) { aiEndWaiting(); return true; }
+        if (e.target.closest('#aiSelect')) { ai.selecting = !ai.selecting; ai.selected.clear(); ai.menu = null; renderAiSessions(); return true; }
+        if (e.target.closest('.ai-reply')) return true;          // typing a reply never opens the session
         return false;
     };
     dialog.addEventListener('click', async e => {
@@ -789,6 +1144,48 @@ function aiSetRange(range) {
         renderAiSessions();
     }));
     document.querySelectorAll('[data-ai-range]').forEach(b => b.addEventListener('click', () => aiSetRange(Number(b.dataset.aiRange))));
+    const paintMetric = () => document.querySelectorAll('[data-ai-metric]').forEach(x => { const on = x.dataset.aiMetric === ai.metric; x.classList.toggle('active', on); x.setAttribute('aria-pressed', String(on)); });
+    paintMetric();
+    document.querySelectorAll('[data-ai-metric]').forEach(b => b.addEventListener('click', () => {
+        ai.metric = b.dataset.aiMetric; ai.pick = null;
+        try { localStorage.setItem('ats.aiMetric', ai.metric); } catch (_) { /* optional */ }
+        paintMetric();
+        if (ai.data) renderAiUsage();
+    }));
+    document.querySelectorAll('[data-ai-show]').forEach(b => b.addEventListener('click', () => { ai.show = b.dataset.aiShow; ai.selected.clear(); renderAiSessions(); }));
+    document.getElementById('aiSort')?.addEventListener('change', e => {
+        ai.sort = e.target.value; ai.expanded.delete('*');
+        try { localStorage.setItem('ats.aiSort', ai.sort); } catch (_) { /* optional */ }
+        renderAiSessions();
+    });
+    // the bulk bar
+    document.getElementById('aiBulkDone')?.addEventListener('click', () => { ai.selecting = false; ai.selected.clear(); renderAiSessions(); });
+    document.getElementById('aiBulkResume')?.addEventListener('click', () => {
+        aiResumeMany((((ai.data || {}).sessions) || []).filter(s => ai.selected.has(s.key) && aiCanResume(s)));
+    });
+    document.getElementById('aiBulkHide')?.addEventListener('click', async () => {
+        const list = (((ai.data || {}).sessions) || []).filter(s => ai.selected.has(s.key) && s.id);
+        if (await aiMeta(list.map(s => ({ tool: s.tool, id: s.id, hidden: ai.show !== 'hidden' })))) { ai.selecting = false; ai.selected.clear(); renderAiSessions(); }
+    });
+    // replies: drafts survive a refresh; Enter sends on a computer, Shift+Enter (or Enter on a phone) adds a line
+    const tab = document.getElementById('tab-ai');
+    tab?.addEventListener('input', e => {
+        const form = e.target.closest('.ai-reply');
+        if (!form) return;
+        ai.drafts[form.dataset.aiReply] = e.target.value;
+        e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 180) + 'px';
+    });
+    tab?.addEventListener('keydown', e => {
+        const form = e.target.closest('.ai-reply');
+        if (form && e.key === 'Enter' && !e.shiftKey && !e.isComposing && !window.matchMedia('(pointer: coarse)').matches) { e.preventDefault(); aiSend(form); }
+    });
+    tab?.addEventListener('submit', e => { const form = e.target.closest('.ai-reply'); if (form) { e.preventDefault(); aiSend(form); } });
+    tab?.addEventListener('focusout', e => { if (e.target.closest('.ai-reply')) setTimeout(() => { if (!aiTyping() && ai.data) renderAiSessions(); }, 200); });
+    document.getElementById('aiBulk')?.addEventListener('click', e => e.stopPropagation());
+    // alerts (Settings → App)
+    document.getElementById('aiNotifyBtn')?.addEventListener('click', aiAlertToggle);
+    aiAlertPaint();
+    aiAlertLoop();
     // on a PC, pointing at a bar shows it too
     document.getElementById('aiChart')?.addEventListener('mouseover', e => {
         const bar = e.target.closest('[data-ai-bar]');
