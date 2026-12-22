@@ -458,7 +458,36 @@ async function aiResume(s, open) {
     }
 }
 
+// What resuming costs: the tool sends the whole conversation again with the first reply, so that reply reads about as
+// many tokens as the session's context held at its last reply (the prompt cache has usually expired by then).
+function aiResumeCost(list) {
+    const known = list.filter(s => Number(s.context) > 0);
+    const sum = known.reduce((n, s) => n + Number(s.context), 0);
+    const rows = list.map(s => {
+        const pct = aiContext(s);
+        const size = Number(s.context) > 0 ? `${aiTok(s.context)} tokens${pct != null ? ` · ${pct}% full` : ''}` : 'size unknown';
+        return `<li><span class="ai-rc-t" title="${esc(s.title)}">${esc(s.title)}</span><span class="ai-rc-n${pct != null && pct >= 85 ? ' bad' : ''}">${esc(size)}</span></li>`;
+    }).join('');
+    const full = list.filter(s => (aiContext(s) || 0) >= 85).length;
+    return { sum, known: known.length, html: `<ul class="ai-rc">${rows}</ul>`
+        + (full ? `<p>${full === 1 && list.length === 1 ? 'This conversation is' : `${full} of these are`} nearly full, so ${AI_TOOL[list[0].tool] || 'the tool'} may summarise (compact) ${full === 1 ? 'it' : 'them'} soon after resuming.</p>` : '') };
+}
+
+// Ask before resuming, with what it costs. Resolves true to go ahead.
+async function aiConfirmResume(list) {
+    const cost = aiResumeCost(list), one = list.length === 1;
+    const amount = cost.sum ? `about <b>${esc(aiTok(cost.sum))} tokens</b>` : 'an unknown number of tokens';
+    const partial = cost.sum && cost.known < list.length ? ` (${list.length - cost.known} of them could not be measured)` : '';
+    const body = `<p>Resuming sends ${one ? 'the whole conversation' : 'each whole conversation'} again with the first reply: ${amount}${partial}${one ? '' : ' in all'}, before you type anything new.</p>`
+        + cost.html
+        + `<p>${one ? 'It starts' : 'They start one after another'} on <b>${esc(list[0].server_name || aiServerName())}</b>${one ? ' and its terminal opens' : ' and show up under Active now'}. Each open session also uses memory on the server.</p>`;
+    const ask = window.confirmDlg || (o => Promise.resolve(confirm(o.title)));
+    return !!(await ask({ title: one ? 'Resume this session?' : `Resume ${list.length} sessions?`, body,
+        confirm: one ? `Resume${cost.sum ? ' · ' + aiTok(cost.sum) + ' tokens' : ''}` : `Resume all ${list.length}${cost.sum ? ' · ' + aiTok(cost.sum) + ' tokens' : ''}` }));
+}
+
 async function aiResumeOne(s) {
+    if (ai.resuming.has(s.key) || !await aiConfirmResume([s])) return;
     const r = await aiResume(s, true);
     if (r.ok) { setTimeout(() => fetchAiSessions(true), 1500); return; }
     if (r.error === 'Already starting') return;
@@ -475,7 +504,7 @@ async function aiResumeAll() {
     const server = aiServer();
     const list = aiCutList((ai.data && ai.data.sessions) || []).filter(aiCanResume);
     if (!list.length || !server) return;
-    if (list.length > 1 && !confirm(`Start ${list.length} sessions again on ${server.name}? Each one runs in its own terminal under Active now and uses memory while it is open.`)) return;
+    if (!await aiConfirmResume(list)) return;
     ai.bulk = { done: 0, total: list.length };
     const failed = [];
     try {

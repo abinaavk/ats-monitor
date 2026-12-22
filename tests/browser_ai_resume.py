@@ -3,6 +3,7 @@
 A finished row has a Resume button that starts the session again (claude --resume <id>) in its folder and opens its
 terminal. When ATS reports sessions that were working just before the server started, a banner names them with
 Resume all (one after another, terminals not opened) and Dismiss (kept on the server for that restart).
+Every resume first asks, showing how many tokens each conversation re-sends with its first reply (its context size).
 
 PYTHONPATH=<deps>:.:../ats:tests python3 tests/browser_ai_resume.py     (BROWSER_EXECUTABLE may select Chromium)
 Runs against a temporary ATS home only; /api/ai-sessions is answered by the test. SHOTS=<dir> saves screenshots.
@@ -45,7 +46,8 @@ def session(n, title, updated, status='ended', cut=False, **extra):
     s = {'key': f'loc:claude:{n}', 'tool': 'claude', 'id': f'0000000{n}-aaaa-4bbb-8ccc-dddddddddddd', 'status': status,
          'title': title, 'project': 'gaia', 'cwd': '/home/gaia', 'updated': stamp(updated), 'updated_ts': updated,
          'started': stamp(updated - 600), 'tokens': {'input': 10, 'output': 20, 'cache_read': 3000, 'cache_write': 100},
-         'last': {'role': 'assistant', 'text': 'Working on it'}, 'server_id': 'loc', 'server_name': 'gaiaserver', 'server_local': True}
+         'last': {'role': 'assistant', 'text': 'Working on it'}, 'server_id': 'loc', 'server_name': 'gaiaserver', 'server_local': True,
+         'context': 20000 * n, 'window': 200000}
     if cut:
         s['interrupted'] = True
     s.update(extra)
@@ -131,7 +133,19 @@ try:
                 page.locator('#aiHistory').screenshot(path=os.path.join(shots, f'ai-history-{width}.png'))
 
             # one row: starts at once in its folder and opens the terminal
-            page.locator('#aiHistory .ai-row', has_text='Finished yesterday').locator('.ai-act-resume').click()
+            row = page.locator('#aiHistory .ai-row', has_text='Finished yesterday')
+            row.locator('.ai-act-resume').click()
+            page.wait_for_selector('#mgConfirm[open]')
+            msg = page.locator('#mgConfirm').inner_text()
+            check('120k tokens' in msg and '60% full' in msg and 'Finished yesterday' in msg,
+                  f'{w} Resume first shows what the conversation re-sends (120k tokens, 60% full)')
+            check('120k' in page.locator('#mgConfirmGo').inner_text(), f'{w} the confirm button names the token cost')
+            page.locator('#mgConfirm [data-close]').click()
+            page.wait_for_timeout(400)
+            check(not state['started'], f'{w} Cancel starts nothing')
+            row.locator('.ai-act-resume').click()
+            page.wait_for_selector('#mgConfirm[open]')
+            page.locator('#mgConfirmGo').click()
             page.wait_for_function('window.__attached.length === 1', timeout=10000)
             first = state['started'][0]
             check(first['resume'] == '00000006-aaaa-4bbb-8ccc-dddddddddddd' and first['cwd'] == '/home/gaia' and first['tool'] == 'claude' and first['server'] == 'loc',
@@ -140,8 +154,13 @@ try:
             check(not page.locator('#aiNewDialog').evaluate('d => d.open'), f'{w} without going through the New session form')
 
             # Resume all: asks once, starts the rest one after another, opens no terminal, and the banner goes away
-            page.once('dialog', lambda d: d.accept())
             page.locator('#aiCutAll').click()
+            page.wait_for_selector('#mgConfirm[open]')
+            msg = page.locator('#mgConfirm').inner_text()
+            check('280k tokens' in msg and msg.count('tokens ·') == 4, f'{w} Resume all lists each session and the total (280k tokens)')
+            if shots:
+                page.locator('#mgConfirm').screenshot(path=os.path.join(shots, f'ai-confirm-{width}.png'))
+            page.locator('#mgConfirmGo').click()
             page.wait_for_function("document.getElementById('aiCut').hidden", timeout=15000)
             resumed = [b['resume'][:8] for b in state['started'][1:]]
             check(resumed == ['00000002', '00000003', '00000004', '00000005'], f'{w} Resume all starts each cut-off session in order')
@@ -164,6 +183,9 @@ try:
             check(page.locator('#aiDialog [data-ai-go]').inner_text().strip() == 'Resume', f'{w} the session dialog says Resume')
             before = len(state['started'])
             page.locator('#aiDialog [data-ai-go]').click()
+            page.wait_for_selector('#mgConfirm[open]')
+            check('80k tokens' in page.locator('#mgConfirm').inner_text(), f'{w} the dialog Resume asks with its cost too')
+            page.locator('#mgConfirmGo').click()
             page.wait_for_function(f'window.__attached.length === 2', timeout=10000)
             check(len(state['started']) == before + 1 and not page.locator('#aiDialog').evaluate('d => d.open'), f'{w} and starts it straight away')
             check(not errors, f'{w} no page errors' + (f': {errors}' if errors else ''))
