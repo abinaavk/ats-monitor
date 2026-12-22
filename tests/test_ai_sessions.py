@@ -125,7 +125,8 @@ class ListTests(Base):
         self.servers(LOCAL, GLOBAL, OLD)
         data = report('gaiaserver', [], 500, [{'day': '2026-12-18', 'total': 500}])
         data['tokens']['history'] = {'span': 366, 'capped': False, 'days': {
-            '2026-01-05': {'total': 70, 'claude': 70}, '2026-12-18': {'total': 500, 'claude': 300, 'codex': 150, 'agy': 50},
+            '2026-01-05': {'total': 70, 'claude': 70}, '2026-12-18': {'total': 500, 'claude': 300, 'codex': 150, 'agy': 50,
+            'fresh': 120, 'cost': 1.25, 'models': {'claude-opus-5-5': {'fresh': 120, 'cost': 1.25}}},
             'bad': {'total': 9}, '2026-12-17': 'x'}}
         self.local_module(data)
         old = report('old-box', [], 40, [{'day': '2026-12-17', 'total': 40}])
@@ -135,8 +136,9 @@ class ListTests(Base):
         self.assertEqual([s['id'] for s in local['servers']], ['loc1'])           # only the target is read
         self.assertEqual(remote.call_count, 1)
         self.assertEqual(local['tokens']['history'], {'partial': [], 'capped': [], 'days': [
-            {'day': '2026-01-05', 'total': 70, 'claude': 70, 'codex': 0, 'agy': 0},
-            {'day': '2026-12-18', 'total': 500, 'claude': 300, 'codex': 150, 'agy': 50}]})
+            {'day': '2026-01-05', 'total': 70, 'claude': 70, 'codex': 0, 'agy': 0, 'fresh': 0, 'cost': 0},
+            {'day': '2026-12-18', 'total': 500, 'claude': 300, 'codex': 150, 'agy': 50, 'fresh': 120, 'cost': 1.25,
+             'models': {'claude-opus-5-5': {'fresh': 120, 'cost': 1.25}}}]})
         # an ATS from before the yearly history: its 14 days still count, and the page is told the rest is missing
         self.assertEqual(older['tokens']['history'], {'partial': ['old-box'], 'capped': [], 'days': [
             {'day': '2026-12-17', 'total': 40, 'claude': 0, 'codex': 0, 'agy': 0}]})
@@ -195,6 +197,72 @@ class InterruptedTests(Base):
         self.local_module(report('gaiaserver', [], 5, []))
         row = self.listed()['servers'][0]
         self.assertEqual((row['booted'], row['interrupted'], row['interrupted_dismissed']), (None, 0, False))
+
+
+class UsableTests(Base):
+    """Replies, moving a session into ATS, opening one in another tmux, and names and hidden flags kept in the Monitor."""
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.app.config['ATS_SECURITY_DB'] = os.path.join(tmp.name, 'sec.db')
+        with sqlite3.connect(self.app.config['ATS_SECURITY_DB']) as db:
+            db.execute('CREATE TABLE security_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        self.servers(LOCAL, GLOBAL)
+
+    def test_a_reply_goes_to_atss_cli_here_and_over_the_signed_channel_to_a_global(self):
+        with mock.patch.object(manage_api, 'ats_call', return_value={'sent': True}) as call:
+            res = self.client.post('/api/ai-sessions/send', json={'server': 'loc1', 'name': 'pid-4242', 'text': 'go on'}, headers=HEADERS)
+        self.assertEqual(res.status_code, 200)
+        call.assert_called_once_with('ai.send', {'name': 'pid-4242', 'text': 'go on'}, timeout=30)
+        self.assertEqual(self.records[-1][0], 'ai_session_replied')
+        with mock.patch('cluster_support.remote', return_value={'sent': True}) as remote:
+            self.client.post('/api/ai-sessions/send', json={'server': 'glo1', 'name': 'ai-claude-0123abcd', 'text': 'yes'}, headers=HEADERS)
+        self.assertEqual(remote.call_args[0][1], {'kind': 'ai.send', 'name': 'ai-claude-0123abcd', 'text': 'yes'})
+        with mock.patch.object(manage_api, 'ats_call') as call:
+            for body in ({'server': 'loc1', 'name': 'rm -rf', 'text': 'x'}, {'server': 'loc1', 'name': 'pid-1', 'text': '  '},
+                         {'server': 'loc1', 'name': 'pid-1', 'text': 'x' * 8001}):
+                self.assertEqual(self.client.post('/api/ai-sessions/send', json=body, headers=HEADERS).status_code, 400)
+            self.assertEqual(self.client.post('/api/ai-sessions/send', json={'server': 'loc1', 'name': 'pid-1', 'text': 'x'}).status_code, 403)
+            call.assert_not_called()
+
+    def test_moving_a_session_into_ats_passes_its_pid_and_id(self):
+        with mock.patch.object(manage_api, 'ats_call', return_value={'name': 'ai-claude-0123abcd', 'tool': 'claude', 'adopted': 777}) as call:
+            res = self.client.post('/api/ai-sessions/adopt', json={'server': 'loc1', 'pid': 777, 'resume': CLAUDE_ID, 'tool': 'claude',
+                                                                  'cwd': '/srv/app', 'rows': 40, 'cols': 120}, headers=HEADERS)
+        self.assertEqual(res.get_json()['name'], 'ai-claude-0123abcd')
+        call.assert_called_once_with('ai.adopt', {'pid': 777, 'resume': CLAUDE_ID, 'tool': 'claude', 'cwd': '/srv/app', 'rows': 40, 'cols': 120}, timeout=30)
+        self.assertEqual(self.records[-1][0], 'ai_session_adopted')
+        with mock.patch.object(manage_api, 'ats_call') as call:
+            for body in ({'server': 'loc1', 'pid': True, 'resume': CLAUDE_ID, 'tool': 'claude'},
+                         {'server': 'loc1', 'pid': 7, 'resume': 'bad id', 'tool': 'claude'},
+                         {'server': 'loc1', 'pid': 7, 'resume': CLAUDE_ID, 'tool': 'vim'}):
+                self.assertEqual(self.client.post('/api/ai-sessions/adopt', json=body, headers=HEADERS).status_code, 400)
+            call.assert_not_called()
+
+    def test_names_and_hidden_flags_are_kept_and_shown_on_the_list(self):
+        self.local_module(report('gaiaserver', [session('claude:a', 'ended', 1, '/clear')], 5, []))
+        res = self.client.post('/api/ai-sessions/meta', json={'server': 'loc1', 'items': [
+            {'tool': 'claude', 'id': CLAUDE_ID, 'title': '  Songs   admin stats ', 'hidden': True}]}, headers=HEADERS)
+        self.assertEqual(res.status_code, 200)
+        s = self.client.get('/api/ai-sessions?server=loc1').get_json()['sessions'][0]
+        self.assertEqual((s['title'], s['original_title'], s['hidden']), ('Songs admin stats', '/clear', True))
+        self.client.post('/api/ai-sessions/meta', json={'server': 'loc1', 'items': [{'tool': 'claude', 'id': CLAUDE_ID, 'title': '', 'hidden': False}]},
+                         headers=HEADERS)
+        s = self.client.get('/api/ai-sessions?server=loc1').get_json()['sessions'][0]
+        self.assertEqual((s['title'], s.get('hidden')), ('/clear', None))
+        for body in ({'server': 'loc1', 'items': []}, {'server': 'loc1', 'items': [{'tool': 'vim', 'id': CLAUDE_ID}]},
+                     {'server': 'loc1', 'items': [{'tool': 'claude', 'id': CLAUDE_ID, 'title': 5}]}):
+            self.assertEqual(self.client.post('/api/ai-sessions/meta', json=body, headers=HEADERS).status_code, 400)
+
+    def test_this_servers_terminal_opens_a_session_in_another_tmux_by_pid(self):
+        entry = types.SimpleNamespace(pw_uid=os.geteuid(), pw_name='me')
+        module = types.SimpleNamespace(attach=mock.Mock(return_value=(entry, ['tmux', 'attach'], {})), LaunchError=ValueError)
+        with mock.patch.object(ai_sessions, 'launcher', return_value=module):
+            self.assertEqual(ai_sessions.attach_local('pid-4242')[0], ['tmux', 'attach'])
+            with self.assertRaises(ValueError):
+                ai_sessions.attach_local('pid-4242; rm')
 
 
 class DetailTests(Base):

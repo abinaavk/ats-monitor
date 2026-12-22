@@ -162,9 +162,9 @@
   <p class="ai-note" id="aiNote" hidden></p>
   <div class="vw-kpis ai-kpis" aria-label="AI sessions at a glance">
     <div class="vw-kpi"><span class="vw-kpi-l">Running</span><span class="vw-kpi-v" id="aiRunning"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiRunningSub">working right now</span></div>
-    <div class="vw-kpi"><span class="vw-kpi-l">Open, idle</span><span class="vw-kpi-v" id="aiIdle"><span class="skel skel-val"></span></span><span class="vw-kpi-s">waiting for input</span></div>
-    <div class="vw-kpi"><span class="vw-kpi-l">Tokens today</span><span class="vw-kpi-v" id="aiTokToday"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiTokTodaySub">input, output and cache</span></div>
-    <div class="vw-kpi"><span class="vw-kpi-l">Tokens this month</span><span class="vw-kpi-v" id="aiTokMonth"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiTokMonthSub"></span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Waiting for you</span><span class="vw-kpi-v" id="aiIdle"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiIdleSub">open, needs your reply</span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l" id="aiTodayL">Today</span><span class="vw-kpi-v" id="aiTokToday"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiTokTodaySub"></span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l" id="aiMonthL">This month</span><span class="vw-kpi-v" id="aiTokMonth"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="aiTokMonthSub"></span></div>
   </div>
   <div class="ai-layout">
     <div class="vw-toolbar ai-toolbar">
@@ -178,14 +178,21 @@
       <button class="term-btn term-btn-primary ai-new-btn" type="button" id="aiNewBtn"><span aria-hidden="true">+</span> New session</button>
     </div>
     <section class="ai-block ai-active-block" aria-labelledby="aiActiveH">
-      <div class="vw-head"><h2 class="vw-h" id="aiActiveH">Active now</h2><span class="vw-muted" id="aiActiveCount"></span></div>
-      <div class="vw-list ai-list" id="aiActive" aria-live="polite">
+      <div class="vw-head"><h2 class="vw-h" id="aiActiveH">Active now</h2><span class="vw-muted" id="aiActiveCount"></span>
+        <button class="term-btn ai-end-idle" type="button" id="aiEndIdle" hidden></button></div>
+      <div class="ai-mem" id="aiMem" hidden></div>
+      <div class="vw-list ai-list" id="aiActive">
         <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
       </div>
     </section>
     <section class="ai-usage" id="aiUsage" aria-labelledby="aiUsageH">
       <div class="ai-usage-head">
-        <h2 class="vw-h" id="aiUsageH">Token use</h2>
+        <h2 class="vw-h" id="aiUsageH">Usage</h2>
+        <div class="vw-seg ai-metric" role="group" aria-label="Measure" id="aiMetric">
+          <button class="vw-seg-b active" aria-pressed="true" data-ai-metric="cost" title="Estimated at API list prices">Cost</button>
+          <button class="vw-seg-b" aria-pressed="false" data-ai-metric="fresh" title="Input, output and cache writes: what each reply added">New tokens</button>
+          <button class="vw-seg-b" aria-pressed="false" data-ai-metric="total" title="Every token, cache reads included">All tokens</button>
+        </div>
         <div class="vw-seg ai-range" role="group" aria-label="Period" id="aiRange">
           <button class="vw-seg-b" aria-pressed="false" data-ai-range="1">Today</button>
           <button class="vw-seg-b active" aria-pressed="true" data-ai-range="7">7 days</button>
@@ -204,7 +211,7 @@
         <div class="ai-chart-axis vw-muted" id="aiChartAxis" aria-hidden="true"></div>
         <div class="ai-sel" id="aiSel" aria-live="polite"></div>
       </div>
-      <h3 class="ai-usage-h">By tool</h3>
+      <h3 class="ai-usage-h" id="aiByH">By tool</h3>
       <div class="ai-by-tool" id="aiByTool"></div>
       <h3 class="ai-usage-h">Top sessions <span class="vw-muted" id="aiTopWhen"></span></h3>
       <div class="ai-top" id="aiTop"></div>
@@ -213,6 +220,21 @@
     </section>
     <section class="ai-block ai-history-block" aria-labelledby="aiHistH">
       <div class="vw-head"><h2 class="vw-h" id="aiHistH">History</h2><span class="vw-muted" id="aiHistCount"></span></div>
+      <div class="ai-histbar" id="aiHistBar">
+        <div class="vw-seg ai-show" role="group" aria-label="Show" id="aiShow">
+          <button class="vw-seg-b active" aria-pressed="true" data-ai-show="all">All</button>
+          <button class="vw-seg-b" aria-pressed="false" data-ai-show="cut">Cut off</button>
+          <button class="vw-seg-b" aria-pressed="false" data-ai-show="hidden">Hidden</button>
+        </div>
+        <label class="ai-sort"><span class="sr-only">Sort by</span>
+          <select class="filter-input" id="aiSort" aria-label="Sort history">
+            <option value="new">Newest first</option>
+            <option value="cost">Most expensive</option>
+            <option value="tokens">Most tokens</option>
+            <option value="long">Longest</option>
+          </select></label>
+        <button class="term-btn" type="button" id="aiSelect" aria-pressed="false">Select</button>
+      </div>
       <div class="ai-history" id="aiHistory">
         <div class="vw-list"><div class="vw-row skel-card"><div class="skel skel-full"></div></div><div class="vw-row skel-card"><div class="skel skel-half"></div></div></div>
       </div>
@@ -221,6 +243,12 @@
     </section>
   </div>
 </section>
+<div class="ai-bulk" id="aiBulk" role="toolbar" aria-label="Selected sessions" hidden>
+  <span class="ai-bulk-n" id="aiBulkN">0 selected</span>
+  <button class="term-btn term-btn-primary" type="button" id="aiBulkResume">Resume</button>
+  <button class="term-btn" type="button" id="aiBulkHide">Hide</button>
+  <button class="term-btn" type="button" id="aiBulkDone">Done</button>
+</div>
 <dialog class="dk-dialog ai-dialog" id="aiDialog" aria-labelledby="aiDialogTitle">
   <div class="dk-dhead"><h2 id="aiDialogTitle">Session</h2><button class="term-btn" type="button" data-close>Close</button></div>
   <div class="ai-dbody" id="aiDialogBody" tabindex="0"></div>
@@ -529,6 +557,10 @@
             <span class="st-badge pwa-installed" id="pwaInstalledBadge" hidden>✓ Installed</span></div>
           <button type="button" class="term-btn srv-primary" id="pwaInstallButton" hidden>Install app</button>
           <ol class="pwa-steps" id="pwaSteps" hidden></ol>
+        </article>
+        <article class="st-card ai-notify-card" id="aiNotifyCard">
+          <div class="ai-notify-row"><div><h3>AI session alerts</h3><p class="st-muted" id="aiNotifyState">Get a notification on this device when an AI session finishes its work or waits for your reply, while the Monitor is open here (also in the background).</p></div>
+            <button type="button" class="term-btn" id="aiNotifyBtn" aria-pressed="false">Turn on</button></div>
         </article>
       </section>
       <section class="st-panel" id="st-appearance" aria-labelledby="st-nav-appearance" hidden><h2>Appearance</h2><p>Pick the theme for this browser. It applies immediately and is remembered on this device only.</p>        <div class="theme-picker">
