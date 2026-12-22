@@ -12,3 +12,12 @@ self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET' || event.request.mode !== 'navigate' || new URL(event.request.url).origin !== self.location.origin) return;
     event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)));
 });
+
+// AI session alerts (ai_sessions.js): a tap brings the Monitor forward, or opens it.
+self.addEventListener('notificationclick', event => {
+    event.notification.close();
+    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+        const open = list.find(c => new URL(c.url).origin === self.location.origin);
+        return open ? open.focus() : self.clients.openWindow('/');
+    }));
+});

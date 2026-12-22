@@ -27,6 +27,10 @@ MAX_LIMIT = 1000
 LIST_TIMEOUT = 25
 _ID = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{3,79}$')
 _NAME = re.compile(r'^ai-(claude|codex|agy)-[0-9a-f]{8}$')
+_OPEN = re.compile(r'^(ai-(claude|codex|agy)-[0-9a-f]{8}|pid-[0-9]{1,9})$')   # a session ATS keeps, or one in another tmux by pid
+META_KEY = 'ai_session_meta'                 # security_meta: {server id: {"tool:id": {"title": str, "hidden": bool}}}
+TITLE_CHARS = 120
+SEND_CHARS = 8000
 GENERIC = 'Global operation failed'
 OUTDATED = "This server's ATS is too old to report AI sessions. Update ATS on it (Fleet panel → Update), then reload."
 TOKEN_FIELDS = ('input', 'output', 'cache_read', 'cache_write', 'reasoning', 'total')
@@ -166,6 +170,7 @@ def api_ai_sessions():
     days, listed, today, more = {}, dict.fromkeys(TOKEN_FIELDS, 0), 0, False
     history, partial, capped = {}, [], []
     dismissed = _dismissed()
+    meta = _meta()
     for server, data in zip(chosen, results):
         row = {'id': server['id'], 'name': server['name'], 'local': bool(server['local'])}
         if not isinstance(data, dict):
@@ -178,6 +183,7 @@ def api_ai_sessions():
                    tokens=tokens, notes=data.get('notes') or [], roots=data.get('roots') or [], more=bool(data.get('more')),
                    process_scan=data.get('process_scan', True),
                    booted=data.get('booted') if isinstance(data.get('booted'), str) else None,
+                   memory=data.get('memory') if isinstance(data.get('memory'), dict) else None,
                    interrupted=_num(data.get('interrupted')),
                    launch=launch if isinstance(launch, dict) else {
                        'available': False, 'reason': 'Update ATS on this server to start sessions from here.'})
@@ -197,9 +203,17 @@ def api_ai_sessions():
             partial.append(server['name'])
         elif complete == 'capped':
             capped.append(server['name'])
+        mine = meta.get(server['id']) or {}
         for s in data.get('sessions') or []:
             if isinstance(s, dict):
+                s = dict(s)                  # never change what the collector may hand out again
                 s['server_id'], s['server_name'], s['server_local'] = server['id'], server['name'], bool(server['local'])
+                own = mine.get(f"{s.get('tool')}:{s.get('id')}") if s.get('id') else None
+                if own:
+                    if own.get('title'):
+                        s['original_title'], s['title'] = s.get('title'), own['title']
+                    if own.get('hidden'):
+                        s['hidden'] = True
                 s['key'] = f"{server['id']}:{s.get('key')}"
                 sessions.append(s)
     order = {'running': 0, 'idle': 1, 'ended': 2}
@@ -222,9 +236,14 @@ def _add_history(into, tokens):
         capped = bool(tokens['history'].get('capped'))
         for day, used in known.items():
             if isinstance(day, str) and re.match(r'^\d{4}-\d{2}-\d{2}$', day) and isinstance(used, dict):
-                slot = into.setdefault(day, dict.fromkeys(('total',) + TOOLS, 0))
-                for key in slot:
-                    slot[key] += _num(used.get(key))
+                slot = into.setdefault(day, dict.fromkeys(('total', 'fresh', 'cost') + TOOLS, 0))
+                for key in ('total', 'fresh', 'cost') + TOOLS:
+                    slot[key] = slot.get(key, 0) + _num(used.get(key))
+                for model, m in (used.get('models') or {}).items() if isinstance(used.get('models'), dict) else ():
+                    if isinstance(model, str) and isinstance(m, dict):
+                        mm = slot.setdefault('models', {}).setdefault(model[:60], {'fresh': 0, 'cost': 0})
+                        mm['fresh'] += _num(m.get('fresh'))
+                        mm['cost'] += _num(m.get('cost'))
         return 'capped' if capped else 'full'
     for item in tokens.get('days') or []:
         if isinstance(item, dict) and isinstance(item.get('day'), str) and re.match(r'^\d{4}-\d{2}-\d{2}$', item['day']):
@@ -281,16 +300,16 @@ def _control(kind, args, server):
     return remote(server, dict(args, kind=kind), timeout=30)
 
 
-def _control_error(exc, server):
+def _control_error(exc, server, what='start sessions'):
     import manage_api
     if isinstance(exc, manage_api.ApiError):
         text = str(exc.error or '')
         if 'unsupported' in text.lower() or 'unknown op' in text.lower():
-            return "This server's ATS is too old to start sessions. Update ATS on it, then try again."
+            return f"This server's ATS is too old to {what}. Update ATS on it, then try again."
         return text[:300] or 'ATS could not do that on this server.'
     text = reason(exc, server)
     if text == OUTDATED:
-        return "This server's ATS is too old to start sessions. Update ATS on it (Fleet panel → Update)."
+        return f"This server's ATS is too old to {what}. Update ATS on it (Fleet panel → Update)."
     return text
 
 
@@ -363,6 +382,127 @@ def api_dismiss_interrupted():
     return jsonify(dismissed=True, server_id=server['id'], booted=booted)
 
 
+def _meta():
+    """Names and hidden flags given to sessions in this Monitor, kept in its database so they follow you on every device."""
+    import json
+    try:
+        with security.database() as db:
+            row = db.execute('SELECT value FROM security_meta WHERE key=?', (META_KEY,)).fetchone()
+        value = json.loads(row['value']) if row else {}
+    except Exception:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+@bp.route('/api/ai-sessions/meta', methods=['POST'])
+def api_meta():
+    """Rename or hide (or unhide) one or more sessions: {server, items: [{tool, id, title?, hidden?}]}. An empty title puts
+    back the session's own; a session with neither left is forgotten."""
+    refused = _guard()
+    if refused:
+        return refused
+    import json
+    body = request.get_json(silent=True) or {}
+    items = body.get('items')
+    if not isinstance(items, list) or not 0 < len(items) <= 500:
+        return jsonify(error='Pick at least one session'), 400
+    try:
+        server = find_server(body.get('server'))
+    except LookupError:
+        return jsonify(error='Unknown server'), 404
+    known = {x['id'] for x in servers()}
+    state = {k: v for k, v in _meta().items() if k in known and isinstance(v, dict)}
+    mine = state.setdefault(server['id'], {})
+    for item in items:
+        if not isinstance(item, dict) or item.get('tool') not in TOOLS or not isinstance(item.get('id'), str) or not _ID.match(item['id']):
+            return jsonify(error='Unknown session'), 400
+        key = f"{item['tool']}:{item['id']}"
+        entry = dict(mine.get(key) or {})
+        if 'title' in item:
+            title = item['title']
+            if title is not None and not isinstance(title, str):
+                return jsonify(error='A name must be text'), 400
+            title = ' '.join((title or '').split())[:TITLE_CHARS]
+            if title:
+                entry['title'] = title
+            else:
+                entry.pop('title', None)
+        if 'hidden' in item:
+            if item['hidden']:
+                entry['hidden'] = True
+            else:
+                entry.pop('hidden', None)
+        if entry:
+            mine[key] = entry
+        else:
+            mine.pop(key, None)
+    with security.database() as db:
+        db.execute('INSERT INTO security_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+                   (META_KEY, json.dumps(state)))
+    return jsonify(saved=len(items))
+
+
+@bp.route('/api/ai-sessions/send', methods=['POST'])
+def api_send():
+    """Type a reply into a running session ({server, name, text}): one ATS keeps, or 'pid-<pid>' for one in another tmux."""
+    refused = _guard()
+    if refused:
+        return refused
+    body = request.get_json(silent=True) or {}
+    name, text = body.get('name'), body.get('text')
+    if not isinstance(name, str) or not _OPEN.match(name):
+        return jsonify(error='Unknown session'), 400
+    if not isinstance(text, str) or not text.strip():
+        return jsonify(error='Write something to send'), 400
+    if len(text) > SEND_CHARS:
+        return jsonify(error=f'A reply can be at most {SEND_CHARS} characters'), 400
+    try:
+        server = find_server(body.get('server'))
+    except LookupError:
+        return jsonify(error='Unknown server'), 404
+    args = {'name': name, 'text': text}
+    try:
+        result = _control('ai.send', args, server) if server['local'] else offload(_control, 'ai.send', args, server)
+    except Exception as exc:
+        return jsonify(error=_control_error(exc, server, 'answer sessions')), 502
+    security.record('ai_session_replied', f'{_label(server)} · {name} · {len(text)} characters')
+    return jsonify(result if isinstance(result, dict) else {'sent': True})
+
+
+@bp.route('/api/ai-sessions/adopt', methods=['POST'])
+def api_adopt():
+    """Move a session started outside ATS into one ATS keeps: {server, pid, resume, tool, cwd}. Ends the original."""
+    refused = _guard()
+    if refused:
+        return refused
+    body = request.get_json(silent=True) or {}
+    pid, resume, tool, cwd = body.get('pid'), body.get('resume'), body.get('tool'), body.get('cwd')
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1:
+        return jsonify(error='Unknown session'), 400
+    if not isinstance(resume, str) or not _ID.match(resume):
+        return jsonify(error='That session has no id to resume yet'), 400
+    if tool not in TOOLS:
+        return jsonify(error='Unknown tool'), 400
+    if cwd not in (None, '') and (not isinstance(cwd, str) or not cwd.startswith('/') or len(cwd) > 1024):
+        return jsonify(error='The folder must be an absolute path'), 400
+    try:
+        server = find_server(body.get('server'))
+    except LookupError:
+        return jsonify(error='Unknown server'), 404
+    args = {'pid': pid, 'resume': resume, 'tool': tool, 'cwd': cwd or None}
+    for key in ('rows', 'cols'):
+        if isinstance(body.get(key), int) and not isinstance(body.get(key), bool):
+            args[key] = body[key]
+    try:
+        started = _control('ai.adopt', args, server) if server['local'] else offload(_control, 'ai.adopt', args, server)
+    except Exception as exc:
+        return jsonify(error=_control_error(exc, server, 'move sessions')), 502
+    if not isinstance(started, dict):
+        return jsonify(error='ATS gave no answer'), 502
+    security.record('ai_session_adopted', f"{_label(server)} · {tool} · pid {pid} → {started.get('name', '')}")
+    return jsonify(dict(started, server_id=server['id'], server_name=server['name']))
+
+
 @bp.route('/api/ai-sessions/stop', methods=['POST'])
 def api_stop():
     refused = _guard()
@@ -389,7 +529,7 @@ def attach_local(name):
     module = launcher()
     if module is None:
         raise ValueError('ATS on this server is too old to open AI sessions; update it')
-    if not isinstance(name, str) or not _NAME.match(name):
+    if not isinstance(name, str) or not _OPEN.match(name):
         raise ValueError('Unknown session')
     try:
         entry, argv, env = module.attach(name)
