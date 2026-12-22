@@ -482,6 +482,9 @@ button { font-family: inherit; color: inherit; }
 #terminal-container {
     background: var(--term-bg); border: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r);
     padding: 0; flex: 1; min-width: 0; min-height: 0; overflow: hidden;
+    /* Swipes belong to the terminal (termTouchScroll). If the browser may pan, it claims the swipe as its own scroll after the
+       first move and then reports a frozen finger position, so nothing scrolls and a phone shows only the last screenful. */
+    touch-action: none;
 }
 #tab-terminal.keys-on #terminal-container { border-radius: 0; border-bottom: 0; }
 #terminal-container .xterm { padding: 10px 12px 4px; height: 100%; }
