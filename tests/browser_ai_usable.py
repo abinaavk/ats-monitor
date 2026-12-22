@@ -129,7 +129,7 @@ try:
             page.route('**/api/ai-sessions**', handle)
             page.add_init_script("window.__attached = []; Object.defineProperty(window, 'atsOpenAiTerminal', "
                                  "{ configurable: true, get: () => o => window.__attached.push(o), set: () => {} });"
-                                 "try { localStorage.removeItem('ats.aiMetric'); localStorage.removeItem('ats.aiSort'); } catch (_) {}")
+                                 "try { localStorage.removeItem('ats.aiMeasure'); localStorage.setItem('ats.aiMetric', 'cost'); localStorage.removeItem('ats.aiSort'); } catch (_) {}")
             csrf = re.search(r'name="csrf_token" value="([^"]+)"', ctx.request.get(origin + '/login').text())[1]
             assert ctx.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
             page.goto(origin); page.wait_for_selector('#activeServer:not([disabled])')
@@ -139,13 +139,15 @@ try:
             text = lambda sel: page.locator(sel).inner_text()
 
             # ── at a glance ──
-            check(text('#aiTokToday').strip() == '$42.37' and '2.2M new tokens' in text('#aiTokTodaySub'), f'{w} Today shows the estimated cost and new tokens')
+            check(text('#aiTokToday').strip() == '90M' and '$42.37 at API prices' in text('#aiTokTodaySub'), f'{w} Today shows all tokens first, the cost under it')
             raw = lambda sel: page.locator(sel).text_content()
-            check(raw('#aiUsageSum').startswith('$42.37') and raw('#aiByH') == 'By model', f'{w} usage is in dollars by model by default')
+            check('Hidden noise' not in raw('#aiTop'), f'{w} a hidden session stays out of Top sessions')
+            check(raw('#aiUsageSum').startswith('90M') and raw('#aiByH') == 'By tool', f'{w} usage shows all tokens by tool by default (an old saved "Cost" choice is ignored)')
+            check(page.locator('#aiMetric .vw-seg-b').first.get_attribute('data-ai-metric') == 'total', f'{w} All tokens is the first choice')
+            page.locator('[data-ai-metric="cost"]').click()
+            check(raw('#aiUsageSum').startswith('$42.37') and raw('#aiByH') == 'By model', f'{w} Cost still shows dollars by model')
             check('Opus 5.5' in raw('#aiByTool') and 'Sonnet 5.5' in raw('#aiByTool'), f'{w} models are named, not ids')
             page.locator('[data-ai-metric="total"]').click()
-            check(raw('#aiByH') == 'By tool' and 'tokens' in raw('#aiUsageSum'), f'{w} All tokens switches back to tokens by tool')
-            page.locator('[data-ai-metric="cost"]').click()
             mem = page.locator('#aiMem')
             check(mem.is_visible() and '2.9 GB' in mem.inner_text() and 'Swap is 85% full' in mem.inner_text(), f'{w} memory card shows AI use and warns about swap')
 
@@ -202,7 +204,8 @@ try:
             # ── History ──
             today_rows = page.locator('#aiHistory .ai-list').first.locator('.ai-row')
             check(today_rows.count() == 10 and page.locator('[data-ai-expand]').count() >= 1, f'{w} a busy day shows 10 rows and "Show more"')
-            check(page.locator('#aiHistory h3.ai-day .ai-day-cost').first.inner_text().startswith('$'), f'{w} each day shows what it cost')
+            day_total = page.locator('#aiHistory h3.ai-day .ai-day-cost').first
+            check(day_total.text_content().endswith(' tokens') and (day_total.get_attribute('title') or '').startswith('$'), f'{w} each day shows its tokens, the cost on hover')
             page.locator('[data-ai-expand]').first.click()
             check(page.locator('#aiHistory .ai-list').first.locator('.ai-row').count() >= 14, f'{w} "Show more" shows the rest of the day')
             check(page.locator('#aiHistory .ai-row', has_text='Hidden noise').count() == 0 and ' '.join(text('[data-ai-show="hidden"]').split()) == 'Hidden 1', f'{w} hidden sessions are left out and counted')

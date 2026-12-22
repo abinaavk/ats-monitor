@@ -6,7 +6,7 @@
    and main.js's window.atsOpenAiTerminal(). */
 
 const ai = { data: null, tool: 'all', query: '', limit: 200, busy: false, open: null, starting: false, range: 7, pick: null, resuming: new Set(), bulk: null,
-             metric: 'cost', show: 'all', sort: 'new', selecting: false, selected: new Set(), menu: null, expanded: new Set(),
+             metric: 'total', show: 'all', sort: 'new', selecting: false, selected: new Set(), menu: null, expanded: new Set(),
              drafts: {}, sending: new Set(), sent: {} };
 const AI_TOOL = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity' };
 const AI_TOOLS = ['claude', 'codex', 'agy'];
@@ -17,7 +17,7 @@ const AI_FLAT_ROWS = 30;         // rows shown when History is sorted by somethi
 
 try {
     const r = Number(localStorage.getItem('ats.aiRange')); ai.range = [1, 7, 30, 365].includes(r) ? r : 7;
-    const m = localStorage.getItem('ats.aiMetric'); ai.metric = ['cost', 'fresh', 'total'].includes(m) ? m : 'cost';
+    const m = localStorage.getItem('ats.aiMeasure'); ai.metric = ['cost', 'fresh', 'total'].includes(m) ? m : 'total';
     const o = localStorage.getItem('ats.aiSort'); ai.sort = ['new', 'cost', 'tokens', 'long'].includes(o) ? o : 'new';
 } catch (_) { /* a convenience only */ }
 
@@ -155,8 +155,8 @@ function aiRow(s) {
     const total = aiTokTotal(s.tokens), ctx = aiContext(s), mem = p && (p.tree_rss || p.rss);
     const when = open ? label : vwAgo(s.updated);
     // open: its memory, cost and how full its context is; finished: what it cost and used
-    const sub = (open ? [mem ? vwBytes(mem) : '', s.cost > 0 ? aiMoney(s.cost) : '', ctx != null ? ctx + '% context' : '']
-                      : [s.cost > 0 ? aiMoney(s.cost) : '', total ? aiTok(total) + ' tokens' : '', !total && !p && !m ? vwBytes(s.size) : ''])
+    const sub = (open ? [mem ? vwBytes(mem) : '', total ? aiTok(total) + ' tokens' : '', ctx != null ? ctx + '% context' : '']
+                      : [total ? aiTok(total) + ' tokens' : '', s.cost > 0 ? aiMoney(s.cost) : '', !total && !p && !m ? vwBytes(s.size) : ''])
         .filter(Boolean).join(' · ');
     const memTitle = p && p.tree_top && p.tree_top.length ? `Memory with its helpers: ${p.tree_top.map(t => `${t.name} ${vwBytes(t.rss)}`).join(', ')}` : '';
     const pick = ai.selecting && !open, picked = ai.selected.has(s.key), key = esc(s.key);
@@ -312,7 +312,7 @@ function aiStat(name, value, sub) {
 function aiTop(from) {
     const list = ((ai.data && ai.data.sessions) || []).filter(s => {
         const d = vwDate(s.updated);
-        return d && aiDayKey(d) >= from && aiSessVal(s) > 0;
+        return d && !s.hidden && aiDayKey(d) >= from && aiSessVal(s) > 0;         // a session you hid stays out of the top list too
     }).sort((a, b) => aiSessVal(b) - aiSessVal(a)).slice(0, 5);
     if (!list.length) return `<p class="vw-muted ai-top-none">No sessions with ${ai.metric === 'cost' ? 'a known cost' : 'token counts'} in this period.</p>`;
     const max = aiSessVal(list[0]) || 1;
@@ -338,10 +338,10 @@ function renderAiUsage() {
     const day = aiPeriodSum(hist, today, today);
     const priced = month.cost > 0 || day.cost > 0;
     const monthName = now.toLocaleDateString('en-GB', { month: 'long' });
-    vwSet('aiTokToday', esc(priced ? aiMoney(day.cost) : aiTok(day.total)));
-    vwSet('aiTokTodaySub', esc(priced ? `${aiTok(day.fresh)} new tokens · at API prices` : 'tokens, cache included'));
-    vwSet('aiTokMonth', esc(priced ? aiMoney(month.cost) : aiTok(month.total)));
-    vwSet('aiTokMonthSub', esc(priced ? `${aiTok(month.fresh)} new tokens in ${monthName}` : `${monthName} so far`));
+    vwSet('aiTokToday', esc(aiTok(day.total)));
+    vwSet('aiTokTodaySub', esc(priced ? `tokens · ${aiMoney(day.cost)} at API prices` : 'tokens, cache included'));
+    vwSet('aiTokMonth', esc(aiTok(month.total)));
+    vwSet('aiTokMonthSub', esc(priced ? `tokens in ${monthName} · ${aiMoney(month.cost)}` : `tokens in ${monthName} so far`));
 
     vwSet('aiUsageSum', esc(aiFmt(aiVal(span))) + ` <small>${esc(aiUnit())}</small>`);
     vwSet('aiUsageWhen', esc(per.label));
@@ -530,8 +530,8 @@ function renderAiSessions() {
         }
         vwSet('aiHistory', groups.map(([day, list]) => {
             const all = ai.expanded.has(day) || list.length <= AI_DAY_ROWS + 2, shownRows = all ? list : list.slice(0, AI_DAY_ROWS);
-            const cost = list.reduce((n, s) => n + (Number(s.cost) || 0), 0);
-            return `<h3 class="ai-day">${esc(day)} <span>${list.length}</span>${cost >= 0.01 ? `<span class="ai-day-cost">${esc(aiMoney(cost))}</span>` : ''}</h3><div class="vw-list ai-list">${shownRows.map(aiRow).join('')}</div>`
+            const cost = list.reduce((n, s) => n + (Number(s.cost) || 0), 0), toks = list.reduce((n, s) => n + aiTokTotal(s.tokens), 0);
+            return `<h3 class="ai-day">${esc(day)} <span>${list.length}</span>${toks ? `<span class="ai-day-cost"${cost >= 0.01 ? ` title="${esc(aiMoney(cost))} at API prices"` : ''}>${esc(aiTok(toks))} tokens</span>` : ''}</h3><div class="vw-list ai-list">${shownRows.map(aiRow).join('')}</div>`
                 + (shownRows.length < list.length ? `<button type="button" class="term-btn ai-day-more" data-ai-expand="${esc(day)}">Show ${list.length - shownRows.length} more from ${esc(day.toLowerCase() === 'today' || day.toLowerCase() === 'yesterday' ? day.toLowerCase() : day)}</button>` : '');
         }).join(''));
     }
@@ -1148,7 +1148,7 @@ function aiSetRange(range) {
     paintMetric();
     document.querySelectorAll('[data-ai-metric]').forEach(b => b.addEventListener('click', () => {
         ai.metric = b.dataset.aiMetric; ai.pick = null;
-        try { localStorage.setItem('ats.aiMetric', ai.metric); } catch (_) { /* optional */ }
+        try { localStorage.setItem('ats.aiMeasure', ai.metric); } catch (_) { /* optional */ }
         paintMetric();
         if (ai.data) renderAiUsage();
     }));
