@@ -30,6 +30,8 @@ _NAME = re.compile(r'^ai-(claude|codex|agy)-[0-9a-f]{8}$')
 GENERIC = 'Global operation failed'
 OUTDATED = "This server's ATS is too old to report AI sessions. Update ATS on it (Fleet panel → Update), then reload."
 TOKEN_FIELDS = ('input', 'output', 'cache_read', 'cache_write', 'reasoning', 'total')
+DISMISS_KEY = 'ai_interrupted_dismissed'     # security_meta: {server id: the start time whose "cut off" banner was dismissed}
+_STAMP = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
 
 
 def collector():
@@ -163,6 +165,7 @@ def api_ai_sessions():
     counts = dict.fromkeys(('running', 'idle', 'today', 'total', 'claude', 'codex', 'agy'), 0)
     days, listed, today, more = {}, dict.fromkeys(TOKEN_FIELDS, 0), 0, False
     history, partial, capped = {}, [], []
+    dismissed = _dismissed()
     for server, data in zip(chosen, results):
         row = {'id': server['id'], 'name': server['name'], 'local': bool(server['local'])}
         if not isinstance(data, dict):
@@ -174,8 +177,11 @@ def api_ai_sessions():
         row.update(ok=True, host=data.get('server'), scanned_at=data.get('scanned_at'), counts=data.get('counts') or {},
                    tokens=tokens, notes=data.get('notes') or [], roots=data.get('roots') or [], more=bool(data.get('more')),
                    process_scan=data.get('process_scan', True),
+                   booted=data.get('booted') if isinstance(data.get('booted'), str) else None,
+                   interrupted=_num(data.get('interrupted')),
                    launch=launch if isinstance(launch, dict) else {
                        'available': False, 'reason': 'Update ATS on this server to start sessions from here.'})
+        row['interrupted_dismissed'] = bool(row['booted']) and dismissed.get(server['id']) == row['booted']
         out_servers.append(row)
         more = more or row['more']
         for key in counts:
@@ -319,6 +325,42 @@ def api_start():
         return jsonify(error='ATS gave no answer'), 502
     security.record('ai_session_started', f"{_label(server)} · {tool} · {started.get('name', '')}")
     return jsonify(dict(started, server_id=server['id'], server_name=server['name']))
+
+
+def _dismissed():
+    """{server id: start time} of the "sessions cut off by a restart" banners dismissed, kept in this Monitor's database so a
+    dismissal applies on every device. A later restart has another start time, so its banner shows again."""
+    import json
+    try:
+        with security.database() as db:
+            row = db.execute('SELECT value FROM security_meta WHERE key=?', (DISMISS_KEY,)).fetchone()
+        value = json.loads(row['value']) if row else {}
+    except Exception:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+@bp.route('/api/ai-sessions/interrupted/dismiss', methods=['POST'])
+def api_dismiss_interrupted():
+    refused = _guard()
+    if refused:
+        return refused
+    import json
+    body = request.get_json(silent=True) or {}
+    booted = body.get('booted')
+    if not isinstance(booted, str) or not _STAMP.match(booted):
+        return jsonify(error='Unknown restart'), 400
+    try:
+        server = find_server(body.get('server'))
+    except LookupError:
+        return jsonify(error='Unknown server'), 404
+    known = {x['id'] for x in servers()}
+    state = {k: v for k, v in _dismissed().items() if k in known}      # forget servers that were removed
+    state[server['id']] = booted
+    with security.database() as db:
+        db.execute('INSERT INTO security_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+                   (DISMISS_KEY, json.dumps(state)))
+    return jsonify(dismissed=True, server_id=server['id'], booted=booted)
 
 
 @bp.route('/api/ai-sessions/stop', methods=['POST'])
