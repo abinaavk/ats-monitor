@@ -155,6 +155,48 @@ class ListTests(Base):
         self.assertTrue(listed[0]['local'])
 
 
+class InterruptedTests(Base):
+    """Sessions cut off by a restart: ATS marks them, the page offers Resume all, and a dismissal is kept per restart."""
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.app.config['ATS_SECURITY_DB'] = os.path.join(tmp.name, 'sec.db')
+        with sqlite3.connect(self.app.config['ATS_SECURITY_DB']) as db:
+            db.execute('CREATE TABLE security_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        self.servers(LOCAL, GLOBAL)
+        data = report('gaiaserver', [dict(session('claude:a', 'ended', 1, 'Cut off'), interrupted=True)], 5, [])
+        data.update(booted='2026-12-22T03:11:28Z', interrupted=1)
+        self.local_module(data)
+
+    def listed(self):
+        return self.client.get('/api/ai-sessions?server=loc1').get_json()
+
+    def test_the_start_time_and_count_reach_the_page_and_a_dismissal_sticks_to_that_restart(self):
+        row = self.listed()['servers'][0]
+        self.assertEqual((row['booted'], row['interrupted'], row['interrupted_dismissed']), ('2026-12-22T03:11:28Z', 1, False))
+        self.assertTrue(self.listed()['sessions'][0]['interrupted'])
+        res = self.client.post('/api/ai-sessions/interrupted/dismiss', json={'server': 'loc1', 'booted': '2026-12-22T03:11:28Z'},
+                               headers=HEADERS)
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(self.listed()['servers'][0]['interrupted_dismissed'])
+        # the next restart has another start time, so its banner shows again
+        self.local_module(dict(report('gaiaserver', [], 5, []), booted='2026-12-23T01:00:00Z', interrupted=2))
+        self.assertFalse(self.listed()['servers'][0]['interrupted_dismissed'])
+
+    def test_dismissing_needs_the_monitors_own_page_and_a_real_restart(self):
+        url = '/api/ai-sessions/interrupted/dismiss'
+        self.assertEqual(self.client.post(url, json={'server': 'loc1', 'booted': '2026-12-22T03:11:28Z'}).status_code, 403)
+        self.assertEqual(self.client.post(url, json={'server': 'loc1', 'booted': 'yesterday'}, headers=HEADERS).status_code, 400)
+        self.assertEqual(self.client.post(url, json={'server': 'nope', 'booted': '2026-12-22T03:11:28Z'}, headers=HEADERS).status_code, 404)
+
+    def test_an_older_ats_without_start_times_shows_no_banner(self):
+        self.local_module(report('gaiaserver', [], 5, []))
+        row = self.listed()['servers'][0]
+        self.assertEqual((row['booted'], row['interrupted'], row['interrupted_dismissed']), (None, 0, False))
+
+
 class DetailTests(Base):
     def test_a_session_opens_from_the_server_it_is_on(self):
         self.servers(LOCAL, GLOBAL)

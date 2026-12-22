@@ -5,7 +5,7 @@
    Loaded after main.js and views.js; uses api(), tabFailure(), stamp(), esc(), vwAgo(), vwStamp(), vwBytes(), vwHighlight(), vwSet()
    and main.js's window.atsOpenAiTerminal(). */
 
-const ai = { data: null, tool: 'all', query: '', limit: 200, busy: false, open: null, starting: false, range: 7, pick: null };
+const ai = { data: null, tool: 'all', query: '', limit: 200, busy: false, open: null, starting: false, range: 7, pick: null, resuming: new Set(), bulk: null };
 const AI_TOOL = { claude: 'Claude Code', codex: 'Codex', agy: 'Antigravity' };
 const AI_TOOLS = ['claude', 'codex', 'agy'];
 const AI_RESUME = { claude: id => 'claude --resume ' + id, codex: id => 'codex resume ' + id, agy: id => 'agy --conversation ' + id };
@@ -101,6 +101,9 @@ function aiCanLaunch(tool) {
     return !!(l && l.available && (!tool || (l.tools && l.tools[tool])));
 }
 
+// A finished session with an id, on a server whose ATS can start that tool: one click starts it again in its folder.
+function aiCanResume(s) { return !!(s.id && s.status === 'ended' && !s.managed && aiCanLaunch(s.tool)); }
+
 function aiRow(s) {
     const [tone, label] = AI_STATUS[s.status] || AI_STATUS.ended;
     const q = ai.query, p = s.process, m = s.managed;
@@ -108,16 +111,19 @@ function aiRow(s) {
     const when = p || m ? label : vwAgo(s.updated);
     const sub = [total ? aiTok(total) + ' tokens' : '', ctx != null ? ctx + '% context' : '', !total && !p && !m ? vwBytes(s.size) : '']
         .filter(Boolean).join(' · ');
+    const busy = ai.resuming.has(s.key);
     const actions = m ? `<span class="ai-acts">
             <button type="button" class="term-btn term-btn-primary ai-act-open" data-ai-attach="${esc(s.key)}">Open</button>
             <button type="button" class="term-btn mg-del" data-ai-stop="${esc(s.key)}" aria-label="End this session">End</button>
+          </span>` : aiCanResume(s) ? `<span class="ai-acts">
+            <button type="button" class="term-btn ai-act-resume" data-ai-go="${esc(s.key)}"${busy ? ' disabled' : ''} aria-label="Resume ${esc(s.title)}">${busy ? 'Starting…' : 'Resume'}</button>
           </span>` : '';
-    return `<div class="ai-row${m ? ' managed' : ''}">
+    return `<div class="ai-row${m ? ' managed' : ''}${s.interrupted ? ' cut' : ''}">
         <button type="button" class="ai-hit" data-ai-key="${esc(s.key)}">
           <span class="vw-dot ${tone}" aria-hidden="true"></span>
           <span class="ai-main">
             <span class="ai-title">${vwHighlight(s.title, q)}</span>
-            <span class="ai-meta"><span class="ai-tool ${esc(s.tool)}">${esc(AI_TOOL[s.tool] || s.tool)}</span>${m ? '<span class="ai-ats" title="Started from the Monitor; ATS keeps it running">kept alive</span>' : ''}<span class="ai-folder" title="${esc(s.cwd)}">${vwHighlight(s.project || s.cwd || 'unknown folder', q)}</span>${s.branch ? `<span class="ai-branch">${esc(s.branch)}</span>` : ''}<span class="sr-only">, ${esc(label)}</span></span>
+            <span class="ai-meta"><span class="ai-tool ${esc(s.tool)}">${esc(AI_TOOL[s.tool] || s.tool)}</span>${s.interrupted ? '<span class="ai-cut-tag" title="It was working when the server restarted">cut off</span>' : ''}${m ? '<span class="ai-ats" title="Started from the Monitor; ATS keeps it running">kept alive</span>' : ''}<span class="ai-folder" title="${esc(s.cwd)}">${vwHighlight(s.project || s.cwd || 'unknown folder', q)}</span>${s.branch ? `<span class="ai-branch">${esc(s.branch)}</span>` : ''}<span class="sr-only">, ${esc(label)}</span></span>
             <span class="ai-last">${vwHighlight(aiLast(s), q) || '<i>No messages yet</i>'}</span>
           </span>
           <span class="ai-right"><span class="ai-when" title="${esc(vwStamp(s.updated))}">${esc(when)}</span>${sub ? `<span class="ai-sub">${esc(sub)}</span>` : ''}</span>
@@ -374,6 +380,8 @@ function renderAiSessions() {
             <span class="vw-muted">Pick another server in Target server above, or fix this one and reload.</span>` : '';
     }
 
+    renderAiCut(server, sessions);
+
     const counts = (server && server.counts) || {};
     const shown = sessions.filter(aiMatches);
     const active = shown.filter(s => s.status !== 'ended');
@@ -405,6 +413,92 @@ function renderAiSessions() {
     const rootRows = ((server && server.roots) || []).map(r =>
         `<li><span class="vw-mono">${esc(r.path)}</span> · ${esc(AI_TOOL[r.tool])} · ${esc(r.user || '?')} · ${esc(r.sessions)} session${r.sessions === 1 ? '' : 's'}</li>`);
     vwSet('aiRoots', rootRows.join('') || '<li>No Claude Code, Codex or Antigravity folder was found in any home folder on this server.</li>');
+}
+
+// The sessions a restart cut off: ATS marks ended sessions last written in the hour before the server started. One
+// that is resumed is written to again, so it drops out; Dismiss hides the banner for this restart on every device.
+function aiCutList(sessions) { return sessions.filter(s => s.interrupted && s.status === 'ended' && s.id); }
+
+function renderAiCut(server, sessions) {
+    const box = document.getElementById('aiCut');
+    if (!box) return;
+    const list = server && server.ok && server.booted && !server.interrupted_dismissed ? aiCutList(sessions) : [];
+    box.hidden = !list.length;
+    if (!list.length) { box.innerHTML = ''; return; }
+    const can = list.filter(aiCanResume), n = list.length;
+    const names = list.slice(0, 3).map(s => `<li>${esc(s.title)}</li>`).join('') + (n > 3 ? `<li class="vw-muted">and ${n - 3} more</li>` : '');
+    const bulk = ai.bulk ? `Resuming ${ai.bulk.done + 1} of ${ai.bulk.total}…` : can.length > 1 ? `Resume all ${can.length}` : 'Resume';
+    box.innerHTML = `<div class="ai-cut-text">
+          <b>${esc(server.name)} restarted ${esc(vwAgo(server.booted))}</b>
+          <span>${n === 1 ? 'One session was' : `${n} sessions were`} working just before and got cut off.</span>
+          <ul class="ai-cut-list">${names}</ul>
+          ${!can.length ? `<span class="vw-muted">${esc(((server.launch || {}).reason) || 'Sessions cannot be started on this server from here.')}</span>` : ''}
+        </div>
+        <div class="ai-cut-acts">
+          ${can.length ? `<button type="button" class="term-btn term-btn-primary" id="aiCutAll"${ai.bulk ? ' disabled' : ''}>${esc(bulk)}</button>` : ''}
+          <button type="button" class="term-btn" id="aiCutHide"${ai.bulk ? ' disabled' : ''}>Dismiss</button>
+        </div>`;
+}
+
+// Start a finished session again in a new ATS session (claude --resume / codex resume / agy --conversation) in its folder.
+// open: show its terminal once it has started. Returns ATS's answer ({ok, name, error}).
+async function aiResume(s, open) {
+    if (ai.resuming.has(s.key)) return { ok: false, error: 'Already starting' };
+    ai.resuming.add(s.key);
+    if (open) renderAiSessions();
+    const t = typeof term !== 'undefined' ? term : null;
+    try {
+        const r = await aiPost('/api/ai-sessions/start', { server: s.server_id, tool: s.tool, cwd: s.cwd || '', resume: s.id,
+            rows: (t && t.rows) || 40, cols: (t && t.cols) || 120 });
+        if (r.ok && open) aiAttach({ server_id: r.server_id || s.server_id, server_name: r.server_name || s.server_name, tool: r.tool || s.tool }, r.name);
+        return r;
+    } finally {
+        ai.resuming.delete(s.key);
+        if (open) renderAiSessions();
+    }
+}
+
+async function aiResumeOne(s) {
+    const r = await aiResume(s, true);
+    if (r.ok) { setTimeout(() => fetchAiSessions(true), 1500); return; }
+    if (r.error === 'Already starting') return;
+    // show why in the New session form, filled in, so it can be fixed (another folder, say) and tried again
+    aiOpenNew({ tool: s.tool, cwd: s.cwd, resume: s.id });
+    const err = document.getElementById('aiNewErr');
+    if (err) { err.textContent = String(r.error).startsWith(AI_TOOL[s.tool]) ? r.error : `${AI_TOOL[s.tool]} did not resume. ${r.error}`; err.hidden = false; }
+}
+
+// Resume all: one after another (each start runs the tool, so not all at once), without opening each terminal; they appear
+// under Active now. A failure is named at the end and the rest still start.
+async function aiResumeAll() {
+    if (ai.bulk) return;
+    const server = aiServer();
+    const list = aiCutList((ai.data && ai.data.sessions) || []).filter(aiCanResume);
+    if (!list.length || !server) return;
+    if (list.length > 1 && !confirm(`Start ${list.length} sessions again on ${server.name}? Each one runs in its own terminal under Active now and uses memory while it is open.`)) return;
+    ai.bulk = { done: 0, total: list.length };
+    const failed = [];
+    try {
+        for (const s of list) {
+            renderAiSessions();
+            const r = await aiResume(s, false);
+            if (!r.ok) failed.push(`${s.title}: ${r.error}`);
+            ai.bulk.done += 1;
+        }
+    } finally {
+        ai.bulk = null;
+    }
+    await fetchAiSessions(true);
+    if (failed.length) alert(`${failed.length} of ${list.length} did not start:\n\n${failed.join('\n')}`);
+}
+
+async function aiHideCut() {
+    const server = aiServer();
+    if (!server || !server.booted) return;
+    server.interrupted_dismissed = true;          // hide it now; the server keeps it for every other device
+    renderAiSessions();
+    const r = await aiPost('/api/ai-sessions/interrupted/dismiss', { server: server.id, booted: server.booted });
+    if (!r.ok) { server.interrupted_dismissed = false; renderAiSessions(); alert(r.error); }
 }
 
 // ── one session ────────────────────────────────────────────
@@ -465,7 +559,7 @@ function aiActions(s, resume) {
         btns.push(`<button class="term-btn term-btn-primary" type="button" data-ai-attach="${esc(s.key)}">Open terminal</button>`);
         btns.push(`<button class="term-btn mg-del" type="button" data-ai-stop="${esc(s.key)}">End session</button>`);
     } else if (s.id && s.status === 'ended' && aiCanLaunch(s.tool)) {
-        btns.push(`<button class="term-btn term-btn-primary" type="button" data-ai-resume="${esc(s.key)}">Continue in a new session</button>`);
+        btns.push(`<button class="term-btn term-btn-primary" type="button" data-ai-go="${esc(s.key)}">Resume</button>`);
     }
     const cmd = resume ? `<div class="ai-resume"><code id="aiResume">${esc(resume)}</code><button class="term-btn" type="button" id="aiCopy">Copy</button></div>` : '';
     return (btns.length ? `<div class="ai-dacts">${btns.join('')}</div>` : '') + cmd;
@@ -634,8 +728,10 @@ function aiSetRange(range) {
         if (attach) { const s = aiFind(attach.dataset.aiAttach); if (s) aiAttach(s); return true; }
         const stop = e.target.closest('[data-ai-stop]');
         if (stop) { const s = aiFind(stop.dataset.aiStop); if (s && s.managed) aiStopSession(s.server_id, s.managed.name, AI_TOOL[s.tool]); return true; }
-        const resume = e.target.closest('[data-ai-resume]');
-        if (resume) { const s = aiFind(resume.dataset.aiResume); if (s) aiOpenNew({ tool: s.tool, cwd: s.cwd, resume: s.id }); return true; }
+        const go = e.target.closest('[data-ai-go]');
+        if (go) { const s = aiFind(go.dataset.aiGo); if (s) { document.getElementById('aiDialog')?.close(); aiResumeOne(s); } return true; }
+        if (e.target.closest('#aiCutAll')) { aiResumeAll(); return true; }
+        if (e.target.closest('#aiCutHide')) { aiHideCut(); return true; }
         return false;
     };
     dialog.addEventListener('click', async e => {

@@ -5,6 +5,22 @@
     border-radius: var(--r); background: var(--bad-soft); padding: 0.65rem 0.9rem; font-size: 0.8125rem; color: var(--text-2); overflow-wrap: anywhere; }
 .ai-issues b { color: var(--text-1); }
 .ai-issues .vw-muted { flex-basis: 100%; }
+/* sessions a restart cut off: what they were, and Resume all / Dismiss */
+.ai-cut { display: flex; align-items: center; gap: 0.75rem 1.25rem; margin-bottom: 1rem; border: 1px solid var(--line); border-left: 3px solid var(--warn);
+    border-radius: var(--r); background: var(--warn-soft); padding: 0.75rem 0.9rem; font-size: 0.8125rem; color: var(--text-2); }
+.ai-cut[hidden] { display: none; }
+.ai-cut-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; }
+.ai-cut-text b { color: var(--text-1); }
+.ai-cut-text > .vw-muted { flex-basis: 100%; }
+.ai-cut-list { flex-basis: 100%; margin: 0.25rem 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.15rem; }
+.ai-cut-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-1); }
+.ai-cut-list li::before { content: "↺ "; color: var(--warn); }
+.ai-cut-list li.vw-muted { color: var(--text-3); }
+.ai-cut-list li.vw-muted::before { content: none; }
+.ai-cut-acts { display: flex; gap: 0.5rem; flex-shrink: 0; }
+.ai-cut-tag { flex-shrink: 0; font-family: var(--mono); font-size: var(--fs-micro); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 1px 6px; border-radius: 4px; color: var(--warn); background: var(--warn-soft); border: 1px solid var(--warn); }
+.ai-act-resume { white-space: nowrap; }
 
 /* page layout: one column, and on a wide screen the token panel stands to the right of the lists */
 .ai-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "tools" "active" "usage" "history"; gap: 0 1.5rem; }
@@ -195,6 +211,9 @@
     .ai-row.managed { flex-direction: column; }
     .ai-row.managed .ai-acts { padding: 0 0.9rem 0.8rem calc(0.9rem + 10px + 0.9rem); }
     .ai-acts .term-btn { min-height: 38px; padding: 0 1rem; }
+    .ai-row:not(.managed) .ai-acts { padding: 0 0.9rem 0 0; }
+    .ai-cut { flex-direction: column; align-items: stretch; }
+    .ai-cut-acts .term-btn { flex: 1; min-height: 44px; }
     .ai-last { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .ai-meta { flex-wrap: wrap; row-gap: 0.25rem; }
     .ai-folder { max-width: 100%; }
