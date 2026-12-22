@@ -66,7 +66,8 @@
                 const flag = el('span', 'srv-badge', 'Restart needed'); flag.dataset.tone = 'warn';
                 flag.title = 'ATS on this server has newer code on disk than the copy that is running.'; version.append(' ', flag);
             }
-            version.append(' ', btn('Update', 'srv-mini' + (server.restart_needed ? ' srv-primary' : ''), () => update(server)));
+            // Current: offer a check, not an "Update" that reads as if one were waiting.
+            version.append(' ', btn(server.restart_needed ? 'Update' : 'Check for update', 'srv-mini' + (server.restart_needed ? ' srv-primary' : ''), () => update(server)));
         } else if (!server.local && metrics?.ats && !metrics?.update_blocked?.length) version.append(' ', el('span', 'srv-muted', '✔ current'));
         // That server's own background check (ATS) found it cannot fetch a part of its code: say so before anyone presses Update.
         // The row only flags it; which part and the fix are listed under the table, where a sentence has room.
