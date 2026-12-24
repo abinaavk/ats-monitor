@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/static/css/style.css">
 <link rel="stylesheet" href="/static/css/manage.css">
 <link rel="stylesheet" href="/static/css/settings.css">
+<link rel="stylesheet" href="/static/css/ai_access.css">
 <link rel="stylesheet" href="/static/css/servers.css">
 <link rel="stylesheet" href="/static/css/views.css">
 <link rel="stylesheet" href="/static/css/system.css">
@@ -100,6 +101,8 @@
   </div>
 </aside>
 
+
+<div class="ai-ask-banner" id="aiAskBanner" role="alert" hidden></div>
 
 <!-- TAB: OVERVIEW -->
 <section class="tabcontent active vw" id="tab-overview">
@@ -510,6 +513,7 @@
           <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in sign out log out"><span>Account</span><small>Profile &amp; password</small></button>
           <button class="term-btn" id="st-nav-security" aria-controls="st-security" data-settings="security" data-keywords="security authentication policy trusted standard session expire"><span>Security</span><small>Authentication policies</small></button>
           <button class="term-btn" id="st-nav-devices" aria-controls="st-devices" data-settings="devices" data-keywords="devices browsers trusted revoke log out sessions activity audit"><span>Devices</span><small>Sessions &amp; trusted access</small></button>
+          <button class="term-btn" id="st-nav-ai" aria-controls="st-ai" data-settings="ai" data-keywords="ai access claude codex agent manage create edit deploy delete services approve deny requests ats-ai permissions"><span>AI access</span><small id="stAiNavState">What AI sessions may do</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Preferences</p>
           <button class="term-btn" id="st-nav-appearance" aria-controls="st-appearance" data-settings="appearance" data-keywords="appearance theme dark light colour color graphite paper ink clay"><span>Appearance</span><small>Themes for this browser</small></button>
@@ -529,6 +533,12 @@
           <div class="mg-host-tools expanded" id="mgHostTools"><div class="mg-deps" id="mgDeps" role="list" aria-label="Host tools"><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span></div>
           <div class="mg-hints" id="mgHints" hidden></div></div></article>
         <p class="st-note">Host settings apply to the selected server. Appearance preferences are saved in this browser only.</p>
+      </section>
+      <section class="st-panel" id="st-ai" aria-labelledby="st-nav-ai" hidden>
+        <div class="st-heading"><div><h2>AI access</h2><p>Let AI sessions on this server (Claude Code, Codex and others, running as the AI sessions account) create, change and run your services for you, with the <code>ats-ai</code> command. Choose what each kind of action needs.</p></div>
+          <div class="st-actions"><button class="term-btn" id="aiAccessRefresh" type="button">Refresh</button></div></div>
+        <div id="aiAccessBody" aria-live="polite" aria-busy="true"><p class="st-muted">Loading AI access…</p></div>
+        <p class="st-note">AI sessions can never update ATS, change the Cloudflare tunnel, restore backups, start other AI sessions or change these settings. Every request is listed below and in Devices → activity.</p>
       </section>
       <section class="st-panel" id="st-account" aria-labelledby="st-nav-account" hidden>
         <div class="st-heading"><div><h2>Administrator profile</h2><p>One shared administrator account protects this installation. Every signed-in device has administrator access.</p></div></div>
@@ -669,6 +679,7 @@
 <script src="/static/js/github.js"></script>
 <script src="/static/js/settings.js"></script>
 <script src="/static/js/ai_sessions.js"></script>
+<script src="/static/js/ai_access.js"></script>
 
 </body>
 </html>
