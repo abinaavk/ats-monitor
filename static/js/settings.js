@@ -47,6 +47,7 @@ function section(name) {
     if(name==='devices' || name==='security') loadDevices();
     if(name==='general') loadHost();
     if(name==='account' || name==='security') refreshSession();
+    if(name==='ai') window.atsAiAccess?.load();
 }
 let hostLoadedAt = 0;
 window.fetchSettings = async function(force=false) {

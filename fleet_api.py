@@ -567,6 +567,63 @@ def mutes_seen():
     return jsonify(ok=True, ended=ats('ats_mutes').observe(store, value.get('server_id'), present))
 
 
+# ── AI access ───────────────────────────────────────────────────────────────
+# What AI sessions (Claude Code, Codex... as the ai_user) may do with this server's services through `ats-ai`, and the
+# requests waiting for the owner's approval. ATS's ats_ai_access owns the rules, the queue and the socket.
+_AI_REQUEST = re.compile(r'^[0-9a-f]{12}$')
+
+
+@bp.get('/api/ai-access')
+@guarded
+def ai_access_get():
+    store, _ = local()
+    mod = ats('ats_ai_access')
+    return jsonify(policy=mod.load(store), requests=mod.history(store)[:80], ask_timeout=mod.ASK_TIMEOUT,
+                   groups=[{'id': g, 'label': label, 'operations': list(ops)} for g, (label, ops) in mod.GROUPS.items()],
+                   socket=os.path.exists(os.path.join(mod.SOCKET_DIR, mod.SOCKET_NAME)))
+
+
+@bp.get('/api/ai-access/pending')
+@guarded
+def ai_access_pending():
+    """Polled by every open Monitor page, so an approval request shows wherever the owner is."""
+    store, _ = local()
+    try:
+        mod = __import__('ats_ai_access')
+    except ImportError:
+        return jsonify(pending=[])
+    return jsonify(pending=mod.pending(store))
+
+
+@bp.put('/api/ai-access')
+@guarded
+def ai_access_set():
+    store, _ = local()
+    mod = ats('ats_ai_access')
+    before = mod.load(store)
+    policy = mod.save(store, body())
+    changed = [f"{k} {before['rules'][k]} → {v}" for k, v in policy['rules'].items() if before['rules'][k] != v]
+    if before['enabled'] != policy['enabled']:
+        changed.insert(0, 'turned on' if policy['enabled'] else 'turned off')
+    security.record('ai_access_changed', ', '.join(changed)[:300] or 'saved unchanged')
+    return jsonify(ok=True, policy=policy)
+
+
+@bp.post('/api/ai-access/requests/<rid>')
+@guarded
+def ai_access_decide(rid):
+    if not _AI_REQUEST.match(rid):
+        raise ValueError('Unknown request')
+    store, _ = local()
+    value = body()
+    if not isinstance(value.get('approve'), bool):
+        raise ValueError('approve must be true or false')
+    item = ats('ats_ai_access').decide(store, rid, value['approve'], 'Monitor')
+    security.record('ai_request_approved' if value['approve'] else 'ai_request_denied',
+                    activity.describe(item.get('service') or 'server', item.get('op')))
+    return jsonify(ok=True, request=item)
+
+
 # ── alert channels ──────────────────────────────────────────────────────────
 @bp.get('/api/alerts')
 @guarded

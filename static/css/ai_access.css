@@ -1,0 +1,38 @@
+/* Settings → AI access, and the approval banner on every page. */
+#aiAccessBody { display:grid; gap:14px; }
+.ai-acc-row { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.ai-acc-row h3 { margin:0 0 4px; }
+.ai-acc-row p { margin:0; }
+.ai-acc-row > button, .ai-acc-req .st-actions button { white-space:nowrap; flex:0 0 auto; }
+.ai-acc-warn { margin:12px 0 0; padding:10px 12px; border-radius:var(--r); background:var(--warn-soft); color:var(--text-1); }
+.ai-acc-rules { display:grid; gap:0; margin:8px 0 10px; }
+.ai-acc-rule { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; border-top:1px solid var(--line); }
+.ai-acc-rule:first-child { border-top:0; }
+.ai-acc-rule > div { display:grid; gap:3px; min-width:0; }
+.ai-acc-rule small { overflow-wrap:anywhere; }
+.ai-acc-rule select { flex:0 0 auto; width:auto; min-width:112px; min-height:40px; }
+.ai-acc-pending { border-color:var(--warn); }
+.ai-acc-pending h3 { margin-top:0; }
+.ai-acc-req { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; padding:12px 0; border-top:1px solid var(--line); list-style:none; }
+.ai-acc-pending .ai-acc-req:first-of-type, .ai-acc-history .ai-acc-req:first-child { border-top:0; }
+.ai-acc-req-what { display:grid; gap:4px; min-width:0; }
+.ai-acc-req-what > div { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.ai-acc-args { display:block; font:500 .78rem/1.45 var(--mono, ui-monospace, monospace); color:var(--text-2); overflow-wrap:anywhere; white-space:pre-wrap; }
+.ai-acc-err { color:var(--bad); overflow-wrap:anywhere; }
+.ai-acc-status[data-tone=ok] { color:var(--ok); border-color:var(--ok); }
+.ai-acc-status[data-tone=warn] { color:var(--warn); border-color:var(--warn); }
+.ai-acc-status[data-tone=bad] { color:var(--bad); border-color:var(--bad); }
+/* Eight rows, then the list scrolls inside its card. */
+.ai-acc-history { margin:6px 0 0; padding:0; max-height:calc(8 * 74px); overflow-y:auto; overscroll-behavior:contain; }
+.ai-acc-how summary { cursor:pointer; font-weight:600; min-height:24px; }
+.ai-acc-code { margin:10px 0 0; padding:12px; border-radius:var(--r); background:var(--surface-3, var(--surface)); overflow-x:auto; font:500 .78rem/1.5 var(--mono, ui-monospace, monospace); }
+.ai-ask-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 14px; padding:12px 14px;
+  border:1px solid var(--warn); border-radius:var(--r); background:var(--warn-soft); color:var(--text-1); }
+.ai-ask-banner[hidden] { display:none; }
+.ai-ask-banner span { min-width:0; overflow-wrap:anywhere; }
+@media (max-width:560px) {
+  .ai-acc-row, .ai-acc-req { flex-direction:column; align-items:stretch; }
+  .ai-acc-rule { flex-wrap:wrap; }
+  .ai-acc-rule select { width:100%; }
+  .ai-ask-banner { flex-direction:column; align-items:stretch; }
+}
