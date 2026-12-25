@@ -54,6 +54,12 @@ import manage_api
 app.register_blueprint(manage_api.bp)
 import github_api
 app.register_blueprint(github_api.bp)
+import git_hosts
+app.register_blueprint(git_hosts.bp)
+import cloudflare_central
+app.register_blueprint(cloudflare_central.bp)
+import ai_rules_api
+app.register_blueprint(ai_rules_api.bp)
 import servers_api
 servers_api.initialize(app)
 import agent_api
