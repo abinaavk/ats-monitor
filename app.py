@@ -56,6 +56,8 @@ import github_api
 app.register_blueprint(github_api.bp)
 import servers_api
 servers_api.initialize(app)
+import agent_api
+app.register_blueprint(agent_api.bp)
 import fleet_api
 fleet_api.initialize(app)
 # AI Sessions tab: every server's Claude Code, Codex and Antigravity sessions, read and started by that server's ATS (see ai_sessions.py)
@@ -574,7 +576,7 @@ def _read_pty(sid, fd):
 def on_term_connect(auth=None):
     from cluster_support import configured_node
     node = configured_node()
-    if node and node['role'] != 'local':
+    if node and node['role'] not in ('local', 'monitor'):
         return False
     if not security.socket_authorized(session.get('auth_id')):
         return False
