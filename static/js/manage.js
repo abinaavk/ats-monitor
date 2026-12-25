@@ -1918,7 +1918,8 @@ function deployRead() {
     switch (D.step) {
         case 0: v.name = val('dd-name'); v.repo_url = val('dd-repo'); v.branch = val('dd-branch'); break;
         case 1: { const r = qs('input[name="dd-rt"]:checked', b); if (r) v.runtime = r.value; break; }
-        case 2: { v.domain = readDomain(b, 'dd'); v.port = val('dd-port'); const cp = val('dd-cport'); if (cp != null) v.container_port = cp; break; }
+        case 2: { v.domain = readDomain(b, 'dd'); v.port = val('dd-port'); const cp = val('dd-cport'); if (cp != null) v.container_port = cp;
+            const db = qs('input[name="dd-db"]:checked', b); if (db) v.database_mode = db.value; break; }
         case 3: ['workers', 'max_memory_mb', 'cpu_quota'].forEach(k => { const x = val('dd-' + k); if (x != null) v[k] = x; }); v.env = readEnv(b, 'dd').env; v.auto_update = qs('#dd-auto', b).checked; break;
     }
 }
@@ -1975,9 +1976,42 @@ function dRuntime() {
         ${card('node', 'Node', 'Node.js app. Dependencies are installed with npm and the app is started by the unit.')}
         ${card('docker', 'Docker <span class="mg-opt">optional</span>', 'Builds the repository Dockerfile and runs it as a container, wrapped by systemd so start, stop and logs work the same.', !ok, ok ? '' : dockerReason())}
         </div></fieldset>
-        <p class="mg-hint">The runtime cannot be changed after deploy. Python and Node never need Docker.</p></div>`;
+        <p class="mg-hint">The runtime cannot be changed after deploy. Python and Node never need Docker.</p>
+        <p class="mg-hint" id="dd-insp" aria-live="polite">${inspectNote()}</p></div>`;
 }
-function bRuntime() { /* radios are read on Next */ }
+// Look at the repository once per repository and branch: runtime, ports and database, read on the server from a shallow clone.
+function inspectRepo() {
+    const v = D.v, key = v.repo_url + '#' + v.branch;
+    if (!v.repo_url || (D.insp && D.insp.key === key)) return D.insp && D.insp.promise;
+    const insp = D.insp = { key, data: null, error: '' };
+    insp.promise = POST('/repo/inspect', { repo_url: v.repo_url, branch: v.branch, name: v.name }).then(r => {
+        if (D.insp !== insp) return;
+        if (r.ok) {
+            insp.data = r.data;
+            if (r.data.runtime && !v.runtime_picked && (r.data.runtime !== 'docker' || dockerUsable())) v.runtime = r.data.runtime;
+            if (r.data.container_port && !v.container_port_picked) v.container_port = r.data.container_port;
+            if (r.data.database_mode && !v.database_picked) v.database_mode = r.data.database_mode;
+        } else insp.error = r.error || 'Could not look at the repository';
+        const note = $('dd-insp'); if (note) note.innerHTML = inspectNote();
+        const radio = qs(`input[name="dd-rt"][value="${v.runtime}"]`, $('mgDStep') || document); if (radio && !v.runtime_picked) radio.checked = true;
+    });
+    return insp.promise;
+}
+function inspectNote() {
+    const i = D.insp;
+    if (!i) return '';
+    if (i.error) return `<span class="mg-muted">Could not look at the code: ${esc(i.error)}</span>`;
+    if (!i.data) return '<span class="mg-muted">Looking at the code…</span>';
+    const d = i.data, bits = [];
+    if (d.runtime) bits.push(`Looks like a <b>${esc(RT[d.runtime] || d.runtime)}</b> app.`);
+    if (d.ports && d.ports.length) bits.push('Ports in the code: ' + d.ports.slice(0, 3).map(p => `<code>${esc(p.port)}</code> <span class="mg-muted">${esc(p.source)}</span>`).join(', ') + '.');
+    if (d.databases && d.databases.length) bits.push('Database: ' + d.databases.map(x => `${esc(x.engine)}${x.local === true ? ' on this server' : x.local === false ? ' on ' + esc(x.host || 'another host') : ''}`).join(', ') + '.');
+    return bits.join(' ') || '<span class="mg-muted">Nothing found to suggest; the defaults apply.</span>';
+}
+function bRuntime(b) {
+    qs('.mg-rtcards', b).addEventListener('change', () => { D.v.runtime_picked = true; });
+    inspectRepo();
+}
 
 function dAddress() {
     const v = D.v, dock = v.runtime === 'docker', df = defaultsOf();
@@ -1987,10 +2021,25 @@ function dAddress() {
             <p class="mg-hint">Local port on 127.0.0.1 that the Cloudflare route points to. Leave blank and ats picks the first free one from 8000.</p></div>
         ${dock ? `<div class="mg-f"><div class="mg-lbl-row"><label for="dd-cport">Container port</label>${defTag(df.container_port)}</div><input class="filter-input" id="dd-cport" type="number" inputmode="numeric" min="1" max="65535" value="${esc(v.container_port)}">
             <p class="mg-hint">The port your app listens on inside the container.</p></div>` : ''}
+        <fieldset class="mg-fs"><legend>Database</legend>
+            <label class="mg-radio"><input type="radio" name="dd-db" value="local"${(v.database_mode || 'local') === 'local' ? ' checked' : ''}> On this server <span class="mg-muted">(files such as SQLite; backed up by ATS)</span></label>
+            <label class="mg-radio"><input type="radio" name="dd-db" value="remote"${v.database_mode === 'remote' ? ' checked' : ''}> On another host <span class="mg-muted">(a database URL; not backed up by ATS)</span></label>
+            <p class="mg-hint" id="dd-db-hint">${dbHint()}</p></fieldset>
     </div>`;
+}
+function dbHint() {
+    const v = D.v, d = D.insp && D.insp.data, folder = d && d.database_dir;
+    const where = folder ? `<code>${esc(folder)}</code>` : `<code>&lt;storage&gt;/database/${esc(v.name || '&lt;name&gt;')}</code>`;
+    const fixed = d && d.fixed_port_warning ? ' ' + esc(d.fixed_port_warning) : '';
+    return ((v.database_mode || 'local') === 'local'
+        ? `Keep the database files in ${where}. The app finds it in the <code>ATS_DATABASE_DIR</code> variable. It is the folder ATS backs up.`
+        : 'ATS will not back up a database on another host. Back it up where it runs.') + fixed;
 }
 function bAddress(b) {
     D.dp = bindDomain(b, 'dd', '', () => {});
+    b.querySelectorAll('input[name="dd-db"]').forEach(r => r.addEventListener('change', () => { D.v.database_mode = r.value; D.v.database_picked = true; $('dd-db-hint').innerHTML = dbHint(); }));
+    const cport = $('dd-cport'); if (cport) cport.addEventListener('input', () => { D.v.container_port_picked = true; });
+    inspectRepo();
     $('dd-suggest').addEventListener('click', async () => {
         const r = await GET('/ports/suggest');
         if (r.ok) { $('dd-port').value = r.data.port; toast('Port ' + r.data.port + ' is free'); } else toast(r.error, true);
@@ -2018,6 +2067,7 @@ function deployPayload() {
         workers: +v.workers, max_memory_mb: +v.max_memory_mb, cpu_quota: +v.cpu_quota, auto_update: !!v.auto_update };
     if (v.port) p.port = +v.port;
     if (v.runtime === 'docker') p.container_port = +v.container_port;
+    p.database_mode = v.database_mode || 'local';
     if (Object.keys(v.env).length) p.env = v.env;
     if (v.github_repo && v.repo_url === v.github_url) p.github_repo = v.github_repo;      // the Monitor checks the account can see it
     return p;
@@ -2031,6 +2081,7 @@ function dReview() {
             ['Port', v.port ? esc(v.port) : '<span class="mg-muted">first free from 8000</span>'], v.runtime === 'docker' ? ['Container port', esc(v.container_port)] : null,
             ['Workers', esc(v.workers) + tag('workers')], ['Max memory', fmtMem(+v.max_memory_mb) + tag('max_memory_mb')], ['CPU quota', esc(v.cpu_quota) + '%' + tag('cpu_quota')],
             ['Environment', Object.keys(v.env).length ? Object.keys(v.env).map(k => `<code>${esc(k)}</code>`).join(' ') + ' <span class="mg-muted">values hidden</span>' : '<span class="mg-muted">none</span>'],
+            ['Database', (v.database_mode || 'local') === 'local' ? 'on this server, backed up' : 'on another host, not backed up by ATS'],
             ['Auto-update', v.auto_update ? 'on' : 'off']])}
         <p class="mg-note">Deploy runs on the server and keeps going if you close this window. If a step fails, nothing half-deployed is left behind.</p></div>`;
 }
