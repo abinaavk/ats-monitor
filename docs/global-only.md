@@ -1,0 +1,81 @@
+# Global-only mode (control mode)
+
+In global-only mode the Monitor is the one control plane. It owns the server registry, and every ATS, including one on the
+Monitor's own machine, is a paired server. Nothing is called "Local" any more, and the Monitor needs no ATS checkout.
+
+```
+browser / app ──► Monitor (registry, rules, secrets) ◄── outbound HTTPS long-poll ── ATS on each server
+```
+
+## How a server connects
+
+Each ATS keeps an HTTPS long-poll open to the Monitor it joined (`POST /agent/v1/poll`, held up to 25 seconds). The
+Monitor hands its requests down that connection; the ATS answers on the next poll. A server therefore needs **no public
+API route**: it only has to reach the Monitor over HTTPS, so a machine behind NAT works.
+
+Security is the same as for the inbound channel it replaces:
+
+- every request the Monitor sends is signed with that server's key (method, path, body hash, server ID, time, one-use
+  nonce) and checked by ATS with the same code as an inbound request before anything runs;
+- every poll is signed by the server with the same key, so the Monitor knows who is asking and trusts the replies it carries;
+- the server sends the ID of the Monitor it joined with every poll; a different Monitor at that address is refused, and
+  the Monitor refuses a server that joined someone else;
+- certificate checks are never disabled, redirects are never followed.
+
+Servers paired the old way (inbound `/v1/request` through their tunnel) keep working: the Monitor uses the outbound
+connection when the server is connected (it polled in the last 75 seconds) and the inbound address otherwise.
+
+## Setting up a Monitor in control mode
+
+1. Give the Monitor a private registry and start it with it:
+
+   ```ini
+   # in the Monitor's systemd unit
+   Environment="MONITOR_CONTROL_DB=/var/lib/ats-monitor/control.sqlite3"
+   Environment="MONITOR_PUBLIC_URL=https://monitor.example.com"
+   ```
+
+   ```sh
+   sudo -u <monitor user> MONITOR_CONTROL_DB=/var/lib/ats-monitor/control.sqlite3 python3 monitor_cli.py init --name "My Monitor"
+   ```
+
+2. Run the background work (fleet watcher, alerts, daily registry backups) as a second unit:
+
+   ```ini
+   ExecStart=/path/to/venv/bin/python /path/to/ats-monitor/monitor_cli.py control
+   Environment="MONITOR_CONTROL_DB=/var/lib/ats-monitor/control.sqlite3"
+   ```
+
+3. Add servers: Settings → Servers → **Add a server with one command** makes a one-time code and shows the command, or
+   `monitor_cli.py join-code`. On the server:
+
+   ```sh
+   sudo python3 app.py server join --monitor https://monitor.example.com --code ABCD-EFGH-JKLM
+   sudo systemctl restart ats
+   ```
+
+The registry file holds every server's key. Keep it 0600 in a 0700 directory, outside the served tree, and back it up
+privately.
+
+## Moving from a primary Local
+
+Nothing here runs by itself; each step is a command you choose to run.
+
+1. Back up: `sudo python3 app.py server backup --encrypt` on the Local, and copy `/etc/ats` and the Monitor's `instance/`.
+2. Copy the registry into the Monitor (the old file is only read):
+
+   ```sh
+   MONITOR_CONTROL_DB=/var/lib/ats-monitor/control.sqlite3 python3 monitor_cli.py init --name "Gaia Monitor"
+   MONITOR_CONTROL_DB=/var/lib/ats-monitor/control.sqlite3 python3 monitor_cli.py migrate --from /etc/ats/cluster.sqlite3
+   ```
+
+   Paired Globals, webhook mappings, mutes and alert settings come across; existing Globals keep working over their inbound
+   addresses straight away. The old Local is listed as waiting to join, with its own ID, so its mappings still point at it.
+3. Restart the Monitor with `MONITOR_CONTROL_DB` set, and start the control unit.
+4. Switch each existing Global to the outbound connection (optional, no code needed because the Monitor already has its key):
+   `sudo python3 app.py server join --monitor https://monitor.example.com` and restart its ATS.
+5. Convert the old Local once webhooks have moved to ats-webhook (its receiver stops after this):
+   `sudo python3 app.py server convert-to-global`, then join it with a code and restart its ATS.
+
+To go back before step 5, remove `MONITOR_CONTROL_DB` from the Monitor's unit and restart it: the old Local registry was
+never changed.

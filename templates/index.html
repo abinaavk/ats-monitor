@@ -600,6 +600,16 @@
         <section id="addServer" class="srv-add" aria-labelledby="addServerTitle">
           <h3 id="addServerTitle">Add a Global server</h3>
           <p class="srv-hint">Pair a prepared server below, or open the setup guide for a new one.</p>
+          <div class="srv-codebox" id="joinBox" hidden>
+            <h4>Add a server with one command</h4>
+            <p>Make a code, then run the command on the new server. Its ATS connects out to this Monitor, so it needs no tunnel route of its own. The code works once.</p>
+            <form id="joinForm" autocomplete="off"><div class="srv-code-fields"><label>Name (optional)<input name="joinName" maxlength="64" placeholder="Taken from the server"></label><label>Code works for<select name="joinMinutes"><option value="30">30 minutes</option><option value="120">2 hours</option><option value="1440">24 hours</option></select></label></div><button type="submit" class="term-btn srv-primary">Make a join code</button></form>
+            <div id="joinResult" hidden>
+              <small>ATS already installed on that server: run this in its ATS folder</small>
+              <div class="srv-cmd"><code id="joinCommand"></code><button class="term-btn srv-mini" type="button" id="joinCopy">Copy</button></div>
+              <small id="joinExpires"></small>
+            </div>
+          </div>
           <details class="srv-setup" id="globalSetup">
             <summary id="srvSetupTitle">Set up a new Global server</summary>
             <div class="srv-setup-body">

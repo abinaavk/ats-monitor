@@ -244,7 +244,8 @@ def init_app(app, legacy_password):
             else:
                 session.pop('authenticated',None)
                 session.pop('auth_id',None)
-        public = request.endpoint in ('login','static','pwa_worker')
+        # The ATS agent endpoints authorize each request themselves (join code or the server's signed key).
+        public = request.endpoint in ('login','static','pwa_worker','agent.join','agent.poll')
         if not g.auth and not public:
             return (jsonify(error='unauthorized'),401) if request.path.startswith('/api/') else redirect('/login')
 

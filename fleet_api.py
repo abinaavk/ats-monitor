@@ -42,7 +42,7 @@ def local():
         node = store.node() if store else None
     except (OSError, sqlite3.Error):
         raise Unavailable('The server registry is not readable; check the operator setup.')
-    if not node or node['role'] != 'local':
+    if not node or node['role'] not in ('local', 'monitor'):
         raise Unavailable('Configure the primary Local with "server configure" first.')
     return store, node
 
