@@ -1,0 +1,399 @@
+package com.abinaavk.atsmonitor
+
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SpaceDashboard
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import com.abinaavk.atsmonitor.core.AppLock
+import com.abinaavk.atsmonitor.core.MonitorError
+import com.abinaavk.atsmonitor.core.ServerSummary
+import kotlinx.coroutines.launch
+import javax.crypto.Cipher
+
+private val Accent = Color(0xFFF2734A)
+private val Ink = Color(0xFFF0F0F2)
+private val Muted = Color(0xFFB8B8C0)
+private val Good = Color(0xFF4ADE80)
+private val Bad = Color(0xFFF87171)
+
+class MainActivity : FragmentActivity() {
+    private val model get() = (application as AtsApp).model
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Color(0xFF0F1115), surface = Color(0xFF16181D))) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { App() }
+            }
+        }
+    }
+
+    private fun fingerprintReady(): Boolean =
+        BiometricManager.from(this).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+
+    /** Show the system fingerprint prompt for [cipher]; [onUnlocked] gets the cipher the keystore unlocked. */
+    private fun prompt(title: String, cipher: Cipher, onUnlocked: (Cipher) -> Unit, onFailed: (String) -> Unit) {
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                result.cryptoObject?.cipher?.let(onUnlocked) ?: onFailed("The fingerprint check didn't unlock the key")
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = onFailed(errString.toString())
+        })
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(model.address?.host ?: "")
+            .setNegativeButtonText("Use password")
+            .setAllowedAuthenticators(BIOMETRIC_STRONG)
+            .build()
+        prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+    }
+
+    private fun setUpFingerprint() {
+        if (!fingerprintReady()) return model.fingerprintSetupFailed()
+        val cipher = runCatching { Vault(this).fingerprintEncryptCipher() }.getOrNull()
+            ?: return model.fingerprintSetupFailed()
+        prompt("Unlock ATS Monitor with your fingerprint", cipher, { model.fingerprintStored(it) }, { model.fingerprintSetupFailed() })
+    }
+
+    private fun unlockWithFingerprint() {
+        val cipher = Vault(this).fingerprintDecryptCipher()
+        if (cipher == null || !fingerprintReady()) return model.fingerprintUnavailable()
+        prompt("Unlock ATS Monitor", cipher, { model.unlockedWithFingerprint(it) }, { /* the password stays on screen */ })
+    }
+
+    @Composable
+    private fun App() {
+        val screen by model.screen.collectAsState()
+        val busy by model.busy.collectAsState()
+        val message by model.message.collectAsState()
+        val snackbar = remember { SnackbarHostState() }
+        LaunchedEffect(message) {
+            message?.let { snackbar.showSnackbar(it); model.clearMessage() }
+        }
+        Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = MaterialTheme.colorScheme.background) { inner ->
+            Box(Modifier.padding(inner).fillMaxSize()) {
+                when (screen) {
+                    Screen.Setup -> SetupScreen(busy)
+                    Screen.SignIn -> SignInScreen(busy)
+                    Screen.Unlock -> UnlockScreen(busy)
+                    Screen.Home -> HomeScreen()
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Centered(content: @Composable () -> Unit) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+        ) { content() }
+    }
+
+    @Composable
+    private fun SetupScreen(busy: Boolean) {
+        var address by rememberSaveable { mutableStateOf(model.address?.origin ?: "") }
+        Centered {
+            Text("ATS Monitor", color = Accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(8.dp))
+            Text("Enter your Monitor's address. You can change it later in Settings.", color = Muted)
+            Spacer(Modifier.height(24.dp))
+            OutlinedTextField(address, { address = it }, label = { Text("Monitor address") }, placeholder = { Text("monitor.example.com") },
+                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(16.dp))
+            Button({ model.chooseAddress(address) }, enabled = !busy && address.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Connect")
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("New to ATS? Install it from ats.abinaavk.com.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    @Composable
+    private fun SignInScreen(busy: Boolean) {
+        var password by rememberSaveable { mutableStateOf("") }
+        var useFingerprint by rememberSaveable { mutableStateOf(fingerprintReady()) }
+        Centered {
+            Text("Sign in", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall, color = Ink)
+            Spacer(Modifier.height(4.dp))
+            Text(model.address?.host ?: "", color = Muted)
+            Spacer(Modifier.height(20.dp))
+            OutlinedTextField(password, { password = it }, label = { Text("Monitor password") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth())
+            Text("The same password as the Monitor on the web.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            if (fingerprintReady()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(useFingerprint, { useFingerprint = !useFingerprint })
+                    Text("Unlock with fingerprint next time", color = Ink)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Button({
+                model.signIn(password, if (useFingerprint) AppLock.FINGERPRINT else AppLock.PASSWORD)
+                password = ""
+            }, enabled = !busy && password.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Sign in")
+            }
+            TextButton({ model.changeAddress() }) { Text("Use a different Monitor") }
+        }
+    }
+
+    @Composable
+    private fun UnlockScreen(busy: Boolean) {
+        LaunchedEffect(Unit) { unlockWithFingerprint() }
+        Centered {
+            Box(Modifier.size(72.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Fingerprint, contentDescription = null, tint = Accent, modifier = Modifier.size(56.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("ATS Monitor is locked", fontWeight = FontWeight.Bold, color = Ink, style = MaterialTheme.typography.headlineSmall)
+            Text(model.address?.host ?: "", color = Muted)
+            Spacer(Modifier.height(20.dp))
+            Button({ unlockWithFingerprint() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Unlock with fingerprint") }
+            OutlinedButton({ model.fingerprintUnavailable() }, modifier = Modifier.fillMaxWidth()) { Text("Use password") }
+        }
+    }
+
+    @Composable
+    private fun HomeScreen() {
+        var tab by rememberSaveable { mutableStateOf(0) }
+        val sessionId by model.sessionId.collectAsState()
+        LaunchedEffect(Unit) { if (model.pendingFingerprintCredential != null) setUpFingerprint() }
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                NavigationBar {
+                    NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.SpaceDashboard, null) }, label = { Text("Monitor") })
+                    NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.Dns, null) }, label = { Text("Servers") })
+                    NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Settings, null) }, label = { Text("Settings") })
+                }
+            },
+        ) { inner ->
+            val client = model.client
+            Box(Modifier.padding(inner).fillMaxSize()) {
+                // The web view stays alive behind the native tabs, so a terminal or a running deploy keeps its page.
+                if (client != null) {
+                    MonitorWeb(client, sessionId, null, onSignInNeeded = { model.sessionRejected() }, onLeave = { finish() },
+                        modifier = Modifier.fillMaxSize())
+                }
+                when (tab) {
+                    1 -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { ServersScreen() }
+                    2 -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { SettingsScreen() }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ServersScreen() {
+        val scope = rememberCoroutineScope()
+        var servers by remember { mutableStateOf<List<ServerSummary>?>(null) }
+        var error by remember { mutableStateOf<String?>(null) }
+        fun load() = scope.launch {
+            error = null
+            try { servers = model.loadServers().servers } catch (e: MonitorError) { error = e.message }
+        }
+        LaunchedEffect(Unit) { load() }
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Servers", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
+                TextButton({ load() }) { Text("Refresh") }
+            }
+            error?.let { Text(it, color = Bad) }
+            val list = servers
+            when {
+                list == null && error == null -> CircularProgressIndicator()
+                list != null && list.isEmpty() -> Text("No servers yet. In the Monitor tab, open Settings → Servers → Add a server.", color = Muted)
+                list != null -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(list, key = { it.id }) { server ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val ok = server.paired == 1 && server.connected == 1 && server.connection != "waiting"
+                                Box(Modifier.size(10.dp).clip(CircleShape)) {
+                                    Surface(Modifier.fillMaxSize(), color = if (ok) Good else Bad) {}
+                                }
+                                Spacer(Modifier.size(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(server.name, fontWeight = FontWeight.SemiBold, color = Ink)
+                                    Text(server.state, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun SettingsScreen() {
+        val busy by model.busy.collectAsState()
+        var askLock by remember { mutableStateOf<AppLock?>(null) }
+        var changing by remember { mutableStateOf(false) }
+        var confirmSignOut by remember { mutableStateOf(false) }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Text("Settings", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, color = Ink)
+            Spacer(Modifier.height(16.dp))
+            Text("Monitor", color = Muted, style = MaterialTheme.typography.labelLarge)
+            Text(model.address?.origin ?: "Not set", color = Ink)
+            TextButton({ model.changeAddress() }) { Text("Change Monitor address") }
+            HorizontalDivider()
+            Spacer(Modifier.height(12.dp))
+            Text("Unlock this phone with", color = Muted, style = MaterialTheme.typography.labelLarge)
+            val current = model.lock
+            listOf(
+                AppLock.FINGERPRINT to "Fingerprint",
+                AppLock.PASSWORD to "Monitor password",
+                AppLock.OFF to "Don't ask (lock off)",
+            ).forEach { (lock, label) ->
+                val available = lock != AppLock.FINGERPRINT || fingerprintReady()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(current == lock, { if (current != lock) askLock = lock }, enabled = available && !busy)
+                    Text(label + if (!available) " (no fingerprint set up on this phone)" else "", color = if (available) Ink else Muted)
+                }
+            }
+            Text("This phone shows in the Monitor's Devices list as an Android app. Trusted devices are a browser setting.",
+                color = Muted, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider()
+            TextButton({ changing = true }) { Text("Change Monitor password") }
+            Text("The password is shared with the web: changing it here changes it there, and signs out other devices.",
+                color = Muted, style = MaterialTheme.typography.bodySmall)
+            HorizontalDivider()
+            TextButton({ confirmSignOut = true }) { Text("Sign out of this phone", color = Bad) }
+            Spacer(Modifier.height(24.dp))
+            Text("ATS Monitor ${BuildConfigValues.versionName(this@MainActivity)} · made by Abinaav K · ats.abinaavk.com",
+                color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+
+        askLock?.let { wanted ->
+            PasswordDialog(
+                title = when (wanted) {
+                    AppLock.FINGERPRINT -> "Unlock with fingerprint"
+                    AppLock.PASSWORD -> "Unlock with password"
+                    AppLock.OFF -> "Turn the lock off?"
+                },
+                note = if (wanted == AppLock.OFF) "Anyone who can open this phone could then use the Monitor. Enter the password to confirm." else "Enter the Monitor password to confirm.",
+                onDismiss = { askLock = null },
+                onConfirm = { pw -> askLock = null; model.setLock(wanted, pw) { setUpFingerprint() } },
+            )
+        }
+        if (changing) ChangePasswordDialog(onDismiss = { changing = false }, onConfirm = { a, b -> changing = false; model.changePassword(a, b) })
+        if (confirmSignOut) AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text("Sign out of this phone?") },
+            text = { Text("This phone forgets its key and signs out. You'll need the password to sign in again.") },
+            confirmButton = { TextButton({ confirmSignOut = false; model.signOut() }) { Text("Sign out") } },
+            dismissButton = { TextButton({ confirmSignOut = false }) { Text("Cancel") } },
+        )
+    }
+
+    @Composable
+    private fun PasswordDialog(title: String, note: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+        var pw by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(title) },
+            text = {
+                Column {
+                    Text(note)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(pw, { pw = it }, label = { Text("Monitor password") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation())
+                }
+            },
+            confirmButton = { TextButton({ onConfirm(pw) }, enabled = pw.isNotEmpty()) { Text("Confirm") } },
+            dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        )
+    }
+
+    @Composable
+    private fun ChangePasswordDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit) {
+        var current by remember { mutableStateOf("") }
+        var new by remember { mutableStateOf("") }
+        var again by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Change Monitor password") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(current, { current = it }, label = { Text("Current password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                    OutlinedTextField(new, { new = it }, label = { Text("New password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                    OutlinedTextField(again, { again = it }, label = { Text("New password again") }, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                        isError = again.isNotEmpty() && again != new)
+                }
+            },
+            confirmButton = { TextButton({ onConfirm(current, new) }, enabled = current.isNotEmpty() && new.isNotEmpty() && new == again) { Text("Change") } },
+            dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        )
+    }
+}
+
+/** The installed version, read from the package (no generated BuildConfig needed). */
+object BuildConfigValues {
+    fun versionName(activity: FragmentActivity): String =
+        runCatching { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }.getOrNull() ?: ""
+}
