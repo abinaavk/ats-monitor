@@ -118,3 +118,18 @@ servers. Requests go only to the host's own https address (or api.cloudflare.com
 Settings → AI access → **Between servers** (`ai_rules_api.py`, `/agent/v1/ai`): every AI request from a joined server comes here
 first. The default is that AI may act on its own server and on no other; each pair of servers and kind of action (see, create,
 edit, deploy, start/stop, delete) can be allowed or turned off. The target server's own Allow / Ask / Off rules still apply.
+
+## Backups for all servers
+
+Settings → **Git, DNS & backups** → Backups for all servers (`central_backups.py`, `/api/central-backups`). A schedule covers one
+service or `*` (every service on the server; services with a database on another host are skipped), runs every 1 to 720 hours and
+keeps 1 to 100 copies. Two ways to upload:
+
+- **By the server**: the server makes the backup and uploads it with its own rclone remote (ATS's Google Drive backup). The Monitor
+  only starts it on time.
+- **Through the Monitor**: the server makes the backup; the Monitor copies it off in 2 MiB parts over the signed channel
+  (`/api/manage/backups/part`), checks its SHA-256, uploads it with the Monitor's own rclone remote to
+  `<remote>/<server>/<service>/<file>`, and deletes copies beyond the number to keep. Servers need no rclone or storage keys.
+
+Set up the Monitor's remote once: `sudo -u ats-monitor rclone config --config /var/lib/ats-monitor/rclone.conf`, then name it, for
+example `gdrive:ats-backups`. The control service runs due schedules every minute; a failure goes to the alert channels.
