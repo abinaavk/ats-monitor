@@ -62,3 +62,17 @@ flow into as many columns as fit. Server cards sit side by side on wide screens,
 * Each section has a link you can bookmark or share: `#settings/servers`, `#settings/general`, `#settings/account`, `#settings/security`,
   `#settings/devices`, `#settings/appearance`.
 * On phones the search is a full-width row above the section grid. The glance tiles are hidden so the settings themselves appear sooner.
+
+## The Android app
+
+The app (see `android/README.md`) signs in with the same administrator password through `POST /api/app/login`. A phone
+registers as a device of kind `app` with a long-lived credential that the phone keeps in its Android keystore, and gets
+12-hour sessions (the app also locks itself after a minute in the background). It unlocks again with the password, with a
+fingerprint (`POST /api/app/session`, after the phone's keystore releases the credential), or not at all if the lock is
+off. The Monitor stores the chosen method (`app_lock`), refuses a credential-only unlock in password mode, and needs the
+password to change it (`POST /api/app/lock`). These requests need the header `X-ATS-App: 1`, which an HTML form on another
+site cannot send.
+
+In Devices the phone shows as *Android app* with its unlock method. It cannot be trusted (trust stays a browser setting),
+and Log out or Revoke work as for any device. Changing the password from the app or the web signs out every other device,
+including other phones.

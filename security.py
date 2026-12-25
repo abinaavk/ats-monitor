@@ -18,6 +18,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 STANDARD_SECONDS = 600
 TRUST_SECONDS = 30 * 86400
+APP_SECONDS = 12 * 3600          # a session of the Android app; the app also locks itself when it is left in the background
+APP_LOCKS = ('fingerprint', 'password', 'off')
 SESSION_COOKIE = 'ats_session'
 DEVICE_COOKIE = 'ats_device'
 
@@ -142,10 +144,13 @@ def metadata():
     return os_name, browser, kind, client_ip()
 
 
-def issue_session(db, device):
+def issue_session(db, device, seconds=None):
     token = secrets.token_urlsafe(32)
     now = time.time()
-    expires = device['trusted_until'] if device['trusted_until'] and device['trusted_until'] > now else now + STANDARD_SECONDS
+    if seconds:
+        expires = now + seconds
+    else:
+        expires = device['trusted_until'] if device['trusted_until'] and device['trusted_until'] > now else now + STANDARD_SECONDS
     db.execute('INSERT INTO auth_sessions(token_hash,device_id,created_at,expires_at) VALUES(?,?,?,?)',
                (digest(token), device['id'], now, expires))
     g.new_session = (token, expires)
@@ -178,6 +183,11 @@ def init_app(app, legacy_password):
         ''')
         if 'detail' not in {row[1] for row in db.execute('PRAGMA table_info(security_audit)')}:
             db.execute('ALTER TABLE security_audit ADD COLUMN detail TEXT')
+        device_columns = {row[1] for row in db.execute('PRAGMA table_info(devices)')}
+        if 'kind' not in device_columns:
+            db.execute('ALTER TABLE devices ADD COLUMN kind TEXT')          # NULL: a browser; 'app': the Android app
+        if 'app_lock' not in device_columns:
+            db.execute('ALTER TABLE devices ADD COLUMN app_lock TEXT')      # how the app unlocks: fingerprint, password or off
         db.execute('INSERT OR IGNORE INTO security_meta VALUES(?,?)', ('secret_key', secrets.token_hex(32)))
         # The headless Global adapter (remote_host.py) never serves a login page, so a
         # fresh Global without a browser password must still be able to answer requests.
@@ -245,7 +255,7 @@ def init_app(app, legacy_password):
                 session.pop('authenticated',None)
                 session.pop('auth_id',None)
         # The ATS agent endpoints authorize each request themselves (join code or the server's signed key).
-        public = request.endpoint in ('login','static','pwa_worker','agent.join','agent.poll','agent.webhook')
+        public = request.endpoint in ('login','static','pwa_worker','agent.join','agent.poll','agent.webhook','app_login','app_session')
         if not g.auth and not public:
             return (jsonify(error='unauthorized'),401) if request.path.startswith('/api/') else redirect('/login')
 
@@ -343,7 +353,7 @@ def init_app(app, legacy_password):
     @app.get('/api/settings/devices')
     def devices():
         with database() as db:
-            rows=db.execute('''SELECT d.id,d.name,d.os,d.browser,d.device_type,d.ip,d.first_login,d.last_active,d.trusted_until,d.revoked_at,
+            rows=db.execute('''SELECT d.id,d.name,d.os,d.browser,d.device_type,d.ip,d.first_login,d.last_active,d.trusted_until,d.revoked_at,d.kind,d.app_lock,
                 (SELECT count(*) FROM auth_sessions s WHERE s.device_id=d.id AND s.revoked=0 AND s.expires_at>?) AS active_sessions
                 FROM devices d ORDER BY last_active DESC''',(time.time(),)).fetchall()
             entries=[dict(r) for r in db.execute('''SELECT a.at,a.action,a.device_id,a.ip,a.detail,d.name AS device_name
@@ -364,6 +374,8 @@ def init_app(app, legacy_password):
             row=db.execute('SELECT * FROM devices WHERE id=?',(device_id,)).fetchone()
             if not row or row['revoked_at']:
                 return jsonify(error='Device no longer registered'),404
+            if action=='trust' and row['kind']=='app':
+                return jsonify(error='Trusted devices are for browsers. The app has its own lock: fingerprint, password or off, set in the app.'),400
             if action=='trust':
                 # Remote trust changes require a device that has completed password registration.
                 until=time.time()+TRUST_SECONDS
@@ -400,6 +412,101 @@ def init_app(app, legacy_password):
             db.execute('UPDATE devices SET trusted_until=NULL WHERE id!=?',(g.auth['device_id'],))
             audit(db,'password_changed',g.auth['device_id'])
         return jsonify(ok=True)
+
+    def app_request():
+        """The app's JSON requests carry a header no HTML form can send, so another site cannot post them from a browser."""
+        data = request.get_json(silent=True)
+        if request.headers.get('X-ATS-App') != '1' or not isinstance(data, dict):
+            return None, (jsonify(error='Expected a request from the ATS Monitor app'), 400)
+        return data, None
+
+    def app_device_name(data):
+        model = data.get('model') if isinstance(data.get('model'), str) else ''
+        model = re.sub(r'[^A-Za-z0-9 ._()-]', '', model)[:60].strip()
+        return 'Android app' + (' · ' + model if model else '')
+
+    def app_reply(db, device, credential=None, cookie=None):
+        """A session for the app. Cookies are set too, so the app's web view is signed in; `credential` is returned in the
+        body only when it is new."""
+        issue_session(db, device, APP_SECONDS)
+        g.new_device = credential or cookie
+        token, expires = g.new_session
+        payload = {'ok': True, 'device_id': device['id'], 'session': token, 'expires_at': int(expires), 'app_lock': device['app_lock']}
+        if credential:
+            payload['credential'] = credential
+        return jsonify(payload)
+
+    @app.post('/api/app/login')
+    def app_login():
+        """Sign the Android app in with the Monitor password (the same password as the web). A new phone is registered as a
+        device of kind "app" and gets a long-lived credential, kept by the app in Android's keystore."""
+        data, error = app_request()
+        if error:
+            return error
+        if not password_ok(data.get('password')):
+            return jsonify(error='Password incorrect or too many attempts. Try again later.'), 401
+        lock = data.get('lock') if data.get('lock') in APP_LOCKS else 'password'
+        with database() as db:
+            raw = data.get('credential') if isinstance(data.get('credential'), str) and len(data.get('credential')) <= 200 else None
+            device = db.execute("SELECT * FROM devices WHERE credential_hash=? AND revoked_at IS NULL AND kind='app'", (digest(raw),)).fetchone() if raw else None
+            fresh = None
+            if not device:
+                fresh = secrets.token_urlsafe(32)
+                did = secrets.token_urlsafe(18)
+                _os, _browser, _kind, ip = metadata()
+                db.execute('INSERT INTO devices(id,credential_hash,name,os,browser,device_type,ip,first_login,last_active,kind,app_lock) '
+                           'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                           (did, digest(fresh), app_device_name(data), 'Android', 'ATS Monitor app', 'Mobile', ip, time.time(), time.time(), 'app', lock))
+                device = db.execute('SELECT * FROM devices WHERE id=?', (did,)).fetchone()
+                audit(db, 'app_registered', did)
+            db.execute('UPDATE auth_sessions SET revoked=1 WHERE device_id=?', (device['id'],))
+            audit(db, 'app_password_login', device['id'])
+            return app_reply(db, device, fresh, raw)
+
+    @app.post('/api/app/session')
+    def app_session():
+        """A new session for a registered app, after the phone unlocked its credential (fingerprint) or, with the lock off,
+        straight away. The phone enforces its own lock; a revoked device or a wrong credential gets nothing."""
+        data, error = app_request()
+        if error:
+            return error
+        raw = data.get('credential')
+        with database() as db:
+            ip = client_ip(); now = time.time()
+            db.execute('DELETE FROM login_attempts WHERE at<?', (now - 900,))
+            if db.execute('SELECT count(*) FROM login_attempts WHERE ip=?', (ip,)).fetchone()[0] >= 10:
+                return jsonify(error='Too many attempts. Try again later.'), 429
+            device = db.execute("SELECT * FROM devices WHERE credential_hash=? AND revoked_at IS NULL AND kind='app'",
+                                (digest(raw),)).fetchone() if isinstance(raw, str) and len(raw) <= 200 else None
+            if not device:
+                db.execute('INSERT INTO login_attempts VALUES(?,?)', (ip, now))
+                audit(db, 'authentication_failed')
+                return jsonify(error='This phone is no longer registered. Sign in with the password.'), 401
+            if device['app_lock'] == 'password':
+                return jsonify(error='This phone unlocks with the password.'), 403
+            db.execute('UPDATE auth_sessions SET revoked=1 WHERE device_id=?', (device['id'],))
+            db.execute('UPDATE devices SET last_active=?,ip=? WHERE id=?', (now, ip, device['id']))
+            audit(db, 'app_unlocked_' + (device['app_lock'] or 'fingerprint'), device['id'])
+            return app_reply(db, device, cookie=raw)
+
+    @app.post('/api/app/lock')
+    def app_lock():
+        """Choose how this phone unlocks. Turning the lock off, or on, needs the password."""
+        data, error = app_request()
+        if error:
+            return error
+        lock = data.get('lock')
+        if lock not in APP_LOCKS:
+            return jsonify(error='Choose fingerprint, password or off'), 400
+        if not password_ok(data.get('password')):
+            return jsonify(error='Password incorrect or too many attempts. Try again later.'), 403
+        with database() as db:
+            device = db.execute('SELECT * FROM devices WHERE id=?', (g.auth['device_id'],)).fetchone()
+            if not device or device['kind'] != 'app':
+                return jsonify(error='Only the app can change its lock'), 400
+            db.execute('UPDATE devices SET app_lock=? WHERE id=?', (lock, device['id']))
+            audit(db, 'app_lock_' + lock, device['id'])
+        return jsonify(ok=True, app_lock=lock)
 
     @app.post('/api/settings/logout-others')
     def logout_others():
