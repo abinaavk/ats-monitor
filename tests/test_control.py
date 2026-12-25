@@ -223,3 +223,72 @@ class MigrateTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+WEBHOOK_DIR = Path(os.environ.get('ATS_WEBHOOK_DIR') or ROOT.parent / 'ats-webhook')
+
+WEBHOOK_MONITOR = r'''
+import hashlib, hmac, http.client, json, os, subprocess, sys, threading, time
+from werkzeug.serving import make_server
+import app as host
+import cluster_support
+store = cluster_support.registry(cluster_support.Store)
+store.configure_monitor('Test Monitor')
+server_code, _ = store.make_join_code(10, 'web-1')
+store.redeem_join(server_code, '1' * 32, 'web-1', '2' * 64)
+secret = '3' * 64
+store.mapping('owner/shop', '1' * 32, 'shop', 'main', secret)
+code, _ = store.make_join_code(10)
+srv = make_server('127.0.0.1', 0, host.app, threaded=True)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+url = f'http://127.0.0.1:{srv.server_port}'
+env = dict(os.environ, ATS_WEBHOOK_DB=sys.argv[2], ATS_WEBHOOK_ALLOW_HTTP='1', ATS_WEBHOOK_PORT='0')
+joined = subprocess.run([sys.executable, sys.argv[1], 'join', '--monitor', url, '--code', code, '--public-host', 'hooks.example.com'],
+                        env=env, capture_output=True, text=True, timeout=60)
+out = {'join': joined.returncode, 'join_err': joined.stderr[-300:]}
+sys.path.insert(0, os.path.dirname(sys.argv[1]))
+import ats_webhook
+receiver = ats_webhook.Server(('127.0.0.1', 0), ats_webhook.Store(sys.argv[2]))
+threading.Thread(target=receiver.serve_forever, daemon=True).start()
+def push(body, sig=None, delivery='d-1', event='push'):
+    conn = http.client.HTTPConnection('127.0.0.1', receiver.server_address[1], timeout=20)
+    sig = sig or 'sha256=' + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    conn.request('POST', '/webhook', body, {'Content-Type': 'application/json', 'X-GitHub-Event': event, 'X-GitHub-Delivery': delivery,
+                                           'X-Hub-Signature-256': sig})
+    r = conn.getresponse(); return r.status, r.read().decode()
+body = json.dumps({'repository': {'full_name': 'owner/shop'}, 'ref': 'refs/heads/main', 'after': 'a' * 40}).encode()
+out['good'] = push(body)
+out['again'] = push(body, delivery='d-2')
+out['bad_sig'] = push(body, sig='sha256=' + 'f' * 64, delivery='d-3')
+out['other_branch'] = push(json.dumps({'repository': {'full_name': 'owner/shop'}, 'ref': 'refs/heads/dev', 'after': 'b' * 40}).encode(), delivery='d-4')
+unmapped = json.dumps({'repository': {'full_name': 'owner/nope'}, 'ref': 'refs/heads/main', 'after': 'c' * 40}).encode()
+out['unmapped'] = push(unmapped, delivery='d-5')
+with store.db() as db:
+    out['pending'] = db.execute("SELECT count(*) FROM seen WHERE scope='webhook' AND state='pending' AND nonce='d-1'").fetchone()[0]
+out['payload_host'] = store.node()['webhook']
+out['receivers'] = [r['name'] for r in store.receivers()]
+print('RESULT ' + json.dumps(out))
+'''
+
+
+@unittest.skipUnless((WEBHOOK_DIR / 'ats_webhook.py').is_file(), 'needs a sibling ats-webhook checkout')
+class WebhookReceiverEndToEnd(unittest.TestCase):
+    def test_a_receiver_joins_and_its_deliveries_are_verified_and_recorded_by_the_monitor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, MONITOR_CONTROL_DB=str(Path(tmp) / 'control.sqlite3'), ATS_SECURITY_DB=str(Path(tmp) / 'security.sqlite3'),
+                       ATS_COOKIE_SECURE='false', ATS_ACCESS_PASSWORD='x', ATS_HOME=tmp, PYTHONPATH=str(ROOT))
+            env.pop('ATS_MODULE_DIR', None)
+            done = subprocess.run([sys.executable, '-c', WEBHOOK_MONITOR, str(WEBHOOK_DIR / 'ats_webhook.py'), str(Path(tmp) / 'hook.sqlite3')],
+                                  cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+        line = next((l for l in done.stdout.splitlines() if l.startswith('RESULT ')), None)
+        self.assertIsNotNone(line, done.stderr[-1500:])
+        out = json.loads(line[7:])
+        self.assertEqual(out['join'], 0, out)
+        self.assertEqual(out['good'][0], 202, out)
+        self.assertEqual(out['again'][0], 200, out)                 # same content again: a duplicate, never run twice
+        self.assertEqual(out['bad_sig'][0], 401, out)
+        self.assertEqual(out['other_branch'][0], 200, out)          # ignored, not a failure
+        self.assertEqual(out['unmapped'][0], 400, out)
+        self.assertEqual(out['pending'], 1)
+        self.assertEqual(out['payload_host'], 'hooks.example.com')
+        self.assertEqual(len(out['receivers']), 1)
