@@ -66,9 +66,9 @@ origin; Globals are reached only over the signed ATS channel; starts and ends ar
 known tool, an existing folder and a session id, and builds the command itself. `AI_SESSIONS_HOMES` (home folders separated
 by `:`) limits which homes are read on the Local server. See `ai_sessions.py`.
 
-## Reuse
+## License
 
-TODO: Confirm whether this project is intended for reuse and choose a project license. Existing dependency/font/vendor notices keep their own terms; they do not license this entire repository.
+[MIT](LICENSE). Bundled files in `static/vendor/` keep their own licenses.
 
 ## Initial access and rotation
 
