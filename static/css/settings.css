@@ -177,3 +177,5 @@
 .int-ai td:nth-child(n+3), .int-ai th:nth-child(n+3) { text-align: center; }
 #aiBetween { margin-top: 16px; overflow-x: auto; }
 @media (max-width: 640px) { .int-add { grid-template-columns: 1fr; } }
+.int-bk-add { display: grid; grid-template-columns: 1fr 1fr 1fr 6em 6em auto; gap: 6px; margin-top: 8px; }
+@media (max-width: 760px) { .int-bk-add { grid-template-columns: 1fr 1fr; } }

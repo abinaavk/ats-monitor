@@ -81,7 +81,9 @@ async def control(store):
     import ats_fleet
     import ats_routing
     import hooks_runtime
-    await asyncio.gather(ats_fleet.worker(store), ats_fleet.backup_worker(store), ats_routing.worker(hooks_runtime))
+    import central_backups
+    await asyncio.gather(ats_fleet.worker(store), ats_fleet.backup_worker(store), ats_routing.worker(hooks_runtime),
+                         central_backups.worker())
 
 
 def main(argv=None):

@@ -787,3 +787,12 @@ class TestRepoInspect(Base):
         self.assertEqual(r.status_code, 202, r.get_json())
         self.wait_job(r.get_json()['data']['job_id'])
         self.assertEqual(self.sent()[-1][1]['database_mode'], 'remote')
+
+
+class TestBackupPart(Base):
+    def test_parts_are_checked_then_read_from_ats(self):
+        for q in ('filename=../x&index=0', 'filename=a.zip&index=-1', 'filename=a.zip&index=x', 'index=0'):
+            self.assertEqual(self.c.get('/api/manage/backups/part?' + q).status_code, 400, q)
+        self.assertEqual(self.c.get('/api/manage/backups/part?filename=shop_1.zip&index=2').status_code, 200)
+        sent = [(c['argv'][1], json.loads(c['stdin'] or '{}')) for c in self.calls() if c['argv'][1] == 'backups.read']
+        self.assertEqual(sent, [('backups.read', {'filename': 'shop_1.zip', 'index': 2})])

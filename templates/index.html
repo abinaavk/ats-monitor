@@ -508,7 +508,7 @@
         <div class="st-group"><p class="st-group-title">Workspace</p>
           <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-settings="general" aria-current="page" data-keywords="general this server host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small>Storage, Cloudflare, tools</small></button>
           <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-settings="servers" data-keywords="servers global local pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Local &amp; Global control</small></button>
-          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-settings="integrations" data-keywords="integrations git github forgejo gitea repository webhook deploy key cloudflare dns record zone token"><span>Git &amp; Cloudflare</span><small>Git hosts and DNS for all servers</small></button>
+          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-settings="integrations" data-keywords="integrations git github forgejo gitea repository webhook deploy key cloudflare dns record zone token backups rclone schedule"><span>Git, DNS &amp; backups</span><small>For all servers</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Security</p>
           <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in sign out log out"><span>Account</span><small>Profile &amp; password</small></button>
@@ -536,7 +536,7 @@
         <p class="st-note">Host settings apply to the selected server. Appearance preferences are saved in this browser only.</p>
       </section>
       <section class="st-panel" id="st-integrations" aria-labelledby="st-nav-integrations" hidden>
-        <div class="st-heading"><div><h2>Git &amp; Cloudflare</h2><p>Connections this Monitor uses for every server: Git hosts beside GitHub, so repositories can be picked and their push webhooks added for you, and a Cloudflare token for DNS records. Tokens stay on this Monitor and are never shown again or sent to servers.</p></div>
+        <div class="st-heading"><div><h2>Git, DNS &amp; backups</h2><p>Connections this Monitor uses for every server: Git hosts beside GitHub, so repositories can be picked and their push webhooks added for you, and a Cloudflare token for DNS records. Tokens stay on this Monitor and are never shown again or sent to servers.</p></div>
           <div class="st-actions"><button class="term-btn" id="intRefresh" type="button">Refresh</button></div></div>
         <div class="st-grid" data-pack>
           <article class="st-card"><h3>Forgejo and Gitea</h3><p class="st-muted">GitHub is connected from the deploy dialog. Add other Git hosts here with a personal access token that can read repositories and add webhooks and deploy keys.</p>
@@ -547,6 +547,8 @@
               <button class="term-btn srv-primary" type="submit">Connect</button></form></article>
           <article class="st-card"><h3>Cloudflare DNS</h3><p class="st-muted">A token limited to Zone · DNS · Edit and Zone · Zone · Read. The Monitor then adds, changes and removes DNS records for services on any server.</p>
             <div id="intCf" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+          <article class="st-card"><h3>Backups for all servers</h3><p class="st-muted">Back up one service or every service on a server on a schedule. Either the server uploads with its own rclone remote, or the Monitor copies the backup off the server and uploads it with one remote set up here, so servers need no storage keys. Services whose database is on another host are skipped.</p>
+            <div id="intBk" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
         </div>
       </section>
       <section class="st-panel" id="st-ai" aria-labelledby="st-nav-ai" hidden>
