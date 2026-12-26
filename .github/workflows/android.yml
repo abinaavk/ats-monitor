@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
     paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,3 +35,48 @@ jobs:
         with:
           name: ats-monitor-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+
+  release:
+    # A release APK signed with the app's own key. It runs only on main (or by hand) and only once the four
+    # ATS_ANDROID_* secrets exist; see android/README.md. The key is written to the runner's temp folder and deleted.
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    env:
+      HAS_KEY: ${{ secrets.ATS_ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - name: Release key is set up
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::Add the ATS_ANDROID_* secrets to build a signed release APK (see android/README.md)."
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+      - uses: actions/setup-java@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          gradle-version: '8.14'
+      - name: Signed release APK
+        if: env.HAS_KEY == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ATS_ANDROID_KEYSTORE_BASE64 }}
+          ATS_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ATS_ANDROID_KEYSTORE_PASSWORD }}
+          ATS_ANDROID_KEY_ALIAS: ${{ secrets.ATS_ANDROID_KEY_ALIAS }}
+          ATS_ANDROID_KEY_PASSWORD: ${{ secrets.ATS_ANDROID_KEY_PASSWORD }}
+        run: |
+          export ATS_ANDROID_KEYSTORE="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ATS_ANDROID_KEYSTORE"
+          trap 'rm -f "$ATS_ANDROID_KEYSTORE"' EXIT
+          gradle :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_KEY == 'true'
+        with:
+          name: ats-monitor-release-apk
+          path: android/app/build/outputs/apk/release/*.apk

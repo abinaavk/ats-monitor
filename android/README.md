@@ -40,9 +40,23 @@ The release key never goes in the repository. Create one on your own computer:
 keytool -genkeypair -v -keystore ats-monitor-release.jks -alias ats-monitor -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-Then build with these set in your shell (or as GitHub Actions secrets for `.github/workflows/android.yml`):
-`ATS_ANDROID_KEYSTORE` (path), `ATS_ANDROID_KEYSTORE_PASSWORD`, `ATS_ANDROID_KEY_ALIAS`, `ATS_ANDROID_KEY_PASSWORD`, and run
-`./gradlew :app:assembleRelease`.
+To build on your own computer, set `ATS_ANDROID_KEYSTORE` (path), `ATS_ANDROID_KEYSTORE_PASSWORD`,
+`ATS_ANDROID_KEY_ALIAS` and `ATS_ANDROID_KEY_PASSWORD`, then run `gradle :app:assembleRelease`.
+
+To have GitHub build a signed release APK on every push to `main`, add these four repository secrets under
+Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Value |
+| --- | --- |
+| `ATS_ANDROID_KEYSTORE_BASE64` | the keystore file as base64 (below) |
+| `ATS_ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ATS_ANDROID_KEY_ALIAS` | the key alias, for example `ats-monitor` |
+| `ATS_ANDROID_KEY_PASSWORD` | the key password |
+
+Base64 the keystore as one line: `base64 -w0 ats-monitor-release.jks` on Linux, `base64 -i ats-monitor-release.jks` on
+macOS, or `[Convert]::ToBase64String([IO.File]::ReadAllBytes("ats-monitor-release.jks"))` in PowerShell. The `release`
+job in `.github/workflows/android.yml` then uploads `ats-monitor-release-apk`; it can also be run by hand from the
+Actions tab. Without the secrets the job only leaves a notice.
 
 ## Layout
 
