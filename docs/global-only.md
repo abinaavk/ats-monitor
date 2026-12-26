@@ -96,3 +96,25 @@ each delivery to `POST /agent/v1/webhook`, signed with its own key. The Monitor 
 
 The receiver's public host becomes the payload URL shown when you create a mapping. `monitor_cli.py receivers` lists the
 receivers and when each last delivered.
+
+## Git hosts, Cloudflare and AI rules for every server
+
+Settings → **Git & Cloudflare** holds connections the Monitor uses for all servers:
+
+- **Forgejo and Gitea** (`git_hosts.py`, `/api/git/...`): add each host with a personal access token. Repositories can then be
+  listed, and any address form is understood (`https://host/owner/name`, `git@host:owner/name.git`, `ssh://git@host:port/...`).
+  `POST /api/git/webhook {repository, server_id, service, branch}` routes pushes on a repository to a service and adds the push
+  webhook to the repository (GitHub through the existing GitHub connection, Forgejo/Gitea through their token), pointing at the
+  ats-webhook receiver with the routing secret. Running it again keeps the secret and updates the hook instead of adding another.
+  `POST /api/git/deploy-key` adds a read-only deploy key.
+- **Cloudflare DNS** (`cloudflare_central.py`, `/api/cloudflare-dns/...`): one token on the Monitor lists zones and adds, changes
+  and removes A, AAAA, CNAME and TXT records. `point_to_tunnel(hostname, tunnel_id)` makes a proxied CNAME to the tunnel and never
+  replaces an A/AAAA record; `remove_tunnel_record` removes it only while it still points at that tunnel. The per-server token
+  (Manage → Cloudflare) keeps working.
+
+Tokens are stored in the Monitor's private security database, never returned by any endpoint, never logged and never sent to
+servers. Requests go only to the host's own https address (or api.cloudflare.com) and redirects are not followed.
+
+Settings → AI access → **Between servers** (`ai_rules_api.py`, `/agent/v1/ai`): every AI request from a joined server comes here
+first. The default is that AI may act on its own server and on no other; each pair of servers and kind of action (see, create,
+edit, deploy, start/stop, delete) can be allowed or turned off. The target server's own Allow / Ask / Off rules still apply.

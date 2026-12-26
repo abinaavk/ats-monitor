@@ -166,3 +166,14 @@
     #tab-settings.active { animation:none; }
     .st-meter span { transition:none; }
 }
+
+/* Settings → Git & Cloudflare, and AI access → Between servers */
+.st-list { list-style: none; margin: 8px 0; padding: 0; }
+.st-list .st-row, .st-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border, rgba(255,255,255,.08)); overflow-wrap: anywhere; }
+.int-add { display: grid; grid-template-columns: 7em 1fr 1fr auto; gap: 6px; margin-top: 8px; }
+.int-records { max-height: 320px; overflow: auto; margin-top: 8px; }
+.int-ai { border-collapse: collapse; width: 100%; font-size: .9em; }
+.int-ai th, .int-ai td { padding: 6px 8px; border-bottom: 1px solid var(--border, rgba(255,255,255,.08)); text-align: left; }
+.int-ai td:nth-child(n+3), .int-ai th:nth-child(n+3) { text-align: center; }
+#aiBetween { margin-top: 16px; overflow-x: auto; }
+@media (max-width: 640px) { .int-add { grid-template-columns: 1fr; } }

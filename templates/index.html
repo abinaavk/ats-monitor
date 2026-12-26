@@ -508,6 +508,7 @@
         <div class="st-group"><p class="st-group-title">Workspace</p>
           <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-settings="general" aria-current="page" data-keywords="general this server host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small>Storage, Cloudflare, tools</small></button>
           <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-settings="servers" data-keywords="servers global local pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Local &amp; Global control</small></button>
+          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-settings="integrations" data-keywords="integrations git github forgejo gitea repository webhook deploy key cloudflare dns record zone token"><span>Git &amp; Cloudflare</span><small>Git hosts and DNS for all servers</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Security</p>
           <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in sign out log out"><span>Account</span><small>Profile &amp; password</small></button>
@@ -534,10 +535,25 @@
           <div class="mg-hints" id="mgHints" hidden></div></div></article>
         <p class="st-note">Host settings apply to the selected server. Appearance preferences are saved in this browser only.</p>
       </section>
+      <section class="st-panel" id="st-integrations" aria-labelledby="st-nav-integrations" hidden>
+        <div class="st-heading"><div><h2>Git &amp; Cloudflare</h2><p>Connections this Monitor uses for every server: Git hosts beside GitHub, so repositories can be picked and their push webhooks added for you, and a Cloudflare token for DNS records. Tokens stay on this Monitor and are never shown again or sent to servers.</p></div>
+          <div class="st-actions"><button class="term-btn" id="intRefresh" type="button">Refresh</button></div></div>
+        <div class="st-grid" data-pack>
+          <article class="st-card"><h3>Forgejo and Gitea</h3><p class="st-muted">GitHub is connected from the deploy dialog. Add other Git hosts here with a personal access token that can read repositories and add webhooks and deploy keys.</p>
+            <div id="intGitHosts" aria-live="polite"><p class="st-muted">Loading…</p></div>
+            <form id="intGitForm" autocomplete="off"><label for="intGitKind">Kind</label><select class="filter-input" id="intGitKind"><option value="forgejo">Forgejo</option><option value="gitea">Gitea</option></select>
+              <label for="intGitUrl">Address</label><input class="filter-input" id="intGitUrl" type="url" placeholder="https://git.example.com" required>
+              <label for="intGitToken">Access token</label><input class="filter-input" id="intGitToken" type="password" required autocomplete="off">
+              <button class="term-btn srv-primary" type="submit">Connect</button></form></article>
+          <article class="st-card"><h3>Cloudflare DNS</h3><p class="st-muted">A token limited to Zone · DNS · Edit and Zone · Zone · Read. The Monitor then adds, changes and removes DNS records for services on any server.</p>
+            <div id="intCf" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+        </div>
+      </section>
       <section class="st-panel" id="st-ai" aria-labelledby="st-nav-ai" hidden>
         <div class="st-heading"><div><h2>AI access</h2><p>Let AI sessions on this server (Claude Code, Codex and others, running as the AI sessions account) create, change and run your services for you, with the <code>ats-ai</code> command. Choose what each kind of action needs.</p></div>
           <div class="st-actions"><button class="term-btn" id="aiAccessRefresh" type="button">Refresh</button></div></div>
         <div id="aiAccessBody" aria-live="polite" aria-busy="true"><p class="st-muted">Loading AI access…</p></div>
+        <article class="st-card" id="aiBetween" hidden><h3>Between servers</h3><p class="st-muted">Servers that joined this Monitor send every AI request here first. Choose what AI on one server may ask another server to do. Each server's own rules above still apply on top.</p><div id="aiBetweenBody" aria-live="polite"></div></article>
         <p class="st-note">AI sessions can never update ATS, change the Cloudflare tunnel, restore backups, start other AI sessions or change these settings. Every request is listed below and in Devices → activity.</p>
       </section>
       <section class="st-panel" id="st-account" aria-labelledby="st-nav-account" hidden>
@@ -690,6 +706,7 @@
 <script src="/static/js/settings.js"></script>
 <script src="/static/js/ai_sessions.js"></script>
 <script src="/static/js/ai_access.js"></script>
+<script src="/static/js/integrations.js"></script>
 
 </body>
 </html>

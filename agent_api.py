@@ -4,6 +4,9 @@
                           or, already paired with this Monitor, a request signed with that key. Answers with this
                           Monitor's ID and name so the server knows which Monitor controls it.
     POST /agent/v1/poll   a signed long-poll: carries the server's replies and collects the requests queued for it.
+    POST /agent/v1/ai     an AI session on a server (through that server's ATS) asks ATS on a target server to do something.
+                          The Monitor checks its AI rules for that pair of servers, hands the request to the target, and
+                          answers with the result, or with a job ID to ask about again when it takes longer.
 
 Neither endpoint uses the browser sign-in: a join is authorized by its code, a poll by the server's key (same signature,
 120-second window and one-use nonce as every other signed request). They exist only in control mode
@@ -22,6 +25,7 @@ bp = Blueprint('agent', __name__)
 JOIN_PATH = '/agent/v1/join'
 POLL_PATH = '/agent/v1/poll'
 WEBHOOK_PATH = '/agent/v1/webhook'
+AI_PATH = '/agent/v1/ai'
 HOLD = float(os.environ.get('MONITOR_AGENT_HOLD', '25'))
 MAX_POLL_BODY = 5 * 1024 * 1024
 
@@ -143,3 +147,67 @@ def webhook():
     import ats_routing
     status, message = ats_routing.accept(_Runtime, store, path, headers, body)
     return jsonify(ok=True, monitor_id=node['id'], status=status, message=message)
+
+
+def _run_ai(store, jid):
+    try:
+        store.ai_run(jid)
+    except Exception:                       # a job must never be left 'running' by a crash in the thread
+        import logging
+        logging.getLogger('monitor.ai').exception('AI job %s failed', jid)
+
+
+@bp.post(AI_PATH)
+def ai():
+    """{"kind": "ai", "op", "args", "target", "who"} starts a request; {"kind": "ai.result", "id"} asks about one.
+    Both wait up to HOLD seconds for the result."""
+    store, node = _store()
+    if not node:
+        return jsonify(ok=False), 404
+    length = request.content_length
+    if length is None or not 0 < length <= 300 * 1024:
+        return jsonify(ok=False), 413
+    request.max_content_length = 300 * 1024
+    raw = request.get_data(cache=False)
+    try:
+        _, server = store.agent_authenticate(AI_PATH, raw, _headers())
+    except PermissionError:
+        return jsonify(ok=False, error='unauthorized', server_time=int(time.time())), 401
+    if request.headers.get('X-ATS-Monitor') != node['id']:
+        return jsonify(ok=False, error='This server joined a different Monitor'), 409
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        return jsonify(ok=False), 400
+    if data.get('kind') == 'ai':
+        target = data.get('target') or server['id']
+        if isinstance(target, str) and not __import__('ats_cluster').ID.fullmatch(target):
+            match = [s for s in store.servers() if s['name'].lower() == target.lower()]
+            target = match[0]['id'] if len(match) == 1 else target
+        try:
+            jid = store.ai_submit(server['id'], target, data.get('op'), data.get('args') or {}, data.get('who'))
+        except PermissionError as exc:
+            return jsonify(ok=True, monitor_id=node['id'], state='refused', result={'t': 'result', 'ok': False, 'code': 'denied', 'error': str(exc)})
+        except ValueError as exc:
+            return jsonify(ok=True, monitor_id=node['id'], state='refused', result={'t': 'result', 'ok': False, 'code': 'validation', 'error': str(exc)[:300]})
+        import security
+        security.record('ai_request', '%s → %s: %s' % (server['name'], store.server(target)['name'], str(data.get('op'))[:60]))
+        import threading
+        threading.Thread(target=_run_ai, args=(store, jid), daemon=True).start()
+    elif data.get('kind') == 'ai.result':
+        jid = str(data.get('id') or '')
+    else:
+        return jsonify(ok=False), 400
+    deadline = time.time() + HOLD
+    pause = 0.05
+    while True:
+        job = store.ai_job(jid, source=server['id'])
+        if not job:
+            return jsonify(ok=False, error='No such request'), 404
+        if job['state'] in ('done', 'failed') or time.time() >= deadline:
+            break
+        time.sleep(pause)
+        pause = min(pause * 1.3, 0.5)
+    return jsonify(ok=True, monitor_id=node['id'], id=jid, state=job['state'], result=job['result'])
