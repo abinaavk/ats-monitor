@@ -74,7 +74,7 @@ RANGES = {
     'max_memory_mb': (64, 65536),
     'cpu_quota': (5, 800),
 }
-DEPLOY_KEYS = {'name', 'domain', 'port', 'repo_url', 'branch', 'runtime', 'storage_root', 'workers',
+DEPLOY_KEYS = {'name', 'domain', 'port', 'repo_url', 'branch', 'runtime', 'storage_root', 'workers', 'database_mode',
                'max_memory_mb', 'cpu_quota', 'container_port', 'env', 'auto_update'}
 PATCH_KEYS = {'domain', 'port', 'branch', 'repo_url', 'workers', 'max_memory_mb', 'cpu_quota',
               'container_port', 'env', 'auto_update'}
@@ -256,6 +256,10 @@ def _validate_deploy(src):
         out['env'] = _env(src['env'])
     if 'auto_update' in src:
         out['auto_update'] = _bool(src['auto_update'], 'auto_update')
+    if src.get('database_mode') not in (None, ''):
+        if src['database_mode'] not in ('local', 'remote'):
+            raise ApiError('database_mode must be local or remote')
+        out['database_mode'] = src['database_mode']
     return out
 
 
@@ -745,6 +749,21 @@ def services_deploy():
     return _job_accepted(start_job('services.deploy', args['name'], args), 'services.deploy', args['name'])
 
 
+@bp.route('/repo/inspect', methods=['POST'])
+def repo_inspect():
+    """Look at a repository before deploying it (runtime, ports, database). The server clones it shallowly and reads it; nothing runs."""
+    src = _github(_body())
+    _reject_unknown(src, {'repo_url', 'branch', 'name'}, 'inspection')
+    if not src.get('repo_url'):
+        raise ApiError('repo_url is required')
+    args = {'repo_url': _repo(src['repo_url'])}
+    if src.get('branch') not in (None, ''):
+        args['branch'] = _branch(src['branch'])
+    if src.get('name') not in (None, ''):
+        args['name'] = _name(src['name'])
+    return _sync('repo.inspect', args, timeout=200)
+
+
 @bp.route('/services/<name>', methods=['GET'])
 def service_get(name):
     return _sync('services.get', {'name': _name(name)})
@@ -846,6 +865,15 @@ def backups_create():
     name = _name(src.get('name'))
     args = {'name': name, 'gdrive': _bool(src.get('gdrive', False), 'gdrive')}
     return _job_accepted(start_job('backups.create', name, args), 'backups.create', name)
+
+
+@bp.route('/backups/part', methods=['GET'])
+def backups_part():
+    """One 2 MiB part of a local backup (base64), for the Monitor to copy it off this server (backups through the Monitor)."""
+    name = request.args.get('filename', '')
+    if not FILENAME_RE.fullmatch(name):
+        raise ApiError('invalid backup filename')
+    return _sync('backups.read', {'filename': name, 'index': _int(request.args.get('index', '0'), 'index', 0, 20000)}, timeout=120)
 
 
 @bp.route('/backups/restore', methods=['POST'])

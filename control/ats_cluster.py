@@ -31,6 +31,30 @@ import uuid
 MAX_BODY = 262144
 MAX_OUTPUT = 4 * 1024 * 1024
 WINDOW = 120
+# AI access through the Monitor: what an AI session on one server may ask ATS on another (or the same) server to do.
+# The groups and operations are the ones ATS's own AI access uses (ATS ats_ai_access.GROUPS); the target server's own
+# AI access setting still applies on top, so the Monitor can only narrow what a server allows, never widen it.
+AI_GROUPS = {
+    'read': ('services.list', 'services.get', 'services.status_text', 'services.logs', 'operations.get', 'ports.suggest',
+             'domains.check', 'webhook.get', 'system.dependencies', 'docker.info', 'cloudflare.status', 'cloudflare.dns.get',
+             'cloudflare.dns.check', 'backups.list'),
+    'create': ('services.deploy',),
+    'edit': ('services.config.set', 'services.env.set', 'services.resources', 'webhook.set', 'cloudflare.dns.set'),
+    'deploy': ('services.redeploy', 'deployments.rollback'),
+    'control': ('services.action', 'backups.create'),
+    'delete': ('services.delete', 'services.logs.clear'),
+}
+AI_RUN_SECONDS = 50 * 60          # the target's own "Ask" can wait 15 minutes, and a deploy may run 30
+AI_KEEP_SECONDS = 24 * 3600
+
+
+def ai_group(op):
+    if op == 'ai.policy':
+        return 'policy'
+    for group, ops in AI_GROUPS.items():
+        if op in ops:
+            return group
+    return None
 ID = re.compile(r'^[0-9a-f]{32}$')
 NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$')
 REPO = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
@@ -143,6 +167,14 @@ class Store:
                 headers TEXT NOT NULL, created REAL NOT NULL, state TEXT NOT NULL DEFAULT 'pending', status INTEGER, reply TEXT);
               CREATE INDEX IF NOT EXISTS agent_queue_pending ON agent_queue(server_id, state);
               CREATE TABLE IF NOT EXISTS agent_seen(server_id TEXT PRIMARY KEY, at REAL NOT NULL, protocol INTEGER);
+              CREATE TABLE IF NOT EXISTS ai_rules(source TEXT NOT NULL, target TEXT NOT NULL, grp TEXT NOT NULL,
+                rule TEXT NOT NULL CHECK(rule IN ('allow','off')), PRIMARY KEY(source,target,grp));
+              CREATE TABLE IF NOT EXISTS ai_jobs(id TEXT PRIMARY KEY, source TEXT NOT NULL, target TEXT NOT NULL, op TEXT NOT NULL,
+                grp TEXT NOT NULL, who TEXT, args TEXT NOT NULL, state TEXT NOT NULL, result TEXT, created REAL NOT NULL, finished REAL);
+              CREATE TABLE IF NOT EXISTS webhook_receivers(id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                secret TEXT NOT NULL, public_host TEXT, joined REAL NOT NULL, last_seen REAL);
+              CREATE TABLE IF NOT EXISTS webhook_events(id INTEGER PRIMARY KEY, at REAL NOT NULL, service TEXT, event TEXT, ref TEXT,
+                commit_id TEXT, result TEXT, message TEXT, delivery TEXT);
             ''')
             db.execute('BEGIN IMMEDIATE')
             columns = {row['name'] for row in db.execute('PRAGMA table_info(servers)')}
@@ -477,7 +509,7 @@ class Store:
     def claim(self, scope, nonce):
         with self.db() as db:
             # Auth nonces expire outside the accepted timestamp window; deliveries do not.
-            if scope == 'auth':
+            if scope in ('auth', 'agent', 'receiver'):
                 db.execute('DELETE FROM seen WHERE scope=? AND created<?', (scope, time.time()-2*WINDOW))
             return db.execute('INSERT OR IGNORE INTO seen VALUES(?,?,?,\'accepted\',NULL)',
                               (scope, nonce, time.time())).rowcount == 1
@@ -644,6 +676,149 @@ class Store:
             else:
                 db.execute('INSERT INTO servers(id,name,domain,secret,connected,local) VALUES(?,?,?,?,1,0)', (sid, label, origin, secret))
         return self.server(sid)
+
+    def redeem_receiver(self, code, rid, label, secret, public_host=None):
+        """Save an ats-webhook receiver that presents a valid join code. Its public host becomes the payload URL shown for
+        new webhook mappings."""
+        node = self._local()
+        if not isinstance(rid, str) or not ID.fullmatch(rid):
+            raise ValueError('Invalid receiver identity')
+        name(label)
+        if not isinstance(secret, str) or not re.fullmatch('[0-9a-f]{64}', secret):
+            raise ValueError('Invalid receiver key')
+        if public_host is not None:
+            domain('https://' + str(public_host))
+        normalized, now = self._normalize_code(code), time.time()
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('DELETE FROM join_attempts WHERE at<?', (now - 300,))
+            if db.execute('SELECT count(*) FROM join_attempts WHERE at>?', (now - 60,)).fetchone()[0] >= 8:
+                raise RateLimited('Too many join attempts')
+            db.execute('INSERT INTO join_attempts(at) VALUES(?)', (now,))
+            if not normalized or db.execute('UPDATE join_codes SET used=1 WHERE hash=? AND used=0 AND expires>?',
+                                            (self._code_hash(normalized), now)).rowcount != 1:
+                raise PermissionError('Invalid or expired join code')
+            self._unique_secret(db, secret, '')
+            if db.execute('SELECT 1 FROM webhook_receivers WHERE secret=? AND id!=?', (secret, rid)).fetchone():
+                raise ValueError('Credentials already used by another receiver')
+            db.execute('INSERT INTO webhook_receivers(id,name,secret,public_host,joined) VALUES(?,?,?,?,?) '
+                       'ON CONFLICT(id) DO UPDATE SET name=excluded.name,secret=excluded.secret,public_host=excluded.public_host',
+                       (rid, label, secret, public_host, now))
+            if public_host:
+                db.execute('UPDATE node SET webhook=? WHERE id=?', (public_host, node['id']))
+        return next(r for r in self.receivers() if r['id'] == rid)
+
+    def receivers(self):
+        with self.db() as db:
+            return [dict(r) for r in db.execute('SELECT id,name,public_host,joined,last_seen FROM webhook_receivers ORDER BY name')]
+
+    def remove_receiver(self, rid):
+        with self.db() as db:
+            if db.execute('DELETE FROM webhook_receivers WHERE id=?', (rid,)).rowcount != 1:
+                raise ValueError('No such receiver')
+
+    def receiver_authenticate(self, path, body, headers):
+        """The ats-webhook receiver a signed delivery comes from (signature, time window, one-use nonce)."""
+        self._local()
+        rid, ts, nonce, sig = (headers.get(k, '') for k in ('X-ATS-Server', 'X-ATS-Time', 'X-ATS-Nonce', 'X-ATS-Signature'))
+        if not ID.fullmatch(rid or '') or not re.fullmatch('[0-9]{1,12}', ts or '') or abs(time.time() - int(ts)) > WINDOW \
+                or not re.fullmatch('[0-9a-f]{48}', nonce or '') or not re.fullmatch('[0-9a-f]{64}', sig or ''):
+            raise PermissionError('Unauthorized')
+        with self.db() as db:
+            row = db.execute('SELECT * FROM webhook_receivers WHERE id=?', (rid,)).fetchone()
+        if not row or not hmac.compare_digest(hmac.new(row['secret'].encode(), canonical('POST', path, body, rid, ts, nonce),
+                                                       hashlib.sha256).hexdigest(), sig):
+            raise PermissionError('Unauthorized')
+        if not self.claim('receiver', nonce):
+            raise PermissionError('Unauthorized')
+        with self.db() as db:
+            db.execute('UPDATE webhook_receivers SET last_seen=? WHERE id=?', (time.time(), rid))
+        return dict(row)
+
+    # ── AI access through the Monitor ──────────────────────────────────────
+    def ai_rule(self, source, target, group):
+        """'allow' or 'off'. Without a saved rule a server's AI may act on that same server (its own AI access setting
+        still decides), and never on another one."""
+        with self.db() as db:
+            row = db.execute('SELECT rule FROM ai_rules WHERE source=? AND target=? AND grp=?', (source, target, group)).fetchone()
+        if row:
+            return row['rule']
+        return 'allow' if source == target else 'off'
+
+    def ai_rules(self):
+        servers = [x for x in self.servers() if x['paired']]
+        with self.db() as db:
+            saved = {(r['source'], r['target'], r['grp']): r['rule'] for r in db.execute('SELECT * FROM ai_rules')}
+        rows = []
+        for src in servers:
+            for dst in servers:
+                rules = {g: saved.get((src['id'], dst['id'], g), 'allow' if src['id'] == dst['id'] else 'off') for g in AI_GROUPS}
+                rows.append({'source': src['id'], 'source_name': src['name'], 'target': dst['id'], 'target_name': dst['name'], 'rules': rules})
+        return {'groups': list(AI_GROUPS), 'pairs': rows}
+
+    def set_ai_rule(self, source, target, group, rule):
+        if group not in AI_GROUPS or rule not in ('allow', 'off'):
+            raise ValueError('Choose a known group and allow or off')
+        self.server(source)
+        self.server(target)
+        with self.db() as db:
+            db.execute('INSERT INTO ai_rules VALUES(?,?,?,?) ON CONFLICT(source,target,grp) DO UPDATE SET rule=excluded.rule',
+                       (source, target, group, rule))
+
+    def ai_submit(self, source, target, op, args, who=''):
+        """Record an AI request from `source` for `target`. Raises PermissionError when the rules refuse it."""
+        if not isinstance(op, str) or not isinstance(args, dict):
+            raise ValueError('Send an operation and its arguments')
+        group = ai_group(op)
+        if group is None:
+            raise PermissionError(f'{op[:60]} is not available to AI sessions')
+        target_server = self.server(target)
+        if group != 'policy' and self.ai_rule(source, target, group) != 'allow':
+            raise PermissionError(f'The Monitor does not let AI on this server do "{group}" on {target_server["name"]}. '
+                                  'The owner can change this in Monitor → Settings → AI access.')
+        body = json.dumps(args, separators=(',', ':'))
+        if len(body) > 262144:
+            raise ValueError('Request is larger than 256 KiB')
+        jid, now = secrets.token_hex(16), time.time()
+        with self.db() as db:
+            db.execute('DELETE FROM ai_jobs WHERE created<?', (now - AI_KEEP_SECONDS,))
+            db.execute('INSERT INTO ai_jobs(id,source,target,op,grp,who,args,state,created) VALUES(?,?,?,?,?,?,?,?,?)',
+                       (jid, source, target, op, group, str(who or '')[:64], body, 'queued', now))
+        return jid
+
+    def ai_job(self, jid, source=None):
+        with self.db() as db:
+            row = db.execute('SELECT * FROM ai_jobs WHERE id=?', (str(jid or ''),)).fetchone()
+        if not row or (source is not None and row['source'] != source):
+            return None
+        job = dict(row)
+        job['args'] = json.loads(job['args'])
+        job['result'] = json.loads(job['result']) if job['result'] else None
+        return job
+
+    def ai_jobs(self, limit=100):
+        with self.db() as db:
+            rows = db.execute('SELECT id,source,target,op,grp,who,state,created,finished FROM ai_jobs ORDER BY created DESC LIMIT ?', (limit,))
+            return [dict(r) for r in rows]
+
+    def ai_run(self, jid):
+        """Hand a queued job to its target server and keep the result. Safe to call once per job."""
+        with self.db() as db:
+            if db.execute("UPDATE ai_jobs SET state='running' WHERE id=? AND state='queued'", (jid,)).rowcount != 1:
+                return self.ai_job(jid)
+        job = self.ai_job(jid)
+        source = self.server(job['source'])
+        try:
+            data = remote(self.server(job['target']), {'kind': 'ai.op', 'op': job['op'], 'args': job['args'], 'who': job['who'],
+                                                       'source': {'id': source['id'], 'name': source['name']}},
+                          timeout=AI_RUN_SECONDS)
+            result = data.get('result') if isinstance(data.get('result'), dict) else {'t': 'result', 'ok': False, 'error': 'No result'}
+        except (TransportError, ValueError, LookupError) as exc:
+            result = {'t': 'result', 'ok': False, 'code': 'failed', 'error': str(exc)[:500]}
+        with self.db() as db:
+            db.execute("UPDATE ai_jobs SET state=?,result=?,finished=? WHERE id=?",
+                       ('done' if result.get('ok') else 'failed', json.dumps(result), time.time(), jid))
+        return self.ai_job(jid)
 
     def agent_authenticate(self, path, body, headers):
         """The server a signed poll comes from, after checking its signature, time window and one-use nonce."""
