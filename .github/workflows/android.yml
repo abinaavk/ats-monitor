@@ -51,6 +51,7 @@ jobs:
     steps:
       - name: Release key is set up
         if: env.HAS_KEY != 'true'
+        working-directory: .
         run: echo "::notice::Add the ATS_ANDROID_* secrets to build a signed release APK (see android/README.md)."
       - uses: actions/checkout@v4
         if: env.HAS_KEY == 'true'
