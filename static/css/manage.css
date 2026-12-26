@@ -785,3 +785,4 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 .mg-cfdns .mg-tablewrap { margin-top: 0.2rem; }
 .mg-hook-connect{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .mg-hook-connect code{flex:none}
+.mg-radio { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; cursor: pointer; }

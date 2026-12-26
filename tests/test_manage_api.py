@@ -764,3 +764,26 @@ class TestJobs(Base):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestRepoInspect(Base):
+    def sent(self):
+        return [(c['argv'][1], json.loads(c['stdin'] or '{}')) for c in self.calls() if c['argv'][1] in ('repo.inspect', 'services.deploy')]
+
+    def test_inspection_is_checked_then_sent_to_ats(self):
+        self.assertEqual(self.c.post('/api/manage/repo/inspect', json={'repo_url': 'https://github.com/me/app.git'}).status_code, 403)
+        for bad in ({}, {'repo_url': 'file:///etc'}, {'repo_url': 'https://github.com/me/app.git', 'branch': '../x'},
+                    {'repo_url': 'https://github.com/me/app.git', 'run': 'yes'}, {'repo_url': 'https://github.com/me/app.git', 'name': 'a b'}):
+            self.assertEqual(self.c.post('/api/manage/repo/inspect', json=bad, headers=H).status_code, 400, bad)
+        self.assertEqual(self.sent(), [])
+        r = self.c.post('/api/manage/repo/inspect', json={'repo_url': 'https://github.com/me/app.git', 'branch': 'dev', 'name': 'app'}, headers=H)
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(self.sent(), [('repo.inspect', {'repo_url': 'https://github.com/me/app.git', 'branch': 'dev', 'name': 'app'})])
+
+    def test_the_database_question_reaches_the_deploy(self):
+        body = {'name': 'app', 'repo_url': 'https://github.com/me/app.git', 'domain': 'app.example.com'}
+        self.assertEqual(self.c.post('/api/manage/services', json=dict(body, database_mode='cloud'), headers=H).status_code, 400)
+        r = self.c.post('/api/manage/services', json=dict(body, database_mode='remote'), headers=H)
+        self.assertEqual(r.status_code, 202, r.get_json())
+        self.wait_job(r.get_json()['data']['job_id'])
+        self.assertEqual(self.sent()[-1][1]['database_mode'], 'remote')
