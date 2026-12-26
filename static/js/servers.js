@@ -58,22 +58,22 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
     const stateOf = server => server.local ? 'local' : server.revocation_pending ? 'pending' : !server.paired ? 'revoked'
         : !server.connected ? 'disconnected' : (results.get(server.id)?.state || 'checking');
     const PROBLEMS = {
-        pending: 'This Global never confirmed the revocation, so its old key may still work. Update ID and passkey with a fresh pairing file from that Global.',
+        pending: 'This server never confirmed the revocation, so its old key may still work. Update its ID and passkey with a fresh pairing file from that server.',
         revoked: 'Access was revoked and no key is saved. Pair this server again with a fresh pairing file.',
         disconnected: 'You disconnected this server. Nothing is sent to it until you reconnect.',
-        attention: 'Reachable, but its Monitor adapter is not configured. On that Global run: sudo python3 app.py server setup --apply'
+        attention: 'Reachable, but its Monitor adapter is not configured. On that server run: sudo python3 app.py server setup --apply'
     };
     const summarize = servers => {
         const remote = servers.filter(server => !server.local);
         const states = remote.map(stateOf);
-        const online = states.filter(state => state === 'online').length;
+        const online = states.filter(state => state === 'online').length + (servers.length - remote.length);
         const trouble = states.filter(state => !['online', 'checking'].includes(state)).length;
-        const parts = ['1 Local', `${remote.length} Global`];
-        if (remote.length) parts.push(`${online} online`);
+        const parts = [`${servers.length} ${servers.length === 1 ? 'server' : 'servers'}`];
+        if (servers.length) parts.push(`${online} online`);
         if (trouble) parts.push(`${trouble} need${trouble === 1 ? 's' : ''} attention`);
         document.getElementById('serversSummary').textContent = parts.join(' · ');
         const glance = document.getElementById('glanceServers');
-        if (glance) glance.textContent = remote.length ? `${online} of ${remote.length} Global online` : 'Local only';
+        if (glance) glance.textContent = servers.length ? `${online} of ${servers.length} online` : 'No servers yet';
     };
     const copy = async (text, label) => {
         try { await navigator.clipboard.writeText(text); show(`${label} copied.`); return true; }
@@ -108,7 +108,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             const head = el('header', 'srv-head');
             const dot = el('span', 'srv-dot'); dot.setAttribute('aria-hidden', 'true');
             const titles = el('div', 'srv-title');
-            titles.append(el('h3', '', server.name), el('span', 'srv-role', server.local ? 'Local · this server' : 'Global'));
+            titles.append(el('h3', '', server.name), el('span', 'srv-role', server.local ? 'Runs this Monitor' : server.connection === 'outbound' ? 'Connects out' : server.connection === 'waiting' ? 'Waiting to connect' : 'Server'));
             const chip = el('span', 'srv-chip', 'Active'); chip.hidden = server.id !== (activeId() || data.primary_id);
             const badge = el('span', 'srv-badge'); badge.setAttribute('role', 'status');
             head.append(dot, titles, chip, badge);
@@ -130,7 +130,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             idCopy.setAttribute('aria-label', 'Copy the full server ID');
             const [idRow, idValue] = fact('Server ID', idCode, idCopy);
             idValue.classList.add('srv-idrow');
-            const [adapterRow, adapterValue] = fact('Management', server.local ? 'Local · runs here' : '—');
+            const [adapterRow, adapterValue] = fact('Management', server.local ? 'Runs here' : '—');
             const [lastRow, lastValue] = fact('Last check', server.local ? 'Not needed · this server' : '—');
             const mapped = server.mappings || [];
             const [mapRow, mapValue] = fact('GitHub webhooks');
@@ -220,7 +220,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             if (!server.local) {
                 const details = el('details', 'srv-section');
                 details.append(el('summary', '', 'Update ID and passkey'));
-                details.append(el('p', 'srv-hint', 'Paste the current pairing file from this Global (files/pairing.json). The new credentials are verified before anything is saved. Connection state and webhook mappings are preserved.'));
+                details.append(el('p', 'srv-hint', 'Paste the current pairing file from this server (files/pairing.json). The new credentials are verified before anything is saved. Connection state and webhook mappings are preserved.'));
                 const form = el('form', 'server-edit cred-form'); form.autocomplete = 'off';
                 const fields = {};
                 const paste = el('label', 'paste', 'Pairing file contents (optional, fills the fields)');
@@ -228,7 +228,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
                 for (const [key, text, value, type, pattern] of [
                     ['name', 'Server name', server.name, 'text', ''],
                     ['domain', 'HTTPS API origin', server.domain, 'url', ''],
-                    ['id', 'Global server ID', server.id, 'text', '[0-9a-f]{32}'],
+                    ['id', 'Server ID', server.id, 'text', '[0-9a-f]{32}'],
                     ['secret', 'New private passkey', '', 'password', '[0-9a-f]{64}']]) {
                     const field = el('label', '', text);
                     const input = el('input'); input.type = type; input.value = value; input.required = true; input.autocomplete = 'off';
@@ -258,7 +258,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             if (!server.local) {
                 const details = el('details', 'srv-section srv-danger');
                 details.append(el('summary', '', 'Danger zone'));
-                if (server.paired) details.append(el('p', 'srv-hint', 'Revoking invalidates this Global\'s key on the Global itself, then removes the saved copy here. You will need a fresh pairing file to use it again.'));
+                if (server.paired) details.append(el('p', 'srv-hint', 'Revoking invalidates this server\'s key on the server itself, then removes the saved copy here. You will need a fresh pairing file to use it again.'));
                 details.append(el('p', 'srv-hint', 'Removing forgets this server here: its key is revoked on it first, and its webhook mappings and muted issues are deleted. Services on it keep running.'));
                 const row = el('div', 'srv-danger-actions');
                 if (server.paired) row.append(button('Revoke access…', 'srv-bad', () => connectionAction(server, 'revoke')));
@@ -266,7 +266,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
                 details.append(row);
                 more.append(details);
             }
-            if (server.local) more.append(el('span', 'srv-muted srv-note', 'Local identity is set in the ATS CLI (server configuration).'));
+            if (server.local) more.append(el('span', 'srv-muted srv-note', 'This server\'s name is set in the ATS command line (server configure).'));
             foot.append(more, actions);
             list.append(card);
             apply(state, '');
@@ -278,13 +278,13 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
                     apply(results.get(server.id).state, '', ms);
                 }).catch(error => {
                     results.set(server.id, {state: 'offline'});
-                    apply('offline', error.message && error.message !== 'Server unavailable' ? error.message : 'Cannot reach this Global. Check its daemon and HTTPS tunnel.', Math.round(performance.now() - started));
+                    apply('offline', error.message && error.message !== 'Server unavailable' ? error.message : 'Cannot reach this server. Check its ATS service and connection.', Math.round(performance.now() - started));
                 });
             }
         }
         if (!data.servers.some(item => !item.local)) {
             const empty = el('div', 'srv-empty');
-            empty.append(el('h3', '', 'No Global servers yet'), el('p', '', 'Add one to deploy and manage services on another machine from this dashboard.'),
+            empty.append(el('h3', '', 'No servers yet'), el('p', '', 'Make a join code below and run the command on a server to manage it from this dashboard.'),
                 button('Add your first server', 'srv-primary', () => focusPairing()));
             list.append(empty);
         }
@@ -361,8 +361,8 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         });
     }
     async function connectionAction(server, action) {
-        if (action === 'revoke' && !confirm(`Revoke ${server.name}? New credentials must be generated on that Global server to pair again.`)) return;
-        show(action === 'disconnect' ? 'Disconnecting…' : action === 'revoke' ? 'Revoking access on Global…' : 'Verifying Global connectivity…');
+        if (action === 'revoke' && !confirm(`Revoke ${server.name}? You will need a new join code or pairing file to connect it again.`)) return;
+        show(action === 'disconnect' ? 'Disconnecting…' : action === 'revoke' ? 'Revoking access…' : 'Checking the connection…');
         try {
             await change(`/api/servers/${server.id}/${action}`, {}); await load(); show('Connection updated.');
             if (window.atsTarget?.id === server.id) location.reload();
@@ -372,9 +372,10 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         const data=await json('/api/servers');render(data);
         const joinBox=document.getElementById('joinBox');
         if(joinBox)joinBox.hidden=data.mode!=='monitor';
+        document.querySelectorAll('.srv-legacy').forEach(node=>{node.hidden=data.mode==='monitor';});
         if(window.atsTarget) {
             const id=window.atsTarget.id;
-            selector.replaceChildren(...data.servers.map(server=>new Option(`${server.name} · ${server.local?'Local':'Global'}`,server.id)));
+            selector.replaceChildren(...data.servers.map(server=>new Option(server.name,server.id)));
             if(!data.servers.some(server=>server.id===id))selector.add(new Option('Selected server unavailable',id));
             selector.value=id;
             selector.title=selector.selectedOptions[0]?.textContent || '';
@@ -390,7 +391,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             const data=await load();
             let id=localStorage.getItem(selectedKey);
             if(!id){id=data.primary_id;localStorage.setItem(selectedKey,id);}
-            selector.replaceChildren(...data.servers.map(server=>new Option(`${server.name} · ${server.local?'Local':'Global'}`,server.id)));
+            selector.replaceChildren(...data.servers.map(server=>new Option(server.name,server.id)));
             let selected=data.servers.find(s=>s.id===id);
             if(!selected){selector.add(new Option('Selected server unavailable',id));selected={id,local:0,connected:0};}
             selector.value=id;selector.title=selector.selectedOptions[0]?.textContent || '';selector.disabled=false;window.atsTarget=Object.freeze(selected);

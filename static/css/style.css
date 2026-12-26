@@ -877,3 +877,4 @@ body.ats-busy { cursor: progress; }
     .ats-progress::before { animation-duration: 2.4s; }
     .ats-spin { animation-duration: 1.6s; }
 }
+.srv-legacy[hidden], .srv-codebox[hidden], details[hidden] { display: none; }

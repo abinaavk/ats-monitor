@@ -134,7 +134,7 @@ function vwPaintFleet() {
         const up = s.status === 'up' || (s.id === current && vwLiveHost);
         return `<button type="button" class="vw-srv${s.id === current ? ' current' : ''}" data-server="${esc(s.id)}" aria-pressed="${s.id === current}"
                 title="${esc(s.id === current ? 'You are viewing this server' : 'Switch to ' + s.name)}${s.error ? ' · ' + esc(s.error) : ''}">
-            <span class="vw-srv-h"><span class="vw-dot ${s.id === current && vwLiveHost ? 'ok' : tone(s)}" aria-hidden="true"></span><b>${esc(s.name)}</b><small>${s.local ? 'Local' : 'Global'}</small></span>
+            <span class="vw-srv-h"><span class="vw-dot ${s.id === current && vwLiveHost ? 'ok' : tone(s)}" aria-hidden="true"></span><b>${esc(s.name)}</b></span>
             <span class="vw-srv-m">${up ? metric('CPU', m.cpu) + (typeof m.cpu_temp === 'number' ? `<span><b>${esc(vwDeg(m.cpu_temp))}</b></span>` : '') + metric('mem', m.memory) + metric('disk', m.disk) : `<span>${esc(word(s))}</span>`}</span>
             <span class="vw-srv-f">${m.ats ? `<code>${esc(m.ats)}</code>` : ''}${s.outdated ? ' <span class="vw-srv-warn">update available</span>' : ''}${alerts ? ` <span class="${onlyWarn ? 'vw-srv-warn' : 'vw-srv-bad'}">${alerts} ${onlyWarn ? 'warning' : 'problem'}${alerts === 1 ? '' : 's'}</span>` : ''}</span>
         </button>`;
