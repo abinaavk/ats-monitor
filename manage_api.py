@@ -867,6 +867,15 @@ def backups_create():
     return _job_accepted(start_job('backups.create', name, args), 'backups.create', name)
 
 
+@bp.route('/backups/part', methods=['GET'])
+def backups_part():
+    """One 2 MiB part of a local backup (base64), for the Monitor to copy it off this server (backups through the Monitor)."""
+    name = request.args.get('filename', '')
+    if not FILENAME_RE.fullmatch(name):
+        raise ApiError('invalid backup filename')
+    return _sync('backups.read', {'filename': name, 'index': _int(request.args.get('index', '0'), 'index', 0, 20000)}, timeout=120)
+
+
 @bp.route('/backups/restore', methods=['POST'])
 def backups_restore():
     src = _body()

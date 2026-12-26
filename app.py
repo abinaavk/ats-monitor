@@ -60,6 +60,8 @@ import cloudflare_central
 app.register_blueprint(cloudflare_central.bp)
 import ai_rules_api
 app.register_blueprint(ai_rules_api.bp)
+import central_backups
+app.register_blueprint(central_backups.bp)
 import servers_api
 servers_api.initialize(app)
 import agent_api

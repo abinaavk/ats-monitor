@@ -155,7 +155,68 @@
         box.replaceChildren(table, ...(data.recent.length ? [el('h4', '', 'Recent requests'), recent] : []));
     }
 
-    const load = () => { loadGit(); loadCf(); };
+    // ── Backups for all servers ──────────────────────────────────────────────
+    async function loadBackups() {
+        const box = $('intBk');
+        if (!box) return;
+        let data;
+        try { data = await call('/api/central-backups'); } catch (e) { box.replaceChildren(el('p', 'st-muted', e.message)); return; }
+        const remoteForm = el('form');
+        const rl = el('label', '', 'Monitor rclone remote and folder'); rl.htmlFor = 'intBkRemote';
+        const ri = el('input', 'filter-input'); ri.id = 'intBkRemote'; ri.placeholder = 'gdrive:ats-backups'; ri.value = data.settings.remote || '';
+        const rb = el('button', 'term-btn', 'Save'); rb.type = 'submit';
+        const help = el('p', 'st-muted');
+        help.append('Set the remote up once on the Monitor: ', el('code', '', `sudo -u ats-monitor rclone config --config ${data.rclone_config}`));
+        remoteForm.append(rl, ri, rb, help);
+        remoteForm.addEventListener('submit', async event => {
+            event.preventDefault();
+            try { await call('/api/central-backups/settings', 'PUT', {remote: ri.value}); say('Backup remote saved.'); } catch (e) { say(e.message, true); }
+            loadBackups();
+        });
+        const list = el('ul', 'st-list');
+        for (const p of data.plans) {
+            const li = el('li', 'st-row');
+            const when = p.last_run ? new Date(p.last_run * 1000).toLocaleString() : 'not yet';
+            li.append(el('span', '', `${p.server_name || p.server_id} · ${p.service === '*' ? 'all services' : p.service} · every ${p.interval_hours} h · keep ${p.retain} · ${p.mode === 'monitor' ? 'through the Monitor' : 'by the server'} · last ${when}${p.last_error ? ' · failed: ' + p.last_error : ''}`));
+            const run = el('button', 'term-btn st-mini', 'Run now'); run.type = 'button';
+            run.addEventListener('click', async () => {
+                try { await call('/api/central-backups/run', 'POST', {server_id: p.server_id, service: p.service}); say('Backup started.'); } catch (e) { say(e.message, true); }
+            });
+            const del = el('button', 'term-btn st-mini', 'Remove'); del.type = 'button';
+            del.addEventListener('click', async () => {
+                if (!confirm('Remove this backup schedule? Backups already made are kept.')) return;
+                try { await call('/api/central-backups/plans', 'DELETE', {server_id: p.server_id, service: p.service}); say('Schedule removed.'); } catch (e) { say(e.message, true); }
+                loadBackups();
+            });
+            li.append(run, del); list.append(li);
+        }
+        const add = el('form', 'int-bk-add');
+        const server = el('select', 'filter-input'); server.setAttribute('aria-label', 'Server');
+        for (const s of data.servers) { const o = el('option', '', s.name); o.value = s.id; server.append(o); }
+        const service = el('input', 'filter-input'); service.setAttribute('aria-label', 'Service'); service.placeholder = 'service, or * for all'; service.value = '*';
+        const mode = el('select', 'filter-input'); mode.setAttribute('aria-label', 'Who uploads');
+        mode.innerHTML = '<option value="monitor">Through the Monitor</option><option value="server">By the server</option>';
+        const hours = el('input', 'filter-input'); hours.type = 'number'; hours.min = 1; hours.max = 720; hours.value = 24; hours.setAttribute('aria-label', 'Every how many hours');
+        const keep = el('input', 'filter-input'); keep.type = 'number'; keep.min = 1; keep.max = 100; keep.value = 7; keep.setAttribute('aria-label', 'Copies to keep');
+        const go = el('button', 'term-btn srv-primary', 'Add schedule'); go.type = 'submit';
+        add.append(server, service, mode, hours, keep, go);
+        add.addEventListener('submit', async event => {
+            event.preventDefault();
+            try {
+                await call('/api/central-backups/plans', 'PUT', {server_id: server.value, service: service.value.trim() || '*', mode: mode.value,
+                    interval_hours: +hours.value, retain: +keep.value});
+                say('Backup schedule saved.');
+            } catch (e) { say(e.message, true); }
+            loadBackups();
+        });
+        const recent = el('ul', 'st-list');
+        for (const r of data.runs.slice(0, 8)) recent.append(el('li', '', `${new Date(r.at * 1000).toLocaleString()} · ${r.server_name || ''} ${r.service} · ${r.state}${r.message ? ' · ' + r.message : ''}`));
+        box.replaceChildren(remoteForm, data.plans.length ? list : el('p', 'st-muted', 'No backup schedules yet.'),
+            ...(data.servers.length ? [add] : [el('p', 'st-muted', 'No servers have joined yet.')]),
+            ...(data.runs.length ? [el('h4', '', 'Recent backups'), recent] : []));
+    }
+
+    const load = () => { loadGit(); loadCf(); loadBackups(); };
     $('intRefresh')?.addEventListener('click', load);
     window.atsIntegrations = {load, loadAiRules};
 })();
