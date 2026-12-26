@@ -412,7 +412,7 @@ def register_shell(socketio, ns='/docker-shell', app=None):
     def _connect():
         from cluster_support import configured_node
         node = configured_node()
-        if node and node['role'] != 'local':
+        if node and node['role'] not in ('local', 'monitor'):
             return False
         if not security.socket_authorized(session.get('auth_id')):
             return False

@@ -116,7 +116,7 @@ def servers():
         node = store.node() if store else None
     except (OSError,sqlite3.Error):
         return jsonify(error='Server registry is not readable; check operator setup'),503
-    if not node or node['role'] != 'local':
+    if not node or node['role'] not in ('local', 'monitor'):
         return jsonify(error='Configure the primary Local with ATS server configure first'),503
     if request.method == 'GET':
         try:
@@ -129,7 +129,16 @@ def servers():
             mapped.setdefault(row['server_id'], []).append(
                 {'repository': row['repository'], 'service': row['service'], 'branch': row['branch']})
         listed = [dict(item, mappings=mapped.get(item['id'], [])) for item in store.servers()]
-        return jsonify(servers=listed, primary_id=node['id'], webhook=node.get('webhook'))
+        if node['role'] == 'monitor':
+            # Global-only: every server is paired, none is "this server". Say how each one is reached.
+            import ats_cluster
+            for item in listed:
+                seen, protocol = store.agent_seen(item['id'])
+                item['connection'] = 'outbound' if seen and time.time() - seen < ats_cluster.AGENT_FRESH else ('inbound' if item['domain'] else 'waiting')
+                item['last_seen'] = int(seen) if seen else None
+            first = next((item['id'] for item in listed if item['paired'] and item['connected']), listed[0]['id'] if listed else None)
+            return jsonify(servers=listed, primary_id=first, webhook=None, mode='monitor', monitor={'id': node['id'], 'name': node['name']})
+        return jsonify(servers=listed, primary_id=node['id'], webhook=node.get('webhook'), mode='local')
     error = guard()
     if error:
         return error
@@ -142,6 +151,34 @@ def servers():
     except (ValueError, OSError, sqlite3.Error) as exc:
         reason, code = explain(exc, 'Check identity, HTTPS domain, credentials and duplicate names/domains.', 'pair')
         return jsonify(error='Pairing failed: ' + reason, code=code),400
+
+
+@bp.post('/api/servers/join-code')
+def join_code():
+    """A one-time code and the command a new server runs to join this Monitor (control mode only)."""
+    error = guard()
+    if error:
+        return error
+    value = request.get_json(silent=True) or {}
+    try:
+        store = existing()
+        node = store.node()
+        if not node or node['role'] != 'monitor':
+            raise ValueError('Join codes need a Monitor in control mode (MONITOR_CONTROL_DB); pair with an HTTPS address and pairing code instead')
+        minutes = value.get('minutes', 30)
+        label = (value.get('name') or '').strip() or None
+        code, expires = store.make_join_code(minutes if isinstance(minutes, int) and not isinstance(minutes, bool) else 30, label)
+    except (ValueError, OSError, sqlite3.Error) as exc:
+        reason, code_ = explain(exc, 'Could not make a join code.', 'join code')
+        return jsonify(error=reason, code=code_), 400
+    import os as _os
+    url = (_os.environ.get('MONITOR_PUBLIC_URL') or request.host_url).rstrip('/')
+    if url.startswith('http://') and not _os.environ.get('MONITOR_PUBLIC_URL'):
+        url = 'https://' + url[len('http://'):]
+    security.record('join_code_created', label or '')
+    return jsonify(ok=True, code=code, expires=int(expires), monitor=url,
+                   command=f"sudo python3 app.py server join --monitor {url} --code {code}",
+                   installer=f"curl -fsSL https://ats.abinaavk.com/install.sh | sudo bash -s -- --monitor {url} --code {code}")
 
 
 def guard():

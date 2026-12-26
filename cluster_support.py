@@ -1,8 +1,20 @@
-"""Load the installed ATS transport. Deployment logic lives exclusively in ATS."""
+"""Load the server registry and signed transport.
+
+Two modes:
+  * control mode (MONITOR_CONTROL_DB is set): the Monitor is the control plane and owns its registry. The transport and
+    the fleet watcher come from this repository's control/ folder, so no ATS checkout is needed on the Monitor's machine.
+    Every ATS, including one on the same machine, is a paired server (global-only).
+  * legacy mode: the registry belongs to the primary Local ATS and its transport is imported from the ATS checkout.
+    This is also the mode of the private host adapter (remote_host.py) that ATS runs on every server.
+Deployment logic lives exclusively in ATS either way.
+"""
 import os
 from pathlib import Path
 import shlex
 import sys
+
+CONTROL = bool(os.environ.get('MONITOR_CONTROL_DB'))
+CONTROL_DIR = Path(__file__).resolve().parent / 'control'
 
 
 def _transport_dir():
@@ -30,7 +42,11 @@ def _transport_dir():
     return Path(ats_config.ats_home() or '/nonexistent-ats')
 
 
-_transport = _transport_dir()
+if CONTROL:
+    os.environ['ATS_CLUSTER_DB'] = os.environ['MONITOR_CONTROL_DB']
+    _transport = CONTROL_DIR
+else:
+    _transport = _transport_dir()
 if not (_transport / 'ats_cluster.py').is_file():
     raise ModuleNotFoundError(
         'ATS multi-server transport is missing. Install/update ATS and '
@@ -39,7 +55,10 @@ if not (_transport / 'ats_cluster.py').is_file():
         'This module is supplied by ATS, not a PyPI requirement.'
     )
 # Keep Monitor's own app.py ahead of ATS's identically named entry point.
-sys.path.append(str(_transport))
+if CONTROL:
+    sys.path.insert(0, str(_transport))    # control/ has no app.py, and must win over any ATS checkout on the path
+else:
+    sys.path.append(str(_transport))
 from ats_cluster import Store, remote, MAX_BODY
 try:
     from ats_cluster import github_repository
@@ -53,15 +72,28 @@ except ImportError:  # An older ATS: the same rule ATS uses for mappings.
             raise ValueError('not a github.com URL')
         return match.group(1)
 try:
+    from ats_cluster import RateLimited
+except ImportError:  # An older ATS
+    class RateLimited(ValueError):
+        pass
+try:
     from ats_cluster import TransportError
 except ImportError:  # An older ATS: failures fall back to generic wording.
     class TransportError(Exception):
         code = 'transport'
 
 
+def is_control(node):
+    """True for the registry that manages servers: the Monitor's own (control mode) or the old primary Local's."""
+    return bool(node) and node.get('role') in ('monitor', 'local')
+
+
 def registry(store_factory=Store):
-    """Opening a legacy Monitor must not create or require a new /etc database."""
+    """Opening a legacy Monitor must not create or require a new /etc database. In control mode the Monitor's own
+    registry is created on first use."""
     path = os.environ.get('ATS_CLUSTER_DB', '/etc/ats/cluster.sqlite3')
+    if CONTROL:
+        return store_factory(path)
     try:
         os.stat(path)
     except FileNotFoundError:

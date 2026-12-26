@@ -115,8 +115,9 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             const problem = el('p', 'srv-problem'); problem.hidden = true;
             const facts = el('dl', 'srv-facts');
             // Same five fields in the same order on every card; a field that does not apply says so instead of vanishing.
-            const addr = el('span', 'srv-mono srv-addr', server.local ? (data.webhook || 'not set') : server.domain);
-            addr.title = server.local ? (data.webhook ? 'https://' + data.webhook : 'No webhook host is configured') : server.domain;
+            const reach = server.domain || (server.connection === 'outbound' ? 'Connected out to this Monitor' : !server.paired ? 'Waiting to join with a code' : 'Waiting for its ATS to connect');
+            const addr = el('span', 'srv-mono srv-addr', server.local ? (data.webhook || 'not set') : reach);
+            addr.title = server.local ? (data.webhook ? 'https://' + data.webhook : 'No webhook host is configured') : reach;
             const [addressRow] = fact(server.local ? 'Webhook receiver' : 'Address', addr);
             const idCode = el('code', 'srv-mono srv-id', server.id.slice(0, 8) + '…');
             idCode.title = server.id;
@@ -369,6 +370,8 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
     }
     async function load() {
         const data=await json('/api/servers');render(data);
+        const joinBox=document.getElementById('joinBox');
+        if(joinBox)joinBox.hidden=data.mode!=='monitor';
         if(window.atsTarget) {
             const id=window.atsTarget.id;
             selector.replaceChildren(...data.servers.map(server=>new Option(`${server.name} · ${server.local?'Local':'Global'}`,server.id)));
@@ -461,6 +464,22 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
     document.getElementById('refreshServers').addEventListener('click',()=>{results.clear();show('Refreshing…');load().then(()=>show('')).catch(error=>show(error.message,true));});
     document.getElementById('addServerJump').addEventListener('click',()=>focusPairing());
     document.addEventListener('click',event=>{const target=event.target.closest('[data-copy]');if(target)copy(target.dataset.copy,'Command');});
+    document.getElementById('joinForm')?.addEventListener('submit',async event=>{
+        event.preventDefault();
+        const form=event.currentTarget;
+        try {
+            const made=await change('/api/servers/join-code',{name:form.elements.joinName.value,minutes:Number(form.elements.joinMinutes.value)});
+            document.getElementById('joinCommand').textContent=made.command;
+            document.getElementById('joinCopy').dataset.copy=made.command;
+            document.getElementById('joinExpires').textContent='Code '+made.code+' works once, until '+new Date(made.expires*1000).toLocaleString()+'.';
+            document.getElementById('joinResult').hidden=false;
+            show('Join code ready. Run the command on the new server; it appears here once its ATS connects.');
+        } catch (error) { show(error.message, true); }
+    });
+    document.getElementById('joinCopy')?.addEventListener('click',event=>{
+        const text=event.currentTarget.dataset.copy||'';
+        navigator.clipboard?.writeText(text).then(()=>show('Command copied.')).catch(()=>{});
+    });
     document.getElementById('pairCode').addEventListener('submit',async event=>{
         event.preventDefault();const form=event.currentTarget;const submit=form.querySelector('button[type="submit"]');submit.disabled=true;show('Pairing with the one-time code…');
         try {await change('/api/servers/pair-code',{domain:form.elements.codeDomain.value,code:form.elements.codeValue.value,name:form.elements.codeName.value});form.reset();await load();show('Paired and verified. No key was copied by hand.');}
