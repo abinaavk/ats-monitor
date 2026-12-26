@@ -496,7 +496,7 @@
 
 <section class="tabcontent" id="tab-settings">
   <div class="st-glance" id="stGlance" aria-label="At a glance">
-    <button type="button" class="st-tile" data-jump="servers"><small>Servers</small><b id="glanceServers">Checking…</b><span>Manage Local &amp; Global</span></button>
+    <button type="button" class="st-tile" data-jump="servers"><small>Servers</small><b id="glanceServers">Checking…</b><span>Join and manage servers</span></button>
     <button type="button" class="st-tile" data-jump="general"><small>Host</small><b id="glanceHost">Open This server</b><span>Domains, storage, Cloudflare</span></button>
     <button type="button" class="st-tile" data-jump="security"><small>Session</small><b id="glanceSecurity">Checking…</b><span>Sign-in policy</span></button>
     <button type="button" class="st-tile" data-jump="devices"><small>Devices</small><b id="glanceDevices">Open Devices</b><span>Browsers &amp; trust</span></button>
@@ -507,7 +507,7 @@
       <div id="stNavList">
         <div class="st-group"><p class="st-group-title">Workspace</p>
           <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-settings="general" aria-current="page" data-keywords="general this server host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small>Storage, Cloudflare, tools</small></button>
-          <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-settings="servers" data-keywords="servers global local pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Local &amp; Global control</small></button>
+          <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-settings="servers" data-keywords="servers join code pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Join and manage servers</small></button>
           <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-settings="integrations" data-keywords="integrations git github forgejo gitea repository webhook deploy key cloudflare dns record zone token backups rclone schedule"><span>Git, DNS &amp; backups</span><small>For all servers</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Security</p>
@@ -606,7 +606,7 @@
         </div>
 </section>
       <section class="st-panel" id="st-servers" aria-labelledby="st-nav-servers" hidden>
-        <div class="st-heading"><div><h2>Servers</h2><p>This server (Local) runs Monitor and receives GitHub webhooks. Global servers are controlled from here over signed HTTPS; their passkeys stay on this server and are never saved in the browser.</p></div>
+        <div class="st-heading"><div><h2>Servers</h2><p>Every server joins with a one-time code and connects out to this Monitor over signed HTTPS. Keys stay on this Monitor and are never saved in the browser.</p></div>
           <div class="st-actions"><button class="term-btn" id="refreshServers" type="button">Refresh</button><button class="term-btn srv-primary" id="addServerJump" type="button">Add a server</button></div></div>
         <p id="serversSummary" class="srv-summary" aria-live="polite"></p>
         <p id="serversMessage" role="status" aria-live="polite"></p>
@@ -616,8 +616,8 @@
         <section id="fleetBackup" class="fleet" aria-labelledby="backupTitle"></section>
         <div class="srv-lower">
         <section id="addServer" class="srv-add" aria-labelledby="addServerTitle">
-          <h3 id="addServerTitle">Add a Global server</h3>
-          <p class="srv-hint">Pair a prepared server below, or open the setup guide for a new one.</p>
+          <h3 id="addServerTitle">Add a server</h3>
+          <p class="srv-hint srv-legacy">Pair a prepared server below, or open the setup guide for a new one.</p>
           <div class="srv-codebox" id="joinBox" hidden>
             <h4>Add a server with one command</h4>
             <p>Make a code, then run the command on the new server. Its ATS connects out to this Monitor, so it needs no tunnel route of its own. The code works once.</p>
@@ -628,13 +628,13 @@
               <small id="joinExpires"></small>
             </div>
           </div>
-          <details class="srv-setup" id="globalSetup">
-            <summary id="srvSetupTitle">Set up a new Global server</summary>
+          <details class="srv-setup srv-legacy" id="globalSetup">
+            <summary id="srvSetupTitle">Set up a new server</summary>
             <div class="srv-setup-body">
-            <p>Run one command on the Global server. It installs the API service and adds the tunnel route for you, then proves both work. Monitor never runs commands on a Global itself.</p>
+            <p>Run one command on the new server. It installs the API service and adds the tunnel route for you, then proves both work. The Monitor never runs commands on that server itself.</p>
             <div class="srv-cols">
               <div><h4>Done for you</h4><ul class="srv-ticks">
-                <li>Writes and enables the systemd service for the Global API, then starts it.</li>
+                <li>Writes and enables the systemd service for the server API, then starts it.</li>
                 <li>Adds <code>your-api-host /v1/request &rarr; 127.0.0.1:9997</code> to your Cloudflare config, keeps every other route and restarts cloudflared once.</li>
                 <li>Validates the config and service file first, checks the Monitor adapter, and restores the previous files if anything fails.</li>
                 <li>Verifies signed health on the server itself and over the public HTTPS address.</li></ul></div>
@@ -645,24 +645,24 @@
                 <li>Python with Flask for the adapter. Setup names the exact package if it is missing.</li></ul></div>
             </div>
             <div class="srv-cmds">
-              <div><small>First time only: name this Global and set its API address</small><div class="srv-cmd"><code>sudo python3 app.py server configure --role global --name 'My Global' --api-domain https://api.example.com</code><button class="term-btn srv-mini" type="button" data-copy="sudo python3 app.py server configure --role global --name 'My Global' --api-domain https://api.example.com">Copy</button></div></div>
+              <div><small>First time only: name this server and set its API address</small><div class="srv-cmd"><code>sudo python3 app.py server configure --role global --name 'My server' --api-domain https://api.example.com</code><button class="term-btn srv-mini" type="button" data-copy="sudo python3 app.py server configure --role global --name 'My server' --api-domain https://api.example.com">Copy</button></div></div>
               <div><small>Install the service and tunnel route (add <b>--install-monitor</b> if Monitor is not on that server yet)</small><div class="srv-cmd"><code>sudo python3 app.py server setup --apply --install-monitor</code><button class="term-btn srv-mini" type="button" data-copy="sudo python3 app.py server setup --apply --install-monitor">Copy</button></div></div>
               <div><small>Check everything at any time</small><div class="srv-cmd"><code>sudo python3 app.py server doctor</code><button class="term-btn srv-mini" type="button" data-copy="sudo python3 app.py server doctor">Copy</button></div></div>
             </div>
             </div>
           </details>
 
-          <div class="srv-codebox">
+          <div class="srv-codebox srv-legacy">
             <h4>Pair with a one-time code</h4>
-            <p>On the Global server, run this command to create a code. Enter its HTTPS address and the code below. The code expires in 10 minutes and works once.</p>
+            <p>On the other server, run this command to create a code. Enter its HTTPS address and the code below. The code expires in 10 minutes and works once.</p>
             <div class="srv-cmd"><code>sudo python3 app.py server pair-code</code><button class="term-btn srv-mini" type="button" data-copy="sudo python3 app.py server pair-code">Copy</button></div>
             <form id="pairCode" autocomplete="off"><div class="srv-code-fields"><label>HTTPS API origin<input name="codeDomain" type="url" placeholder="https://api.example.com" required></label><label>One-time code<input name="codeValue" required maxlength="20" placeholder="ABCD-EFGH-JKLM" autocapitalize="characters" spellcheck="false" autocomplete="off"></label><label>Name (optional)<input name="codeName" maxlength="64" placeholder="Taken from the server"></label></div><button type="submit" class="term-btn srv-primary">Pair with code</button></form>
           </div>
-          <details class="srv-pairing-file" id="pairingFile">
+          <details class="srv-pairing-file srv-legacy" id="pairingFile">
           <summary>Use a pairing file instead</summary>
           <div class="srv-pairing-body">
           <ol class="srv-steps">
-            <li><span>If needed, open <b>Set up a new Global server</b> above and run the setup commands from its ATS folder as root.</span><small>Already done? Skip to the next step.</small></li>
+            <li><span>If needed, open <b>Set up a new server</b> above and run the setup commands from its ATS folder as root.</span><small>Already done? Skip to the next step.</small></li>
             <li><span>Copy its private pairing file:</span><div class="srv-cmd"><code>sudo cat files/pairing.json</code><button class="term-btn srv-mini" type="button" data-copy="sudo cat files/pairing.json">Copy</button></div><small>It holds that server&rsquo;s ID and passkey. Treat it like a password.</small></li>
             <li><span>Paste the file below. The fields fill in; review them and press <b>Pair and validate</b>.</span></li>
           </ol>
@@ -675,13 +675,13 @@
           <table><thead><tr><th>Message</th><th>Fix</th></tr></thead><tbody>
             <tr><td>rejected the server ID or passkey</td><td>The saved key is out of date. Open that server&rsquo;s <b>Update ID and passkey</b> and paste its current pairing file.</td></tr>
             <tr><td>Clock mismatch</td><td>Turn on time sync on both servers: <code>timedatectl set-ntp true</code>.</td></tr>
-            <tr><td>has no /v1/request route</td><td>On that Global run <code>sudo python3 app.py server setup --apply</code>.</td></tr>
-            <tr><td>unreachable through its tunnel</td><td>The Global daemon or cloudflared is stopped. On that Global run <code>sudo python3 app.py server doctor</code>.</td></tr>
+            <tr><td>has no /v1/request route</td><td>On that server run <code>sudo python3 app.py server setup --apply</code>.</td></tr>
+            <tr><td>unreachable through its tunnel</td><td>The ATS service or cloudflared is stopped. On that server run <code>sudo python3 app.py server doctor</code>.</td></tr>
             <tr><td>Cloudflare blocked the request</td><td>Allow this server for <code>/v1/request</code> in Cloudflare security rules (WAF, Bot Fight Mode).</td></tr>
-            <tr><td>Monitor adapter is not configured / module is missing</td><td>On that Global run setup again, or install the named Python module for its interpreter.</td></tr>
+            <tr><td>Monitor adapter is not configured / module is missing</td><td>On that server run setup again, or install the named Python module for its interpreter.</td></tr>
             <tr><td>Cannot resolve / refused / certificate</td><td>Check the tunnel DNS record and that the address is the real HTTPS hostname.</td></tr>
           </tbody></table>
-          <p class="st-note">For a full end-to-end check run <code>sudo python3 app.py server doctor</code> on this server (tests every Global) or on a Global (tests its service, tunnel route and adapter).</p>
+          <p class="st-note">For a full end-to-end check run <code>sudo python3 app.py server doctor</code> on any server to test its service, tunnel route and adapter.</p>
         </details>
       </section>
       <section class="st-panel" id="st-devices" aria-labelledby="st-nav-devices" hidden><div class="st-heading"><div><h2>Devices</h2><p>Browsers registered by successful password sign-ins.</p><p class="st-summary" id="stDeviceSummary"></p></div><div class="st-actions"><button class="term-btn" id="stRefreshDevices">Refresh</button><button class="term-btn st-sensitive" id="stLogoutOthers">Log out all other devices</button></div></div><p class="st-note">Records begin after this update. Browser profiles and private windows register separately. Device descriptions are inferred, not verified identities.</p><div id="stDevices" aria-live="polite"></div><h3>Security activity</h3><ol id="stAudit" class="st-audit" tabindex="0" aria-label="Recent security activity"></ol></section>

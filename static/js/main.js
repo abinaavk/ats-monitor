@@ -484,7 +484,7 @@ function termCreateSocket() {
         }
         const name = (document.querySelector('#activeServer option:checked')?.textContent || '').replace(/ · (Local|Global)$/, '') || 'this server';
         el.classList.toggle('global', !t.local);
-        el.innerHTML = `Shell on <b>${esc(name)}</b> · ${t.local ? 'Local' : 'Global server'}${user ? ' as <b>' + esc(user) + '</b>' : ''}`;
+        el.innerHTML = `Shell on <b>${esc(name)}</b>${user ? ' as <b>' + esc(user) + '</b>' : ''}`;
     };
     paintTarget('');
     socket.on('terminal_info', info => paintTarget(info && typeof info.user === 'string' ? info.user : ''));

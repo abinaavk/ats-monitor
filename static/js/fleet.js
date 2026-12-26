@@ -35,7 +35,7 @@
         const metrics = live?.metrics || server.metrics;
         const tr = el('tr'); tr.dataset.id = server.id;
         const name = el('td'); name.dataset.label = 'Server';
-        name.append(el('b', '', server.name), el('small', 'srv-muted', server.local ? ' Local' : ' Global'));
+        name.append(el('b', '', server.name));
         const state = el('td'); state.dataset.label = 'Status';
         const [text, tone] = STATUS[status] || STATUS.unknown;
         const badge = el('span', 'srv-badge', text); badge.dataset.tone = tone; state.append(badge);
@@ -311,7 +311,7 @@
         box.append(form);
         const offsite = el('div', 'fleet-offsite');
         offsite.append(el('h4', '', 'Copies on other servers'));
-        if (!data.destinations.length) offsite.append(el('p', 'fleet-note', 'Pair a Global first: copies are sent to your Globals so a lost disk here does not lose the backups.'));
+        if (!data.destinations.length) offsite.append(el('p', 'fleet-note', 'Add a server first: copies are sent to your servers so a lost disk here does not lose the backups.'));
         else {
             if (data.offsite.length) { const ul = el('ul', 'fleet-events'); for (const r of data.offsite) { const li = el('li'); li.dataset.kind = r.ok ? 'recovered' : 'down'; li.append(el('time', '', clock(r.at)), el('span', '', r.ok ? `${r.server}: copy stored (encrypted)` : `${r.server}: failed — ${r.error}`)); ul.append(li); } offsite.append(ul); }
             else { const none = el('p', 'fleet-note', 'No copy has left this server yet.'); none.dataset.tone = 'warn'; offsite.append(none); }
