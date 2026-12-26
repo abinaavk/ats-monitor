@@ -79,12 +79,14 @@ def migrate(store, source, merge=False):
 
 async def control(store):
     import ats_fleet
-    await asyncio.gather(ats_fleet.worker(store), ats_fleet.backup_worker(store))
+    import ats_routing
+    import hooks_runtime
+    await asyncio.gather(ats_fleet.worker(store), ats_fleet.backup_worker(store), ats_routing.worker(hooks_runtime))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='ATS Monitor control commands (global-only mode)')
-    parser.add_argument('action', choices=['init', 'join-code', 'servers', 'migrate', 'control'])
+    parser.add_argument('action', choices=['init', 'join-code', 'servers', 'receivers', 'migrate', 'control'])
     parser.add_argument('--db', default=os.environ.get('MONITOR_CONTROL_DB'))
     parser.add_argument('--name')
     parser.add_argument('--minutes', type=int, default=30)
@@ -110,6 +112,10 @@ def main(argv=None):
                 seen, _ = store.agent_seen(s['id'])
                 how = 'outbound' if seen and now - seen < cluster.AGENT_FRESH else ('inbound ' + s['domain'] if s['domain'] else 'not connected')
                 print(f"{s['name']:<24} {s['id']}  {'paired' if s['paired'] else 'waiting to join':<16} {how}")
+        elif args.action == 'receivers':
+            for r in store.receivers():
+                seen = time.strftime('%Y-%m-%d %H:%M', time.localtime(r['last_seen'])) if r['last_seen'] else 'never'
+                print(f"{r['name']:<24} {r['id']}  https://{r['public_host'] or '?'}/webhook  last delivery {seen}")
         elif args.action == 'migrate':
             if not args.source:
                 parser.error('migrate needs --from PATH (the old Local\'s cluster.sqlite3)')

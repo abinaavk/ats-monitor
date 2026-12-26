@@ -143,6 +143,10 @@ class Store:
                 headers TEXT NOT NULL, created REAL NOT NULL, state TEXT NOT NULL DEFAULT 'pending', status INTEGER, reply TEXT);
               CREATE INDEX IF NOT EXISTS agent_queue_pending ON agent_queue(server_id, state);
               CREATE TABLE IF NOT EXISTS agent_seen(server_id TEXT PRIMARY KEY, at REAL NOT NULL, protocol INTEGER);
+              CREATE TABLE IF NOT EXISTS webhook_receivers(id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                secret TEXT NOT NULL, public_host TEXT, joined REAL NOT NULL, last_seen REAL);
+              CREATE TABLE IF NOT EXISTS webhook_events(id INTEGER PRIMARY KEY, at REAL NOT NULL, service TEXT, event TEXT, ref TEXT,
+                commit_id TEXT, result TEXT, message TEXT, delivery TEXT);
             ''')
             db.execute('BEGIN IMMEDIATE')
             columns = {row['name'] for row in db.execute('PRAGMA table_info(servers)')}
@@ -477,7 +481,7 @@ class Store:
     def claim(self, scope, nonce):
         with self.db() as db:
             # Auth nonces expire outside the accepted timestamp window; deliveries do not.
-            if scope == 'auth':
+            if scope in ('auth', 'agent', 'receiver'):
                 db.execute('DELETE FROM seen WHERE scope=? AND created<?', (scope, time.time()-2*WINDOW))
             return db.execute('INSERT OR IGNORE INTO seen VALUES(?,?,?,\'accepted\',NULL)',
                               (scope, nonce, time.time())).rowcount == 1
@@ -644,6 +648,64 @@ class Store:
             else:
                 db.execute('INSERT INTO servers(id,name,domain,secret,connected,local) VALUES(?,?,?,?,1,0)', (sid, label, origin, secret))
         return self.server(sid)
+
+    def redeem_receiver(self, code, rid, label, secret, public_host=None):
+        """Save an ats-webhook receiver that presents a valid join code. Its public host becomes the payload URL shown for
+        new webhook mappings."""
+        node = self._local()
+        if not isinstance(rid, str) or not ID.fullmatch(rid):
+            raise ValueError('Invalid receiver identity')
+        name(label)
+        if not isinstance(secret, str) or not re.fullmatch('[0-9a-f]{64}', secret):
+            raise ValueError('Invalid receiver key')
+        if public_host is not None:
+            domain('https://' + str(public_host))
+        normalized, now = self._normalize_code(code), time.time()
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('DELETE FROM join_attempts WHERE at<?', (now - 300,))
+            if db.execute('SELECT count(*) FROM join_attempts WHERE at>?', (now - 60,)).fetchone()[0] >= 8:
+                raise RateLimited('Too many join attempts')
+            db.execute('INSERT INTO join_attempts(at) VALUES(?)', (now,))
+            if not normalized or db.execute('UPDATE join_codes SET used=1 WHERE hash=? AND used=0 AND expires>?',
+                                            (self._code_hash(normalized), now)).rowcount != 1:
+                raise PermissionError('Invalid or expired join code')
+            self._unique_secret(db, secret, '')
+            if db.execute('SELECT 1 FROM webhook_receivers WHERE secret=? AND id!=?', (secret, rid)).fetchone():
+                raise ValueError('Credentials already used by another receiver')
+            db.execute('INSERT INTO webhook_receivers(id,name,secret,public_host,joined) VALUES(?,?,?,?,?) '
+                       'ON CONFLICT(id) DO UPDATE SET name=excluded.name,secret=excluded.secret,public_host=excluded.public_host',
+                       (rid, label, secret, public_host, now))
+            if public_host:
+                db.execute('UPDATE node SET webhook=? WHERE id=?', (public_host, node['id']))
+        return next(r for r in self.receivers() if r['id'] == rid)
+
+    def receivers(self):
+        with self.db() as db:
+            return [dict(r) for r in db.execute('SELECT id,name,public_host,joined,last_seen FROM webhook_receivers ORDER BY name')]
+
+    def remove_receiver(self, rid):
+        with self.db() as db:
+            if db.execute('DELETE FROM webhook_receivers WHERE id=?', (rid,)).rowcount != 1:
+                raise ValueError('No such receiver')
+
+    def receiver_authenticate(self, path, body, headers):
+        """The ats-webhook receiver a signed delivery comes from (signature, time window, one-use nonce)."""
+        self._local()
+        rid, ts, nonce, sig = (headers.get(k, '') for k in ('X-ATS-Server', 'X-ATS-Time', 'X-ATS-Nonce', 'X-ATS-Signature'))
+        if not ID.fullmatch(rid or '') or not re.fullmatch('[0-9]{1,12}', ts or '') or abs(time.time() - int(ts)) > WINDOW \
+                or not re.fullmatch('[0-9a-f]{48}', nonce or '') or not re.fullmatch('[0-9a-f]{64}', sig or ''):
+            raise PermissionError('Unauthorized')
+        with self.db() as db:
+            row = db.execute('SELECT * FROM webhook_receivers WHERE id=?', (rid,)).fetchone()
+        if not row or not hmac.compare_digest(hmac.new(row['secret'].encode(), canonical('POST', path, body, rid, ts, nonce),
+                                                       hashlib.sha256).hexdigest(), sig):
+            raise PermissionError('Unauthorized')
+        if not self.claim('receiver', nonce):
+            raise PermissionError('Unauthorized')
+        with self.db() as db:
+            db.execute('UPDATE webhook_receivers SET last_seen=? WHERE id=?', (time.time(), rid))
+        return dict(row)
 
     def agent_authenticate(self, path, body, headers):
         """The server a signed poll comes from, after checking its signature, time window and one-use nonce."""

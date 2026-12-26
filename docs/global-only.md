@@ -79,3 +79,20 @@ Nothing here runs by itself; each step is a command you choose to run.
 
 To go back before step 5, remove `MONITOR_CONTROL_DB` from the Monitor's unit and restart it: the old Local registry was
 never changed.
+
+## Webhooks through ats-webhook
+
+GitHub, Forgejo, Gitea and Gogs deliveries reach the Monitor through an
+[ats-webhook](https://github.com/abinaavk/ats-webhook) receiver, which joins with the same kind of join code as a server
+(`ats-webhook join --monitor URL --code CODE --public-host webhook.example.com`). The receiver holds no secrets. It sends
+each delivery to `POST /agent/v1/webhook`, signed with its own key. The Monitor then:
+
+1. checks the Git host's signature (`X-Hub-Signature-256`, `X-Forgejo-Signature`, `X-Gitea-Signature` or
+   `X-Gogs-Signature`) against the mapping's secret;
+2. accepts only `ping` and pushes to the tracked branch, and drops duplicates by delivery ID and by content;
+3. records the delivery before answering, and answers with the status the Git host should see (202, 200, 400, 401);
+4. hands it to the mapped server from the control service (`monitor_cli.py control`), which follows the server's update
+   job and records the result in `webhook_events`.
+
+The receiver's public host becomes the payload URL shown when you create a mapping. `monitor_cli.py receivers` lists the
+receivers and when each last delivered.
