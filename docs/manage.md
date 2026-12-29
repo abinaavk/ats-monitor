@@ -96,3 +96,19 @@ These work on whichever server is selected (Local or a Global); the work runs on
 * **Install** appears next to Docker or rclone when they are missing and the server has apt or dnf. It asks for confirmation, then installs the
   distribution package (`docker.io` / `rclone`), starts Docker and adds the ATS service user to the `docker` group. Nothing is downloaded outside
   the distribution's repositories. rclone still needs its Google Drive remote configured with `rclone config`.
+
+## Tunnels
+
+Settings → This server → Tunnels lists every Cloudflare tunnel on the selected server: its account, whether it runs (and
+Cloudflare's own status), the services and routes it serves. From there you add Cloudflare accounts (one API token each, with
+Account → Cloudflare Tunnel → Edit plus Zone → Zone → Read and Zone → DNS → Edit), create tunnels, add one that already runs on the
+server, rename, start, stop, restart, make one the default for new services, and delete. **Routes** under a tunnel opens the
+same route panel and config editor as before, for that tunnel. A server with no tunnel shows a **Set up a tunnel** card instead,
+and the deploy dialog asks for one first.
+
+The deploy dialog's Address step and a service's Configuration tab have a **Cloudflare tunnel** field. Changing it moves the
+service's route and DNS record to the other tunnel without restarting the app.
+
+The Monitor only passes these requests to ATS (`tunnels.*`, `cloudflare.accounts.*`); tokens go to the server on stdin and are
+kept there, never in the Monitor. A server whose ATS is older than this feature has no Tunnels list: the tab then shows its one
+tunnel as before, and the tunnel field is hidden. Update ATS and the Monitor companion on each server (the Update button) to get it.

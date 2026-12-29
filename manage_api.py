@@ -75,9 +75,12 @@ RANGES = {
     'cpu_quota': (5, 800),
 }
 DEPLOY_KEYS = {'name', 'domain', 'port', 'repo_url', 'branch', 'runtime', 'storage_root', 'workers', 'database_mode',
-               'max_memory_mb', 'cpu_quota', 'container_port', 'env', 'auto_update'}
+               'max_memory_mb', 'cpu_quota', 'container_port', 'env', 'auto_update', 'tunnel'}
 PATCH_KEYS = {'domain', 'port', 'branch', 'repo_url', 'workers', 'max_memory_mb', 'cpu_quota',
-              'container_port', 'env', 'auto_update'}
+              'container_port', 'env', 'auto_update', 'tunnel'}
+TUNNEL_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$')       # a tunnel's ID (UUID) or name on its ATS server
+ACCOUNT_RE = re.compile(r'^[0-9a-f]{8}$')                          # an account added on an ATS server
+CF_ACCOUNT_RE = re.compile(r'^[0-9a-f]{32}$')                      # a Cloudflare account ID
 DEFAULTS_KEYS = {'runtime', 'branch', 'workers', 'max_memory_mb', 'cpu_quota', 'container_port'}
 SETTINGS_KEYS = {'storage_root', 'domains', 'main_domain', 'defaults', 'cloudflare_config', 'cloudflared_service'}
 SETTINGS_READONLY = {'service_user', 'ats_home', 'webhook', 'gdrive', 'limits'}
@@ -260,7 +263,15 @@ def _validate_deploy(src):
         if src['database_mode'] not in ('local', 'remote'):
             raise ApiError('database_mode must be local or remote')
         out['database_mode'] = src['database_mode']
+    if src.get('tunnel') not in (None, ''):
+        out['tunnel'] = _tunnel(src['tunnel'])
     return out
+
+
+def _tunnel(value, field='tunnel'):
+    if not isinstance(value, str) or not TUNNEL_RE.fullmatch(value):
+        raise ApiError(f'{field} must be the ID or name of one of the server\'s tunnels')
+    return value
 
 
 def _validate_patch(src):
@@ -275,6 +286,8 @@ def _validate_patch(src):
     if 'branch' in src:
         out['branch'] = _branch(src['branch'])
     _resource_fields(src, out, ('port', 'workers', 'max_memory_mb', 'cpu_quota', 'container_port'))
+    if 'tunnel' in src:
+        out['tunnel'] = _tunnel(src['tunnel'])
     if 'env' in src:
         out['env'] = _env(src['env'])
     if 'auto_update' in src:
@@ -932,20 +945,32 @@ def webhook_test(name):
 
 
 # ── cloudflare ─────────────────────────────────────────────────────────────
+def _tunnel_query():
+    """The tunnel a Cloudflare request is about (?tunnel=), or {} for the server's default tunnel."""
+    value = request.args.get('tunnel')
+    return {'tunnel': _tunnel(value)} if value else {}
+
+
+def _tunnel_body(src, args):
+    if src.get('tunnel') not in (None, ''):
+        args['tunnel'] = _tunnel(src['tunnel'])
+    return args
+
+
 @bp.route('/cloudflare', methods=['GET'])
 def cloudflare_status():
-    return _sync('cloudflare.status')
+    return _sync('cloudflare.status', _tunnel_query())
 
 
 @bp.route('/cloudflare/config', methods=['GET'])
 def cloudflare_config_get():
-    return _sync('cloudflare.config.get')
+    return _sync('cloudflare.config.get', _tunnel_query())
 
 
 @bp.route('/cloudflare/config', methods=['PUT'])
 def cloudflare_config_set():
     src = _body()
-    _reject_unknown(src, {'content', 'base_sha256', 'restart'}, 'Cloudflare config')
+    _reject_unknown(src, {'content', 'base_sha256', 'restart', 'tunnel'}, 'Cloudflare config')
     content, base = src.get('content'), src.get('base_sha256')
     if not isinstance(content, str) or '\x00' in content:
         raise ApiError('content must be text')
@@ -953,34 +978,34 @@ def cloudflare_config_set():
         raise ApiError('the Cloudflare config is too large to save from here')
     if not isinstance(base, str) or not re.fullmatch('[0-9a-f]{64}', base):
         raise ApiError('base_sha256 is required: reload the file and try again')
-    args = {'content': content, 'base_sha256': base, 'restart': _bool(src['restart'], 'restart') if 'restart' in src else True}
+    args = _tunnel_body(src, {'content': content, 'base_sha256': base, 'restart': _bool(src['restart'], 'restart') if 'restart' in src else True})
     return _job_accepted(start_job('cloudflare.config.set', 'cloudflare', args, lock='system:cloudflare'), 'cloudflare.config.set', 'cloudflare')
 
 
 @bp.route('/cloudflare/backups', methods=['GET'])
 def cloudflare_backups():
-    return _sync('cloudflare.config.backups')
+    return _sync('cloudflare.config.backups', _tunnel_query())
 
 
 @bp.route('/cloudflare/restore', methods=['POST'])
 def cloudflare_restore():
     src = _body()
-    _reject_unknown(src, {'name', 'base_sha256', 'restart'}, 'Cloudflare restore')
+    _reject_unknown(src, {'name', 'base_sha256', 'restart', 'tunnel'}, 'Cloudflare restore')
     name, base = src.get('name'), src.get('base_sha256')
     if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9._-]{1,120}\.bak-\d{8}-\d{6}', name):
         raise ApiError('choose one of the listed backups')
     if not isinstance(base, str) or not re.fullmatch('[0-9a-f]{64}', base):
         raise ApiError('base_sha256 is required: reload the file and try again')
-    args = {'name': name, 'base_sha256': base, 'restart': _bool(src['restart'], 'restart') if 'restart' in src else True}
+    args = _tunnel_body(src, {'name': name, 'base_sha256': base, 'restart': _bool(src['restart'], 'restart') if 'restart' in src else True})
     return _job_accepted(start_job('cloudflare.config.restore', 'cloudflare', args, lock='system:cloudflare'), 'cloudflare.config.restore', 'cloudflare')
 
 
 @bp.route('/cloudflare/sync', methods=['POST'])
 def cloudflare_sync():
     src = _body()
-    _reject_unknown(src, {'remove_orphans'}, 'sync')
+    _reject_unknown(src, {'remove_orphans', 'tunnel'}, 'sync')
     args = {'remove_orphans': _bool(src['remove_orphans'], 'remove_orphans')} if 'remove_orphans' in src else {}
-    return _sync('cloudflare.sync', args, timeout=120)
+    return _sync('cloudflare.sync', _tunnel_body(src, args), timeout=120)
 
 
 # ── Cloudflare DNS records (the API token lives on the ATS server, never here and never in a response) ──
@@ -1015,7 +1040,160 @@ def cloudflare_dns_check():
 
 @bp.route('/cloudflare/restart', methods=['POST'])
 def cloudflare_restart():
-    return _sync('cloudflare.restart', timeout=120)
+    src = _body()
+    _reject_unknown(src, {'tunnel'}, 'restart')
+    return _sync('cloudflare.restart', _tunnel_body(src, {}), timeout=120)
+
+
+# ── Cloudflare accounts and tunnels (ats_tunnels.py on the server; tokens stay there and are never returned) ──
+TUNNEL_ACTIONS = ('start', 'stop', 'restart')
+LABEL_RE = re.compile(r'^[^\x00-\x1f\x7f]{1,60}$')
+
+
+def _cf_token(value):
+    if not isinstance(value, str) or not CF_TOKEN_RE.fullmatch(value.strip()):
+        raise ApiError('That does not look like a Cloudflare API token (20-128 letters, digits, - or _)')
+    return value.strip()
+
+
+def _account(value, field='account'):
+    if not isinstance(value, str) or not ACCOUNT_RE.fullmatch(value):
+        raise ApiError(f'{field} must be one of the Cloudflare accounts added on this server')
+    return value
+
+
+def _account_fields(src, out):
+    if src.get('account_id') not in (None, ''):
+        if not isinstance(src['account_id'], str) or not CF_ACCOUNT_RE.fullmatch(src['account_id']):
+            raise ApiError('account_id must be a Cloudflare account ID (32 hex characters)')
+        out['account_id'] = src['account_id']
+    if src.get('label') not in (None, ''):
+        if not isinstance(src['label'], str) or not LABEL_RE.fullmatch(src['label'].strip()):
+            raise ApiError('label must be 1 to 60 printable characters')
+        out['label'] = src['label'].strip()
+    return out
+
+
+@bp.route('/tunnels', methods=['GET'])
+def tunnels_list():
+    return _sync('tunnels.list', {'status': request.args.get('status') in ('1', 'true')}, timeout=90)
+
+
+@bp.route('/tunnels/<ident>', methods=['GET'])
+def tunnels_get(ident):
+    return _sync('tunnels.get', {'id': _tunnel(ident, 'id')}, timeout=60)
+
+
+@bp.route('/tunnels', methods=['POST'])
+def tunnels_create():
+    src = _body()
+    _reject_unknown(src, {'name', 'account', 'default'}, 'tunnel')
+    args = {'name': _tunnel(src.get('name'), 'name'), 'account': _account(src.get('account'))}
+    if 'default' in src:
+        args['default'] = _bool(src['default'], 'default')
+    return _job_accepted(start_job('tunnels.create', args['name'], args, lock='system:cloudflare'), 'tunnels.create', args['name'])
+
+
+@bp.route('/tunnels/setup', methods=['POST'])
+def tunnels_setup():
+    """First run: add the account and create the server's first tunnel in one go."""
+    src = _body()
+    _reject_unknown(src, {'token', 'account_id', 'label', 'name', 'account'}, 'tunnel setup')
+    args = {'name': _tunnel(src.get('name') or 'ats', 'name')}
+    if src.get('account'):
+        args['account'] = _account(src['account'])
+    else:
+        args['token'] = _cf_token(src.get('token'))
+        _account_fields(src, args)
+    return _job_accepted(start_job('tunnels.setup', args['name'], args, lock='system:cloudflare'), 'tunnels.setup', args['name'])
+
+
+@bp.route('/tunnels/adopt', methods=['POST'])
+def tunnels_adopt():
+    src = _body()
+    _reject_unknown(src, {'config', 'service', 'name', 'account', 'default'}, 'tunnel')
+    args = {'config': _abs_path(src.get('config'), 'config')}
+    service = src.get('service')
+    if not isinstance(service, str) or not UNIT_RE.fullmatch(service):
+        raise ApiError('service must be a systemd unit name')
+    args['service'] = service
+    if src.get('name') not in (None, ''):
+        args['name'] = _tunnel(src['name'], 'name')
+    if src.get('account') not in (None, ''):
+        args['account'] = _account(src['account'])
+    if 'default' in src:
+        args['default'] = _bool(src['default'], 'default')
+    return _sync('tunnels.adopt', args)
+
+
+@bp.route('/tunnels/<ident>', methods=['PATCH'])
+def tunnels_rename(ident):
+    src = _body()
+    _reject_unknown(src, {'name'}, 'tunnel')
+    return _sync('tunnels.rename', {'id': _tunnel(ident, 'id'), 'name': _tunnel(src.get('name'), 'name')})
+
+
+@bp.route('/tunnels/<ident>/default', methods=['POST'])
+def tunnels_default(ident):
+    return _sync('tunnels.default', {'id': _tunnel(ident, 'id')})
+
+
+@bp.route('/tunnels/<ident>/action', methods=['POST'])
+def tunnels_action(ident):
+    src = _body()
+    _reject_unknown(src, {'action'}, 'tunnel action')
+    if src.get('action') not in TUNNEL_ACTIONS:
+        raise ApiError('action must be start, stop or restart')
+    return _sync('tunnels.action', {'id': _tunnel(ident, 'id'), 'action': src['action']}, timeout=150)
+
+
+@bp.route('/tunnels/<ident>', methods=['DELETE'])
+def tunnels_delete(ident):
+    src = _body()
+    _reject_unknown(src, {'confirm'}, 'tunnel delete')
+    args = {'id': _tunnel(ident, 'id'), 'confirm': _tunnel(src.get('confirm'), 'confirm')}
+    return _job_accepted(start_job('tunnels.delete', args['id'], args, lock='system:cloudflare'), 'tunnels.delete', args['id'])
+
+
+@bp.route('/cloudflare/accounts', methods=['GET'])
+def cloudflare_accounts():
+    return _sync('cloudflare.accounts.list')
+
+
+@bp.route('/cloudflare/accounts/check', methods=['POST'])
+def cloudflare_accounts_check():
+    src = _body()
+    _reject_unknown(src, {'token'}, 'token check')
+    return _sync('cloudflare.accounts.check', {'token': _cf_token(src.get('token'))}, timeout=60)
+
+
+@bp.route('/cloudflare/accounts', methods=['POST'])
+def cloudflare_accounts_add():
+    src = _body()
+    _reject_unknown(src, {'token', 'account_id', 'label'}, 'Cloudflare account')
+    return _sync('cloudflare.accounts.add', _account_fields(src, {'token': _cf_token(src.get('token'))}), timeout=90)
+
+
+@bp.route('/cloudflare/accounts/<ident>', methods=['PATCH'])
+def cloudflare_accounts_update(ident):
+    src = _body()
+    _reject_unknown(src, {'token', 'label'}, 'Cloudflare account')
+    args = _account_fields({'label': src.get('label')}, {'id': _account(ident, 'id')})
+    if src.get('token') not in (None, ''):
+        args['token'] = _cf_token(src['token'])
+    if len(args) == 1:
+        raise ApiError('nothing to change')
+    return _sync('cloudflare.accounts.update', args, timeout=90)
+
+
+@bp.route('/cloudflare/accounts/<ident>/refresh', methods=['POST'])
+def cloudflare_accounts_refresh(ident):
+    return _sync('cloudflare.accounts.refresh', {'id': _account(ident, 'id')}, timeout=90)
+
+
+@bp.route('/cloudflare/accounts/<ident>', methods=['DELETE'])
+def cloudflare_accounts_remove(ident):
+    return _sync('cloudflare.accounts.remove', {'id': _account(ident, 'id'), 'force': request.args.get('force') in ('1', 'true')})
 
 
 # ── jobs ───────────────────────────────────────────────────────────────────
