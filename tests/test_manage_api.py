@@ -651,7 +651,7 @@ class TestJobs(Base):
                    ('/api/manage/cloudflare/config', 'put', {'content': 'x', 'base_sha256': digest, 'restart': 'yes'}),
                    ('/api/manage/cloudflare/config', 'put', {'content': 'x', 'base_sha256': digest, 'path': '/etc/passwd'}),
                    ('/api/manage/cloudflare/config', 'put', {'content': 'x' * 300000, 'base_sha256': digest}),
-                   ('/api/manage/dependencies/install', 'post', {'name': 'git'}),
+                   ('/api/manage/dependencies/install', 'post', {'name': 'curl'}),
                    ('/api/manage/dependencies/install', 'post', {'name': 'docker.io'}),
                    ('/api/manage/dependencies/install', 'post', {'name': 'docker', 'packages': ['x']})]
             for url, method, body in bad:

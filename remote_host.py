@@ -52,16 +52,10 @@ def dispatch(value):
         return {'status':response.status_code, 'body':response.get_json()}
 
 
-def _github_repository(url):
-    """owner/name of a GitHub URL in any form ATS accepts, including one with a token or a redacted one (https://***@github.com/...)."""
+def _repository(url):
+    """owner/name of a repository URL on any Git host, including one with a token or a redacted one (https://***@github.com/...)."""
     try:
-        from ats_cluster import github_repository
-    except ImportError:          # an older ATS: same rule, inline
-        match = re.fullmatch(r'(?:https?://(?:[^/@\s]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?',
-                             (url or '').strip(), re.I)
-        return match.group(1) if match else None
-    try:
-        return github_repository(url)
+        return cluster_support.clone_repository(url)
     except ValueError:
         return None
 
@@ -71,7 +65,7 @@ def _refusal(status, message):
 
 
 def deliver(host, value, path, method, arguments):
-    """A GitHub push the Local verified and forwarded: check it still matches this server's service, then start a
+    """A push the Local or the Monitor verified and forwarded: check it still matches this server's service, then start a
     `webhook.deliver` job (it records the delivery here and runs the normal update). Replays return the first answer."""
     if method != 'POST' or not re.fullmatch(r'/api/manage/services/[A-Za-z0-9_-]{1,64}/action', path) or value.get('body') != {'action': 'update'}:
         raise ValueError('Invalid deployment request')
@@ -86,10 +80,10 @@ def deliver(host, value, path, method, arguments):
         if error.code == 'notfound':
             return _refusal(404, f'This server has no service named {name}; fix the webhook mapping on the Local')
         return _refusal(manage.HTTP_STATUS.get(error.code, 500), 'ATS on this server could not read the service: ' + str(error.error)[:200])
-    actual = _github_repository(service.get('repo_url', ''))
+    actual = _repository(service.get('repo_url', ''))
     wanted = str(value.get('repository') or '')
     if not actual or actual.lower() != wanted.lower():
-        return _refusal(409, f'The mapping is for {wanted}, but {name} on this server deploys {actual or "a non-GitHub repository"}')
+        return _refusal(409, f'The mapping is for {wanted}, but {name} on this server deploys {actual or "a repository without an owner/name address"}')
     if service.get('branch') != value.get('branch'):
         return _refusal(409, f"The mapping tracks branch {value.get('branch')}, but {name} on this server deploys {service.get('branch')}")
     commit, ref = value.get('commit'), value.get('ref')
@@ -106,7 +100,9 @@ def deliver(host, value, path, method, arguments):
             return json.loads(row['result']) if row['result'] else _refusal(409, 'Delivery outcome unknown; inspect Global jobs')
         db.execute("INSERT INTO seen VALUES(?,?,0,'running',NULL)", ('deployment', delivery))
     try:
-        job = manage.start_job('webhook.deliver', name, args)
+        # A lock of its own: a push that arrives while another job runs for this service is queued (ATS waits for the running
+        # update, then runs it), not refused.
+        job = manage.start_job('webhook.deliver', name, args, lock='push:' + delivery)
         result = {'status': 202, 'body': {'ok': True, 'data': {'job_id': job, 'op': 'webhook.deliver', 'name': name}}}
     except manage.ApiError as error:
         result = _refusal(manage.HTTP_STATUS.get(error.code, 500), str(error.error)[:300])
