@@ -82,6 +82,7 @@ fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSign
     // A new session (unlock, sign-in): put its cookies in the web view and load the Monitor.
     LaunchedEffect(sessionId, webHolder.value) {
         val web = webHolder.value ?: return@LaunchedEffect
+        if (client.session == null) return@LaunchedEffect       // lock off, cold start: the silent sign-in is on its way
         val cookies = CookieManager.getInstance()
         client.webCookies().forEach { cookies.setCookie(address.origin, it) }
         cookies.flush()

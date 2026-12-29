@@ -260,9 +260,10 @@ function renderDeps() {
     const items = [
         ['git', d.git, true], ['docker', dk ? { ok: dk.usable, version: dk.version, hint: dk.hint || (dk.installed ? 'The service user cannot reach the Docker socket.' : 'Docker is not installed.'),
             label: dk.installed && !dk.access ? 'no access' : '', installable: !dk.installed && dk.installable } : null, false],
-        ['cloudflared', d.cloudflared, true], ['rclone', d.rclone, false]
+        ['cloudflared', d.cloudflared, true], ['node', d.node, false], ['rclone', d.rclone, false]
     ];
-    const missing = items.filter(([, x]) => x && !x.ok);
+    // Node.js is only worth a reminder where a service needs it.
+    const missing = items.filter(([n, x]) => x && !x.ok && (n !== 'node' || mg.services.some(x => x.runtime === 'node')));
     const required = missing.some(([, , req]) => req);
     $('mgToolsToggle').hidden = !missing.length;
     $('mgToolsToggle').innerHTML = `<span class="mg-dotx ${required ? 'bad' : 'warn'}" aria-hidden="true"></span>${missing.length} host tool${missing.length === 1 ? ' is' : 's are'} ${required ? 'missing' : 'not installed'}: ${missing.map(([n]) => esc(n)).join(', ')}<span class="mg-muted">${required ? ' · deployments may fail' : ' · optional'}</span><span class="mg-toolsline-go">Set up in Settings →</span>`;
@@ -286,7 +287,7 @@ function renderJobStrip() {
     box.hidden = !run.length;
     box.innerHTML = run.map(j => {
         const cur = [...j.steps].reverse().find(s => s.state === 'start');
-        return `<div class="mg-job-pill"><span class="mg-spin" aria-hidden="true"></span><span><b>${esc(jobLabel(j))}</b> ${esc(j.name)}${cur ? ' <span class="mg-muted">· ' + esc(stepLabel(cur.id)) + '</span>' : ''}</span>
+        return `<div class="mg-job-pill"><span class="mg-spin" aria-hidden="true"></span><span><b>${esc(jobLabel(j))}</b> ${esc(j.name)}${cur ? ' <span class="mg-muted">· ' + esc(stepLabel(cur.id, j.op)) + '</span>' : ''}</span>
             <button class="term-btn" data-act="job-view" data-job="${esc(j.id)}">View</button></div>`;
     }).join('');
 }
@@ -501,19 +502,20 @@ const STEP_LABELS = {
     start: 'Start service', health: 'Health check', fetch: 'Fetch source', restart: 'Restart service', stop: 'Stop service',
     archive: 'Archive files', checksum: 'Checksum', upload: 'Upload to Google Drive', verify: 'Verify', extract: 'Extract archive',
     backup: 'Backup', remove: 'Remove', deliver: 'Deliver test push', update: 'Run update',
-    disable: 'Disable at boot', container: 'Remove container and image', files: 'Delete service files', backups: 'Delete backups',
+    disable: 'Disable at boot', container: 'Remove container and image', files: 'Delete service files', backups: 'Delete backups', checkout: 'Check out the commit', recover: 'Put the previous version back', dns: 'DNS records',
     record: 'Remove from ATS', reload: 'Reload systemd', validate: 'Validate config', write: 'Write config file',
     prepare: 'Update package lists', install: 'Install packages', enable: 'Start the service', access: 'Grant the service user access'
 };
 const DEPLOY_STEPS = ['clone', 'build', 'unit', 'cloudflare', 'start', 'health'];
-const stepLabel = id => STEP_LABELS[id] || id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' ');
+// `files` is a step of deleting a service and of creating a tunnel: the job decides what it means.
+const stepLabel = (id, op) => (id === 'files' && /^tunnels\./.test(op || '') && (op === 'tunnels.delete' ? 'Delete tunnel files' : 'Write tunnel files')) || STEP_LABELS[id] || id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' ');
 const OP_LABELS = {
     'services.deploy': 'Deploying', 'services.redeploy': 'Redeploying', 'services.delete': 'Deleting', 'services.action': 'Updating',
-    'backups.create': 'Backing up', 'backups.restore': 'Restoring', 'webhook.test': 'Testing webhook',
+    'backups.create': 'Backing up', 'backups.restore': 'Restoring', 'webhook.test': 'Testing webhook', 'webhook.deliver': 'Deploying a push', 'deployments.rollback': 'Rolling back', 'backups.verify': 'Verifying backup',
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
     'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel'
 };
-const JOB_NOUN = { 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification',
+const JOB_NOUN = { 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete' };
 const jobLabel = j => j.label || OP_LABELS[j.op] || j.op;
@@ -567,7 +569,7 @@ function jobStepsHtml(j, deploy) {
     return list.map(s => {
         const st = s.state === 'start' ? 'run' : s.state;
         const word = { run: 'running', done: 'done', fail: 'failed', pending: 'pending' }[st];
-        return `<li class="${st}"><span class="mg-mk" aria-hidden="true"></span><span class="mg-sl">${esc(stepLabel(s.id))}</span><span class="mg-sw">${word}</span></li>`;
+        return `<li class="${st}"><span class="mg-mk" aria-hidden="true"></span><span class="mg-sl">${esc(stepLabel(s.id, j.op))}</span><span class="mg-sw">${word}</span></li>`;
     }).join('');
 }
 
@@ -991,7 +993,7 @@ function onListRefreshed() { if (panelOpen() && !$('mgPanel').querySelector('.mg
 document.addEventListener('click', e => { document.querySelectorAll('.mg-more[open]').forEach(m => { if (!m.contains(e.target)) m.removeAttribute('open'); }); });
 
 function afterJob(j) {
-    if (j.op === 'system.install') { mg.depsAt = 0; loadDeps(); }
+    if (j.op === 'system.install') { mg.depsAt = 0; mg.tunnels = null; loadDeps().then(() => { if ($('mgSettings').open && S.tab === 'cf') loadCloudflare(); }); }
     if (['cloudflare.config.set', 'tunnels.create', 'tunnels.setup', 'tunnels.delete'].includes(j.op) && $('mgSettings').open && S.tab === 'cf') loadCloudflare();
     if (j.op.startsWith('tunnels.')) mg.tunnels = null;
     if (j.op === 'services.delete' && j.status === 'done') fetchManage(true);
@@ -1152,7 +1154,11 @@ async function openDelete() {
 //   PANES
 // ═══════════════════════════════════════════════════════════
 const PANES = {};
-const ESTIMATE_RESTART = new Set(['domain', 'port', 'workers', 'max_memory_mb', 'cpu_quota', 'container_port', 'env']);
+// Python: what gunicorn loads. Older ATS versions always use app:app and do not send the field.
+const ENTRY_RE = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*:[A-Za-z_]\w*(\(\))?$/;
+const ENTRY_ERR = 'Use file:object, like app:app, wsgi:application or main:create_app()';
+const ENTRY_HINT = 'The file and object gunicorn loads: <code>app:app</code> is <code>app</code> in <code>app.py</code>. A factory is written <code>main:create_app()</code>.';
+const ESTIMATE_RESTART = new Set(['domain', 'port', 'workers', 'max_memory_mb', 'cpu_quota', 'container_port', 'env', 'entrypoint']);
 
 const dl = rows => `<dl class="mg-dl">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 const flag = (cls, text) => `<span class="mg-flag ${cls}">${text}</span>`;
@@ -1270,7 +1276,8 @@ async function savePatch(patch, changes, formKey, errSlotId) {
         return false;
     }
     const restarted = r.data.restarted != null ? r.data.restarted : /restarted\W+true/i.test(r.data.message || '');
-    toast(`Saved ${name}. ${restarted ? 'The service was restarted.' : 'No restart was needed.'}`);
+    const notes = Array.isArray(r.data.warnings) ? r.data.warnings : [];
+    toast(`Saved ${name}. ${restarted ? 'The service was restarted.' : 'No restart was needed.'}${notes.length ? ' ' + notes.join(' ') : ''}`, notes.length > 0);
     P.dirty[formKey] = false;
     P.d = r.data;
     ['config', 'resources', 'overview'].forEach(k => { if (!P.dirty[k]) P.inited.delete(k); });
@@ -1332,6 +1339,8 @@ PANES.config = {
                 <p class="mg-hint">Webhook pushes and "Pull &amp; restart" follow this branch.</p></div>
             <div class="mg-f"><label for="cf-runtime">Runtime</label><input class="filter-input" id="cf-runtime" value="${esc(RT[d.runtime] || d.runtime)}" disabled>
                 <p class="mg-hint">Fixed after deploy. To change runtime, use Redeploy and create the service again.</p></div>
+            ${d.runtime === 'python' && d.entrypoint !== undefined ? `<div class="mg-f"><label for="cf-entry">App entry point</label><input class="filter-input" id="cf-entry" value="${esc(d.entrypoint || 'app:app')}" spellcheck="false" autocapitalize="off">
+                <p class="mg-hint">${ENTRY_HINT}</p></div>` : ''}
             ${dock ? `<div class="mg-f"><label for="cf-cport">Container port</label><input class="filter-input" id="cf-cport" type="number" inputmode="numeric" min="1" max="65535" value="${num(d.container_port != null ? d.container_port : d.docker && d.docker.container_port)}">
                 <p class="mg-hint">The port the app listens on inside the container. Published on 127.0.0.1:${num(d.port)}.</p></div>` : ''}
             </section>
@@ -1388,6 +1397,12 @@ PANES.config = {
         if (!BRANCH_RE.test(bv) || bv.includes('..')) berr = 'Branch name is not valid';
         fieldErr(brI, berr);
         if (berr) errors.push(berr); else if (bv !== d.branch) { patch.branch = bv; changes.push({ key: 'branch', label: 'Branch', from: d.branch, to: bv }); }
+        const en = $('cf-entry');
+        if (en) {
+            const ev = en.value.trim() || 'app:app', orig = d.entrypoint || 'app:app', eerr = ENTRY_RE.test(ev) ? '' : ENTRY_ERR;
+            fieldErr(en, eerr);
+            if (eerr) errors.push(eerr); else if (ev !== orig) { patch.entrypoint = ev; changes.push({ key: 'entrypoint', label: 'App entry point', from: orig, to: ev }); }
+        }
         const cp = $('cf-cport');
         if (cp) {
             const cv = cp.value.trim(), orig = d.container_port != null ? d.container_port : d.docker && d.docker.container_port;
@@ -1626,7 +1641,7 @@ PANES.backups = {
             <div class="mg-bkbar">
                 <button class="dk-primary mg-lg" id="bkLocal">Create backup</button>
                 <button class="term-btn mg-lg" id="bkDrive"${rcloneOk() ? '' : ' disabled'} title="${rcloneOk() ? '' : esc((mg.deps && mg.deps.rclone && mg.deps.rclone.hint) || 'rclone is not available')}">Create and upload to Google Drive</button>
-                <span class="mg-muted mg-bkhint">${rcloneOk() ? '' : 'Drive uploads need rclone, see the dependency hints above.'}</span>
+                <span class="mg-muted mg-bkhint">${rcloneOk() ? '' : 'Drive uploads need rclone, install it under Settings, This server.'}</span>
             </div>
             <div id="mgBkJob"></div>
             <div id="mgBkList" aria-live="polite"><div class="mg-pane-skel">${skelRows(4)}</div></div>`;
@@ -1713,6 +1728,22 @@ PANES.hook = {
                 if (ok) await changeCentralHook('rotate');
                 break;
             }
+            case 'add-hook': {
+                const repo = String(P.d.repo_url || '').replace(/^(https?:\/\/)[^/@]*@/, '$1'), host = repoShort(repo).split('/')[0];
+                const ok = await confirmDlg({ title: `Add the webhook on ${host}?`, confirm: 'Add webhook',
+                    body: `<p>The Monitor adds a push webhook to <b>${esc(repoShort(repo))}</b> with the account connected under Settings, Git, DNS &amp; backups. Pushes to <code>${esc(s.branch)}</code> then reach <b>${esc(name)}</b>. A webhook that is already there is updated, not doubled.</p>` });
+                if (!ok) break;
+                b.disabled = true; b.textContent = 'Adding…';
+                try {
+                    const reply = await fetch('/api/git/webhook', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ats-monitor' },
+                        body: JSON.stringify({ repository: repo, server_id: window.atsTarget && window.atsTarget.id, service: name, branch: s.branch }) });
+                    const body = await reply.json().catch(() => null);
+                    if (!reply.ok || !body || !body.ok) throw new Error((body && body.error) || 'HTTP ' + reply.status);
+                    toast(`Webhook ${body.data.created ? 'added' : 'updated'} on ${host}`);
+                } catch (error) { toast('Webhook not added: ' + error.message, true); }
+                if (P.name === name) loadHook();
+                break;
+            }
             case 'copy-map': copyText(`sudo python3 app.py server map --from-service ${P.name}`, 'Command'); break;
             case 'copy-secret': copyText(s.secret, 'Secret'); break;
             case 'rotate': {
@@ -1797,10 +1828,11 @@ function renderHook() {
                     ? `<dd class="mg-copyrow"><code id="hkSecret">${P.hookReveal ? esc(central.secret) : mask}</code>
                     <span class="mg-secret-actions"><button class="term-btn" data-hk="reveal" aria-controls="hkSecret" aria-label="${P.hookReveal ? 'Hide' : 'Reveal'} webhook secret" aria-pressed="${!!P.hookReveal}">${P.hookReveal ? 'Hide' : 'Reveal'}</button><button class="term-btn" data-hk="copy-central-secret" aria-label="Copy webhook secret">Copy</button><button class="term-btn mg-del" data-hk="rotate-central">Rotate secret</button></span></dd>`
                     : `<dd><span class="mg-muted">Created when you connect this service.</span></dd>`}
-                <dt>Receiver</dt><dd>${central.mapped ? flag('ok', 'connected') + ` <span class="mg-muted">${esc(central.repository)} · branch ${esc(central.branch)}</span>` : flag('bad', 'not connected: deliveries are rejected')}${branchOff ? ' ' + flag('warn', `this service deploys ${s.branch}`) : ''}</dd>
+                <dt>Receiver</dt><dd>${central.mapped ? flag('ok', 'connected') + ` <span class="mg-muted">${esc(central.repository)} · branch ${esc(central.branch)}</span>` : flag('bad', 'not connected: deliveries are rejected')}${branchOff ? ' ' + flag('warn', `this service deploys ${esc(s.branch)}`) : ''}</dd>
                 <dt>Delivered by</dt><dd><span class="mg-muted">the Monitor, over the signed channel to this server</span></dd>
             </dl>
-            ${!central.mapped ? `<div class="mg-hook-warn mg-hook-connect" role="note"><span><b>Not connected yet.</b> Connect creates the URL and secret for <code>${esc(s.branch)}</code> of this service's repository. Then add them in GitHub.</span><button class="term-btn srv-primary" data-hk="connect">Connect webhook</button></div>` : ''}`;
+            ${!central.mapped ? `<div class="mg-hook-warn mg-hook-connect" role="note"><span><b>Not connected yet.</b> Connect creates the URL and secret for <code>${esc(s.branch)}</code> of this service's repository. Then add them in GitHub.</span><button class="term-btn srv-primary" data-hk="connect">Connect webhook</button></div>` : ''}
+            ${central.payload_url ? `<div class="mg-btnrow"><button class="term-btn" data-hk="add-hook">Add it to the repository for me</button></div>` : ''}`;
     const localHtml = central ? '' : `
             <dl class="mg-dl mg-dl-wide">
                 <dt>Payload URL</dt><dd class="mg-copyrow"><code>${esc(s.url)}</code><button class="term-btn" data-hk="copy-url" aria-label="Copy webhook URL">Copy</button></dd>
@@ -1929,7 +1961,7 @@ function deployRead() {
     const val = id => { const el = qs('#' + id, b); return el ? el.value.trim() : null; };
     switch (D.step) {
         case 0: v.name = val('dd-name'); v.repo_url = val('dd-repo'); v.branch = val('dd-branch'); break;
-        case 1: { const r = qs('input[name="dd-rt"]:checked', b); if (r) v.runtime = r.value; break; }
+        case 1: { const r = qs('input[name="dd-rt"]:checked', b); if (r) v.runtime = r.value; const en = val('dd-entry'); if (en != null) v.entrypoint = en; break; }
         case 2: { v.domain = readDomain(b, 'dd'); v.port = val('dd-port'); const cp = val('dd-cport'); if (cp != null) v.container_port = cp;
             const tn = val('dd-tunnel'); if (tn != null) v.tunnel = tn;
             const db = qs('input[name="dd-db"]:checked', b); if (db) v.database_mode = db.value; break; }
@@ -1980,6 +2012,8 @@ function dockerReason() {
     if (!d.installed) return 'Docker is not installed on this host.';
     return d.hint || 'The service user cannot reach the Docker socket. Add it to the docker group and restart ats.';
 }
+// Offered once this server's ATS says what it found in the code: an older ATS does not know the setting.
+const entryOffered = () => D.v.runtime === 'python' && !!(D.insp && D.insp.data && 'entrypoint' in D.insp.data);
 function dRuntime() {
     const v = D.v, ok = dockerUsable();
     const card = (id, title, desc, dis, why) => `<label class="mg-rtcard${dis ? ' off' : ''}"><input type="radio" name="dd-rt" value="${id}"${v.runtime === id ? ' checked' : ''}${dis ? ' disabled' : ''}${why ? ` aria-describedby="dd-rt-${id}-why"` : ''}>
@@ -1989,6 +2023,8 @@ function dRuntime() {
         ${card('node', 'Node', 'Node.js app. Dependencies are installed with npm and the app is started by the unit.')}
         ${card('docker', 'Docker <span class="mg-opt">optional</span>', 'Builds the repository Dockerfile and runs it as a container, wrapped by systemd so start, stop and logs work the same.', !ok, ok ? '' : dockerReason())}
         </div></fieldset>
+        <div class="mg-f" id="dd-entry-box"${entryOffered() ? '' : ' hidden'}><label for="dd-entry">App entry point</label><input class="filter-input" id="dd-entry" value="${esc(v.entrypoint || '')}" placeholder="app:app" spellcheck="false" autocapitalize="off">
+            <p class="mg-hint">${ENTRY_HINT}</p></div>
         <p class="mg-hint">The runtime cannot be changed after deploy. Python and Node never need Docker.</p>
         <p class="mg-hint" id="dd-insp" aria-live="polite">${inspectNote()}</p></div>`;
 }
@@ -2004,9 +2040,11 @@ function inspectRepo() {
             if (r.data.runtime && !v.runtime_picked && (r.data.runtime !== 'docker' || dockerUsable())) v.runtime = r.data.runtime;
             if (r.data.container_port && !v.container_port_picked) v.container_port = r.data.container_port;
             if (r.data.database_mode && !v.database_picked) v.database_mode = r.data.database_mode;
+            if (r.data.entrypoint && !v.entrypoint_picked) { v.entrypoint = r.data.entrypoint; const en = $('dd-entry'); if (en) en.value = v.entrypoint; }
         } else insp.error = r.error || 'Could not look at the repository';
         const note = $('dd-insp'); if (note) note.innerHTML = inspectNote();
         const radio = qs(`input[name="dd-rt"][value="${v.runtime}"]`, $('mgDStep') || document); if (radio && !v.runtime_picked) radio.checked = true;
+        const box = $('dd-entry-box'); if (box) box.hidden = !entryOffered();
     });
     return insp.promise;
 }
@@ -2018,11 +2056,14 @@ function inspectNote() {
     const d = i.data, bits = [];
     if (d.runtime) bits.push(`Looks like a <b>${esc(RT[d.runtime] || d.runtime)}</b> app.`);
     if (d.ports && d.ports.length) bits.push('Ports in the code: ' + d.ports.slice(0, 3).map(p => `<code>${esc(p.port)}</code> <span class="mg-muted">${esc(p.source)}</span>`).join(', ') + '.');
+    if (d.entrypoint && D.v.runtime === 'python') bits.push(`Starts from <code>${esc(d.entrypoint)}</code> <span class="mg-muted">${esc(d.entrypoint_source || '')}</span>.`);
+    if (d.entrypoint_warning && D.v.runtime === 'python') bits.push(`<b>${esc(d.entrypoint_warning)}</b>`);
     if (d.databases && d.databases.length) bits.push('Database: ' + d.databases.map(x => `${esc(x.engine)}${x.local === true ? ' on this server' : x.local === false ? ' on ' + esc(x.host || 'another host') : ''}`).join(', ') + '.');
     return bits.join(' ') || '<span class="mg-muted">Nothing found to suggest; the defaults apply.</span>';
 }
 function bRuntime(b) {
-    qs('.mg-rtcards', b).addEventListener('change', () => { D.v.runtime_picked = true; });
+    qs('.mg-rtcards', b).addEventListener('change', e => { D.v.runtime_picked = true; D.v.runtime = e.target.value; $('dd-entry-box').hidden = !entryOffered(); $('dd-insp').innerHTML = inspectNote(); });
+    $('dd-entry').addEventListener('input', () => { D.v.entrypoint_picked = true; });
     inspectRepo();
 }
 
@@ -2082,6 +2123,7 @@ function deployPayload() {
         workers: +v.workers, max_memory_mb: +v.max_memory_mb, cpu_quota: +v.cpu_quota, auto_update: !!v.auto_update };
     if (v.port) p.port = +v.port;
     if (v.runtime === 'docker') p.container_port = +v.container_port;
+    if (entryOffered() && v.entrypoint) p.entrypoint = v.entrypoint;
     p.database_mode = v.database_mode || 'local';
     if (v.tunnel) p.tunnel = v.tunnel;
     if (Object.keys(v.env).length) p.env = v.env;
@@ -2093,7 +2135,7 @@ function dReview() {
     const tag = (k) => +v[k] === +df[k] ? ' <span class="mg-muted">default</span>' : ' <span class="mg-muted">default ' + df[k] + '</span>';
     return `<div class="mg-form"><div id="dd-err" class="mg-form-err" role="alert" ${D.err ? '' : 'hidden'}>${esc(D.err)}</div>
         ${dl([['Name', `<b>${esc(v.name)}</b>`], ['Repository', `<code>${esc(repoShort(v.repo_url))}</code>${v.github_repo ? ' <span class="mg-muted">private, cloned through gh on the server</span>' : /@/.test(v.repo_url.replace(/^git@/, '')) ? ' <span class="mg-muted">token hidden</span>' : ''}`], ['Branch', `<code>${esc(v.branch)}</code>`],
-            ['Runtime', esc(RT[v.runtime])], ['Address', `<a href="https://${esc(v.domain)}" target="_blank" rel="noopener noreferrer">https://${esc(v.domain)}</a>`],
+            ['Runtime', esc(RT[v.runtime])], entryOffered() ? ['Entry point', `<code>${esc(v.entrypoint || 'app:app')}</code>`] : null, ['Address', `<a href="https://${esc(v.domain)}" target="_blank" rel="noopener noreferrer">https://${esc(v.domain)}</a>`],
             mg.tunnels && mg.tunnels.tunnels.length ? ['Tunnel', esc(tunnelName(v.tunnel || mg.tunnels.default))] : null,
             ['Port', v.port ? esc(v.port) : '<span class="mg-muted">first free from 8000</span>'], v.runtime === 'docker' ? ['Container port', esc(v.container_port)] : null,
             ['Workers', esc(v.workers) + tag('workers')], ['Max memory', fmtMem(+v.max_memory_mb) + tag('max_memory_mb')], ['CPU quota', esc(v.cpu_quota) + '%' + tag('cpu_quota')],
@@ -2112,6 +2154,8 @@ function deployValidate(i) {
         bad('dd-name', !NAME_RE.test(v.name) ? 'Use letters, digits, dash or underscore (1 to 64 characters)' : taken ? 'A service with this name already exists' : '');
         bad('dd-repo', /^http:\/\//i.test(v.repo_url) ? 'Plain http:// is not accepted, use https://' : !/^(https:\/\/|git@)\S+$/.test(v.repo_url) ? 'Enter an https:// or git@ repository URL' : '');
         bad('dd-branch', !BRANCH_RE.test(v.branch) || v.branch.includes('..') ? 'Branch name is not valid' : '');
+    } else if (i === 1) {
+        if (entryOffered()) bad('dd-entry', v.entrypoint && !ENTRY_RE.test(v.entrypoint) ? ENTRY_ERR : '');
     } else if (i === 2) {
         const d = D.dp;
         const dom = qs('#dd-sub, #dd-manual', b), vis = qs('input[name="dd-mode"]:checked', b);
@@ -2342,6 +2386,7 @@ async function loadCloudflare() {
     if (!tl.ok && tl.code !== 'unsupported') { $('mgs-cf').innerHTML = errBlock(tl, 'cf-retry'); return; }
     S.tun = tl.ok ? Object.assign({ tunnels: [], accounts: [] }, tl.data) : null;
     if (S.tun) mg.tunnels = S.tun;
+    if (S.tun && !S.tun.cloudflared && !mg.deps) { await loadDeps(); if (!$('mgs-cf')) return; }      // is there an Install button to offer?
     if (S.tun && S.tun.setup_needed) { S.cf = null; $('mgs-cf').innerHTML = tunnelSetupHtml(); return; }
     if (S.tun && !S.tun.tunnels.some(t => t.id === S.cfTunnel)) S.cfTunnel = S.tun.default;
     const [r, dns] = await Promise.all([GET('/cloudflare' + tq()), GET('/cloudflare/dns')]);
@@ -2431,15 +2476,22 @@ const CF_TOKEN_HELP = `<p>Create a token at <a href="https://dash.cloudflare.com
     <b>Account &gt; Cloudflare Tunnel &gt; Edit</b>, plus <b>Zone &gt; Zone &gt; Read</b> and <b>Zone &gt; DNS &gt; Edit</b> so DNS records are made for you.</p>
     <p>It is stored on this server only, in ATS's private config file, and is never shown again.</p>`;
 
+// The button only where this server's ATS can install it; an older one gets the instructions.
+function cloudflaredMissing(why) {
+    const can = mg.deps && mg.deps.cloudflared && mg.deps.cloudflared.installable;
+    return `<div class="mg-note warn"><b>cloudflared is not installed on this server</b>, ${why}. ${can ? '<div class="mg-btnrow"><button type="button" class="dk-primary" data-act="dep-install" data-dep="cloudflared">Install cloudflared</button></div>'
+        : 'Install it from <a href="https://pkg.cloudflare.com" target="_blank" rel="noopener noreferrer">pkg.cloudflare.com</a>, then come back here.'}</div>`;
+}
+
 function tunnelsSectionHtml() {
     const T = S.tun, busy = S.cfBusy ? ' disabled' : '';
     const cloud = t => !t.cloud ? '' : t.cloud.error ? flag('warn', 'Cloudflare: unknown') : flag(t.cloud.status === 'healthy' ? 'ok' : t.cloud.status === 'degraded' ? 'warn' : '', 'Cloudflare: ' + t.cloud.status + (t.cloud.locations && t.cloud.locations.length ? ' · ' + t.cloud.locations.join(', ') : ''));
-    const rows = T.tunnels.map(t => `<tr${t.id === S.cfTunnel ? ' class="mg-sel"' : ''}>
+    const rows = T.tunnels.map(t => `<tr class="mg-tnrow${t.id === S.cfTunnel ? ' mg-sel' : ''}">
         <td data-label="Tunnel"><b>${esc(t.name)}</b> ${t.default ? flag('ok', 'default') : ''}<br><small class="mg-muted"><code>${esc(t.service)}</code>${t.created_by_ats ? '' : ' · added, not created by ATS'}</small></td>
         <td data-label="Account">${t.account ? esc(t.account.label) : `<span class="mg-muted">${t.account_missing ? 'account removed' : 'none'}</span>`}</td>
         <td data-label="State">${flag(t.active ? 'ok' : 'bad', t.active ? 'running' : 'not running')} ${cloud(t)}</td>
-        <td data-label="Serves">${t.services.length} service${t.services.length === 1 ? '' : 's'} · ${t.routes.length} route${t.routes.length === 1 ? '' : 's'}</td>
-        <td data-label="Actions"><div class="mg-btnrow">
+        <td data-label="Serves">${t.services.length} service${t.services.length === 1 ? '' : 's'} · ${t.routes.length} route${t.routes.length === 1 ? '' : 's'}</td></tr>
+        <tr class="mg-tnact${t.id === S.cfTunnel ? ' mg-sel' : ''}"><td colspan="4"><div class="mg-btnrow" role="group" aria-label="${esc(t.name)}">
             <button class="term-btn" data-tn="routes" data-id="${esc(t.id)}"${t.id === S.cfTunnel ? ' disabled' : ''}>Routes</button>
             <button class="term-btn" data-tn="${t.active ? 'stop' : 'start'}" data-id="${esc(t.id)}"${busy}>${t.active ? 'Stop' : 'Start'}</button>
             <button class="term-btn" data-tn="restart" data-id="${esc(t.id)}"${busy}>Restart</button>
@@ -2450,9 +2502,9 @@ function tunnelsSectionHtml() {
         <span class="mg-btnrow"><button class="term-btn" data-ac="refresh" data-id="${esc(a.id)}"${busy}>Refresh</button><button class="term-btn" data-ac="token" data-id="${esc(a.id)}"${busy}>Replace token</button><button class="term-btn mg-del" data-ac="remove" data-id="${esc(a.id)}"${busy}>Remove</button></span></li>`).join('');
     return `<div class="sec-label">Tunnels</div>
         <p class="mg-hint mg-hint-top">Each service is served by one tunnel; new services use the default one. Tunnels can come from different Cloudflare accounts.</p>
-        <div class="mg-tablewrap"><table class="mg-mini mg-cftable"><thead><tr><th scope="col">Tunnel</th><th scope="col">Account</th><th scope="col">State</th><th scope="col">Serves</th><th scope="col">Actions</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="mg-tablewrap"><table class="mg-mini mg-cftable"><thead><tr><th scope="col">Tunnel</th><th scope="col">Account</th><th scope="col">State</th><th scope="col">Serves</th></tr></thead><tbody>${rows}</tbody></table></div>
         <div class="mg-btnrow"><button class="dk-primary mg-lg" data-tn="new"${busy}${T.cloudflared ? '' : ' disabled'}>New tunnel</button><button class="term-btn mg-lg" data-tn="adopt"${busy}>Add an existing tunnel</button></div>
-        ${T.cloudflared ? '' : '<p class="mg-note warn">cloudflared is not installed on this server, so new tunnels cannot be created here yet. Install it from <a href="https://pkg.cloudflare.com" target="_blank" rel="noopener noreferrer">pkg.cloudflare.com</a>.</p>'}
+        ${T.cloudflared ? '' : cloudflaredMissing('so new tunnels cannot be created here yet')}
         <div class="sec-label">Cloudflare accounts</div>
         ${T.accounts.length ? `<ul class="mg-domlist">${accounts}</ul>` : '<p class="mg-muted">No accounts yet. Add one to create tunnels; each account needs its own API token.</p>'}
         <div class="mg-btnrow"><button class="term-btn mg-lg" data-ac="add"${busy}>Add account</button></div>`;
@@ -2463,12 +2515,20 @@ function tunnelSetupHtml() {
     return `<div class="mg-state" role="region" aria-labelledby="mgTunSetup"><h3 id="mgTunSetup">Set up a Cloudflare tunnel</h3>
         <p>This server has no tunnel yet. ATS serves your services to the internet through one, so you don't open any ports.</p>
         ${S.cfNote ? `<p class="mg-note" role="status">${S.cfNote}</p>` : ''}
-        ${T.cloudflared ? '' : '<p class="mg-note warn">cloudflared is not installed on this server. Install it from <a href="https://pkg.cloudflare.com" target="_blank" rel="noopener noreferrer">pkg.cloudflare.com</a> first, then come back here.</p>'}
+        ${T.cloudflared ? '' : cloudflaredMissing('and a tunnel needs it')}
         <div class="mg-btnrow"><button class="dk-primary mg-lg" data-tn="setup"${busy}${T.cloudflared ? '' : ' disabled'}>Create a tunnel</button><button class="term-btn mg-lg" data-tn="adopt"${busy}>Use one already on this server</button></div></div>`;
 }
 
 async function pickAccountForToken(token) {
-    const r = await POST('/cloudflare/accounts/check', { token });
+    let r = await POST('/cloudflare/accounts/check', { token });
+    if (!r.ok && r.code === 'denied') {
+        // The token works but may not list its account: the ID says which one, and ATS then proves it.
+        const res = await confirmDlg({ title: 'Which Cloudflare account?', confirm: 'Continue',
+            body: '<p>This token does not say which account it belongs to. Paste the account ID: the 32 letters and digits after <code>dash.cloudflare.com/</code> in your browser\'s address bar when you open Cloudflare.</p>',
+            fields: [{ id: 'id', label: 'Account ID' }], validate: v => /^[0-9a-f]{32}$/i.test(v.id) ? '' : 'An account ID is 32 letters (a to f) and digits' });
+        if (!res) return null;
+        r = await POST('/cloudflare/accounts/check', { token, account_id: res.values.id.toLowerCase() });
+    }
     if (!r.ok) { toast(r.error, true); return null; }
     const list = r.data.accounts;
     if (list.length === 1) return list[0];
@@ -2493,7 +2553,7 @@ async function tunnelAction(act, id) {
         if (!res) return;
         const acct = await pickAccountForToken(res.values.token);
         if (!acct) return;
-        adoptJob(await POST('/tunnels/setup', { token: res.values.token, account_id: acct.id, name: res.values.name, label: acct.name }), 'Setting up the tunnel', true);
+        adoptJob(await POST('/tunnels/setup', { token: res.values.token, account_id: acct.id, name: res.values.name, label: acct.name || 'Cloudflare' }), 'Setting up the tunnel', true);
         return;
     }
     if (act === 'new') {
@@ -2553,15 +2613,28 @@ async function accountAction(act, id) {
     const done = async (r, ok) => { S.cfBusy = false; const w = r.ok && r.data && r.data.warnings && r.data.warnings.length ? ' ' + r.data.warnings.map(esc).join(' ') : '';
         S.cfNote = r.ok ? esc(ok) + w : `<span class="mg-bad">${esc(r.error)}</span>`; toast(r.ok ? ok : r.error, !r.ok); mg.tunnels = null; await loadCloudflare(); };
     if (act === 'add') {
-        const res = await confirmDlg({ title: 'Add a Cloudflare account', confirm: 'Add account', body: CF_TOKEN_HELP,
-            fields: [{ id: 'token', label: 'API token', type: 'password' }, { id: 'label', label: 'Label (optional)' }], validate: TOKEN_OK });
+        const others = window.atsServers && window.atsServers.others ? window.atsServers.others() : [];
+        const res = await confirmDlg({ title: 'Add a Cloudflare account', confirm: 'Add account',
+            body: CF_TOKEN_HELP + (others.length ? '<p>Tick the other servers that should get this account too. Each one keeps its own copy.</p>' : ''),
+            fields: [{ id: 'token', label: 'API token', type: 'password' }, { id: 'label', label: 'Label (optional)' }],
+            checks: others.map(x => ({ id: x.id, label: 'Also add it to ' + x.name })), validate: TOKEN_OK });
         if (!res) return;
         const acct = await pickAccountForToken(res.values.token);
         if (!acct) return;
         S.cfBusy = true; renderCloudflare();
         const body = { token: res.values.token, account_id: acct.id };
         if (res.values.label) body.label = res.values.label;
-        await done(await POST('/cloudflare/accounts', body), 'Cloudflare account added.');
+        const first = await POST('/cloudflare/accounts', body);
+        const failed = [];
+        let added = 0;
+        if (first.ok) {
+            for (const x of others.filter(o => res.checks[o.id])) {
+                const reply = await window.atsServers.on(x.id, API + '/cloudflare/accounts', body).catch(error => ({ ok: false, error: error.message }));
+                if (reply.ok) added++; else failed.push(`${x.name}: ${reply.error}`);
+            }
+        }
+        await done(first, `Cloudflare account added${added ? ` here and on ${added} other server${added === 1 ? '' : 's'}` : ''}.`);
+        if (failed.length) { S.cfNote += ` <span class="mg-bad">Not added on ${failed.map(esc).join('; ')}</span>`; renderCloudflare(); toast('Not added on ' + failed.join('; '), true); }
         return;
     }
     if (!a) return;
@@ -2644,13 +2717,17 @@ async function checkDns() {
 
 const DEP_INFO = {
     docker: ['Docker', 'This installs the <code>docker.io</code> package from your distribution, starts the Docker service and gives the ATS service user access to it.'],
-    rclone: ['rclone', 'This installs the <code>rclone</code> package from your distribution. You still configure the Google Drive remote on that server with <code>rclone config</code>.']
+    rclone: ['rclone', 'This installs the <code>rclone</code> package from your distribution. You still configure the Google Drive remote on that server with <code>rclone config</code>.'],
+    git: ['git', 'This installs the <code>git</code> package from your distribution.'],
+    node: ['Node.js', 'This installs the <code>nodejs</code> and <code>npm</code> packages from your distribution, for services with the Node runtime.'],
+    npm: ['npm', 'This installs the <code>nodejs</code> and <code>npm</code> packages from your distribution, for services with the Node runtime.'],
+    cloudflared: ['cloudflared', 'This adds Cloudflare\'s own signed package repository (<code>pkg.cloudflare.com</code>) to the server and installs <code>cloudflared</code> from it, the program that runs your tunnels.']
 };
 async function installDependency(name) {
     const [label, what] = DEP_INFO[name] || [name, ''];
     const server = document.querySelector('#activeServer option:checked')?.textContent || 'this server';
     const ok = await confirmDlg({ title: `Install ${label} on ${server}?`, confirm: `Install ${label}`,
-        body: `<p>${what}</p><p>It runs as root on <b>${esc(server)}</b>, needs internet access and can take a minute or two. Nothing is downloaded except the distribution's own packages.</p>` });
+        body: `<p>${what}</p><p>It runs as root on <b>${esc(server)}</b>, needs internet access and can take a minute or two. ${name === 'cloudflared' ? '' : 'Nothing is downloaded except the distribution\'s own packages.'}</p>` });
     if (!ok) return;
     adoptJob(await POST('/dependencies/install', { name }), 'Installing', true);
 }
@@ -2825,19 +2902,27 @@ async function loadOperationsView() {
       ${d.deployments.length ? d.deployments.map(x => `<article class="mg-op-row"><div><b>${esc(x.action)} · <code>${esc((x.commit_sha || x.before_sha || 'unknown').slice(0, 12))}</code></b><span class="mg-st ${x.status === 'success' ? 'ok' : x.status === 'failed' ? 'bad' : 'warn'}">${esc(x.status)}</span><p>${esc(opTime(x.started))} · ${esc(x.branch)}</p>${x.error ? `<p class="mg-bad">${esc(x.error)}</p>` : ''}</div>${x.rollback_available ? `<button class="term-btn" data-op-rollback="${x.id}">Roll back</button>` : ''}</article>`).join('') : opEmpty('No deployments recorded yet.')}</section>
       <section class="mg-op-section"><h3>Health checks</h3><div class="mg-op-stats"><div><span>Latest HTTP check</span><b>${latest ? latest.health_ok ? 'Passed' : 'Failed' : 'Not sampled'}</b></div><div><span>Response time</span><b>${Number.isFinite(latest?.latency_ms) ? latest.latency_ms + ' ms' : '—'}</b></div><div><span>Observed availability</span><b>${d.health.observed_availability_pct == null ? '—' : d.health.observed_availability_pct + '%'}</b></div><div><span>Consecutive failures</span><b>${d.health.failure_streak}</b></div></div><p class="mg-muted">Availability covers ${d.health.observations} retained observations, rather than continuous uptime. Checks request this service's local port without following redirects.</p>${latest?.error ? `<p class="mg-bad">${esc(latest.error)}</p>` : ''}</section>
       <form id="mgOperationsForm"><section class="mg-op-section"><h3>Health configuration</h3><label class="toggle-label"><input name="health_enabled" type="checkbox" ${c.health_enabled ? 'checked' : ''}> Enable HTTP checks</label><div class="mg-op-fields"><label>Local path<input class="filter-input" name="health_path" value="${esc(c.health_path)}" maxlength="512" required></label>${cfgNumber('expected_status','Expected HTTP status',100,599)}${cfgNumber('timeout_seconds','Timeout (seconds)',1,10)}${cfgNumber('failure_threshold','Failures before alert',1,20)}</div></section>
-      <section class="mg-op-section"><h3>Scheduled backups</h3><p class="mg-muted">Backups of databases kept on this server. Retention applies only to backups made by this schedule after a new backup passes archive verification.</p>${d.schedule.legacy_midnight ? '<p class="mg-note">The legacy midnight backup is still active. Saving these settings replaces it for this service, including when the schedule is disabled.</p>' : ''}<div class="mg-op-stats"><div><span>Next run</span><b>${esc(opTime(d.schedule.next_backup))}</b></div><div><span>Last backup</span><b>${esc(opTime(d.schedule.last_backup))}</b></div><div><span>Last archive verification</span><b>${esc(opTime(d.schedule.verified_at))}</b></div></div>${d.schedule.last_error ? `<p class="mg-bad">${esc(d.schedule.last_error)}</p>` : ''}<p class="mg-muted">Archive verification checks checksum and ZIP integrity. An application restore test is still needed to prove recovery.</p><label class="toggle-label"><input name="backup_enabled" type="checkbox" ${c.backup_enabled ? 'checked' : ''}> Enable scheduled backups</label><div class="mg-op-fields">${cfgNumber('interval_hours','Interval (hours)',1,720)}${cfgNumber('retain_count','Scheduled backups to retain',1,100)}</div></section><div class="mg-op-save"><span id="mgOpSaveStatus" role="status"></span><button class="term-btn" type="submit">Save settings</button></div></form>
+      <section class="mg-op-section"><h3>Scheduled backups</h3><p class="mg-muted">Backups of databases kept on this server. Retention applies only to backups made by this schedule after a new backup passes archive verification.</p>${c.nightly !== undefined ? `<label class="toggle-label"><input name="nightly" type="checkbox" ${c.nightly ? 'checked' : ''}> Backup every night at midnight</label><p class="mg-muted">On for every service until you turn it off or use the schedule below instead.</p>` : d.schedule.legacy_midnight ? '<p class="mg-note">The legacy midnight backup is still active. Saving these settings replaces it for this service, including when the schedule is disabled.</p>' : ''}<div class="mg-op-stats"><div><span>Next run</span><b>${esc(opTime(d.schedule.next_backup))}</b></div><div><span>Last backup</span><b>${esc(opTime(d.schedule.last_backup))}</b></div><div><span>Last archive verification</span><b>${esc(opTime(d.schedule.verified_at))}</b></div></div>${d.schedule.last_error ? `<p class="mg-bad">${esc(d.schedule.last_error)}</p>` : ''}<p class="mg-muted">Archive verification checks checksum and ZIP integrity. An application restore test is still needed to prove recovery.</p><label class="toggle-label"><input name="backup_enabled" type="checkbox" ${c.backup_enabled ? 'checked' : ''}> ${c.nightly !== undefined ? 'Use my own schedule instead' : 'Enable scheduled backups'}</label><div class="mg-op-fields">${cfgNumber('interval_hours','Interval (hours)',1,720)}${cfgNumber('retain_count','Scheduled backups to retain',1,100)}</div></section><div class="mg-op-save"><span id="mgOpSaveStatus" role="status"></span><button class="term-btn" type="submit">Save settings</button></div></form>
       <section class="mg-op-section"><h3>Resource history</h3><p class="mg-muted">CPU uses one core = 100%. Missing systemd measurements remain unavailable.</p>${resourceChart(d.samples,'cpu_percent','CPU','%')}${resourceChart(d.samples,'memory_mb','Memory','MB')}
       <details><summary>Recent samples</summary><div class="mg-op-table"><table><thead><tr><th>Time</th><th>CPU</th><th>Memory</th><th>State</th></tr></thead><tbody>${d.samples.slice(-20).reverse().map(x => `<tr><td>${esc(opTime(x.at))}</td><td>${x.cpu_percent == null ? '—' : x.cpu_percent.toFixed(1) + '%'}</td><td>${x.memory_mb == null ? '—' : x.memory_mb.toFixed(1) + ' MB'}</td><td>${esc(x.status)}</td></tr>`).join('')}</tbody></table></div></details></section>
       <section class="mg-op-section"><h3>Webhook activity</h3><p class="mg-muted">Signed deliveries, branch decisions and deployment outcomes. Manual tests do not check a GitHub signature.</p>${d.webhook_events.length ? d.webhook_events.map(x => `<article class="mg-op-row"><div><b>${esc(x.event || 'unknown')} · ${esc(x.result)}</b><p>Signature: ${esc(x.signature || 'unknown')} · ${esc(x.ref || '—')}</p><p>${esc(x.message)}</p><small>${esc(fmtDate(x.timestamp))} (${esc(fmtAgo(x.timestamp))})${x.delivery ? ' · ' + esc(x.delivery) : ''}</small></div></article>`).join('') : opEmpty('No deliveries recorded.')}</section>
       <section class="mg-op-section"><h3>Activity history</h3>${activityHtml(d.activity)}</section>`;
     P.dirty.operations = false;
     const form = $('mgOperationsForm');
-    form.addEventListener('input', () => { P.dirty.operations = true; });
+    form.addEventListener('input', e => {
+        P.dirty.operations = true;
+        if (!form.elements.nightly) return;                 // one or the other: the schedule replaces the nightly backup
+        if (e.target.name === 'nightly' && e.target.checked) form.elements.backup_enabled.checked = false;
+        if (e.target.name === 'backup_enabled' && e.target.checked) form.elements.nightly.checked = false;
+    });
     form.addEventListener('submit', async e => {
         e.preventDefault(); const serviceName = P.name;
         const data = Object.fromEntries(new FormData(form));
         for (const k of ['health_enabled','backup_enabled']) data[k] = form.elements[k].checked;
         for (const k of ['expected_status','timeout_seconds','failure_threshold','interval_hours','retain_count']) data[k] = Number(data[k]);
+        // Saving a health check says nothing about backups: only what changed there is sent, so the nightly backup stays.
+        if (c.nightly !== undefined) data.nightly = form.elements.nightly.checked;
+        for (const k of ['backup_enabled','interval_hours','retain_count']) if (data[k] === c[k]) delete data[k];
         const button = form.querySelector('button[type=submit]'); button.disabled = true;
         const result = await PUT(svcPath(serviceName) + '/operations', data);
         if (P.name !== serviceName || !panelOpen()) return;

@@ -93,7 +93,7 @@ try:
         # ── a token Cloudflare rejects ──
         state['reject'] = True
         field.fill(TOKEN); page.locator('#mgConfirmGo').click(); page.wait_for_function("!document.querySelector('#mgConfirm[open]')")
-        page.wait_for_function("document.querySelector('#mgs-cf .mg-note')?.innerText.includes('rejected')", timeout=10000)
+        page.wait_for_function("document.querySelector('#mgs-cf')?.innerText.includes('rejected')", timeout=10000)
         check('Off.' in dns_text(), 'a rejected token leaves the section off')
         check('Cloudflare rejected the API token' in page.locator('#mgs-cf').inner_text(), 'and shows Cloudflare\'s reason')
         state['reject'] = False

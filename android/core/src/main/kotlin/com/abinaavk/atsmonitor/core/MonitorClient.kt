@@ -1,7 +1,9 @@
 package com.abinaavk.atsmonitor.core
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -87,7 +89,11 @@ class MonitorClient(
 
     /** True when [address] answers like an ATS Monitor (its API asks for sign-in). */
     fun probe(): Boolean {
-        val reply = http.send(HttpRequest("GET", address.url("/api/auth/status"), headers = baseHeaders()))
+        val reply = try {
+            http.send(HttpRequest("GET", address.url("/api/auth/status"), headers = baseHeaders()))
+        } catch (e: java.io.IOException) {
+            throw MonitorError("Couldn't reach ${address.host}. Check the address and your connection.")
+        }
         return reply.status == 401 && reply.body.contains("unauthorized")
     }
 
@@ -101,7 +107,7 @@ class MonitorClient(
             append("}")
         }
         val reply = post("/api/app/login", body)
-        val result = json.decodeFromString(SignIn.serializer(), reply)
+        val result = decode(SignIn.serializer(), reply)
         result.credential?.let { credential = it }
         adopt(result)
         return result
@@ -111,7 +117,7 @@ class MonitorClient(
     fun unlock(): SignIn {
         val stored = credential ?: throw MonitorError("This phone isn't registered yet. Sign in with the password.", 401)
         val reply = post("/api/app/session", "{\"credential\":${quote(stored)}}")
-        return json.decodeFromString(SignIn.serializer(), reply).also { adopt(it) }
+        return decode(SignIn.serializer(), reply).also { adopt(it) }
     }
 
     fun setLock(lock: AppLock, password: String): AppLock {
@@ -119,7 +125,7 @@ class MonitorClient(
         return AppLock.from(field(reply, "app_lock"))
     }
 
-    fun servers(): ServerList = json.decodeFromString(ServerList.serializer(), get("/api/servers"))
+    fun servers(): ServerList = decode(ServerList.serializer(), get("/api/servers"))
 
     /** Change the Monitor password: the same check as the web (current password, CSRF token, same origin). */
     fun changePassword(current: String, new: String) {
@@ -132,6 +138,14 @@ class MonitorClient(
         runCatching { send("POST", "/logout", "", mapOf("Origin" to address.origin)) }
         session = null
         expiresAt = 0
+        credential = null            // "this phone forgets its key": the next sign-in registers it again
+    }
+
+    /** A page instead of an answer (a proxy's notice, a Wi-Fi sign-in page) is a failure to show, never a crash. */
+    private fun <T> decode(serializer: KSerializer<T>, body: String): T = try {
+        json.decodeFromString(serializer, body)
+    } catch (e: SerializationException) {
+        throw MonitorError("${address.host} sent an unexpected answer. Try again, or check the address.")
     }
 
     private fun adopt(result: SignIn) {

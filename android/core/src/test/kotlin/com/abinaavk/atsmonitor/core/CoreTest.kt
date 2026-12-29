@@ -119,6 +119,26 @@ class MonitorClientTest {
     }
 
     @Test
+    fun `a page instead of an answer is a failure to show, not a crash`() {
+        val c = client { HttpReply(200, "<html>Sign in to this Wi-Fi</html>") }
+        assertTrue(assertFailsWith<MonitorError> { c.signIn("x", "m", AppLock.PASSWORD) }.message!!.contains("unexpected answer"))
+        assertFailsWith<MonitorError> { c.servers() }
+        val down = MonitorClient(MonitorAddress.parse("monitor.example.com"), HttpTransport { throw java.io.IOException("x") })
+        assertTrue(assertFailsWith<MonitorError> { down.probe() }.message!!.contains("Couldn't reach"))
+    }
+
+    @Test
+    fun `signing out forgets the phone's key, so the next sign-in registers it again`() {
+        val c = client { HttpReply(200, """{"ok":true,"session":"s1","expires_at":9999999999,"credential":"c1"}""") }
+        c.signIn("x", "m", AppLock.FINGERPRINT)
+        c.signOut()
+        assertNull(c.credential)
+        assertNull(c.session)
+        c.signIn("x", "m", AppLock.FINGERPRINT)
+        assertFalse(sent.last().body!!.contains("credential"))
+    }
+
+    @Test
     fun `unlock needs a stored credential`() {
         val c = client { HttpReply(200, """{"ok":true,"session":"s2","expires_at":1}""") }
         assertTrue(assertFailsWith<MonitorError> { c.unlock() }.needsSignIn)

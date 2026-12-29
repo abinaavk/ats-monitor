@@ -93,9 +93,21 @@ These work on whichever server is selected (Local or a Global); the work runs on
   (`config.yml.bak-YYYYmmdd-HHMMSS`, newest 10 kept), writes atomically keeping owner and mode, then restarts cloudflared. If cloudflared will not start
   with the change, the previous file is restored. An edit made on a stale copy is refused. `tunnel` and `credentials-file` cannot be removed, and
   only the file named in ATS settings is ever written.
-* **Install** appears next to Docker or rclone when they are missing and the server has apt or dnf. It asks for confirmation, then installs the
-  distribution package (`docker.io` / `rclone`), starts Docker and adds the ATS service user to the `docker` group. Nothing is downloaded outside
-  the distribution's repositories. rclone still needs its Google Drive remote configured with `rclone config`.
+* **Install** appears next to Docker, Node.js, git, rclone or cloudflared when it is missing and the server has apt or dnf. It asks for confirmation,
+  then installs the distribution package (starting Docker and adding the ATS service user to the `docker` group for Docker). cloudflared is not in
+  the distributions: ATS adds Cloudflare's own signed package repository (`pkg.cloudflare.com`) and installs it from there. rclone still needs its
+  Google Drive remote configured with `rclone config`.
+
+## How a Python service starts
+
+ATS starts Python apps with gunicorn from an *entry point*, `file:object`. It is `app:app` unless you say otherwise. The deploy dialog looks at the
+code and fills in what it finds (`wsgi:application`, `server.main:create_app()`), and **Configuration → App entry point** changes it later. ASGI
+apps (FastAPI, Starlette, Quart) are pointed out before you deploy, because gunicorn's normal workers cannot run them.
+
+## Backups of one service
+
+**Deploys & health → Scheduled backups** has one choice: the backup every night at midnight that every service starts with, or your own interval.
+Turning on a health check does not touch either.
 
 ## Tunnels
 
@@ -106,9 +118,17 @@ server, rename, start, stop, restart, make one the default for new services, and
 same route panel and config editor as before, for that tunnel. A server with no tunnel shows a **Set up a tunnel** card instead,
 and the deploy dialog asks for one first.
 
+**Add account** also lists your other connected servers: tick the ones that should get the same account, and the browser sends the token to each of
+them. A token that does not show its account asks for the account ID.
+
 The deploy dialog's Address step and a service's Configuration tab have a **Cloudflare tunnel** field. Changing it moves the
 service's route and DNS record to the other tunnel without restarting the app.
 
 The Monitor only passes these requests to ATS (`tunnels.*`, `cloudflare.accounts.*`); tokens go to the server on stdin and are
 kept there, never in the Monitor. A server whose ATS is older than this feature has no Tunnels list: the tab then shows its one
 tunnel as before, and the tunnel field is hidden. Update ATS and the Monitor companion on each server (the Update button) to get it.
+
+## Adding the webhook for you
+
+On **Git & Webhook**, a service whose pushes arrive through the Monitor has **Add it to the repository for me**. The Monitor adds (or updates) the push
+webhook on GitHub, Forgejo or Gitea with the account connected under Settings → Git, DNS & backups.
