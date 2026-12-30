@@ -6,7 +6,7 @@ individual features answer "Update ATS on this Local server" instead of failing.
 | Piece | What it does |
 | --- | --- |
 | **Fleet overview** | CPU (with its temperature), memory, fullest disk, uptime and ATS version for every server, plus badges for failed services, disks that are not mounted, disk health (SMART) problems and other problems (hover for names), from the ATS daemon's one-minute checks. *Check now* probes immediately and saves nothing. On phones each server is a stacked card. |
-| **Update** | Shown beside a Global whose ATS commit differs from this Local. Fast-forward only, refused for a dirty checkout, checked before it is kept, rolled back on failure, then ATS restarts there. |
+| **Update** | Shown beside a server when an update is waiting: each server looks at its own origin and reports the version it would get (an older ATS, which does not report it, is compared with this Local). **Check for update** tries it anyway. On this Local it updates ATS and the Monitor's own git checkout, then restarts both. Fast-forward only, refused for a dirty checkout, checked before it is kept, rolled back on failure, then ATS restarts there. |
 | **Rotate key** | New key created on the Global over the signed channel, verified, then saved here. The old key works for 10 more minutes. |
 | **Pair with a one-time code** | Enter the Global's address and the code from `server pair-code`; no key is pasted. |
 | **Webhook mappings** | Create (secret shown once with the GitHub payload URL), Test (signed ping through the real checks; never deploys) and Delete. |

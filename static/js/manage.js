@@ -2516,8 +2516,9 @@ function tunnelSetupHtml() {
     return `<div class="mg-state" role="region" aria-labelledby="mgTunSetup"><h3 id="mgTunSetup">Set up a Cloudflare tunnel</h3>
         <p>This server has no tunnel yet. ATS serves your services to the internet through one, so you don't open any ports.</p>
         ${S.cfNote ? `<p class="mg-note" role="status">${S.cfNote}</p>` : ''}
+        ${T.accounts.length ? `<p>Cloudflare account${T.accounts.length === 1 ? '' : 's'} already added: <b>${T.accounts.map(a => esc(a.label)).join(', ')}</b>.</p>` : ''}
         ${T.cloudflared ? '' : cloudflaredMissing('and a tunnel needs it')}
-        <div class="mg-btnrow"><button class="dk-primary mg-lg" data-tn="setup"${busy}${T.cloudflared ? '' : ' disabled'}>Create a tunnel</button><button class="term-btn mg-lg" data-tn="adopt"${busy}>Use one already on this server</button></div></div>`;
+        <div class="mg-btnrow"><button class="dk-primary mg-lg" data-tn="setup"${busy}${T.cloudflared ? '' : ' disabled'}>Create a tunnel</button><button class="term-btn mg-lg" data-tn="adopt"${busy}>Use one already on this server</button>${T.accounts.length ? `<button class="term-btn mg-lg" data-ac="add"${busy}>Add another account</button>` : ''}</div></div>`;
 }
 
 async function pickAccountForToken(token) {
@@ -2550,6 +2551,7 @@ async function tunnelAction(act, id) {
     const server = document.querySelector('#activeServer option:checked')?.textContent || 'this server';
     const done = async (r, ok) => { S.cfBusy = false; S.cfNote = r.ok ? ok : `<span class="mg-bad">${esc(r.error)}</span>`; toast(r.ok ? ok : r.error, !r.ok); mg.tunnels = null; await loadCloudflare(); };
     if (act === 'routes') { S.cfTunnel = id; S.cfNote = ''; await loadCloudflare(); return; }
+    if (act === 'setup' && T.accounts.length) act = 'new';      // an account is already here (added first, or kept from a try that failed): no token again
     if (act === 'setup') {
         const res = await confirmDlg({ title: 'Create a Cloudflare tunnel', confirm: 'Create tunnel', body: CF_TOKEN_HELP + `<p>ATS creates the tunnel in your Cloudflare account and runs it on <b>${esc(server)}</b>.</p>`,
             fields: [{ id: 'token', label: 'Cloudflare API token', type: 'password' }, { id: 'name', label: 'Tunnel name', value: 'ats' }],
@@ -2566,7 +2568,7 @@ async function tunnelAction(act, id) {
         const res = await confirmDlg({ title: 'New tunnel', confirm: 'Create tunnel',
             body: `<p>ATS creates the tunnel in Cloudflare and runs it on <b>${esc(server)}</b> as its own systemd service.</p>${accts.length > 1 ? `<p>Accounts: ${accts.map((a, i) => `${i + 1}. ${esc(a.label)}`).join(', ')}</p>` : `<p>Account: <b>${esc(accts[0].label)}</b></p>`}`,
             fields: [{ id: 'name', label: 'Tunnel name' }].concat(accts.length > 1 ? [{ id: 'n', label: 'Account number', value: '1', inputmode: 'numeric' }] : []),
-            checks: [{ id: 'default', label: 'Use it for new services (make it the default)', checked: false }],
+            checks: T.tunnels.length ? [{ id: 'default', label: 'Use it for new services (make it the default)', checked: false }] : [],
             validate: v => TUN_NAME_OK(v) || (accts.length > 1 && !(/^\d+$/.test(v.n) && +v.n >= 1 && +v.n <= accts.length) ? `Type an account number from 1 to ${accts.length}` : '') });
         if (!res) return;
         const acct = accts.length > 1 ? accts[+res.values.n - 1] : accts[0];

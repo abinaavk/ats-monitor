@@ -37,7 +37,7 @@ def tunnels():
     home, club = {'id': 'home', 'label': 'Home'}, {'id': 'club', 'label': 'Robotics club'}
     return {'cloudflared': state['cloudflared'], 'setup_needed': state['setup'], 'default': None if state['setup'] else 't1',
             'tunnels': [] if state['setup'] else [tunnel('t1', 'main-server', home, True, True, ('demo', 'notes')), tunnel('t2', 'club-tunnel', club, False, False), tunnel('t3', 'old-tunnel')],
-            'accounts': [] if state['setup'] else [dict(home, account_name='Personal', token_hint='…ab12', zones=['example.com'], tunnels=1),
+            'accounts': [dict(home, account_name='Personal', token_hint='…ab12', zones=[], tunnels=0)] if state.get('kept') else [] if state['setup'] else [dict(home, account_name='Personal', token_hint='…ab12', zones=['example.com'], tunnels=1),
                                                     dict(club, account_name='Robotics Foundation Chennai', token_hint='…cd34', zones=['example.org', 'example.net'], tunnels=1)]}
 
 
@@ -55,6 +55,7 @@ def answer(route):
         if state['hidden_account'] and not body.get('account_id'): return route.fulfill(status=400, json={'ok': False, 'code': 'denied', 'error': 'The token works but does not show its account'})
         return ok({'accounts': [{'id': ACCOUNT, 'name': ''}]})
     if path == '/cloudflare/accounts': return ok({'id': 'new', 'label': 'New', 'warnings': []})
+    if path == '/tunnels': return route.fulfill(status=202, json={'ok': True, 'data': {'job_id': 'j1', 'op': 'tunnels.create', 'name': body['name']}})
     if path == '/tunnels/t3/account': return ok(dict(tunnel('t3', 'old-tunnel', {'id': 'club', 'label': 'Robotics club'}), warnings=['No domain is visible.']))
     if path == '/dependencies':
         return ok({'dependencies': {'git': {'ok': True}, 'node': {'ok': False, 'installable': True}, 'rclone': {'ok': True}, 'docker_access': {'ok': False},
@@ -139,7 +140,13 @@ try:
             check('own signed package repository' in page.locator('#mgConfirm').inner_text(), f'{width}px: the install says where cloudflared comes from')
             page.click('#mgConfirmGo'); page.wait_for_timeout(400)
             check(last('POST', '/dependencies/install') and last('POST', '/dependencies/install')[2] == {'name': 'cloudflared'}, f'{width}px: cloudflared is installed from the Monitor')
-            page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())"); state.update(setup=False, cloudflared=True)
+            page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())"); state.update(cloudflared=True, kept=True)
+            page.evaluate("openSettings('cf')"); page.wait_for_selector('#mgs-cf [data-ac=add]'); shot('first-tunnel-again')
+            page.click('#mgs-cf [data-tn=setup]'); page.wait_for_selector('[data-field=name]')
+            check(page.locator('[data-field=token]').count() == 0, f'{width}px: an account that is already there is used, without its token again')
+            page.fill('[data-field=name]', 'home'); page.click('#mgConfirmGo'); page.wait_for_timeout(400)
+            check(last('POST', '/tunnels')[2] == {'name': 'home', 'account': 'home', 'default': False}, f'{width}px: the first tunnel is made in that account')
+            page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())"); state.update(setup=False, kept=False)
 
             # Deploy: the entry point found in the code is filled in and sent.
             page.click('#mgDeployBtn'); page.wait_for_selector('#dd-name'); page.fill('#dd-name', 'shop'); page.fill('#dd-repo', 'https://github.com/owner/shop.git'); shot('deploy-source')
