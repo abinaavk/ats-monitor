@@ -49,6 +49,14 @@ class UpdateRuleTests(unittest.TestCase):
         self.assertEqual(len(self.reasons(self.commits[0], self.commits[1])), 1)
         self.assertEqual(fleet_api.behind(self.repo, self.commits[1][:7], self.commits[1]), False)
 
+    def test_what_the_server_found_at_its_own_origin_decides(self):
+        reasons = lambda metrics, mine={}: fleet_api.update_reasons(metrics, mine, {}, self.repo, None)
+        self.assertEqual(reasons({'ats': 'aaaaaaa', 'update_waiting': {'ats': 'bbbbbbb'}}), ['ATS aaaaaaa → bbbbbbb'])       # no ATS beside this Monitor
+        self.assertEqual(reasons({'ats': 'v1.0.0', 'update_waiting': {'ats': 'v1.1.0', 'companion': None}}), ['ATS v1.0.0 → v1.1.0'])
+        self.assertEqual(reasons({'ats': 'aaaaaaa', 'companion': 'ccccccc', 'update_waiting': {'ats': None, 'companion': 'ddddddd'}}), ['Monitor companion ccccccc → ddddddd'])
+        behind = {'ats': self.commits[0][:7], 'update_waiting': {'ats': None}}
+        self.assertEqual(reasons(behind, {'short': self.commits[2][:7], 'commit': self.commits[2]}), [])                     # follows another branch
+
     def test_unknown_and_legacy_versions_still_ask_for_the_update(self):
         self.assertEqual(fleet_api.update_reasons({}, {'short': 'abc1234'}, {}), ['ATS there cannot tell its version'])
         self.assertEqual(fleet_api.update_reasons({'legacy': True}, {'short': 'abc1234'}, {}), ['ATS there is too old to report its version'])

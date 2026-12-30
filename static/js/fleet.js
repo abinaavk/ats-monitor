@@ -68,7 +68,10 @@
             }
             // Current: offer a check, not an "Update" that reads as if one were waiting.
             version.append(' ', btn(server.restart_needed ? 'Update' : 'Check for update', 'srv-mini' + (server.restart_needed ? ' srv-primary' : ''), () => update(server)));
-        } else if (!server.local && metrics?.ats && !metrics?.update_blocked?.length) version.append(' ', el('span', 'srv-muted', '✔ current'));
+        } else if (!server.local && metrics?.ats && !metrics?.update_blocked?.length) {
+            if (server.version_known !== false) version.append(' ', el('span', 'srv-muted', '✔ current'));
+            if (server.updatable) version.append(' ', btn('Check for update', 'srv-mini', () => update(server)));      // that server looks once an hour; this looks now
+        }
         // That server's own background check (ATS) found it cannot fetch a part of its code: say so before anyone presses Update.
         // The row only flags it; which part and the fix are listed under the table, where a sentence has room.
         const blocked = metrics?.update_blocked || [];
@@ -101,7 +104,7 @@
         table.append(thead, tbody);
         const scroller = el('div', 'fleet-scroll'); scroller.append(table); box.append(scroller);
         const outdated = fleet.servers.filter(s => s.outdated).length;
-        if (outdated) box.append(el('p', 'fleet-note', `${outdated} server${outdated === 1 ? ' needs' : 's need'} an update to match this server (ATS ${fleet.current.short || 'unknown'}, Monitor ${fleet.current.companion || 'unknown'}). An old Monitor companion leaves Deploys & health and the resource figures of that server empty. Update replaces the code with a fast-forward only, checks that it starts, and restarts ATS there; anything unexpected leaves the old version in place.`));
+        if (outdated) box.append(el('p', 'fleet-note', `${outdated} server${outdated === 1 ? ' needs' : 's need'} an update${fleet.current.short ? ` (here: ATS ${fleet.current.short}, Monitor ${fleet.current.companion || 'unknown'})` : ''}.`));
         const blocked = fleet.servers.filter(s => s.metrics?.update_blocked?.length);
         if (blocked.length) {
             const n = el('p', 'fleet-note', `Update would fail on ${blocked.length === 1 ? '1 server' : blocked.length + ' servers'}: it cannot fetch part of its own code. "server doctor" there runs the same check.`); n.dataset.tone = 'warn';
@@ -145,7 +148,7 @@
     }
     async function update(server) {
         const question = server.local
-            ? `Update ATS on ${server.name} (this server)? It pulls the latest ATS, checks it starts, then restarts ATS and this Monitor (about 10 seconds; the page reconnects by itself). Nothing changes if the check fails.`
+            ? `Update ATS and this Monitor on ${server.name}? It pulls the latest ATS and the latest Monitor, checks they start, then restarts both (about 10 seconds; the page reconnects by itself). Nothing changes if the check fails.`
             : `Update ATS on ${server.name}? It fetches the latest code, checks it starts, then restarts ATS there (a few seconds). Nothing changes if the check fails.`;
         if (!confirm(question)) return;
         say(`Updating ${server.name}…`);
@@ -153,8 +156,10 @@
             const done = (await api.change(`/api/servers/${server.id}/update`, {targets: 'both'})).result;
             if (done.local) {
                 const ats = done.ats || {};
-                if (done.restart) { say(`${server.name}: ATS ${ats.changed ? `${ats.before} → ${ats.after}` : 'already current'}.`); return reconnect(server.name); }
-                say(`${server.name}: ATS is already current and running the latest code.`); live = null; setTimeout(loadFleet, 500); return;
+                const own = done.monitor || {};
+                if (own.error) alert(`This Monitor was not updated: ${own.error}`);
+                if (done.restart) { say(`${server.name}: ATS ${ats.changed ? `${ats.before} → ${ats.after}` : 'already current'}${own.changed ? `, this Monitor ${own.before} → ${own.after}` : ''}.`); return reconnect(server.name); }
+                say(`${server.name}: ATS${done.monitor && !own.error ? ' and this Monitor are' : ' is'} already current and running the latest code.`); live = null; setTimeout(loadFleet, 500); return;
             }
             const parts = ['ats', 'companion'].filter(k => done[k]).map(k => done[k].changed ? `${k}: ${done[k].before} → ${done[k].after}` : `${k}: already current`);
             say(`${server.name} updated (${parts.join('; ')})${done.restart ? '. ATS is restarting there.' : '.'}`);

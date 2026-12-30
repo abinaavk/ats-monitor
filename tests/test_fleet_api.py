@@ -106,6 +106,17 @@ class OverviewTests(FleetBase):
                 elif mine and monitor:
                     self.assertFalse(server['outdated'])
 
+    def test_in_control_mode_a_server_is_never_compared_with_the_monitors_own_code(self):
+        now = time.time()
+        for metrics, outdated, known in (({'ats': 'aaaaaaa', 'update_waiting': {'ats': 'bbbbbbb'}}, True, True), ({'ats': 'aaaaaaa', 'update_waiting': {'ats': None}}, False, True),
+                                         ({'ats': 'aaaaaaa'}, False, False)):
+            with self.subTest(metrics=metrics), patch.object(fleet_api, 'CONTROL', True):
+                self.primary.kv_set('fleet_state', {self.sid: {'status': 'up', 'last_ok': now, 'metrics': dict(metrics, at=now)}})
+                data = self.client.get('/api/fleet').json
+                server = {s['id']: s for s in data['servers']}[self.sid]
+                self.assertEqual((server['outdated'], server['version_known'], server['updatable']), (outdated, known, True))
+                self.assertIsNone(data['current']['short'])
+
     def test_without_watcher_data_the_overview_says_so(self):
         data = self.client.get('/api/fleet').json
         self.assertTrue(data['watcher']['stale'])
