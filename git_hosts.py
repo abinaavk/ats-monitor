@@ -102,7 +102,7 @@ def parse(url):
                 provider = h['id']
                 break
     return {'host': host, 'port': int(port) if port else None, 'owner': owner if not prefix else prefix + '/' + owner, 'name': name,
-            'full_name': path, 'https': web + '.git', 'web': web, 'ssh': ssh, 'provider': provider}
+            'full_name': path, 'repository': owner + '/' + name, 'https': web + '.git', 'web': web, 'ssh': ssh, 'provider': provider}
 
 
 # ── storage ─────────────────────────────────────────────────────────────────
@@ -257,7 +257,7 @@ def _target(repo):
     if repo['provider'] == 'other':
         raise GitError('%s is not a connected Git host. Connect it in Settings → Git, or add the webhook by hand.' % repo['host'], 'not_connected', 409)
     h = _host(repo['provider'])
-    return h['base_url'] + '/api/v1/repos/' + repo['full_name'], h['token'], 'token', KINDS[h['kind']]
+    return h['base_url'] + '/api/v1/repos/' + repo['repository'], h['token'], 'token', KINDS[h['kind']]
 
 
 def add_webhook(repo_url, hook_url, secret):
@@ -325,7 +325,7 @@ def connect_service(repo_url, server_id, service, branch):
     repo = parse(repo_url)
     store = cluster_support.registry()
     hook = hook_address()
-    full = repo['full_name'].lower()
+    full = repo['repository'].lower()              # what the host calls it in a push: never with the path the host itself lives under
     with store.db() as db:
         row = db.execute('SELECT * FROM routes WHERE repository=?', (full,)).fetchone()
     if row and (row['server_id'], row['service']) != (server_id, service):

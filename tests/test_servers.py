@@ -224,6 +224,7 @@ class ServersTests(unittest.TestCase):
         self.assertEqual(first['status'],202);self.assertEqual(first,second)
         self.recorded('"op": "webhook.deliver"');import time;time.sleep(0.5)                  # a duplicate, if there were one, would land by now
         self.assertEqual((self.root/'operations.jsonl').read_text().count('"op": "webhook.deliver"'),1)
+        self.assertEqual([remote(server,{**value,'delivery':f'queued-{i}'})['status'] for i in range(3)],[202]*3)     # more pushes meanwhile are queued, not refused
         bad={**value,'delivery':'bad-delivery','repository':'other/repo'}
         refused=remote(server,bad)                    # a readable refusal for the Local's delivery record, never an adapter crash
         self.assertEqual(refused['status'],409);self.assertIn('other/repo',refused['body']['error'])
@@ -235,8 +236,10 @@ class ServersTests(unittest.TestCase):
         import remote_host
         for url in ('https://github.com/owner/repo.git','https://***@github.com/owner/repo.git','https://x-access-token:abc@github.com/owner/repo',
                     'git@github.com:owner/repo.git','ssh://git@github.com/owner/repo.git','https://github.com/owner/repo/'):
-            self.assertEqual(remote_host._github_repository(url),'owner/repo',url)
-        self.assertIsNone(remote_host._github_repository('https://gitlab.com/owner/repo.git'))
+            self.assertEqual(remote_host._repository(url),'owner/repo',url)
+        for url in ('https://git.example.org/owner/repo.git','https://***@example.org/git/owner/repo','git@git.example.org:owner/repo.git','ssh://git@example.org:2222/owner/repo.git'):
+            self.assertEqual(remote_host._repository(url),'owner/repo',url)          # Forgejo and Gitea pushes were always refused
+        self.assertIsNone(remote_host._repository('/srv/repo'))
 
     def test_replacement_credentials_are_csrf_protected_and_verified(self):
         path='/api/servers/'+self.node['id']+'/credentials'

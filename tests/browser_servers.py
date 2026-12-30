@@ -51,7 +51,7 @@ try:
         page.wait_for_selector('#activeServer:not([disabled])')
         # Startup must show the real target and only real server entries.
         assert page.locator('#activeServer option').count()==2
-        assert page.locator('#activeServer option:checked').inner_text().endswith(' · Local')
+        assert page.locator('#activeServer option:checked').inner_text()=='Local'
         assert page.locator('#activeServer').input_value()==page.evaluate('window.atsTarget.id')
         assert 'Loading servers' not in page.locator('#activeServer').inner_text()
         # No fixture credentials may appear in any web storage.
@@ -110,7 +110,7 @@ try:
                 page.locator('#stSearch').fill('password')
                 assert page.locator('#stNavList [data-settings]:not([hidden])').count()==1 and page.locator('[data-settings=account]').is_visible(),(width,theme,'search')
                 page.locator('#stSearch').fill('zzzz');assert page.locator('#stNoMatch').is_visible(),(width,theme,'no-match message')
-                page.locator('#stSearch').fill('');assert page.locator('#stNavList [data-settings]:not([hidden])').count()==7,(width,theme,'search reset')
+                page.locator('#stSearch').fill('');assert page.locator('#stNavList [data-settings]:not([hidden])').count()==9,(width,theme,'search reset')
                 # Fleet panel: overview table (stacked cards on phones), alerts, backup and one-time-code form all fit the viewport.
                 for panel in ('#fleetOverview','#fleetAlerts','#fleetBackup','#pairCode'):
                     assert page.locator(panel).is_visible(),(width,theme,panel,'missing')

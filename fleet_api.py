@@ -373,11 +373,11 @@ def global_hook_change(sid, service):
         data = (reply.get('body') or {}).get('data') if isinstance(reply.get('body'), dict) else None
         if reply.get('status') != 200 or not isinstance(data, dict):
             raise ValueError(f"{server['name']} could not read the service {service}: " + str(((reply.get('body') or {}).get('error')) or 'no answer')[:200])
-        from cluster_support import github_repository
+        from cluster_support import clone_repository
         try:
-            repository = github_repository(data.get('repo_url', ''))
+            repository = clone_repository(data.get('repo_url', ''))
         except ValueError:
-            raise ValueError(f'{service} on {server["name"]} does not deploy from a github.com repository, so GitHub cannot send its pushes')
+            raise ValueError(f'{service} on {server["name"]} has no owner/name repository address, so its pushes cannot be matched')
         branch = data.get('branch') or 'main'
         if mapping_row_or_none(store, repository):
             raise ValueError(f'{repository} is already mapped to another service. Delete that mapping under Settings → Servers first')
@@ -471,13 +471,13 @@ def test_mapping(owner, name):
 
     def matches(service):
         """The checks the destination makes on a real delivery: same repository, same branch, auto update on."""
-        from cluster_support import github_repository
+        from cluster_support import clone_repository
         try:
-            actual = github_repository(service.get('repo_url') or '')
+            actual = clone_repository(service.get('repo_url') or '')
         except ValueError:
             actual = None
         if not actual or actual.lower() != row['repository'].lower():
-            raise ValueError(f"“{row['service']}” deploys {actual or 'a repository that is not on github.com'}, not {row['repository']}. "
+            raise ValueError(f"“{row['service']}” deploys {actual or 'a repository without an owner/name address'}, not {row['repository']}. "
                              'Deliveries would be refused; fix the mapping or the service.')
         if service.get('branch') != row['branch']:
             raise ValueError(f"The mapping tracks branch {row['branch']}, but “{row['service']}” deploys {service.get('branch')}. "

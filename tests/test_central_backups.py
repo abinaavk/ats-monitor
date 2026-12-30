@@ -48,6 +48,7 @@ store.redeem_join(code, sid, 'web 1', secrets.token_hex(32), None)
 store = central_backups._store()
 FILES = {}
 counter = [0]
+DRIVE, deleted = [], []
 calls = []
 
 def fake_remote(server, payload, timeout=None):
@@ -60,13 +61,20 @@ def fake_remote(server, payload, timeout=None):
             return {'status': 200, 'body': {'ok': True, 'data': {'job_id': 'job-fail-0001'}}}
         counter[0] += 1
         name = '%s_20261225_%06d.zip' % (body['name'], counter[0])
+        if body['gdrive']: DRIVE.append(name)
         FILES[name] = os.urandom(5 * 1024 * 1024 + 17)       # three parts
         return {'status': 202, 'body': {'ok': True, 'data': {'job_id': 'job-%s' % name.replace('.', '-')}}}
     if path.startswith('/api/manage/jobs/job-fail'):
-        return {'status': 200, 'body': {'ok': True, 'data': {'status': 'failed', 'error': 'No database files were backed up'}}}
+        return {'status': 200, 'body': {'ok': True, 'data': {'status': 'failed', 'result': {'ok': False, 'code': 'failed', 'error': 'No database files were backed up'}}}}
     if path.startswith('/api/manage/jobs/'):
         name = path.split('/')[-1].split('?')[0][4:].rsplit('-', 1)[0] + '.zip'
-        return {'status': 200, 'body': {'ok': True, 'data': {'status': 'done', 'result': {'filename': name, 'size_bytes': len(FILES[name])}}}}
+        return {'status': 200, 'body': {'ok': True, 'data': {'status': 'done', 'result': {'ok': True, 'data': {'filename': name, 'size_bytes': len(FILES[name])}}}}}
+    if path.startswith('/api/manage/backups?name='):
+        rows = [{'id': i, 'filename': n, 'location': 'gdrive'} for i, n in enumerate(DRIVE)] + [{'id': 99, 'filename': 'shop_by_hand.zip', 'location': 'gdrive'}]
+        return {'status': 200, 'body': {'ok': True, 'data': {'backups': rows}}}
+    if path == '/api/manage/backups' and method == 'DELETE':
+        deleted.append(DRIVE[body['id']])
+        return {'status': 200, 'body': {'ok': True, 'data': {}}}
     if path.startswith('/api/manage/backups/part'):
         q = dict(x.split('=') for x in path.split('?')[1].split('&'))
         data, i = FILES[q['filename']], int(q['index'])
@@ -78,7 +86,7 @@ def fake_remote(server, payload, timeout=None):
     raise AssertionError(path)
 
 cluster_support.remote = fake_remote
-central_backups.time.sleep = lambda s: None
+central_backups._make_backup.__defaults__ = (lambda s: None, central_backups.time.monotonic)      # no real waiting between job polls
 out = {}
 try:
     central_backups.set_plan(store, sid, '*', 'monitor', 24, 2)
@@ -105,6 +113,9 @@ central_backups.set_plan(store, sid, 'shop', 'server', 6, 3)
 calls.clear()
 central_backups.run_plan(store, [p for p in central_backups.plans(store) if p['service'] == 'shop'][0])
 out['server_mode_calls'] = [c for c in calls if 'part' in c[1]]
+central_backups.set_plan(store, sid, 'shop', 'server', 6, 1)
+central_backups.run_plan(store, [p for p in central_backups.plans(store) if p['service'] == 'shop'][0])
+out['server_mode'] = [DRIVE, deleted]
 print('RESULT ' + json.dumps(out))
 '''
 
@@ -137,6 +148,8 @@ class CentralBackups(unittest.TestCase):
         self.assertEqual(out['runs'], [['notes', 'done'], ['shop', 'done']])
         self.assertIsNone(out['last_error'])
         self.assertEqual(out['staging_left'], [])
+        self.assertEqual(len(out['server_mode'][0]), 2)                # "keep 1": the older upload of this plan is removed, the one made by hand stays
+        self.assertEqual(out['server_mode'][1], out['server_mode'][0][:1])
         self.assertEqual(out['server_mode_calls'], [])                 # the server uploads itself: nothing is copied here
 
     def test_a_corrupt_copy_is_not_uploaded(self):
@@ -148,6 +161,7 @@ class CentralBackups(unittest.TestCase):
     def test_one_failing_service_does_not_stop_the_others(self):
         out = self.run_script(FAIL_NOTES='1')
         self.assertIn('notes: ', out['last_error'])
+        self.assertIn('No database files were backed up', out['last_error'])      # the server's own reason
         self.assertEqual(sorted(out['kept']), ['shop'])
         self.assertIn(['notes', 'failed'], out['runs'])
 

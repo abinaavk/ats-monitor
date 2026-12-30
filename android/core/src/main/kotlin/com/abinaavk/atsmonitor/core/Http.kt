@@ -1,5 +1,6 @@
 package com.abinaavk.atsmonitor.core
 
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -38,9 +39,16 @@ class UrlConnectionTransport(private val timeoutMillis: Int = 20_000) : HttpTran
             val status = connection.responseCode
             val stream = if (status >= 400) connection.errorStream else connection.inputStream
             val text = stream?.use { input ->
-                val buffer = input.readNBytes(MAX_REPLY + 1)
-                if (buffer.size > MAX_REPLY) throw IOException("reply too large")
-                String(buffer, Charsets.UTF_8)
+                // InputStream.readNBytes would be shorter, but it only exists from Android 13.
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    out.write(buffer, 0, count)
+                    if (out.size() > MAX_REPLY) throw IOException("reply too large")
+                }
+                String(out.toByteArray(), Charsets.UTF_8)
             } ?: ""
             return HttpReply(status, text)
         } finally {

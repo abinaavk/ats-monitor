@@ -1,6 +1,7 @@
 package com.abinaavk.atsmonitor
 
 import android.os.Build
+import android.webkit.CookieManager
 import com.abinaavk.atsmonitor.core.AppLock
 import com.abinaavk.atsmonitor.core.LockPolicy
 import com.abinaavk.atsmonitor.core.MonitorAddress
@@ -130,7 +131,7 @@ class AppModel(private val vault: Vault) {
 
     private suspend fun refreshSilently() {
         val c = client ?: return
-        val credential = vault.readPlain() ?: run { _screen.value = Screen.SignIn; return }
+        val credential = readStored() ?: run { _screen.value = Screen.SignIn; return }
         c.credential = credential
         try {
             withContext(Dispatchers.IO) { c.unlock() }
@@ -140,6 +141,9 @@ class AppModel(private val vault: Vault) {
             _screen.value = Screen.SignIn
         }
     }
+
+    /** The credential stored without a fingerprint, or null when there is none or this phone can no longer read it. */
+    private fun readStored(): String? = runCatching { vault.readPlain() }.getOrNull()
 
     /** Called when the app comes back to the front. */
     fun onResume(now: Long) {
@@ -202,11 +206,12 @@ class AppModel(private val vault: Vault) {
 
     fun signOut() = work {
         client?.let { withContext(Dispatchers.IO) { it.signOut() } }
+        CookieManager.getInstance().removeAllCookies(null)
         vault.forget()
         _screen.value = Screen.SignIn
     }
 
-    private fun currentCredentialWithoutPrompt(): String? = client?.credential ?: vault.readPlain()
+    private fun currentCredentialWithoutPrompt(): String? = client?.credential ?: readStored()
 
     private fun work(block: suspend () -> Unit) {
         scope.launch {

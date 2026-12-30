@@ -369,7 +369,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         } catch (error) { await load().catch(() => {}); show(error.message, true); }
     }
     async function load() {
-        const data=await json('/api/servers');render(data);
+        const data=await json('/api/servers');known=data.servers;render(data);
         const joinBox=document.getElementById('joinBox');
         if(joinBox)joinBox.hidden=data.mode!=='monitor';
         document.querySelectorAll('.srv-legacy').forEach(node=>{node.hidden=data.mode==='monitor';});
@@ -381,6 +381,14 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             selector.title=selector.selectedOptions[0]?.textContent || '';
         }
         return data;
+    }
+    // The same request on another server than the selected one (adding a Cloudflare account to several at once).
+    let known=[];
+    const others=()=>known.filter(x=>x.id!==window.atsTarget?.id&&(x.connected||x.local)).map(x=>({id:x.id,name:x.name}));
+    async function on(id,path,body,method='POST') {
+        const reply=await originalFetch(path,{method,headers:{'Content-Type':'application/json','X-Requested-With':'ats-monitor','X-ATS-Target':id},body:JSON.stringify(body)});
+        const data=await reply.json().catch(()=>null);
+        return data&&typeof data.ok==='boolean'?data:{ok:false,error:'HTTP '+reply.status};
     }
     async function change(path,body,method='POST') {
         const settings=await json('/api/settings');
@@ -487,6 +495,6 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         catch(error){show(error.message,true);}finally{form.elements.codeValue.value='';submit.disabled=false;}
     });
     // The fleet panel (fleet.js) reuses these so it shares one session, CSRF and message line.
-    window.atsServers={json,change,show,el,button,copy,reload:load};
+    window.atsServers={others,on,json,change,show,el,button,copy,reload:load};
     document.dispatchEvent(new Event('ats-servers-ready'));
 })();

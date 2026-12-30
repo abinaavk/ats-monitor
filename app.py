@@ -7,7 +7,7 @@ try:
 except ImportError:
     pass
 
-import json, re, sqlite3, subprocess, datetime, socket, threading, select, signal, pty, fcntl, termios, struct
+import json, re, sqlite3, subprocess, time, datetime, socket, threading, select, signal, pty, fcntl, termios, struct
 from flask import Flask, render_template, session, redirect, request, jsonify, url_for, send_from_directory
 from functools import wraps
 from concurrent.futures import ThreadPoolExecutor
@@ -117,9 +117,7 @@ def api_audit():
     entries = []
     if os.path.exists(AUDIT_FILE):
         try:
-            with open(AUDIT_FILE, 'r', encoding='utf-8', errors='replace') as f:
-                lines = f.readlines()
-            for line in lines[-n:]:
+            for line in tail_file(AUDIT_FILE, n).splitlines():
                 line = line.strip()
                 if not line: continue
                 try:
@@ -547,11 +545,16 @@ def _read_pty(sid, fd):
     import codecs
     from gevent.select import select as cooperative_select
     decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
+    checked = float('-inf')
     try:
         while sid in _term_sessions:
-            if not _terminal_authorized(_term_sessions[sid].get('auth_id')):
-                socketio.server.disconnect(sid, namespace='/terminal')
-                break
+            # A revoked sign-in ends the terminal within two seconds. Asking the database on every pass of this loop (ten times a
+            # second, and once per chunk of output) kept a Raspberry Pi busy for as long as a terminal was open.
+            if time.monotonic() - checked >= 2:
+                checked = time.monotonic()
+                if not _terminal_authorized(_term_sessions[sid].get('auth_id')):
+                    socketio.server.disconnect(sid, namespace='/terminal')
+                    break
             ready, _, _ = cooperative_select([fd], [], [], 0.1)
             if sid not in _term_sessions:
                 break
@@ -578,6 +581,9 @@ def _read_pty(sid, fd):
             socketio.emit('terminal_output', f'\r\n[{ended}]\r\n', namespace='/terminal', to=sid)
             socketio.emit('terminal_exit', {}, namespace='/terminal', to=sid)
             _close_terminal(sid)
+
+
+PRIVATE_ENVIRONMENT = {'ATS_ACCESS_PASSWORD', 'SECRET_KEY'}
 
 
 @socketio.on('connect', namespace='/terminal')
@@ -616,7 +622,8 @@ def on_term_connect(auth=None):
     if pid == 0:
         try:
             os.chdir(cwd)
-            env = os.environ.copy()
+            # The shell belongs to the Monitor's account, but the Monitor's own secrets do not belong in every program started there.
+            env = {k: v for k, v in os.environ.items() if k not in PRIVATE_ENVIRONMENT}
             env.update(TERM='xterm-256color', COLORTERM='truecolor', FORCE_COLOR='1')
             os.execvpe('/bin/bash', ['/bin/bash', '--login'], env)
         except OSError:

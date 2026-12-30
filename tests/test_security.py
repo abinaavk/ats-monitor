@@ -184,6 +184,22 @@ class SecurityTests(unittest.TestCase):
         with patch('security.time.time',return_value=expires+1):
             self.assertEqual(self.a.get('/api/settings').status_code,401)
 
+    def test_sign_in_clears_out_long_ended_sessions_and_the_oldest_activity(self):
+        import sqlite3,time
+        self.login(self.a);now=time.time()
+        with sqlite3.connect(self.path) as db:
+            old=db.execute('SELECT * FROM auth_sessions').fetchone();columns=[x[1] for x in db.execute('PRAGMA table_info(auth_sessions)')]
+            for number,ended in ((1,now-31*86400),(2,now-86400)):
+                row=dict(zip(columns,old));row.update(token_hash='old'+str(number),expires_at=ended);row.pop('id',None)
+                db.execute(f"INSERT INTO auth_sessions({','.join(row)}) VALUES({','.join('?'*len(row))})",list(row.values()))
+            fields=[x[1] for x in db.execute('PRAGMA table_info(security_audit)')];entry=dict(zip(fields,db.execute('SELECT * FROM security_audit').fetchone()));entry.pop('id')
+            db.executemany(f"INSERT INTO security_audit({','.join(entry)}) VALUES({','.join('?'*len(entry))})",[list(entry.values())]*20050)
+        self.login(self.b)
+        with sqlite3.connect(self.path) as db:
+            self.assertEqual({x[0] for x in db.execute("SELECT token_hash FROM auth_sessions WHERE token_hash LIKE 'old%'")},{'old2'})
+            self.assertLessEqual(db.execute('SELECT count(*) FROM security_audit').fetchone()[0],20005)
+        self.assertEqual(self.a.get('/api/settings').status_code,200)
+
     def test_revocation_rejects_old_complete_cookie_set(self):
         did=self.login(self.a);self.trust(self.a,did);self.login(self.b)
         stolen={key:self.a.get_cookie(key).value for key in (security.SESSION_COOKIE,security.DEVICE_COOKIE,'session')}

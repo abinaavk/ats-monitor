@@ -86,7 +86,7 @@ try:
         text = pane.inner_text()
         check(pane.locator('#hkSecret').count() == 0 and pane.locator('[data-hk=rotate]').count() == 0 and pane.locator('[data-hk=reveal]').count() == 0,
               'a service on a Global shows no empty secret and no Reveal/Copy/Rotate buttons')
-        check('your Local server' in text and 'Delivered by' in text, 'it explains that the Local server receives the deliveries')
+        check('the Monitor, over the signed channel' in text and 'Delivered by' in text, 'it explains that the Monitor receives the deliveries')
         check('https://hooks.example.com/webhook/global-service' in text, 'it shows the real payload URL (the Local\'s webhook host)')
         check('not connected' in text.lower() and pane.locator('[data-hk=connect]').count() == 1, 'it says the service is not connected and offers Connect webhook right there')
         check(all(word in text for word in ('dispatched', 'skipped', 'interrupted')), 'recent deliveries show the outcomes the receiver now produces')

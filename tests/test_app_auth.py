@@ -47,6 +47,11 @@ origin = {'Origin': 'http://localhost', 'X-CSRF-Token': settings['csrf_token']}
 out['trust_refused'] = fresh.post(f"/api/settings/devices/{phone['id']}/trust", json={'password': 'pw'}, headers=origin).status_code
 out['revoke'] = fresh.post(f"/api/settings/devices/{phone['id']}/revoke", json={'password': 'pw'}, headers=origin).status_code
 out['after_revoke'] = host.app.test_client().post('/api/app/login', json={'password': 'pw', 'credential': cred}, headers=H).get_json().get('device_id') != first['device_id']
+# signing out of the app makes its stored key useless too
+away = host.app.test_client()
+left = away.post('/api/app/login', json={'password': 'pw', 'lock': 'fingerprint'}, headers=H).get_json()
+away.post('/logout', headers={'Origin': 'http://localhost'})
+out['unlock_after_sign_out'] = host.app.test_client().post('/api/app/session', json={'credential': left['credential']}, headers=H).status_code
 print('RESULT ' + json.dumps(out))
 '''
 
@@ -73,6 +78,7 @@ class AppAuthTests(unittest.TestCase):
         self.assertEqual(out['trust_refused'], 400)
         self.assertEqual(out['revoke'], 200)
         self.assertTrue(out['after_revoke'])
+        self.assertEqual(out['unlock_after_sign_out'], 401)
 
 
 if __name__ == '__main__':

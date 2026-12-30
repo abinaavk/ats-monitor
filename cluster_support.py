@@ -71,6 +71,19 @@ except ImportError:  # An older ATS: the same rule ATS uses for mappings.
         if not match:
             raise ValueError('not a github.com URL')
         return match.group(1)
+
+
+def clone_repository(url):
+    """owner/repository from a clone URL on any Git host (GitHub, Forgejo, Gitea), as the host names it in a push."""
+    import re
+    text = (url or '').strip()
+    match = re.fullmatch(r'(?:https?://|ssh://)[^/\s]+/(?P<path>\S+)|[^@/\s]+@[^:/\s]+:(?P<scp>\S+)', text)
+    parts = [x for x in re.sub(r'(?:\.git)?/*$', '', (match['path'] or match['scp']) if match else '', flags=re.I).split('/') if x]
+    if len(parts) < 2 or not all(re.fullmatch(r'[A-Za-z0-9_.-]{1,100}', x) for x in parts[-2:]):
+        raise ValueError('The repository URL does not name an owner and a repository')
+    return '/'.join(parts[-2:])
+
+
 try:
     from ats_cluster import RateLimited
 except ImportError:  # An older ATS
