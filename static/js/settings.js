@@ -49,6 +49,7 @@ function section(name) {
     if(name==='account' || name==='security') refreshSession();
     if(name==='ai') window.atsAiAccess?.load();
     if(name==='integrations') window.atsIntegrations?.load();
+    if(name==='balance') window.atsBalance?.load();
     if(name==='ai') window.atsIntegrations?.loadAiRules();
 }
 let hostLoadedAt = 0;
@@ -214,7 +215,7 @@ document.addEventListener('keydown', event => {
 });
 document.querySelectorAll('[data-jump]').forEach(tile => tile.addEventListener('click', () => { $('stSearch').value = ''; filterSections(); section(tile.dataset.jump); }));
 function restoreSection() { // Deep links also work when only the URL fragment changes.
-    const match = /^#settings\/(general|account|security|appearance|devices|servers|integrations)$/.exec(location.hash);
+    const match = /^#settings\/(general|account|security|appearance|devices|servers|balance|integrations)$/.exec(location.hash);
     if (match) { document.querySelector('.nav-link[data-tab="settings"]')?.click(); section(match[1]); }
 }
 window.addEventListener('hashchange', restoreSection);

@@ -508,6 +508,7 @@
         <div class="st-group"><p class="st-group-title">Workspace</p>
           <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-settings="general" aria-current="page" data-keywords="general this server host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small>Storage, Cloudflare, tools</small></button>
           <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-settings="servers" data-keywords="servers join code pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Join and manage servers</small></button>
+          <button class="term-btn" id="st-nav-balance" aria-controls="st-balance" data-settings="balance" data-keywords="load balancing balancer copies replicas failover high availability health version several servers"><span>Load balancing</span><small>Sites on several servers</small></button>
           <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-settings="integrations" data-keywords="integrations git github forgejo gitea repository webhook deploy key cloudflare dns record zone token backups rclone schedule"><span>Git, DNS &amp; backups</span><small>For all servers</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Security</p>
@@ -534,6 +535,21 @@
           <div class="mg-host-tools expanded" id="mgHostTools"><div class="mg-deps" id="mgDeps" role="list" aria-label="Host tools"><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span></div>
           <div class="mg-hints" id="mgHints" hidden></div></div></article>
         <p class="st-note">Host settings apply to the selected server. Appearance preferences are saved in this browser only.</p>
+      </section>
+      <section class="st-panel" id="st-balance" aria-labelledby="st-nav-balance" hidden>
+        <div class="st-heading"><div><h2>Load balancing</h2><p>Run a site on several servers. When it stops working on one of them, visitors go to the others within seconds, and that server takes visitors again once its copy is healthy.</p></div>
+          <div class="st-actions"><button class="term-btn" id="lbRefresh" type="button">Refresh</button></div></div>
+        <p class="st-message error" id="lbIdle" role="status" hidden>The Monitor's control service has not reported for a while, so nothing here is being set up or kept in step. Servers still take failing copies out by themselves.</p>
+        <div id="lbGroups" aria-live="polite"><p class="st-muted">Loading…</p></div>
+        <article class="st-card lb-add" id="lbAdd" hidden><h3>Balance a site</h3>
+          <form id="lbForm" autocomplete="off">
+            <div class="lb-pick"><div><label for="lbMain">Server it runs on now</label><select class="filter-input" id="lbMain" required></select></div>
+              <div><label for="lbService">Site</label><select class="filter-input" id="lbService" required disabled></select></div></div>
+            <div id="lbCheck" aria-live="polite"></div>
+            <fieldset class="lb-copies" id="lbCopies" disabled><legend>Servers that get a copy</legend></fieldset>
+            <button class="term-btn srv-primary" id="lbStart" type="submit" disabled>Start load balancing</button>
+          </form></article>
+        <p class="st-note">Cloudflare sends each visitor to the nearest healthy copy, so this keeps a site up but does not split visitors evenly. Pushes update the main server first; the copies follow once it is healthy.</p>
       </section>
       <section class="st-panel" id="st-integrations" aria-labelledby="st-nav-integrations" hidden>
         <div class="st-heading"><div><h2>Git, DNS &amp; backups</h2><p>Connections this Monitor uses for every server: Git hosts beside GitHub, so repositories can be picked and their push webhooks added for you, and a Cloudflare token for DNS records. Tokens stay on this Monitor and are never shown again or sent to servers.</p></div>
@@ -709,6 +725,7 @@
 <script src="/static/js/ai_sessions.js"></script>
 <script src="/static/js/ai_access.js"></script>
 <script src="/static/js/integrations.js"></script>
+<script src="/static/js/balance.js"></script>
 
 </body>
 </html>

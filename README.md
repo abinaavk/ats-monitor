@@ -28,6 +28,8 @@ Settings includes profile, appearance and registered-device controls. Standard s
 
 Overview, updates, key rotation, pairing codes, webhook mappings, alerts, registry backups and the audit trail: see [docs/fleet.md](docs/fleet.md).
 
+Running one site on several servers, with a takeover when a copy fails: see [docs/load-balancing.md](docs/load-balancing.md).
+
 ### Updating an existing Global pairing
 
 Update the companion ATS checkout first. Settings → Servers → **Update ID and
