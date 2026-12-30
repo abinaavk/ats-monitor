@@ -48,6 +48,8 @@ function section(name) {
     if(name==='general') loadHost();
     if(name==='account' || name==='security') refreshSession();
     if(name==='ai') window.atsAiAccess?.load();
+    if(name==='people') window.atsPeople?.load();
+    if(name==='api') window.atsApi?.load();
     if(name==='integrations') window.atsIntegrations?.load();
     if(name==='balance') window.atsBalance?.load();
     if(name==='ai') window.atsIntegrations?.loadAiRules();
@@ -78,7 +80,7 @@ async function loadDevices() {
         $('glanceDevices').textContent = `${plural(live.length,'device')} · ${trustedCount} trusted`;
         $('stSecStats').innerHTML = [['Devices',live.length],['Trusted',trustedCount],['Signed in',activeCount],['Other devices',live.filter(device=>!device.current).length]]
             .map(([label,value])=>`<div class="st-stat"><b>${value}</b><span>${label}</span></div>`).join('');
-        $('stDevices').innerHTML=devices.length ? devices.map(device=>`<article class="st-device ${device.current?'is-current':''}"><header class="st-dhead"><h3>${esc(device.name)}</h3><div class="st-badges">${device.current?'<span class="st-badge current">This device</span>':''}<span class="st-badge ${trusted(device)?'trusted':''}">${device.revoked_at?'Revoked':device.kind==='app'?('Android app · '+({fingerprint:'unlocks with fingerprint',password:'unlocks with password',off:'lock off'}[device.app_lock]||'locked')):trusted(device)?'Trusted':'Standard security'}</span><span class="st-badge">${device.active_sessions?'Signed in':'Signed out'}</span></div></header><dl class="st-facts"><div><dt>Device</dt><dd>${esc(device.device_type)} · ${esc(device.browser)}</dd></div><div><dt>Network address</dt><dd>${esc(device.ip)}</dd></div><div><dt>Last active</dt><dd>${esc(when(device.last_active))}</dd></div></dl><div class="st-actions"><button class="term-btn" data-device="${esc(device.id)}" data-device-action="details">Details</button>${device.revoked_at?'':`${device.kind==='app'?'':`<button class="term-btn" data-device="${esc(device.id)}" data-device-action="${trusted(device)?'untrust':'trust'}">${trusted(device)?'Remove trust':'Trust device'}</button>`}<button class="term-btn" data-device="${esc(device.id)}" data-device-action="logout">Log out device</button><button class="term-btn st-sensitive" data-device="${esc(device.id)}" data-device-action="revoke">Revoke access</button>`}</div></article>`).join('') : '<p>No registered devices.</p>';
+        $('stDevices').innerHTML=devices.length ? devices.map(device=>`<article class="st-device ${device.current?'is-current':''}"><header class="st-dhead"><h3>${esc(device.name)}</h3><div class="st-badges">${device.current?'<span class="st-badge current">This device</span>':''}<span class="st-badge ${trusted(device)?'trusted':''}">${device.revoked_at?'Revoked':device.kind==='app'?('Android app · '+({fingerprint:'unlocks with fingerprint',password:'unlocks with password',off:'lock off'}[device.app_lock]||'locked')):trusted(device)?'Trusted':'Standard security'}</span><span class="st-badge">${device.active_sessions?'Signed in':'Signed out'}</span></div></header><dl class="st-facts">${window.ATS_ME?.admin&&device.account?`<div><dt>Belongs to</dt><dd>${esc(device.account)}</dd></div>`:''}<div><dt>Device</dt><dd>${esc(device.device_type)} · ${esc(device.browser)}</dd></div><div><dt>Network address</dt><dd>${esc(device.ip)}</dd></div><div><dt>Last active</dt><dd>${esc(when(device.last_active))}</dd></div></dl><div class="st-actions"><button class="term-btn" data-device="${esc(device.id)}" data-device-action="details">Details</button>${device.revoked_at?'':`${device.kind==='app'?'':`<button class="term-btn" data-device="${esc(device.id)}" data-device-action="${trusted(device)?'untrust':'trust'}">${trusted(device)?'Remove trust':'Trust device'}</button>`}<button class="term-btn" data-device="${esc(device.id)}" data-device-action="logout">Log out device</button><button class="term-btn st-sensitive" data-device="${esc(device.id)}" data-device-action="revoke">Revoke access</button>`}</div></article>`).join('') : '<p>No registered devices.</p>';
         $('stAudit').innerHTML=result.audit.map(entry=>`<li>${esc(entry.action.replaceAll('_',' '))}${entry.detail?` <span class="st-audit-detail">${esc(entry.detail)}</span>`:''}<time>${esc(when(entry.at))} · ${entry.device_name?esc(entry.device_name)+' · ':''}${esc(entry.ip)}</time></li>`).join('') || '<li>No security activity yet.</li>';
     } catch(error) {
         if(!devices.length) $('stDevices').textContent='Devices could not be loaded. Use Refresh to try again.';
@@ -120,7 +122,7 @@ document.querySelectorAll('[data-settings]').forEach(button=>button.addEventList
 $('stOpenDevices').addEventListener('click',()=>section('devices'));
 $('stRefreshDevices').addEventListener('click',loadDevices);
 $('stLogoutOthers').addEventListener('click',()=>confirmChange('Log out all other devices','All other devices will need to enter the password again. Their trusted access will be removed. This device stays signed in.','/api/settings/logout-others'));
-$('stProfile').addEventListener('submit',event=>{event.preventDefault();confirmChange('Save administrator profile','This display name is shared by all authenticated devices.','/api/settings',{display_name:$('stDisplayName').value});});
+$('stProfile').addEventListener('submit',event=>{event.preventDefault();confirmChange('Save your name','It is shown in the log and to administrators.','/api/settings',{display_name:$('stDisplayName').value});});
 $('stDevices').addEventListener('click',event=>{
     const button=event.target.closest('[data-device-action]');if(!button)return;
     const device=devices.find(item=>item.id===button.dataset.device);if(!device)return;
@@ -184,7 +186,7 @@ $('stPwForm').addEventListener('submit',event=>{
     const value = $('stNewPw').value;
     if (!value) { message('Enter a new password.',true); return; }
     if (value !== $('stNewPw2').value) { message('The two new passwords do not match.',true); return; }
-    confirmChange('Change administrator password','Enter your current password to confirm. Every other device will be signed out; this one stays signed in.','/api/settings/password',{new_password:value});
+    confirmChange('Change your password','Enter your current password to confirm. Every other device will be signed out; this one stays signed in.','/api/settings/password',{new_password:value});
     $('stNewPw').value=''; $('stNewPw2').value=''; $('stNewPw').dispatchEvent(new Event('input'));
 });
 // ── finding things: search, jump tiles, "/" shortcut and deep links ──
@@ -215,7 +217,7 @@ document.addEventListener('keydown', event => {
 });
 document.querySelectorAll('[data-jump]').forEach(tile => tile.addEventListener('click', () => { $('stSearch').value = ''; filterSections(); section(tile.dataset.jump); }));
 function restoreSection() { // Deep links also work when only the URL fragment changes.
-    const match = /^#settings\/(general|account|security|appearance|devices|servers|balance|integrations)$/.exec(location.hash);
+    const match = /^#settings\/(general|account|security|appearance|devices|servers|balance|integrations|people|api|ai|app)$/.exec(location.hash);
     if (match) { document.querySelector('.nav-link[data-tab="settings"]')?.click(); section(match[1]); }
 }
 window.addEventListener('hashchange', restoreSection);

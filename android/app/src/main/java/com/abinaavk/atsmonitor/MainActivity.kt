@@ -173,6 +173,7 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun SignInScreen(busy: Boolean) {
+        var username by rememberSaveable { mutableStateOf("") }
         var password by rememberSaveable { mutableStateOf("") }
         var useFingerprint by rememberSaveable { mutableStateOf(fingerprintReady()) }
         Centered {
@@ -180,10 +181,13 @@ class MainActivity : FragmentActivity() {
             Spacer(Modifier.height(4.dp))
             Text(model.address?.host ?: "", color = Muted)
             Spacer(Modifier.height(20.dp))
+            OutlinedTextField(username, { username = it }, label = { Text("Username, if you were given one") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
             OutlinedTextField(password, { password = it }, label = { Text("Monitor password") }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth())
-            Text("The same password as the Monitor on the web.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("The same as on the Monitor on the web. The owner needs only the password.", color = Muted, style = MaterialTheme.typography.bodySmall)
             if (fingerprintReady()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(useFingerprint, { useFingerprint = !useFingerprint })
@@ -192,7 +196,7 @@ class MainActivity : FragmentActivity() {
             }
             Spacer(Modifier.height(16.dp))
             Button({
-                model.signIn(password, if (useFingerprint) AppLock.FINGERPRINT else AppLock.PASSWORD)
+                model.signIn(password, if (useFingerprint) AppLock.FINGERPRINT else AppLock.PASSWORD, username)
                 password = ""
             }, enabled = !busy && password.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Sign in")

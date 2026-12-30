@@ -85,7 +85,8 @@ def initialize(app):
                 return jsonify(error='Request body too large'),413
             if server['local']:
                 return
-            body = request.get_json(silent=True)
+            import access
+            body = access.body() or request.get_json(silent=True)
             if request.method == 'POST' and isinstance(body, dict) and 'github_repo' in body and \
                     re.fullmatch(r'/api/manage/services(/[A-Za-z0-9_-]{1,64}/redeploy)?', request.path):
                 # The Global's Monitor has no GitHub token: resolve the picked repository here, before forwarding.

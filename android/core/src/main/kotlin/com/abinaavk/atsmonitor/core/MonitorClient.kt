@@ -97,12 +97,13 @@ class MonitorClient(
         return reply.status == 401 && reply.body.contains("unauthorized")
     }
 
-    /** Sign in with the Monitor password. Reuses this phone's registration when [credential] is set. */
-    fun signIn(password: String, model: String, lock: AppLock): SignIn {
+    /** Sign in with a password, and a [username] when this is not the owner's phone. Reuses this phone's registration when [credential] is set. */
+    fun signIn(password: String, model: String, lock: AppLock, username: String = ""): SignIn {
         val body = buildString {
             append("{\"password\":").append(quote(password))
             append(",\"model\":").append(quote(model))
             append(",\"lock\":").append(quote(lock.wire))
+            if (username.isNotBlank()) append(",\"username\":").append(quote(username.trim()))
             credential?.let { append(",\"credential\":").append(quote(it)) }
             append("}")
         }

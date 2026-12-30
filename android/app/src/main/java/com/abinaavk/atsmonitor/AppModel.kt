@@ -79,10 +79,10 @@ class AppModel(private val vault: Vault) {
     }
 
     /** Password sign-in. [wantLock] is used only when this phone registers for the first time. */
-    fun signIn(password: String, wantLock: AppLock) = work {
+    fun signIn(password: String, wantLock: AppLock, username: String = "") = work {
         val c = client ?: throw MonitorError("Enter the Monitor's address first")
         c.credential = currentCredentialWithoutPrompt()
-        val result = withContext(Dispatchers.IO) { c.signIn(password, Build.MODEL ?: "", wantLock) }
+        val result = withContext(Dispatchers.IO) { c.signIn(password, Build.MODEL ?: "", wantLock, username) }
         val lock = AppLock.from(result.appLock)
         vault.lock = lock
         result.credential?.let { fresh ->

@@ -27,6 +27,12 @@ For the required ATS transport module and custom installation paths, see
 
 Settings includes profile, appearance and registered-device controls. Standard sessions expire after 10 minutes; password-confirmed trusted devices authenticate persistently for up to 30 days, with individual and all-other-device revocation. See [deployment, migration and security behavior](docs/settings-devices.md) before upgrading: HTTPS and persistent private storage for `ATS_SECURITY_DB` are required, and existing sessions need one fresh login.
 
+## People, API and MCP
+
+Several people can sign in, each with access to the servers, services and databases an administrator chooses: see [docs/accounts.md](docs/accounts.md).
+Claude and your own programs can use the Monitor within the same limits, over MCP or an HTTP API: see [docs/api.md](docs/api.md).
+Everything anyone does is in Activity → Full log.
+
 ## Fleet panel
 
 Overview, updates, key rotation, pairing codes, webhook mappings, alerts, registry backups and the audit trail: see [docs/fleet.md](docs/fleet.md).

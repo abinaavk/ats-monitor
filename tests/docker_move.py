@@ -103,6 +103,28 @@ ExecStart={sys.executable} -m gunicorn --worker-class geventwebsocket.gunicorn.w
         log = self.root / 'state' / 'ats-monitor.service.log'
         self.fail(f'port {port} answers {self.join_status(port)} instead of {status}\n' + (log.read_text()[-1500:] if log.exists() else 'never started'))
 
+    def people(self):
+        """Someone with access to one service of this machine's ATS, and a key of theirs. Returns the key."""
+        done = subprocess.run([sys.executable, '-c', '''
+import json, sys, time, accounts, api_keys, security, flask
+app = flask.Flask('x', root_path='.')
+security.init_app(app, None)
+with app.app_context(), security.database() as db:
+    db.execute("INSERT INTO accounts(id,username,name,password_hash,role,api,created_at) VALUES('m1','maya','Maya','x','user',1,?)", (time.time(),))
+    accounts.set_grants(db, 'm1', accounts.valid_grants([{'server': sys.argv[1], 'kind': 'service', 'name': 'site', 'perms': ['control']}]))
+    api_keys.set_enabled(db, True)
+    security.audit(db, 'before_the_move')
+    print(api_keys.make(db, 'm1', 'from the old one', api_keys.valid_modes({'read': 'allow'}))[1])
+''', self.node['id']], cwd=self.old, env=dict(self.env, ATS_SECURITY_DB=str(self.old / 'instance' / 'security.sqlite3')), capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.strip()
+
+    def allowed(self, key):
+        """What the API says this key may do, asked of the Monitor on the usual port."""
+        request = urllib.request.Request(f'http://127.0.0.1:{self.port}/api/v1', headers={'Authorization': 'Bearer ' + key})
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=10) as answer:
+            return json.load(answer)
+
     def tool(self, *args, code=0):
         done = subprocess.run([sys.executable, str(self.new / 'docker' / 'move.py'), *args], env=self.env, capture_output=True, text=True, timeout=200, stdin=subprocess.DEVNULL)
         output = done.stdout + done.stderr
@@ -119,6 +141,9 @@ ExecStart={sys.executable} -m gunicorn --worker-class geventwebsocket.gunicorn.w
     def test_try_switch_back_and_switch_again(self):
         self.assertIn('gaiaserver (this machine) and shop-box, with 1 push mappings that arrive at hooks.example.com', self.tool('look', '--port', str(self.trial)))
         self.tool('switch', '--yes', code=1)                                                      # not before it was tried
+        key = self.people()
+        before = self.allowed(key)
+        self.assertTrue(before['ok'])
         self.tool('try', '--url', 'https://monitor.invalid', '--port', str(self.trial))
         self.assertEqual((self.join_status(self.port), self.join_status(self.trial)), (404, 400))  # side by side
         with sqlite3.connect(self.old / 'instance' / 'security.sqlite3') as db:                     # a change made after the copy
@@ -130,6 +155,11 @@ ExecStart={sys.executable} -m gunicorn --worker-class geventwebsocket.gunicorn.w
         self.assertEqual((self.join_status(self.port), self.join_status(self.trial)), (400, None))
         self.assertEqual(self.inside("import sqlite3; print(sqlite3.connect('/data/security.sqlite3').execute(\"SELECT value FROM security_meta WHERE key='later'\").fetchone()[0])"), 'yes')
         self.assertEqual(self.inside('import os; print(os.getuid(), oct(os.stat("/data/control.sqlite3").st_mode & 0o777), os.path.exists("/var/run/docker.sock"))'), '10001 0o600 False')
+        self.assertEqual(self.allowed(key), before)                                               # accounts, what they may use, and API keys
+        self.assertEqual(self.inside("import sqlite3; d=sqlite3.connect('/data/security.sqlite3'); print(d.execute(\"SELECT count(*) FROM security_audit WHERE action='before_the_move'\").fetchone()[0], *d.execute('SELECT server_id,name FROM grants').fetchone())"),
+                         f"1 {self.node['id']} site")
+        people = self.compose('exec', '-T', 'monitor', 'python', 'accounts_cli.py', 'list')            # the way back in, as docs/accounts.md gives it
+        self.assertRegex(people.stdout, r'owner +owner\s+maya +user')
         listed = self.compose('exec', '-T', 'monitor', 'python', '/app/docker/start.py', 'servers')
         servers = listed.stdout
         self.assertEqual(listed.returncode, 0, listed.stderr)

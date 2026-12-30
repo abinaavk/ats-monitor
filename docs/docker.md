@@ -44,7 +44,8 @@ receiver is in use, add `--profile webhook` after `docker compose`, and `git pul
 
 ## Moving from a Monitor that runs as a service
 
-This keeps your password, trusted devices, tokens, servers and push mappings. The old Monitor is stopped at the switch, never
+This keeps your password, trusted devices, people and what they may use, API keys and connected apps, the Monitor's log, tokens,
+servers and push mappings. The old Monitor is stopped at the switch, never
 changed or removed. Do it over SSH, not in the Monitor's own terminal. Nothing here stops your sites.
 
 **1. Update ATS first**, on every server: Settings → Servers → Update, or `git pull` in its folder and restart it. From this
