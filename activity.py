@@ -31,6 +31,16 @@ RULES = [
     ('DELETE', r'/api/manage/cloudflare/dns', 'dns_token_removed', None),
     ('POST', r'/api/manage/dependencies/install', 'package_installed', 'body:name'),
     ('PUT', r'/api/manage/settings', 'server_settings_changed', None),
+    ('POST', r'/api/manage/tunnels', 'tunnel_created', 'body:name'),
+    ('POST', r'/api/manage/tunnels/setup', 'tunnel_created', 'body:name'),
+    ('POST', r'/api/manage/tunnels/adopt', 'tunnel_added', 'body:name'),
+    ('PATCH', r'/api/manage/tunnels/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', 'tunnel_renamed', 'body:name'),
+    ('POST', r'/api/manage/tunnels/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}/default', 'tunnel_made_default', None),
+    ('POST', r'/api/manage/tunnels/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}/action', 'tunnel_action', None),
+    ('DELETE', r'/api/manage/tunnels/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', 'tunnel_deleted', 'body:confirm'),
+    ('POST', r'/api/manage/cloudflare/accounts', 'cloudflare_account_added', 'body:label'),
+    ('PATCH', r'/api/manage/cloudflare/accounts/[0-9a-f]{8}', 'cloudflare_account_changed', None),
+    ('DELETE', r'/api/manage/cloudflare/accounts/[0-9a-f]{8}', 'cloudflare_account_removed', None),
 ]
 COMPILED = [(m, re.compile(p + r'\Z'), a, t) for m, p, a, t in RULES]
 SAFE_VALUE = re.compile(r'[A-Za-z0-9._@:/ -]{1,120}\Z')
