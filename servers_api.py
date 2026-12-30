@@ -5,7 +5,7 @@ import sqlite3
 import time
 from flask import Blueprint, current_app, g, jsonify, request
 import security
-from cluster_support import Store, remote, MAX_BODY, registry, TransportError
+from cluster_support import CONTROL, Store, remote, MAX_BODY, registry, TransportError
 
 bp = Blueprint('cluster', __name__)
 
@@ -74,6 +74,9 @@ def initialize(app):
                 if sid:
                     raise ValueError('Server registry has not been configured')
                 return
+            if CONTROL and not sid:
+                return jsonify(ok=False, code='no_server', error='Choose a server first.' if store.servers() else
+                               'No server has joined this Monitor yet. Add one in Settings, Servers.'), 503
             server = store.server(sid)
             if request.method != 'GET':
                 if request.headers.get('X-Requested-With') != 'ats-monitor' or not security.same_origin():
@@ -101,7 +104,8 @@ def initialize(app):
             return jsonify(result['body']),result['status']
         except (ValueError, OSError, sqlite3.Error) as exc:
             reason, code = explain(exc, 'Selected server is unavailable or invalid.', 'selected target')
-            return jsonify(ok=False, error=reason + ' No operation was sent to Local.', code=code),503
+            # In control mode there is no Local that an operation could have gone to by mistake.
+            return jsonify(ok=False, error=reason if CONTROL else reason + ' No operation was sent to Local.', code=code),503
 
 
 def existing():
@@ -181,7 +185,7 @@ def join_code():
     security.record('join_code_created', label or '')
     return jsonify(ok=True, code=code, expires=int(expires), monitor=url,
                    command=f"sudo python3 app.py server join --monitor {url} --code {code}",
-                   installer=f"curl -fsSL https://ats.abinaavk.com/install.sh | sudo bash -s -- --monitor {url} --code {code}")
+                   installer=f"curl -fsSL https://ats.abinaavk.com/install.sh | sudo bash -s -- ats --monitor {url} --code {code}")
 
 
 def guard():
@@ -330,7 +334,7 @@ def test_server(sid):
         if health is not None:
             ready = health.get('management_ready') is True
             steps.append({'name': 'Monitor adapter', 'ok': ready, 'ms': 0, 'detail': '' if ready else
-                          'Not configured on that Global. Run "sudo python3 app.py server setup --apply" there.'})
+                          'Missing on that server. Update ATS there, which brings it, or run "sudo python3 app.py server setup --apply" on an older one.'})
             if ready:
                 def read():
                     result = remote(server, {'kind': 'http', 'method': 'GET', 'path': '/api/manage/services'})

@@ -117,7 +117,7 @@ class ServerPageApi(unittest.TestCase):
         self.assertEqual(self.client.get('/api/servers/%s/test' % ('f' * 32)).status_code, 404)
 
     def test_missing_adapter_stops_after_the_adapter_step(self):
-        with unittest.mock.patch.dict(os.environ, {'ATS_MONITOR_ADAPTER': '/missing/remote_host.py'}):
+        with unittest.mock.patch.dict(os.environ, {'ATS_MONITOR_ADAPTER': '/missing/remote_host.py'}), test_servers.no_adapter():
             result = self.client.get('/api/servers/%s/test' % self.node['id']).get_json()
         self.assertFalse(result['ok'])
         self.assertEqual(result['steps'][-1]['name'], 'Monitor adapter')

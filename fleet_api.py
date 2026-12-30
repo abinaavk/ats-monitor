@@ -16,6 +16,8 @@ import time
 import urllib.error
 import urllib.request
 
+from concurrent.futures import ThreadPoolExecutor
+
 from flask import Blueprint, current_app, jsonify, request
 
 import activity
@@ -52,7 +54,8 @@ def ats(*names):
     try:
         return [__import__(name) for name in names] if len(names) > 1 else __import__(names[0])
     except ImportError:
-        raise Unavailable('Update ATS on this Local server (git pull, then restart ATS) to use this feature.')
+        raise Unavailable('This Monitor manages servers only and has no such feature of its own.' if CONTROL else
+                          'Update ATS on this Local server (git pull, then restart ATS) to use this feature.')
 
 
 def offload(function, *args, **kwargs):
@@ -152,6 +155,15 @@ def behind(repo, theirs, ours):
     return found
 
 
+def built_version(folder):
+    """The version written into a container image when it was built (docker/version.py), or {}."""
+    try:
+        value = json.loads((Path(folder) / 'build.json').read_text())
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
 def update_reasons(metrics, mine, monitor, ats_repo=None, monitor_repo=None):
     """Why a Global should be updated: its ATS is older than this one's, or cannot tell its version (an ATS that cannot read
     its own checkout, or one too old to report it), or its Monitor companion is older than this Monitor. An old companion
@@ -185,6 +197,7 @@ def overview():
     ats_repo, monitor_repo = Path(status.__file__).resolve().parent, Path(__file__).resolve().parent
     mine = {} if CONTROL else status.repo_info(ats_repo)      # in control mode those modules are this Monitor's own copies
     monitor = status.repo_info(monitor_repo)          # this Monitor: what a Global's companion should run
+    built = {} if monitor.get('available') else built_version(monitor_repo)      # in a container: no git, so its version is only shown
     state = store.kv_get('fleet_state', {})
     now = time.time()
     servers = []
@@ -201,7 +214,7 @@ def overview():
                         'restart_needed': bool(here.get('stale'))})
     last = max((s['metrics']['at'] for s in servers if s['metrics']), default=None)
     return jsonify(servers=servers, events=list(reversed(store.kv_get('fleet_events', [])[-30:])),
-                   current={'short': mine.get('short'), 'subject': mine.get('subject'), 'companion': monitor.get('short')},
+                   current={'short': mine.get('short'), 'subject': mine.get('subject'), 'companion': monitor.get('short') or built.get('short')},
                    watcher={'last_run': last, 'stale': last is None or now - last > 180, 'interval': 60})
 
 
@@ -579,13 +592,67 @@ def mutes_seen():
 # ── AI access ───────────────────────────────────────────────────────────────
 # What AI sessions (Claude Code, Codex... as the ai_user) may do with this server's services through `ats-ai`, and the
 # requests waiting for the owner's approval. ATS's ats_ai_access owns the rules, the queue and the socket.
+#
+# In control mode each server keeps its own rules and queue, so they are read and changed on the server the page has selected
+# (?server=ID), over the signed channel. Waiting requests are collected from every connected server.
 _AI_REQUEST = re.compile(r'^[0-9a-f]{12}$')
+_AI_PENDING_SECONDS = 10
+_ai_pending = {'at': 0.0, 'items': [], 'lock': threading.Lock()}
+
+
+def _ai_ask(server, action, timeout=20, **values):
+    try:
+        return offload(remote, server, dict(values, kind='ai.access', action=action), timeout=timeout)
+    except TransportError as exc:
+        if getattr(exc, 'code', '') in ('adapter', 'failed') and ('Unsupported' in str(exc) or 'Global operation failed' in str(exc)):
+            raise Unavailable(f"Update ATS on {server['name']} to manage its AI access from here.")
+        raise
+
+
+def _ai_server(store):
+    sid = request.args.get('server')
+    if not sid:
+        raise Unavailable('Choose a server first: each server has its own AI access rules.')
+    return store.server(sid)
+
+
+def _ai_waiting(store):
+    """Requests waiting for the owner on every connected server. Kept for a few seconds: every open page asks for them."""
+    with _ai_pending['lock']:
+        if time.monotonic() - _ai_pending['at'] < _AI_PENDING_SECONDS and _ai_pending['at']:
+            return _ai_pending['items']
+        _ai_pending['at'] = time.monotonic()           # others get the previous list while this one is asking
+    found = []
+
+    def ask(server):
+        try:
+            data = remote(server, {'kind': 'ai.access', 'action': 'pending'}, timeout=5)
+        except (TransportError, ValueError, OSError):
+            return []                                  # offline, or an older ATS: its own rules still decide there
+        return [dict(item, server=server['id'], server_name=server['name']) for item in data.get('pending') or [] if isinstance(item, dict)]
+
+    def ask_all(servers):
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            return [item for items in pool.map(ask, servers) for item in items]
+    servers = [store.server(s['id']) for s in store.servers() if s['paired'] and s['connected']]
+    if servers:
+        found = offload(ask_all, servers)
+    _ai_pending['items'] = found
+    return found
+
+
+def _ai_forget():
+    _ai_pending['at'] = 0.0
 
 
 @bp.get('/api/ai-access')
 @guarded
 def ai_access_get():
     store, _ = local()
+    if CONTROL:
+        server = _ai_server(store)
+        return jsonify(dict(_ai_ask(server, 'get'), server=server['name'],
+                            elsewhere=[item for item in _ai_waiting(store) if item['server'] != server['id']]))
     mod = ats('ats_ai_access')
     return jsonify(policy=mod.load(store), requests=mod.history(store)[:80], ask_timeout=mod.ASK_TIMEOUT,
                    groups=[{'id': g, 'label': label, 'operations': list(ops)} for g, (label, ops) in mod.GROUPS.items()],
@@ -597,6 +664,8 @@ def ai_access_get():
 def ai_access_pending():
     """Polled by every open Monitor page, so an approval request shows wherever the owner is."""
     store, _ = local()
+    if CONTROL:
+        return jsonify(pending=_ai_waiting(store))
     try:
         mod = __import__('ats_ai_access')
     except ImportError:
@@ -608,13 +677,19 @@ def ai_access_pending():
 @guarded
 def ai_access_set():
     store, _ = local()
-    mod = ats('ats_ai_access')
-    before = mod.load(store)
-    policy = mod.save(store, body())
+    where = ''
+    if CONTROL:
+        server = _ai_server(store)
+        saved = _ai_ask(server, 'set', policy=body())
+        before, policy, where = saved['before'], saved['policy'], ' on ' + server['name']
+    else:
+        mod = ats('ats_ai_access')
+        before = mod.load(store)
+        policy = mod.save(store, body())
     changed = [f"{k} {before['rules'][k]} → {v}" for k, v in policy['rules'].items() if before['rules'][k] != v]
     if before['enabled'] != policy['enabled']:
         changed.insert(0, 'turned on' if policy['enabled'] else 'turned off')
-    security.record('ai_access_changed', ', '.join(changed)[:300] or 'saved unchanged')
+    security.record('ai_access_changed', (', '.join(changed)[:240] or 'saved unchanged') + where)
     return jsonify(ok=True, policy=policy)
 
 
@@ -627,7 +702,11 @@ def ai_access_decide(rid):
     value = body()
     if not isinstance(value.get('approve'), bool):
         raise ValueError('approve must be true or false')
-    item = ats('ats_ai_access').decide(store, rid, value['approve'], 'Monitor')
+    if CONTROL:
+        item = _ai_ask(_ai_server(store), 'decide', id=rid, approve=value['approve'])['request']
+        _ai_forget()
+    else:
+        item = ats('ats_ai_access').decide(store, rid, value['approve'], 'Monitor')
     security.record('ai_request_approved' if value['approve'] else 'ai_request_denied',
                     activity.describe(item.get('service') or 'server', item.get('op')))
     return jsonify(ok=True, request=item)

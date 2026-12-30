@@ -77,13 +77,23 @@ def migrate(store, source, merge=False):
     return {'servers': sum(1 for s in servers if not s['local']), 'local': old_node['name'], 'routes': len(routes), 'settings': copied}
 
 
+async def heartbeat(path, interval=20):
+    """Touch a file while this process's work loop moves, for a container's health check. Nothing without a path."""
+    while path:
+        try:
+            Path(path).touch()
+        except OSError:
+            pass
+        await asyncio.sleep(interval)
+
+
 async def control(store):
     import ats_fleet
     import ats_routing
     import hooks_runtime
     import balance
     import central_backups
-    await asyncio.gather(ats_fleet.worker(store), ats_fleet.backup_worker(store), ats_routing.worker(hooks_runtime),
+    await asyncio.gather(heartbeat(os.environ.get('MONITOR_HEARTBEAT')), ats_fleet.worker(store), ats_fleet.backup_worker(store), ats_routing.worker(hooks_runtime),
                          central_backups.worker(), balance.worker())
 
 

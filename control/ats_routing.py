@@ -280,6 +280,9 @@ async def _process(a, store, delivery, sleep, clock):
                     raise Skipped('auto update is turned off for this service')
                 await asyncio.to_thread(a.service_git_update, mapping['service'], service, a._logger_log)
                 result = {'updated': True}
+            elif server['connected'] and not server['secret']:
+                # Moved here from the old Local and not joined yet: its pushes wait for it, like those of a server that is offline.
+                raise TransportError(server['name'] + ' has not joined this Monitor yet', 'unavailable')
             else:
                 result = await asyncio.to_thread(remote, server, {'kind': 'http', 'method': 'POST',
                     'path': '/api/manage/services/'+mapping['service']+'/action',

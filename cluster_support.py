@@ -117,3 +117,12 @@ def registry(store_factory=Store):
 def configured_node():
     store = registry()
     return store.node() if store else None
+
+
+NO_SHELL_HERE = 'This Monitor opens no shell on itself. Choose one of your servers'
+
+
+def own_machine(node, wanted):
+    """True when a terminal was asked for on the machine the Monitor itself runs on, in control mode. Every server is a paired
+    one there, and a shell beside the Monitor would open next to the registry that holds every server's key."""
+    return CONTROL and (not wanted or bool(node) and wanted == node['id'])
