@@ -11,6 +11,9 @@ Server monitoring and service management dashboard.
 
 ## Run
 
+To run the Monitor on its own, as the controller of all your ATS servers, use Docker: [docs/docker.md](docs/docker.md). It also
+explains how to move a Monitor that runs as a service, and back. The rest of this section is about a Monitor beside an ATS.
+
 Use a Python virtual environment, install `requirements.txt`, and run `gunicorn --config gunicorn.conf.py app:app` from this directory. It binds to `127.0.0.1:9998` by default. The matching ATS checkout/transport and private access settings are required; follow [multi-server setup](docs/multi-server.md) and [terminal deployment](docs/terminal-server.md). Do not run the privileged management dashboard against production during a trial setup.
 
 For Terminal and Docker Shell support, use the single-worker WebSocket server

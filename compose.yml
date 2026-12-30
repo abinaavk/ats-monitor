@@ -1,0 +1,62 @@
+# ATS Monitor on its own, the controller of every ATS server. Setup, updating, moving and undoing: docs/docker.md
+#
+#   docker compose run --rm monitor password     once, for a new Monitor
+#   docker compose up -d --build                 start it, and later update it (after git pull)
+name: ats-monitor
+
+x-monitor: &monitor
+  image: ats-monitor
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes:
+    - ${MONITOR_DATA:-data}:/data
+  logging: &logging
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+
+services:
+  monitor:
+    <<: *monitor
+    build: .
+    environment: &environment
+      MONITOR_PUBLIC_URL: ${MONITOR_PUBLIC_URL:?Set MONITOR_PUBLIC_URL in .env, for example https://monitor.example.com}
+      MONITOR_NAME: ${MONITOR_NAME:-Monitor}
+      MONITOR_TRUSTED_PROXIES: ${MONITOR_TRUSTED_PROXIES:-gateway}
+      TZ: ${TZ:-UTC}
+    ports:
+      # This machine only. The Cloudflare tunnel (or another HTTPS proxy on this machine) is the way in.
+      - "127.0.0.1:${MONITOR_PORT:-9998}:9998"
+
+  control:
+    <<: *monitor
+    command: [control]
+    environment:
+      <<: *environment
+      MONITOR_PART: control
+    depends_on:
+      monitor: {condition: service_healthy}
+
+  # Receives pushes from GitHub, Forgejo and Gitea and passes them to the Monitor. Optional: docs/docker.md, "Pushes".
+  webhook:
+    profiles: [webhook]
+    image: ats-webhook
+    build: ${ATS_WEBHOOK_DIR:-../ats-webhook}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ${WEBHOOK_DATA:-webhook}:/data
+    ports:
+      - "127.0.0.1:${WEBHOOK_PORT:-9999}:9999"
+    logging: *logging
+
+volumes:
+  data:
+  webhook:

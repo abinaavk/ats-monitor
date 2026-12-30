@@ -608,13 +608,19 @@ PRIVATE_ENVIRONMENT = {'ATS_ACCESS_PASSWORD', 'SECRET_KEY'}
 
 @socketio.on('connect', namespace='/terminal')
 def on_term_connect(auth=None):
-    from cluster_support import configured_node
+    from cluster_support import NO_SHELL_HERE, configured_node, own_machine
     node = configured_node()
     if node and node['role'] not in ('local', 'monitor'):
         return False
     if not security.socket_authorized(session.get('auth_id')):
         return False
     sid = request.sid
+    if own_machine(node, request.args.get('server')):
+        def refuse():
+            socketio.emit('terminal_output', f'\r\n[{NO_SHELL_HERE}]\r\n', namespace='/terminal', to=sid)
+            socketio.emit('terminal_exit', {}, namespace='/terminal', to=sid)
+        socketio.start_background_task(refuse)
+        return
     import activity
     security.record_for_session(session.get('auth_id'), 'terminal_opened',
                                 activity.describe(activity.server_label(request.args.get('server') if node else None)))

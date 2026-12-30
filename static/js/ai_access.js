@@ -16,13 +16,16 @@
     };
     const say = (text, error = false) => { const m = $('stMessage'); if (m) { m.textContent = text; m.classList.toggle('error', error); } };
     const servers = () => window.atsServers;
-    const what = r => `${r.op}${r.service ? ' · ' + r.service : ''}`;
+    const what = r => `${r.op}${r.service ? ' · ' + r.service : ''}${r.server_name ? ' on ' + r.server_name : ''}`;
+    // With a Monitor of its own, every server keeps its own rules: ask for the selected one, or the one a request came from.
+    const at = (path, server) => { const id = server || window.atsTarget?.id; return id ? `${path}?server=${encodeURIComponent(id)}` : path; };
 
     async function load() {
         const body = $('aiAccessBody');
         if (!body || !servers()) return;
         body.setAttribute('aria-busy', 'true');
-        try { data = await servers().json('/api/ai-access'); }
+        try { await window.atsServerReady; } catch { /* the message below says what is wrong */ }
+        try { data = await servers().json(at('/api/ai-access')); }
         catch (error) { body.replaceChildren(el('p', 'st-muted', error.message)); body.removeAttribute('aria-busy'); return; }
         render();
         body.removeAttribute('aria-busy');
@@ -31,13 +34,13 @@
     async function save(change) {
         if (busy) return;
         busy = true;
-        try { const r = await servers().change('/api/ai-access', change, 'PUT'); data.policy = r.policy; say('AI access saved.'); }
+        try { const r = await servers().change(at('/api/ai-access'), change, 'PUT'); data.policy = r.policy; say('AI access saved.'); }
         catch (error) { say(error.message, true); }
         finally { busy = false; render(); }
     }
 
-    async function decide(id, approve) {
-        try { await servers().change(`/api/ai-access/requests/${id}`, {approve}); say(approve ? 'Approved: the AI session continues now.' : 'Denied.'); }
+    async function decide(id, approve, server) {
+        try { await servers().change(at(`/api/ai-access/requests/${id}`, server), {approve}); say(approve ? 'Approved: the AI session continues now.' : 'Denied.'); }
         catch (error) { say(error.message, true); }
         await Promise.all([load(), poll()]);
     }
@@ -65,7 +68,7 @@
         parts.push(head);
 
         // Requests waiting for the owner.
-        const waiting = data.requests.filter(r => r.status === 'pending');
+        const waiting = [...data.requests.filter(r => r.status === 'pending'), ...(data.elsewhere || [])];
         if (waiting.length) {
             const card = el('article', 'st-card ai-acc-pending');
             card.append(el('h3', '', `Waiting for you (${waiting.length})`));
@@ -139,8 +142,8 @@
             const box = el('div', 'st-actions');
             const deny = el('button', 'term-btn st-sensitive', 'Deny'); deny.type = 'button';
             const ok = el('button', 'term-btn srv-primary', 'Approve'); ok.type = 'button';
-            deny.addEventListener('click', () => { deny.disabled = ok.disabled = true; decide(r.id, false); });
-            ok.addEventListener('click', () => { deny.disabled = ok.disabled = true; decide(r.id, true); });
+            deny.addEventListener('click', () => { deny.disabled = ok.disabled = true; decide(r.id, false, r.server); });
+            ok.addEventListener('click', () => { deny.disabled = ok.disabled = true; decide(r.id, true, r.server); });
             box.append(deny, ok); li.append(box);
         }
         return li;
@@ -163,7 +166,7 @@
         });
         banner.replaceChildren(text, review);
         banner.hidden = false;
-        if (!$('st-ai')?.hidden && data && data.requests.filter(r => r.status === 'pending').length !== pending.length) load();
+        if (!$('st-ai')?.hidden && data && data.requests.filter(r => r.status === 'pending').length + (data.elsewhere || []).length !== pending.length) load();
     }
 
     $('aiAccessRefresh')?.addEventListener('click', load);

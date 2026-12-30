@@ -718,7 +718,7 @@
             </div>
             <div class="srv-cmds">
               <div><small>First time only: name this server and set its API address</small><div class="srv-cmd"><code>sudo python3 app.py server configure --role global --name 'My server' --api-domain https://api.example.com</code><button class="term-btn srv-mini" type="button" data-copy="sudo python3 app.py server configure --role global --name 'My server' --api-domain https://api.example.com">Copy</button></div></div>
-              <div><small>Install the service and tunnel route (add <b>--install-monitor</b> if Monitor is not on that server yet)</small><div class="srv-cmd"><code>sudo python3 app.py server setup --apply --install-monitor</code><button class="term-btn srv-mini" type="button" data-copy="sudo python3 app.py server setup --apply --install-monitor">Copy</button></div></div>
+              <div><small>Install the service and tunnel route</small><div class="srv-cmd"><code>sudo python3 app.py server setup --apply</code><button class="term-btn srv-mini" type="button" data-copy="sudo python3 app.py server setup --apply">Copy</button></div></div>
               <div><small>Check everything at any time</small><div class="srv-cmd"><code>sudo python3 app.py server doctor</code><button class="term-btn srv-mini" type="button" data-copy="sudo python3 app.py server doctor">Copy</button></div></div>
             </div>
             </div>
@@ -750,7 +750,7 @@
             <tr><td>has no /v1/request route</td><td>On that server run <code>sudo python3 app.py server setup --apply</code>.</td></tr>
             <tr><td>unreachable through its tunnel</td><td>The ATS service or cloudflared is stopped. On that server run <code>sudo python3 app.py server doctor</code>.</td></tr>
             <tr><td>Cloudflare blocked the request</td><td>Allow this server for <code>/v1/request</code> in Cloudflare security rules (WAF, Bot Fight Mode).</td></tr>
-            <tr><td>Monitor adapter is not configured / module is missing</td><td>On that server run setup again, or install the named Python module for its interpreter.</td></tr>
+            <tr><td>Monitor adapter is not configured / module is missing</td><td>Update ATS on that server: it brings the adapter. If a Python module is named, install it for ATS&rsquo;s interpreter.</td></tr>
             <tr><td>Cannot resolve / refused / certificate</td><td>Check the tunnel DNS record and that the address is the real HTTPS hostname.</td></tr>
           </tbody></table>
           <p class="st-note">For a full end-to-end check run <code>sudo python3 app.py server doctor</code> on any server to test its service, tunnel route and adapter.</p>

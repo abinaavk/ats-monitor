@@ -1,0 +1,9 @@
+# What the Monitor needs in its container. PyYAML is left out: it only reads the settings file of an ATS on the same machine.
+# tests/test_docker.py checks that nothing else from ../requirements.txt is missing here.
+flask>=3.1,<4
+flask-socketio>=5.5,<6
+gevent>=25.4
+gevent-websocket>=0.10.1
+gunicorn>=23
+packaging>=24
+psutil>=7,<8

@@ -27,6 +27,8 @@ connection when the server is connected (it polled in the last 75 seconds) and t
 
 ## Setting up a Monitor in control mode
 
+The simplest way is Docker: [docker.md](docker.md) covers a new Monitor and moving an existing one, step by step. By hand:
+
 1. Give the Monitor a private registry and start it with it:
 
    ```ini

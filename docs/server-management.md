@@ -38,7 +38,7 @@ explains every message. `GET /api/servers/<id>/test` backs the connection test (
 
 The Servers page also carries an **Automatic setup on a Global server** guide: what `server setup --apply` does for you (service file,
 Cloudflare route, restart, verification, rollback) and what you provide first (a config-file-managed tunnel, its DNS record, an HTTPS API
-address, Flask), with copy buttons for the `configure`, `setup --apply --install-monitor` and `doctor` commands. Monitor itself never runs
+address, Flask), with copy buttons for the `configure`, `setup --apply` and `doctor` commands. Monitor itself never runs
 commands on a Global.
 
 ## Webhooks and the central receiver

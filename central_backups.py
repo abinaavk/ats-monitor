@@ -42,6 +42,8 @@ bp = Blueprint('central_backups', __name__, url_prefix='/api/central-backups')
 
 RCLONE = os.environ.get('MONITOR_RCLONE', 'rclone')
 RCLONE_CONFIG = os.environ.get('MONITOR_RCLONE_CONFIG', '/var/lib/ats-monitor/rclone.conf')
+# In a container the command runs through Docker; its image says so.
+RCLONE_SETUP = os.environ.get('MONITOR_RCLONE_SETUP') or f'sudo -u ats-monitor rclone config --config {RCLONE_CONFIG}'
 STAGING = os.environ.get('MONITOR_BACKUP_STAGING', '/var/lib/ats-monitor/staging')
 REMOTE_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}:[A-Za-z0-9_./ -]{0,200}')
 SERVICE_RE = re.compile(r'\*|[A-Za-z0-9_-]{1,64}')
@@ -406,7 +408,7 @@ def overview():
     names = {s['id']: s['name'] for s in store.servers()}
     recent = [dict(r, server_name=names.get(r['server_id'])) for r in runs(store)]
     return jsonify(ok=True, data={'settings': settings(store), 'plans': plans(store), 'runs': recent,
-                                  'rclone_config': RCLONE_CONFIG, 'servers': [{'id': s['id'], 'name': s['name']} for s in store.servers() if s['paired']]})
+                                  'rclone_config': RCLONE_CONFIG, 'rclone_setup': RCLONE_SETUP, 'servers': [{'id': s['id'], 'name': s['name']} for s in store.servers() if s['paired']]})
 
 
 @bp.put('/settings')
