@@ -21,7 +21,7 @@ from flask import Blueprint, current_app, jsonify, request
 import activity
 import security
 import servers_api
-from cluster_support import TransportError, registry, remote
+from cluster_support import CONTROL, TransportError, registry, remote
 
 bp = Blueprint('fleet', __name__)
 REFRESH_GAP = 5
@@ -160,11 +160,20 @@ def update_reasons(metrics, mine, monitor, ats_repo=None, monitor_repo=None):
     found = []
     if metrics.get('legacy'):
         return ['ATS there is too old to report its version']
+    # A newer ATS looks at its own origin (or releases) and says what an Update would bring. That beats comparing with the code
+    # beside this Monitor, which in control mode is not ATS at all.
+    waiting = metrics.get('update_waiting')
+    waiting = waiting if isinstance(waiting, dict) else {}
     if not metrics.get('ats'):
         found.append('ATS there cannot tell its version')
+    elif 'ats' in waiting:
+        if waiting['ats'] and waiting['ats'] != metrics['ats']:
+            found.append(f"ATS {metrics['ats']} → {waiting['ats']}")
     elif mine.get('short') and behind(ats_repo, metrics['ats'], mine.get('commit') or mine['short']):
         found.append(f"ATS {metrics['ats']} → {mine['short']}")
-    if monitor.get('short') and metrics.get('companion') and behind(monitor_repo, metrics['companion'], monitor.get('commit') or monitor['short']):
+    if waiting.get('companion') and metrics.get('companion') and waiting['companion'] != metrics['companion']:
+        found.append(f"Monitor companion {metrics['companion']} → {waiting['companion']}")
+    elif 'companion' not in waiting and monitor.get('short') and metrics.get('companion') and behind(monitor_repo, metrics['companion'], monitor.get('commit') or monitor['short']):
         found.append(f"Monitor companion {metrics['companion']} → {monitor['short']}")
     return found
 
@@ -174,7 +183,7 @@ def overview():
     store, node = local()
     status = ats('ats_status')
     ats_repo, monitor_repo = Path(status.__file__).resolve().parent, Path(__file__).resolve().parent
-    mine = status.repo_info(ats_repo)
+    mine = {} if CONTROL else status.repo_info(ats_repo)      # in control mode those modules are this Monitor's own copies
     monitor = status.repo_info(monitor_repo)          # this Monitor: what a Global's companion should run
     state = store.kv_get('fleet_state', {})
     now = time.time()
@@ -182,12 +191,12 @@ def overview():
     for summary in store.servers():
         entry = state.get(summary['id']) or {}
         metrics = entry.get('metrics') or {}
-        reasons = [] if summary['local'] or not metrics else update_reasons(metrics, mine, monitor, ats_repo, monitor_repo)
+        reasons = [] if not metrics or summary['local'] and not metrics.get('update_waiting') else update_reasons(metrics, mine, monitor, ats_repo, monitor_repo)
         here = local_update_state() if summary['local'] else {}
         servers.append({'id': summary['id'], 'name': summary['name'], 'local': bool(summary['local']), 'domain': summary['domain'],
                         'status': entry.get('status', 'unknown'), 'since': entry.get('since'), 'error': entry.get('error'),
                         'last_ok': entry.get('last_ok'), 'metrics': metrics or None, 'legacy': bool(metrics.get('legacy')),
-                        'outdated': bool(reasons), 'outdated_reasons': reasons,
+                        'outdated': bool(reasons), 'outdated_reasons': reasons, 'version_known': bool(mine or metrics.get('update_waiting')),
                         'updatable': bool(here.get('available') if summary['local'] else summary['connected'] and summary['paired']),
                         'restart_needed': bool(here.get('stale'))})
     last = max((s['metrics']['at'] for s in servers if s['metrics']), default=None)
@@ -276,8 +285,8 @@ def update_local(server):
             raise ValueError('ATS on this server is older than this button. Update it once by hand '
                              '(git pull in the ATS folder, then sudo systemctl restart ats monitor); after that this button works.') from None
         raise ValueError(text[:300] or 'ATS could not update itself on this server.') from None
-    changed = (result.get('ats') or {}).get('changed')
-    security.record('server_updated', activity.describe(server['name'], 'ats' if changed else 'already current')
+    changed = [label for key, label in (('ats', 'ats'), ('monitor', 'this Monitor')) if (result.get(key) or {}).get('changed')]
+    security.record('server_updated', activity.describe(server['name'], ', '.join(changed) or 'already current')
                     + (' · restarting' if result.get('restart') else ''))
     return jsonify(ok=True, result=dict(result, local=True, restart=bool(result.get('restart'))))
 
