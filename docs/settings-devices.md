@@ -1,6 +1,6 @@
 # Settings and device security
 
-Settings centralizes General, Account, Security, Appearance and Devices. The four existing themes and their localStorage keys are preserved. The shared administrator account remains the authorization boundary: every password-authenticated device has administrator privileges. Display name is a shared profile label, not a new account or username.
+Settings centralizes General, Account, Security, Appearance and Devices. The four existing themes and their localStorage keys are preserved. A device belongs to the account that signed in on it and can do what that account may: see [accounts.md](accounts.md). Administrators see every device, anyone else their own.
 
 ## Deployment and migration
 
@@ -65,7 +65,7 @@ flow into as many columns as fit. Server cards sit side by side on wide screens,
 
 ## The Android app
 
-The app (see `android/README.md`) signs in with the same administrator password through `POST /api/app/login`. A phone
+The app (see `android/README.md`) signs in with the same password (and username, for anyone but the owner) through `POST /api/app/login`. A phone
 registers as a device of kind `app` with a long-lived credential that the phone keeps in its Android keystore, and gets
 12-hour sessions (the app also locks itself after a minute in the background). It unlocks again with the password, with a
 fingerprint (`POST /api/app/session`, after the phone's keystore releases the credential), or not at all if the lock is
