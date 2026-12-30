@@ -326,6 +326,7 @@ function howTo(d) {
 function renderPanel() {
     const d = find(db.open), body = $('dbPanelBody');
     if (!d) { if (body && db.data) body.innerHTML = skelRows(4); return; }
+    window.atsAccess?.limit($('dbPanel'), d.can);
     const top = body.scrollTop, opened = qsa('details', body).map(x => x.open);
     $('dbPanelSub').innerHTML = `${d.public ? flag('warn', 'open to the internet') : flag('', 'this server only')}<span class="mg-sep">·</span><span>${d.size == null ? 'size unknown' : fmtBytes(d.size)}</span><span class="mg-sep">·</span><span>made ${esc(fmtAgo(d.created))}</span>`;
     const secret = (access, label, what) => { const s = d.secrets[access]; return `<li><span><b>${label}</b> <span class="mg-muted">${s ? `ends in ${esc(s.hint)}, made ${esc(fmtAgo(s.created))}` : what}</span></span>

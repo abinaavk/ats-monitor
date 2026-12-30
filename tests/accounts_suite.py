@@ -445,6 +445,36 @@ class TheLog(Case):
         self.assertEqual(self.log(since=time.time() + 60), [])
 
 
+class Pages(Case):
+    def me(self, client):
+        page = client.get('/').get_data(as_text=True)
+        return page, json.loads(re.search(r'window\.ATS_ME = (.*);</script>', page)[1])
+
+    def test_the_page_knows_whose_it_is(self):
+        page, me = self.me(self.owner)
+        self.assertTrue(me['admin'])
+        self.assertNotIn('<body class="limited"', page)
+        page, me = self.me(self.person('maya', (A, 'service', 'shop', 'read control')))
+        self.assertIn('<body class="limited"', page)
+        self.assertEqual((me['admin'], me['username'], me['grants']), (False, 'maya', [{'server': A, 'kind': 'service', 'name': 'shop', 'perms': ['control', 'read']}]))
+        for button in ('data-tab="terminal"', 'data-tab="docker"', 'data-tab="ai"', 'data-settings="people"', 'data-settings="servers"', 'data-act-pane="tables"'):
+            self.assertIn('data-admin ' + button if button.startswith(('data-tab', 'data-settings')) else button + ' data-admin', page)
+
+    def test_a_name_cannot_put_code_in_the_page(self):
+        maya = self.person('maya')
+        name = '</script><script>alert(1)</script>'
+        self.assertEqual(self.change(self.owner, 'PATCH', '/api/accounts/' + maya.id, {'name': name}).status_code, 200)
+        page, me = self.me(maya)
+        self.assertEqual(me['name'], name)
+        self.assertNotIn('<script>alert(1)', page)
+
+    def test_every_script_and_style_on_the_page_exists(self):
+        page, _ = self.me(self.owner)
+        for path in re.findall(r'(?:src|href)="(/static/[^"]+)"', page):
+            with self.owner.get(path) as r:
+                self.assertEqual(r.status_code, 200, path)
+
+
 class Rules(unittest.TestCase):
     def test_a_new_endpoint_is_for_administrators_until_someone_says_otherwise(self):
         self.assertEqual(access.rule('something.brand_new', 'GET'), access.ADMIN)

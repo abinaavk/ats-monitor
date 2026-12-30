@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/static/css/manage.css">
 <link rel="stylesheet" href="/static/css/settings.css">
 <link rel="stylesheet" href="/static/css/ai_access.css">
+<link rel="stylesheet" href="/static/css/accounts.css">
 <link rel="stylesheet" href="/static/css/servers.css">
 <link rel="stylesheet" href="/static/css/views.css">
 <link rel="stylesheet" href="/static/css/system.css">
@@ -26,7 +27,8 @@
 <link rel="stylesheet" href="/static/css/pwa.css">
 <script src="/static/js/pwa.js" defer></script>
 </head>
-<body>
+<body{% if not me.admin %} class="limited"{% endif %}>
+<script>window.ATS_ME = {{ me|tojson }};</script>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="site-header">
@@ -42,9 +44,9 @@
       <button class="nav-link active" data-tab="overview" aria-current="page">Overview</button>
       <button class="nav-link" data-tab="manage">Services</button>
       <button class="nav-link" data-tab="databases">Databases</button>
-      <button class="nav-link" data-tab="docker">Docker</button>
-      <button class="nav-link" data-tab="terminal">Terminal</button>
-      <button class="nav-link" data-tab="ai">AI Sessions</button>
+      <button class="nav-link" data-admin data-tab="docker">Docker</button>
+      <button class="nav-link" data-admin data-tab="terminal">Terminal</button>
+      <button class="nav-link" data-admin data-tab="ai">AI Sessions</button>
       <button class="nav-link" data-tab="activity">Activity<span class="nav-badge" id="activityBadge" hidden></span></button>
       <button class="nav-link" data-tab="settings">Settings</button>
     </nav>
@@ -74,9 +76,9 @@
 <nav class="tabbar" id="tabbar" aria-label="Primary">
   <button class="tb-btn active" data-tab="overview" aria-current="page"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/></svg><span>Overview</span></button>
   <button class="tb-btn" data-tab="manage"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h7M15 6h2M3 14h2M10 14h7"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="7.5" cy="14" r="2.5"/></svg><span>Services</span></button>
-  <button class="tb-btn" data-tab="docker"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2.5 17 6.2v7.6L10 17.5 3 13.8V6.2z"/><path d="M3 6.2 10 10l7-3.8M10 10v7.5"/></svg><span>Docker</span></button>
-  <button class="tb-btn" data-tab="terminal"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="13"/><path d="m6 8 3 2-3 2M11 13h3"/></svg><span>Terminal</span></button>
-  <button class="tb-btn" data-tab="ai" aria-label="AI Sessions"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5.5 3h9a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H9.5l-3.5 3v-3h-.5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/><path d="M10 5.6l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z"/></svg><span>AI</span></button>
+  <button class="tb-btn" data-admin data-tab="docker"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2.5 17 6.2v7.6L10 17.5 3 13.8V6.2z"/><path d="M3 6.2 10 10l7-3.8M10 10v7.5"/></svg><span>Docker</span></button>
+  <button class="tb-btn" data-admin data-tab="terminal"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="13"/><path d="m6 8 3 2-3 2M11 13h3"/></svg><span>Terminal</span></button>
+  <button class="tb-btn" data-admin data-tab="ai" aria-label="AI Sessions"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5.5 3h9a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H9.5l-3.5 3v-3h-.5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/><path d="M10 5.6l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z"/></svg><span>AI</span></button>
   <button class="tb-btn" data-tab="activity"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 10h3l2-5 4 10 2-5h4"/></svg><span>Activity</span><span class="nav-badge" id="activityBadgeTb" hidden></span></button>
 </nav>
 
@@ -105,6 +107,7 @@
 
 
 <div class="ai-ask-banner" id="aiAskBanner" role="alert" hidden></div>
+<div class="ai-ask-banner" id="keyAskBanner" role="alert" hidden></div>
 
 <!-- TAB: OVERVIEW -->
 <section class="tabcontent active vw" id="tab-overview">
@@ -301,13 +304,31 @@
 <!-- TAB: ACTIVITY (audit trail, alerts, logs, raw tables) -->
 <section class="tabcontent vw" id="tab-activity">
   <div class="vw-seg vw-subtabs" role="tablist" aria-label="Activity" id="actTabs">
-    <button class="vw-seg-b active" role="tab" aria-selected="true" aria-controls="act-audit" data-act-pane="audit">Audit trail</button>
+    <button class="vw-seg-b active" role="tab" aria-selected="true" aria-controls="act-full" data-act-pane="full">Full log</button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-audit" data-act-pane="audit" data-admin>Audit trail</button>
     <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-alerts" data-act-pane="alerts">Alerts <b id="alertCount"></b></button>
-    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-logs" data-act-pane="atslog">ATS log</button>
-    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-logs" data-act-pane="seclog">Security log</button>
-    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-tables" data-act-pane="tables">Raw tables</button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-logs" data-act-pane="atslog" data-admin>ATS log</button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-logs" data-act-pane="seclog" data-admin>Security log</button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-tables" data-act-pane="tables" data-admin>Raw tables</button>
   </div>
-  <div class="vw-pane" id="act-audit" role="tabpanel">
+  <div class="vw-pane" id="act-full" role="tabpanel">
+    <div class="vw-toolbar fl-bar">
+      <div class="vw-seg" role="group" aria-label="Which log" id="flSource">
+        <button type="button" class="vw-seg-b active" data-source="monitor" aria-pressed="true">Through the Monitor</button>
+        <button type="button" class="vw-seg-b" data-source="server" aria-pressed="false">ATS on this server</button>
+      </div>
+      <input class="filter-input vw-search" type="search" id="flSearch" placeholder="Search action, service, person…" aria-label="Search the log" autocomplete="off" spellcheck="false">
+      <select class="filter-input" id="flWho" aria-label="Who"></select>
+      <select class="filter-input" id="flState" aria-label="Result"></select>
+      <select class="filter-input" id="flSince" aria-label="Since"><option value="">Any time</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+      <select class="filter-input" id="flExport" aria-label="Export what is shown"><option value="">Export…</option><option value="csv">CSV, for a spreadsheet</option><option value="json">JSON</option></select>
+    </div>
+    <p class="vw-muted fl-note" id="flNote"></p>
+    <div class="vw-timeline" id="flList" aria-live="polite"><div class="vw-row skel-card"><div class="skel skel-full"></div></div></div>
+    <div class="fl-foot"><button type="button" class="term-btn" id="flMore" hidden>Show older</button><span class="vw-muted" id="flCount"></span>
+      <span class="fl-admin" data-admin><span class="vw-muted" id="flKeep"></span><button type="button" class="term-btn" id="flKeepBtn">Change</button><button type="button" class="term-btn st-sensitive" id="flClear">Clean up…</button></span></div>
+  </div>
+  <div class="vw-pane" id="act-audit" role="tabpanel" hidden>
   <div class="vw-toolbar">
     <div class="vw-chips" id="auditKinds" role="group" aria-label="Show"></div>
     <input class="filter-input vw-search" type="search" id="auditFilter" placeholder="Search action, service or user…" aria-label="Search the audit trail" autocomplete="off" spellcheck="false">
@@ -515,8 +536,8 @@
 
 <section class="tabcontent" id="tab-settings">
   <div class="st-glance" id="stGlance" aria-label="At a glance">
-    <button type="button" class="st-tile" data-jump="servers"><small>Servers</small><b id="glanceServers">Checking…</b><span>Join and manage servers</span></button>
-    <button type="button" class="st-tile" data-jump="general"><small>Host</small><b id="glanceHost">Open This server</b><span>Domains, storage, Cloudflare</span></button>
+    <button type="button" class="st-tile" data-admin data-jump="servers"><small>Servers</small><b id="glanceServers">Checking…</b><span>Join and manage servers</span></button>
+    <button type="button" class="st-tile" data-admin data-jump="general"><small>Host</small><b id="glanceHost">Open This server</b><span>Domains, storage, Cloudflare</span></button>
     <button type="button" class="st-tile" data-jump="security"><small>Session</small><b id="glanceSecurity">Checking…</b><span>Sign-in policy</span></button>
     <button type="button" class="st-tile" data-jump="devices"><small>Devices</small><b id="glanceDevices">Open Devices</b><span>Browsers &amp; trust</span></button>
   </div>
@@ -525,16 +546,20 @@
       <label class="st-search"><span class="sr-only">Search settings</span><input id="stSearch" type="search" placeholder="Search settings…" title="Press / to search settings" autocomplete="off" spellcheck="false" aria-controls="stNavList"></label>
       <div id="stNavList">
         <div class="st-group"><p class="st-group-title">Workspace</p>
-          <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-settings="general" aria-current="page" data-keywords="general this server host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small>Storage, Cloudflare, tools</small></button>
-          <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-settings="servers" data-keywords="servers join code pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Join and manage servers</small></button>
-          <button class="term-btn" id="st-nav-balance" aria-controls="st-balance" data-settings="balance" data-keywords="load balancing balancer copies replicas failover high availability health version several servers"><span>Load balancing</span><small>Sites on several servers</small></button>
-          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-settings="integrations" data-keywords="integrations git github forgejo gitea repository webhook deploy key cloudflare dns record zone token backups rclone schedule"><span>Git, DNS &amp; backups</span><small>For all servers</small></button>
+          <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-admin data-settings="general" aria-current="page" data-keywords="general this server host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small>Storage, Cloudflare, tools</small></button>
+          <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-admin data-settings="servers" data-keywords="servers join code pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small>Join and manage servers</small></button>
+          <button class="term-btn" id="st-nav-balance" aria-controls="st-balance" data-admin data-settings="balance" data-keywords="load balancing balancer copies replicas failover high availability health version several servers"><span>Load balancing</span><small>Sites on several servers</small></button>
+          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-admin data-settings="integrations" data-keywords="integrations git github forgejo gitea repository webhook deploy key cloudflare dns record zone token backups rclone schedule"><span>Git, DNS &amp; backups</span><small>For all servers</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Security</p>
           <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in sign out log out"><span>Account</span><small>Profile &amp; password</small></button>
           <button class="term-btn" id="st-nav-security" aria-controls="st-security" data-settings="security" data-keywords="security authentication policy trusted standard session expire"><span>Security</span><small>Authentication policies</small></button>
           <button class="term-btn" id="st-nav-devices" aria-controls="st-devices" data-settings="devices" data-keywords="devices browsers trusted revoke log out sessions activity audit"><span>Devices</span><small>Sessions &amp; trusted access</small></button>
-          <button class="term-btn" id="st-nav-ai" aria-controls="st-ai" data-settings="ai" data-keywords="ai access claude codex agent manage create edit deploy delete services approve deny requests ats-ai permissions"><span>AI access</span><small id="stAiNavState">What AI sessions may do</small></button>
+          <button class="term-btn" id="st-nav-ai" aria-controls="st-ai" data-admin data-settings="ai" data-keywords="ai access claude codex agent manage create edit deploy delete services approve deny requests ats-ai permissions"><span>AI access</span><small id="stAiNavState">What AI sessions may do</small></button>
+        </div>
+        <div class="st-group"><p class="st-group-title">People and apps</p>
+          <button class="term-btn" id="st-nav-people" aria-controls="st-people" data-admin data-settings="people" data-keywords="people accounts users permissions access admin invite servers services limited role"><span>People</span><small id="stPeopleNav">Who may use what</small></button>
+          <button class="term-btn" id="st-nav-api" aria-controls="st-api" data-settings="api" data-keywords="api mcp key token claude connector connect app rest approve approvals requests"><span>API and MCP</span><small id="stApiNav">Keys and connected apps</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Preferences</p>
           <button class="term-btn" id="st-nav-appearance" aria-controls="st-appearance" data-settings="appearance" data-keywords="appearance theme dark light colour color graphite paper ink clay"><span>Appearance</span><small>Themes for this browser</small></button>
@@ -593,14 +618,26 @@
         <article class="st-card" id="aiBetween" hidden><h3>Between servers</h3><p class="st-muted">Servers that joined this Monitor send every AI request here first. Choose what AI on one server may ask another server to do. Each server's own rules above still apply on top.</p><div id="aiBetweenBody" aria-live="polite"></div></article>
         <p class="st-note">AI sessions can never update ATS, change the Cloudflare tunnel, restore backups, start other AI sessions or change these settings. Every request is listed below and in Devices → activity.</p>
       </section>
+      <section class="st-panel" id="st-people" aria-labelledby="st-nav-people" hidden>
+        <div class="st-heading"><div><h2>People</h2><p>Everyone who can sign in to this Monitor. A limited account sees and does only what you give it, service by service; the same limits hold in the Android app, the API and MCP.</p></div>
+          <div class="st-actions"><button class="term-btn srv-primary" id="peopleAdd" type="button">Add a person</button></div></div>
+        <div id="peopleBody" class="acc-list" aria-live="polite" aria-busy="true"><p class="st-muted">Loading…</p></div>
+        <p class="st-note">The terminal, Docker, AI sessions, Cloudflare tunnels, joining servers and these settings are for administrators only: each of them can reach everything on a server. Locked out? On the Monitor's own server, <code>python3 accounts_cli.py reset-password</code> sets a new password for the owner.</p>
+      </section>
+      <section class="st-panel" id="st-api" aria-labelledby="st-nav-api" hidden>
+        <div class="st-heading"><div><h2>API and MCP</h2><p>Let Claude and your own programs see and manage your services from anywhere, within limits you set.</p></div>
+          <div class="st-actions"><button class="term-btn" id="apiRefresh" type="button">Refresh</button></div></div>
+        <div id="apiBody" class="acc-list" aria-live="polite" aria-busy="true"><p class="st-muted">Loading…</p></div>
+        <p class="st-note">Everything a key or app does, or is refused, is in Activity, Full log.</p>
+      </section>
       <section class="st-panel" id="st-account" aria-labelledby="st-nav-account" hidden>
-        <div class="st-heading"><div><h2>Administrator profile</h2><p>One shared administrator account protects this installation. Every signed-in device has administrator access.</p></div></div>
+        <div class="st-heading"><div><h2>Your account</h2><p>{% if me.admin %}You are signed in as an administrator: every server and service, and these settings.{% else %}You see and do what an administrator chose for you.{% endif %}</p></div></div>
         <div class="st-grid">
-          <article class="st-card"><div class="st-profile"><div class="st-avatar" id="stAvatar" aria-hidden="true">A</div><div><h3>Profile</h3><p class="st-muted">A label shown across devices. It does not change the login password.</p></div></div>
+          <article class="st-card"><div class="st-profile"><div class="st-avatar" id="stAvatar" aria-hidden="true">A</div><div><h3>{{ me.username }}</h3><p class="st-muted">The name below is shown in the log and to administrators.</p></div></div>
             <form id="stProfile"><label for="stDisplayName">Display name</label><input class="filter-input" id="stDisplayName" maxlength="80" required autocomplete="nickname"><button class="term-btn" type="submit">Save profile</button></form></article>
-          <article class="st-card"><h3>Password</h3><p class="st-muted">Choose a password of any length, up to 1024 characters. Changing it signs out every other device; this one stays signed in.</p>
+          <article class="st-card"><h3>Password</h3><p class="st-muted">{% if me.id == "owner" %}Any length, up to 1024 characters.{% else %}At least 10 characters.{% endif %} Changing it signs out every other device; this one stays signed in.</p>
             <form id="stPwForm" autocomplete="off"><label for="stNewPw">New password</label><div class="st-pw"><input class="filter-input" id="stNewPw" type="password" maxlength="1024" required autocomplete="new-password"><button class="term-btn st-mini" id="stPwToggle" type="button" aria-pressed="false">Show</button></div>
-              <div class="st-meter" aria-hidden="true"><span id="stPwBar"></span></div><p class="st-muted" id="stPwHint">No minimum length. Longer passwords are stronger.</p>
+              <div class="st-meter" aria-hidden="true"><span id="stPwBar"></span></div><p class="st-muted" id="stPwHint">{% if me.id != "owner" %}At least 10 characters. {% endif %}Longer passwords are stronger.</p>
               <label for="stNewPw2">Repeat new password</label><input class="filter-input" id="stNewPw2" type="password" maxlength="1024" required autocomplete="new-password">
               <button class="term-btn" type="submit">Change password…</button></form></article>
           <article class="st-card"><h3>This session</h3><p id="stSessionInfo" class="st-muted">Checking…</p><a class="term-btn st-sign-out" id="stSignOut" href="{{ url_for('logout') }}">Sign out</a></article>
@@ -723,7 +760,7 @@
     </div>
   </div>
 </section>
-<dialog id="stConfirm" class="st-dialog" aria-labelledby="stConfirmTitle"><form id="stConfirmForm"><h2 id="stConfirmTitle">Confirm security change</h2><p id="stConfirmText"></p><label for="stPassword">Current administrator password</label><input id="stPassword" class="filter-input" type="password" autocomplete="current-password" required maxlength="1024"><p id="stConfirmError" role="alert"></p><div class="st-actions"><button type="button" class="term-btn" id="stCancel">Cancel</button><button type="submit" class="term-btn" id="stConfirmSubmit">Confirm</button></div></form></dialog>
+<dialog id="stConfirm" class="st-dialog" aria-labelledby="stConfirmTitle"><form id="stConfirmForm"><h2 id="stConfirmTitle">Confirm security change</h2><p id="stConfirmText"></p><label for="stPassword">Your current password</label><input id="stPassword" class="filter-input" type="password" autocomplete="current-password" required maxlength="1024"><p id="stConfirmError" role="alert"></p><div class="st-actions"><button type="button" class="term-btn" id="stCancel">Cancel</button><button type="submit" class="term-btn" id="stConfirmSubmit">Confirm</button></div></form></dialog>
 <dialog id="srvRemove" class="st-dialog srv-remove" aria-labelledby="srvRemoveTitle"><form id="srvRemoveForm" autocomplete="off"><h2 id="srvRemoveTitle">Remove server?</h2><div id="srvRemoveBody"><p>Reading what this server has here…</p></div><div id="srvRemoveConfirm" hidden><label for="srvRemoveName">Type <code id="srvRemoveExpect"></code> to confirm</label><input id="srvRemoveName" class="filter-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"><label class="srv-remove-force" id="srvRemoveForceRow" hidden><input type="checkbox" id="srvRemoveForce"> Remove anyway. Its key stays valid on that machine until you rotate it there.</label></div><p id="srvRemoveError" class="srv-remove-error" role="alert" hidden></p><div class="st-actions"><button type="button" class="term-btn" id="srvRemoveCancel">Cancel</button><button type="submit" class="term-btn srv-bad" id="srvRemoveGo" disabled>Remove server</button></div></form></dialog>
 <dialog id="stDetails" class="st-dialog" aria-labelledby="stDetailsTitle"><div class="st-heading"><h2 id="stDetailsTitle">Device details</h2><button class="term-btn" id="stDetailsClose">Close</button></div><dl id="stDetailsBody"></dl></dialog>
 
@@ -733,6 +770,7 @@
 <script src="/static/vendor/xterm-addon-fit.js"></script>
 <script src="/static/vendor/socket.io.min.js"></script>
 <script src="/static/js/servers.js"></script>
+<script src="/static/js/access.js"></script>
 <script src="/static/js/fleet.js"></script>
 <script src="/static/js/views.js"></script>
 <script src="/static/js/pack.js"></script>
@@ -744,6 +782,9 @@
 <script src="/static/js/settings.js"></script>
 <script src="/static/js/ai_sessions.js"></script>
 <script src="/static/js/ai_access.js"></script>
+<script src="/static/js/people.js"></script>
+<script src="/static/js/api_access.js"></script>
+<script src="/static/js/fulllog.js"></script>
 <script src="/static/js/integrations.js"></script>
 <script src="/static/js/balance.js"></script>
 

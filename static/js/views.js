@@ -779,16 +779,16 @@ function vwSpark(values, { max = null, min = 0 } = {}) {
 }
 
 // ═══════════════════════════════════════════════════════════
-//   ACTIVITY (audit trail · alerts · ATS log · security log · raw tables)
+//   ACTIVITY (full log · audit trail · alerts · ATS log · security log · raw tables)
 // ═══════════════════════════════════════════════════════════
-const vwAct = { pane: 'audit', at: {} };
+const vwAct = { pane: 'full', at: {} };
 const VW_SLOW = 30000;          // the audit trail, alerts and tables change slowly: refresh them every 30 s, logs every 5 s
 
 function vwShowActPane(pane) {
     vwAct.pane = pane;
     try { sessionStorage.setItem('ats.activityPane', pane); } catch (_) { /* a convenience only */ }
     document.querySelectorAll('#actTabs [data-act-pane]').forEach(b => { const on = b.dataset.actPane === pane; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
-    const panel = { audit: 'act-audit', alerts: 'act-alerts', atslog: 'act-logs', seclog: 'act-logs', tables: 'act-tables' }[pane];
+    const panel = { full: 'act-full', audit: 'act-audit', alerts: 'act-alerts', atslog: 'act-logs', seclog: 'act-logs', tables: 'act-tables' }[pane];
     document.querySelectorAll('#tab-activity > .vw-pane').forEach(p => { p.hidden = p.id !== panel; });
     if (pane === 'atslog') vwSetLogType(vwLog.type === 'metrics' ? 'metrics' : 'ats');
     if (pane === 'seclog') vwSetLogType('security');
@@ -800,6 +800,7 @@ function refreshActivity(force = false) {
     if (pane === 'atslog' || pane === 'seclog') { fetchLogs(force); return; }
     if (!due) return;
     vwAct.at[pane] = Date.now();
+    if (pane === 'full') window.atsFullLog?.(force);
     if (pane === 'audit') fetchAudit();
     if (pane === 'tables') fetchDatabase();
     if (pane === 'alerts') {
@@ -811,7 +812,7 @@ function refreshActivity(force = false) {
 document.getElementById('actTabs')?.addEventListener('click', e => { const b = e.target.closest('[data-act-pane]'); if (b) vwShowActPane(b.dataset.actPane); });
 document.getElementById('actTabs')?.addEventListener('keydown', e => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-    const tabs = [...document.querySelectorAll('#actTabs [data-act-pane]')], i = tabs.indexOf(document.activeElement);
+    const tabs = [...document.querySelectorAll('#actTabs [data-act-pane]')].filter(b => b.offsetParent), i = tabs.indexOf(document.activeElement);
     if (i < 0) return;
     e.preventDefault();
     const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
@@ -819,7 +820,7 @@ document.getElementById('actTabs')?.addEventListener('keydown', e => {
 });
 try {
     const saved = sessionStorage.getItem('ats.activityPane');
-    if (saved && saved !== 'audit' && document.querySelector(`#actTabs [data-act-pane="${saved}"]`)) {
+    if (saved && saved !== 'full' && document.querySelector(`#actTabs [data-act-pane="${saved}"]`)) {
         vwAct.pane = saved;
         document.addEventListener('DOMContentLoaded', () => { if (vwAct.pane === saved) vwShowActPane(saved); }, { once: true });
     }

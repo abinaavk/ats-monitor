@@ -395,7 +395,7 @@ function renderList() {
     renderSummary();
     const banner = mg.err ? `<div class="mg-note bad" role="alert">Last refresh failed: ${esc(mg.err.error)}. Showing the previous data. <button class="mg-link" data-act="retry">Retry</button></div>` : '';
     if (!mg.services.length) {
-        el.innerHTML = banner + emptyBlock('No services yet', 'Deploy a service from a Git repository. The monitor will pick it up here once ats has created it.',
+        el.innerHTML = banner + emptyBlock('No services yet', window.ATS_ME?.admin === false ? 'An administrator has not given you a service on this server.' : 'Deploy a service from a Git repository. The monitor will pick it up here once ats has created it.',
             '<button class="dk-primary mg-lg" data-act="deploy">Deploy service</button>');
         return;
     }
@@ -978,6 +978,7 @@ async function loadDetail() {
 function renderPanelHead() {
     if (!panelOpen()) return;
     const s = curSvc(), run = isRunning(s), busy = P.busy, job = svcJob(), off = !!busy || !!job;
+    window.atsAccess?.limit($('mgPanel'), s.can);
     const dom = s.domain ? `<a href="https://${esc(s.domain)}" target="_blank" rel="noopener noreferrer">${esc(s.domain)}</a>` : '<span class="mg-muted">no domain</span>';
     $('mgPhSub').innerHTML = `${dom}<span class="mg-sep" aria-hidden="true">/</span>${rtBadge(s.runtime)}${s.branch ? `<span class="mg-sep" aria-hidden="true">/</span><span class="mg-mono">${esc(s.branch)}</span>` : ''}`;
     $('mgPhSt').innerHTML = s.status ? stHtml(s) : '';

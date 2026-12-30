@@ -99,11 +99,19 @@ class MonitorClientTest {
         val login = sent.first()
         assertEquals("1", login.headers["X-ATS-App"])
         assertTrue(login.body!!.contains("\"password\":\"pa\\\"ss\""))       // JSON-escaped, never concatenated raw
+        assertFalse(login.body!!.contains("username"))                        // the owner signs in with the password alone
         val servers = c.servers()
         assertEquals("Connected", servers.servers.single().state)
         assertEquals("ats_session=s1; ats_device=c1", sent.last().headers["Cookie"])
         assertEquals(2, c.webCookies().size)
         assertTrue(c.webCookies().all { it.contains("Secure") && it.contains("HttpOnly") })
+    }
+
+    @Test
+    fun `someone with an account of their own signs in with its name`() {
+        val c = client { HttpReply(200, """{"ok":true,"device_id":"d2","session":"s2","expires_at":9999999999,"app_lock":"password","credential":"c2"}""") }
+        c.signIn("pw", "Pixel 9", AppLock.PASSWORD, " ravi ")
+        assertTrue(sent.first().body!!.contains("\"username\":\"ravi\""))
     }
 
     @Test
