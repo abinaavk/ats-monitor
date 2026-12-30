@@ -49,6 +49,15 @@ with patch.object(security, 'socket_authorized', return_value=True), patch('pty.
     out['shells'] = [said(ns, event, server) for ns, event in (('/terminal', 'terminal_output'), ('/docker-shell', 'shell_output')) for server in (store.node()['id'], None)]
 out['started'] = len(started)
 
+# a page that needs a server, before one is chosen
+with host.app.test_request_context('/api/overview'):
+    from flask import g
+    g.auth = {'device_id': 'd'}
+    guard = next(f for f in host.app.before_request_funcs[None] if f.__name__ == 'selected_target')
+    out['unchosen'] = guard()[0].get_json()['error']
+    with patch.object(ats_cluster.Store, 'servers', return_value=[]):
+        out['empty'] = guard()[0].get_json()['error']
+
 # AI access: asked of the server, not of this machine
 asked = []
 def remote(server, payload, timeout=None):
@@ -115,6 +124,10 @@ class ControlModeTests(unittest.TestCase):
         self.assertEqual(self.out['started'], 0)
         for text in self.out['shells']:
             self.assertIn('Choose one of your servers', text)
+
+    def test_a_monitor_without_servers_says_what_to_do(self):
+        self.assertEqual((self.out['unchosen'], self.out['empty']),
+                         ('Choose a server first.', 'No server has joined this Monitor yet. Add one in Settings, Servers.'))
 
     def test_ai_access_is_read_and_changed_on_the_chosen_server(self):
         self.assertEqual(self.out['none'][0], 503)

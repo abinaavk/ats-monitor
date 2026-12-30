@@ -398,13 +398,14 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         try {
             const data=await load();
             let id=localStorage.getItem(selectedKey);
-            if(!id){id=data.primary_id;localStorage.setItem(selectedKey,id);}
+            if(id==='null'||id==='undefined')id=null;                // stored by an earlier version while no server had joined
+            if(!id){id=data.primary_id||'';if(id)localStorage.setItem(selectedKey,id);else localStorage.removeItem(selectedKey);}
             selector.replaceChildren(...data.servers.map(server=>new Option(server.name,server.id)));
             let selected=data.servers.find(s=>s.id===id);
-            if(!selected){selector.add(new Option('Selected server unavailable',id));selected={id,local:0,connected:0};}
+            if(!selected){selector.add(new Option(id?'Selected server unavailable':'No servers yet',id));selected={id,local:0,connected:0};}
             selector.value=id;selector.title=selector.selectedOptions[0]?.textContent || '';selector.disabled=false;window.atsTarget=Object.freeze(selected);
-            setStatus(selected.connected?'Checking':'Disconnected', selected.connected?'pending':'attention');
-            json(`/api/servers/${id}/health`).then(result=>{setStatus(result.management_ready===false?'API online · Adapter missing':'Online', result.management_ready===false?'attention':'online');}).catch(()=>{setStatus('Offline', 'offline');});
+            setStatus(selected.connected?'Checking':id?'Disconnected':'Add a server', selected.connected?'pending':'attention');
+            if(id)json(`/api/servers/${id}/health`).then(result=>{setStatus(result.management_ready===false?'API online · Adapter missing':'Online', result.management_ready===false?'attention':'online');}).catch(()=>{setStatus('Offline', 'offline');});
             // Preserve navigation across target changes, never service panels or job dialogs.
             // servers.js loads BEFORE main.js, docker.js, manage.js and settings.js, so on a cold cache or a slow connection the server list
             // can arrive before their click handlers exist. Clicking the saved tab then does nothing and the user lands on the default page.
