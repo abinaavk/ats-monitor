@@ -62,6 +62,9 @@ import ai_rules_api
 app.register_blueprint(ai_rules_api.bp)
 import central_backups
 app.register_blueprint(central_backups.bp)
+import balance
+app.register_blueprint(balance.bp)
+app.register_blueprint(balance.remote_bp)      # answers only the Monitor's signed requests, never a browser
 import servers_api
 servers_api.initialize(app)
 import agent_api
