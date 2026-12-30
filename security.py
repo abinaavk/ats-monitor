@@ -116,6 +116,14 @@ def record(action, detail=None, **more):
         current_app.logger.warning('audit entry %s could not be written', action)
 
 
+def actor_of_session(auth_id):
+    """The person of a live socket, as ATS's log names them (access.actor does the same for a request)."""
+    with database() as db:
+        row = db.execute('SELECT d.account_id FROM auth_sessions s JOIN devices d ON d.id=s.device_id WHERE s.token_hash=?', (_session_hash(auth_id),)).fetchone()
+        account = accounts.get(db, row['account_id']) if row else None
+    return {'kind': 'person', 'name': account['name'], 'via': 'terminal'} if account else None
+
+
 def record_for_session(auth_id, action, detail=None):
     """The same for a socket handler, which has no Flask ``g.auth``: the device is looked up from the session token hash."""
     try:
@@ -125,14 +133,6 @@ def record_for_session(auth_id, action, detail=None):
             audit(db, action, row['device_id'] if row else None, detail, account=accounts.get(db, row['account_id']) if row else None)
     except Exception:
         current_app.logger.warning('audit entry %s could not be written', action)
-
-
-def actor_of_session(auth_id):
-    """The person of a live socket, as ATS's log names them (access.actor does the same for a request)."""
-    with database() as db:
-        row = db.execute('SELECT d.account_id FROM auth_sessions s JOIN devices d ON d.id=s.device_id WHERE s.token_hash=?', (_session_hash(auth_id),)).fetchone()
-        account = accounts.get(db, row['account_id']) if row else None
-    return {'kind': 'person', 'name': account['name'], 'via': 'terminal'} if account else None
 
 
 def client_ip():
