@@ -99,6 +99,10 @@
         spick.addEventListener('change', () => save({rules: {secrets: spick.value}}));
         secret.append(slabel, spick); list.append(secret);
         rules.append(list);
+        const never = Array.isArray(p.never) ? p.never.map(id => String((data.never || {})[id] || id).toLowerCase()) : null;
+        rules.append(el('p', 'acc-warn', never === null ? 'ATS on this server is too old for the list of things AI never does. Update ATS there.'
+            : never.length ? `Never, whatever is chosen above: ${never.join('; ')}. Change that list under API and MCP.` : 'Nothing is on the list of things AI never does. You can add to it under API and MCP.'));
+        rules.append(el('p', 'st-muted', 'Every session is told this when it starts, with whose account it runs for. That note only guides it. These rules stop what goes through ATS; they do not stop a command typed in the session\'s own shell.'));
         rules.append(el('p', 'st-muted', `"Ask me" shows the request here and on every Monitor page, and sends your alert channels a note. The AI session waits up to ${Math.round(data.ask_timeout / 60)} minutes.`));
         parts.push(rules);
 

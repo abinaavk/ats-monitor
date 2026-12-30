@@ -3,6 +3,7 @@ import json
 import re
 import time
 import unittest
+from unittest.mock import patch
 
 from access_base import A, B, MODE, PASSWORD, Case, accounts, host, security
 
@@ -308,6 +309,131 @@ class Limits(Case):
             was = mark(boss)
             self.change(self.owner, 'PATCH', '/api/accounts/' + boss.id, {'role': 'user'})
             self.assertFalse(security.socket_authorized(was))
+
+
+
+class Terminals(Case):
+    """A limited shell, for the accounts and servers an administrator chose, and never any other shell."""
+
+    def setUp(self):
+        super().setUp()
+        import limited_terminal
+        self.lt, self.asked, self.works = limited_terminal, [], True
+
+        def ask(server, action, account):
+            self.asked.append((server, action, account['name']))
+            if not self.works:
+                raise limited_terminal.Unavailable('no room can be closed here')
+            return {'user': 'ats-shell-x', 'made': True}
+        p = patch.object(limited_terminal, 'ask', ask)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def mark(self, client):
+        with client.session_transaction() as s:
+            return s['auth_id']
+
+    def may(self, client, server):
+        with host.app.app_context():
+            return bool(security.limited_terminal_of(self.mark(client), server))
+
+    def test_off_until_given_and_only_on_that_server(self):
+        everything = self.person('all', ('*', 'service', '*', ' '.join(access.GROUPS)), ('*', 'database', '*', ' '.join(access.GROUPS)))
+        self.assertFalse(self.may(everything, A))
+        self.assertEqual(self.asked, [])
+        maya = self.person('maya', (A, 'terminal', '*', 'open'))
+        self.assertEqual(self.asked, [(A, 'allow', 'maya')])
+        self.assertTrue(self.may(maya, A))
+        for other in ('*', '', None, 'c' * 32) + ((B,) if B != A else ()):
+            self.assertFalse(self.may(maya, other), other)
+        with host.app.app_context():
+            self.assertFalse(security.socket_authorized(self.mark(maya)))           # the ordinary terminal stays shut
+        self.assertEqual(self.ask(maya, 'GET', M + '/services/shop').status_code, 403)
+        self.assertEqual(self.ask(maya, 'GET', M + '/services').json['data']['services'], [])
+
+    def test_not_for_every_server_at_once(self):
+        for bad in ({'server': '*', 'kind': 'terminal', 'name': '*', 'perms': ['open']}, {'server': A, 'kind': 'terminal', 'name': 'root', 'perms': ['open']}):
+            r = self.change(self.owner, 'POST', '/api/accounts', {'username': 'maya', 'grants': [bad]})
+            self.assertEqual(r.status_code, 400, bad)
+        self.assertEqual(self.asked, [])
+
+    def test_a_server_that_cannot_make_one_gives_none(self):
+        self.works = False
+        r = self.change(self.owner, 'POST', '/api/accounts', {'username': 'maya', 'grants': [{'server': A, 'kind': 'terminal', 'name': '*', 'perms': ['open']}, {'server': A, 'kind': 'service', 'name': 'shop', 'perms': ['read']}]})
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual([g['kind'] for g in r.json['account']['grants']], ['service'])
+        self.assertEqual((r.json['terminal'][0]['ok'], r.json['terminal'][0]['error']), (False, 'no room can be closed here'))
+
+    def test_taken_away_with_the_grant_the_account_and_a_new_role(self):
+        for change, still in (({'grants': []}, False), ({'disabled': True}, False), ({'role': 'admin'}, False), (None, False)):
+            maya = self.person('maya', (A, 'terminal', '*', 'open'))
+            self.asked.clear()
+            r = self.change(self.owner, 'PATCH' if change else 'DELETE', '/api/accounts/' + maya.id, change or {})
+            self.assertEqual(r.status_code, 200, r.json)
+            self.assertEqual(self.asked, [(A, 'forbid', 'maya')], change)
+            self.assertEqual(self.may(maya, A), still)
+            if change:
+                self.change(self.owner, 'DELETE', '/api/accounts/' + maya.id)
+
+    def test_nothing_is_asked_of_a_server_by_a_change_that_is_refused(self):
+        maya = self.person('maya')
+        self.asked.clear()
+        given = {'grants': [{'server': A, 'kind': 'terminal', 'name': '*', 'perms': ['open']}]}
+        for more in ({'username': '!'}, {'new_password': 'x'}, {'role': 'root'}):
+            self.assertEqual(self.change(self.owner, 'PATCH', '/api/accounts/' + maya.id, dict(given, **more)).status_code, 400)
+        self.assertEqual(self.change(self.owner, 'PATCH', '/api/accounts/' + maya.id, given, 'wrong').status_code, 403)
+        self.assertEqual(self.change(maya, 'PATCH', '/api/accounts/' + maya.id, given, maya.password).status_code, 403)
+        self.assertEqual(self.asked, [])
+
+    def test_a_key_never_has_it(self):
+        with host.app.app_context():
+            maya = self.person('maya', (A, 'terminal', '*', 'open'), api=True)
+            with security.database() as db:
+                account = accounts.get(db, maya.id)
+            key = {'id': 'k', 'name': 'k', 'modes': {k: 'allow' for k in access.GROUPS}, 'scope': None}
+            self.assertTrue(access.Who(account).terminal(A))
+            self.assertFalse(access.Who(account, via='api', key=key).terminal(A))
+            self.assertFalse(access.Who(account, via='api', key=key).on(A))
+
+    def opened(self, client, query):
+        """What a socket of this person leads to: the arguments for the shell, or None when it is refused."""
+        import remote_terminal
+        got = []
+
+        def remote(socketio, sessions, sid, server, auth_id, **more):
+            got.append(dict(more, server=server))
+
+        def local(server, account):
+            got.append({'server': server, 'target': 'limited', 'account': self.lt.account_of(account)})
+            raise self.lt.Unavailable('only looking')
+        with patch.object(remote_terminal, 'attach', remote), patch.object(self.lt, 'local_command', local), patch('pty.fork', side_effect=AssertionError('a shell on the server')):
+            sio = host.socketio.test_client(host.app, flask_test_client=client, namespace='/terminal', query_string=query)
+            if sio.is_connected('/terminal'):
+                sio.disconnect('/terminal')
+        return got[0] if got else None
+
+    def test_asking_for_another_shell_gives_the_limited_one_or_none(self):
+        maya = self.person('maya', (A, 'terminal', '*', 'open'))
+        base = f'?server={A}' if MODE == 'control' else '?x=1'
+        for more in ('', '&target=shell', '&target=ai&name=ai-claude-00000001', '&target=docker&container=x', '&account=owner', '&target=limited&account=owner'):
+            got = self.opened(maya, base + more)
+            self.assertEqual((got['server'], got['target'], got['account']), (A, 'limited', {'id': maya.id, 'name': 'maya'}), more)
+            self.assertIsNone(got.get('name') or got.get('container'))
+        if MODE == 'control':
+            self.assertIsNone(self.opened(maya, f'?server={B}'))
+            self.assertIsNone(self.opened(maya, ''))
+        self.assertIsNone(self.opened(self.person('ben', ('*', 'service', '*', 'read')), base))
+        shell = host.socketio.test_client(host.app, flask_test_client=maya, namespace='/docker-shell', query_string=base + '&container=x')
+        self.assertFalse(shell.is_connected('/docker-shell'))
+
+    def test_the_log_says_who_where_and_how_long_and_not_what(self):
+        maya = self.person('maya', (A, 'terminal', '*', 'open'))
+        self.opened(maya, f'?server={A}' if MODE == 'control' else '?x=1')
+        rows = [r for r in self.log() if r['action'].startswith('terminal_')]
+        self.assertEqual({r['action'] for r in rows}, {'terminal_opened', 'terminal_closed'})
+        for r in rows:
+            self.assertEqual(r['actor'], 'maya')
+            self.assertIn('limited', r['detail'])
 
 
 class Managing(Case):

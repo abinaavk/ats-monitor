@@ -507,6 +507,7 @@ function termCreateSocket() {
         const statusEl = document.getElementById('term-status');
         statusEl.textContent = 'CONNECTION FAILED';
         statusEl.className = 'term-status';
+        if (window.atsAccess && !window.atsAccess.terminalOn(window.atsTarget?.id || '')) return termShowOverlay('No terminal here', 'An administrator has not turned on a terminal for you on this server. Choose another server above.');
         termShowOverlay('Unable to connect', 'Check your connection and sign in again if your session expired. Then start a new session.');
     });
 

@@ -29,9 +29,23 @@ Each line of a limited account says **where** (one server or every server; servi
 > account. Someone who may deploy or edit one service can therefore write a program that reads the files of the others. Give those
 > groups only to someone you would trust with the whole server; read and control are safe to give to anyone.
 
-Always for administrators only, because each reaches everything on a server: the web terminal (a root shell), Docker, AI sessions and
+Always for administrators only, because each reaches everything on a server: the full web terminal (a root shell), Docker, AI sessions and
 AI access, Cloudflare tunnels and DNS, host tools and settings, joining and removing servers, load balancing (someone who may control a
 site can still take a copy out), picking a repository through the connected GitHub account, People, and turning the API on.
+
+### A terminal
+
+Off for every limited account. An administrator turns it on in the account's editor, one server at a time. It is not the administrators'
+terminal: ATS on that server makes an ordinary Linux user for the account (`ats-shell-…`, no sudo, no login) and opens its shells in a
+closed room that holds the server's programs, a folder of the account's own and nothing else. It cannot see the services, their
+environment files, databases, other people's folders or ATS, and cannot reach the server's own ports or the local network; it can use
+the internet. `docs/limited-terminal.md` in ATS says how, and what a server needs for it (systemd 247 or newer with cgroups v2, and an ATS that has it).
+
+- Before each shell opens, the room is checked from the inside. A server that cannot make it says so and gives no terminal. There is no
+  fallback to another shell.
+- Taking it away, turning the account off or deleting it ends its open shells within a few seconds. The Linux user and its folder stay on the server.
+- The log has the start, the end, how long it was open, the account and the server, never what was typed.
+- API keys and connected apps never have it.
 
 The first password is shown once and has to be replaced at the first sign-in. Every change to an account counts from its next request.
 Turning an account off, deleting it or giving it a new password ends its sessions at once; turning it off or deleting it also ends its
