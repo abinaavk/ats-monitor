@@ -181,7 +181,7 @@ def join_code():
     security.record('join_code_created', label or '')
     return jsonify(ok=True, code=code, expires=int(expires), monitor=url,
                    command=f"sudo python3 app.py server join --monitor {url} --code {code}",
-                   installer=f"curl -fsSL https://ats.abinaavk.com/install.sh | sudo bash -s -- --monitor {url} --code {code}")
+                   installer=f"curl -fsSL https://ats.abinaavk.com/install.sh | sudo bash -s -- ats --monitor {url} --code {code}")
 
 
 def guard():
@@ -330,7 +330,7 @@ def test_server(sid):
         if health is not None:
             ready = health.get('management_ready') is True
             steps.append({'name': 'Monitor adapter', 'ok': ready, 'ms': 0, 'detail': '' if ready else
-                          'Not configured on that Global. Run "sudo python3 app.py server setup --apply" there.'})
+                          'Missing on that server. Update ATS there, which brings it, or run "sudo python3 app.py server setup --apply" on an older one.'})
             if ready:
                 def read():
                     result = remote(server, {'kind': 'http', 'method': 'GET', 'path': '/api/manage/services'})

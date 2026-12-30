@@ -76,17 +76,56 @@ def record_for_session(auth_id, action, detail=None):
         current_app.logger.warning('audit entry %s could not be written', action)
 
 
+def default_gateway(path='/proc/net/route'):
+    """This machine's default gateway, or None. Inside a container that is the Docker host, so with the port published on the
+    host's loopback only, a connection from it is one that was made on the host itself (the tunnel)."""
+    try:
+        with open(path) as stream:
+            for line in stream.readlines()[1:]:
+                field = line.split()
+                if len(field) > 3 and field[1] == '00000000' and int(field[3], 16) & 2:
+                    return str(ipaddress.ip_address(int(field[2], 16).to_bytes(4, 'little')))
+    except (OSError, ValueError, OverflowError):
+        pass
+    return None
+
+
+_proxies = (None, ())
+
+
+def trusted_proxies():
+    """Networks from MONITOR_TRUSTED_PROXIES, besides loopback: addresses or networks separated by commas, and "gateway" for
+    Docker's own. Unset (every installation outside a container) trusts loopback only; a value that does not parse trusts nothing."""
+    global _proxies
+    value = os.environ.get('MONITOR_TRUSTED_PROXIES', '')
+    known, found = _proxies
+    if value != known:
+        found = []
+        for item in filter(None, (part.strip() for part in value.split(','))):
+            item = default_gateway() if item == 'gateway' else item
+            try:
+                found.append(ipaddress.ip_network(item, strict=False))
+            except (ValueError, TypeError):
+                current_app.logger.warning('MONITOR_TRUSTED_PROXIES: ignoring an entry that is not an address or network')
+        _proxies = value, found
+    return found
+
+
 def client_ip():
     """The visitor's address. The Monitor listens on loopback only and is reached through the Cloudflare tunnel, so
     remote_addr is 127.0.0.1 for every visitor: counting failed sign-ins per remote_addr let anyone lock everyone out
     with ten wrong passwords. For a loopback connection the address Cloudflare saw (CF-Connecting-IP, which a client
-    cannot set through Cloudflare) is used; a direct connection from anywhere else keeps its own address."""
+    cannot set through Cloudflare) is used; a direct connection from anywhere else keeps its own address.
+
+    In a container the tunnel's connections arrive from Docker's gateway instead of loopback: MONITOR_TRUSTED_PROXIES names
+    the addresses that count as the tunnel there (see trusted_proxies)."""
     remote = request.remote_addr or ''
     try:
-        loopback = ipaddress.ip_address(remote).is_loopback
+        address = ipaddress.ip_address(remote)
+        tunnel = address.is_loopback or any(address in network for network in trusted_proxies())
     except ValueError:
-        loopback = False
-    if loopback:
+        tunnel = False
+    if tunnel:
         try:
             return str(ipaddress.ip_address((request.headers.get('CF-Connecting-IP') or '').strip()))
         except ValueError:

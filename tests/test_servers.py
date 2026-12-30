@@ -32,6 +32,16 @@ print(json.dumps({'t':'result','ok':True,'data':data}))
 '''
 
 
+def no_adapter():
+    """A server without a host adapter: an ATS that comes with one of its own has to have lost that too."""
+    import contextlib
+    try:
+        import ats_adapter
+    except ImportError:                                  # an ATS from before it did
+        return contextlib.nullcontext()
+    return patch.object(ats_adapter, 'INCLUDED', Path('/missing/remote_host.py'))
+
+
 class ServersTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
@@ -193,7 +203,7 @@ class ServersTests(unittest.TestCase):
     def test_health_distinguishes_api_listener_from_management_adapter(self):
         path='/api/servers/'+self.node['id']+'/health'
         self.assertTrue(self.client.get(path).json['management_ready'])
-        with patch.dict(os.environ, {'ATS_MONITOR_ADAPTER':'/missing/remote_host.py'}):
+        with patch.dict(os.environ, {'ATS_MONITOR_ADAPTER':'/missing/remote_host.py'}), no_adapter():
             response=self.client.get(path)
             self.assertEqual(response.status_code,200)
             self.assertFalse(response.json['management_ready'])

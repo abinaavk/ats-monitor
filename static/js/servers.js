@@ -61,7 +61,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         pending: 'This server never confirmed the revocation, so its old key may still work. Update its ID and passkey with a fresh pairing file from that server.',
         revoked: 'Access was revoked and no key is saved. Pair this server again with a fresh pairing file.',
         disconnected: 'You disconnected this server. Nothing is sent to it until you reconnect.',
-        attention: 'Reachable, but its Monitor adapter is not configured. On that server run: sudo python3 app.py server setup --apply'
+        attention: 'Reachable, but it cannot be managed yet. Update ATS on that server: it brings what is missing'
     };
     const summarize = servers => {
         const remote = servers.filter(server => !server.local);

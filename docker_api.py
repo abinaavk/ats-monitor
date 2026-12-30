@@ -410,7 +410,7 @@ def register_shell(socketio, ns='/docker-shell', app=None):
 
     @socketio.on('connect', namespace=ns)
     def _connect():
-        from cluster_support import configured_node
+        from cluster_support import NO_SHELL_HERE, configured_node, own_machine
         node = configured_node()
         if node and node['role'] not in ('local', 'monitor'):
             return False
@@ -420,6 +420,12 @@ def register_shell(socketio, ns='/docker-shell', app=None):
         if not cid:
             return False
         sid = request.sid
+        if own_machine(node, request.args.get('server')):
+            def refuse():
+                socketio.emit('shell_output', f'\r\n[{NO_SHELL_HERE}]\r\n', namespace=ns, to=sid)
+                socketio.emit('shell_exit', {}, namespace=ns, to=sid)
+            socketio.start_background_task(refuse)
+            return
         if node and request.args.get('server') != node['id']:
             import remote_terminal
             auth_id = session.get('auth_id')

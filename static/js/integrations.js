@@ -166,7 +166,7 @@
         const ri = el('input', 'filter-input'); ri.id = 'intBkRemote'; ri.placeholder = 'gdrive:ats-backups'; ri.value = data.settings.remote || '';
         const rb = el('button', 'term-btn', 'Save'); rb.type = 'submit';
         const help = el('p', 'st-muted');
-        help.append('Set the remote up once on the Monitor: ', el('code', '', `sudo -u ats-monitor rclone config --config ${data.rclone_config}`));
+        help.append('Set the remote up once on the Monitor: ', el('code', '', data.rclone_setup));
         remoteForm.append(rl, ri, rb, help);
         remoteForm.addEventListener('submit', async event => {
             event.preventDefault();
