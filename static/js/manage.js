@@ -490,6 +490,8 @@ async function fetchManage(force) {
     onListRefreshed();
 }
 window.fetchManage = fetchManage;
+// What databases.js builds on: the same requests, jobs, messages and formats as this page.
+window.mgKit = { GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg };
 window.openPanel = (name, tab) => openPanel(name, tab);           // Overview, Activity and the fleet open a service directly
 window.mgReady = () => mg.loaded && !mg.err;                        // Settings asks before opening the host settings dialog
 window.mgLoadDeps = () => loadDeps();                               // Settings → This server shows the host tools
@@ -508,16 +510,21 @@ const STEP_LABELS = {
 };
 const DEPLOY_STEPS = ['clone', 'build', 'unit', 'cloudflare', 'start', 'health'];
 // `files` is a step of deleting a service and of creating a tunnel: the job decides what it means.
-const stepLabel = (id, op) => (id === 'files' && /^tunnels\./.test(op || '') && (op === 'tunnels.delete' ? 'Delete tunnel files' : 'Write tunnel files')) || STEP_LABELS[id] || id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' ');
+const stepLabel = (id, op) => (id === 'files' && /^tunnels\./.test(op || '') && (op === 'tunnels.delete' ? 'Delete tunnel files' : 'Write tunnel files')) || (id === 'files' && op === 'databases.setup' && 'Create the data folder') || (id === 'start' && op === 'databases.setup' && 'Start PostgreSQL') || (id === 'swap' && 'Put it in place') || STEP_LABELS[id] || id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' ');
 const OP_LABELS = {
     'services.deploy': 'Deploying', 'services.redeploy': 'Redeploying', 'services.delete': 'Deleting', 'services.action': 'Updating',
     'backups.create': 'Backing up', 'backups.restore': 'Restoring', 'webhook.test': 'Testing webhook', 'webhook.deliver': 'Deploying a push', 'deployments.rollback': 'Rolling back', 'backups.verify': 'Verifying backup',
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
-    'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel'
+    'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel',
+    'databases.setup': 'Setting up', 'databases.engine': 'Starting', 'databases.host': 'Changing the databases\' address to', 'databases.public': 'Changing outside access for',
+    'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back',
+    'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
 const JOB_NOUN = { 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
-    'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete' };
+    'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
+    'databases.setup': 'Setup', 'databases.engine': 'Start', 'databases.host': 'Change of address', 'databases.public': 'Change of outside access', 'databases.link': 'Link', 'databases.unlink': 'Unlink',
+    'databases.backup': 'Backup', 'databases.restore': 'Restore', 'databases.revive': 'Restore', 'databases.delete': 'Delete', 'databases.where.set': 'Change of data location' };
 const jobLabel = j => j.label || OP_LABELS[j.op] || j.op;
 
 function trackJob(id, op, name, label) {

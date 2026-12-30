@@ -52,6 +52,8 @@ docker_api.register_shell(socketio, app=app)
 # Manage tab: bridge to the ats headless CLI (see docs/manage.md)
 import manage_api
 app.register_blueprint(manage_api.bp)
+import databases_api
+app.register_blueprint(databases_api.bp)
 import github_api
 app.register_blueprint(github_api.bp)
 import git_hosts

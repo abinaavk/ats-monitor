@@ -129,6 +129,7 @@ document.addEventListener('click', () => setThemeMenu(false));
 const TAB_META = {
     overview: ['Overview',  'Health of this server, its services and your fleet.'],
     manage:   ['Services',  'Deploy, configure and operate the services on this server.'],
+    databases: ['Databases', 'Databases ATS makes, protects and backs up on this server, and where each service keeps its data.'],
     docker:   ['Docker',    'Containers, images, volumes and networks on this server.'],
     terminal: ['Terminal',  'Interactive shell on the server. Sessions end after 10 minutes idle.'],
     ai:       ['AI Sessions', 'Claude Code, Codex and Antigravity sessions on the target server: open now, token use by day, month and year, and history. Start one here and ATS keeps it running.'],
@@ -199,7 +200,7 @@ document.querySelectorAll('.nav-link').forEach(btn => {
 // Bottom bar mirrors the sidebar buttons; it just clicks the real .nav-link. Settings is in the top bar.
 function syncTabbar() {
     document.querySelectorAll('.tb-btn[data-tab]').forEach(b => {
-        const on = b.dataset.tab === activeTab;
+        const on = b.dataset.tab === (activeTab === 'databases' ? 'manage' : activeTab);      // Databases sits beside Services on phones
         b.classList.toggle('active', on);
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
@@ -213,6 +214,7 @@ document.querySelectorAll('.tb-btn[data-tab]').forEach(b => b.addEventListener('
 }));
 document.getElementById('hdrSettings')?.addEventListener('click', () => { document.querySelector('.nav-link[data-tab="settings"]')?.click(); window.scrollTo(0, 0); });
 syncTabbar();
+document.querySelectorAll('.db-switch [data-go]').forEach(b => b.addEventListener('click', () => document.querySelector('.nav-link[data-tab="' + b.dataset.go + '"]')?.click()));
 
 // Active alerts are shown on the Activity button wherever you are.
 window.setActivityBadge = count => {
@@ -756,6 +758,7 @@ function refreshActive(force = false) {
     if (activeTab === 'activity') refreshActivity(force);
     if (activeTab === 'docker' && typeof fetchDocker === 'function') fetchDocker();
     if (activeTab === 'manage' && typeof fetchManage === 'function') fetchManage(force);
+    if (activeTab === 'databases' && typeof fetchDatabases === 'function') fetchDatabases(force);
     if (activeTab === 'settings' && typeof fetchSettings === 'function') fetchSettings(force);
     if (activeTab === 'ai' && typeof fetchAiSessions === 'function') fetchAiSessions(force);
 }
