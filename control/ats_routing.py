@@ -284,6 +284,7 @@ async def _process(a, store, delivery, sleep, clock):
                 result = await asyncio.to_thread(remote, server, {'kind': 'http', 'method': 'POST',
                     'path': '/api/manage/services/'+mapping['service']+'/action',
                     'body': {'action': 'update'}, 'delivery': delivery,
+                    'actor': {'kind': 'webhook', 'name': 'Push to ' + mapping['repository'], 'via': 'webhook'},
                     'repository': mapping['repository'], 'branch': mapping['branch'],
                     'ref': ref, 'commit': commit})
                 if result.get('status', 500) >= 400:

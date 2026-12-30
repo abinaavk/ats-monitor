@@ -238,8 +238,9 @@ class MappingTests(FleetBase):
         self.assertNotIn(secret, again.get_data(as_text=True))
         self.assertEqual(self.primary_route('owner/site')['secret'], secret)
         self.assertIn('already', self.create(repository='Third/Repo').json['error'])    # one mapping per service per server
-        detail = self.audit()[0]
+        detail = next(a for a in self.audit() if a['action'] == 'webhook_mapping_created')
         self.assertIn('owner/site', detail['detail'])
+        self.assertIn('failed (HTTP 400)', self.audit()[0]['detail'])                   # the refused attempts are in the log too
         self.assertNotIn(secret, json.dumps(self.audit()))
 
     def primary_route(self, repository):

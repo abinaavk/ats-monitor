@@ -79,14 +79,32 @@
     </aside>
     <main class="login-main">
         <div class="login-card">
+            {% if choose %}
+            <h1>Choose your password</h1>
+            <p class="login-sub">Hello {{ account.name }}. The password you signed in with was made for you, so choose one only you know. {{ rule }}</p>
+            <form method="POST" action="/password">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <input type="text" name="username" value="{{ account.username }}" autocomplete="username" hidden>
+                <label class="login-label" for="pw">New password</label>
+                <input id="pw" type="password" name="password" class="login-input" autocomplete="new-password" minlength="10" maxlength="1024" autofocus required>
+                <label class="login-label" for="pw2">Repeat it</label>
+                <input id="pw2" type="password" name="again" class="login-input" autocomplete="new-password" minlength="10" maxlength="1024" required>
+                <button type="submit" class="login-btn">Save and continue</button>
+            </form>
+            {% else %}
             <h1>Sign in</h1>
-            <p class="login-sub">Enter the monitor password to continue.</p>
+            <p class="login-sub">{% if several %}Enter your username and password to continue.{% else %}Enter the monitor password to continue.{% endif %}</p>
             <form method="POST" action="/login">
 <input type="hidden" name="csrf_token" value="{{ session.get('login_csrf', '') }}">
+                {% if several %}
+                <label class="login-label" for="un">Username</label>
+                <input id="un" type="text" name="username" class="login-input" value="{{ username }}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" placeholder="Leave empty for the owner"{% if not username %} autofocus{% endif %}>
+                {% endif %}
                 <label class="login-label" for="pw">Password</label>
-                <input id="pw" type="password" name="password" class="login-input" autocomplete="current-password" autofocus required>
+                <input id="pw" type="password" name="password" class="login-input" autocomplete="current-password"{% if not several or username %} autofocus{% endif %} required>
                 <button type="submit" class="login-btn">Continue</button>
             </form>
+            {% endif %}
             {% if error %}<div class="login-error" role="alert">{{ error }}</div>{% endif %}
         </div>
     </main>

@@ -193,6 +193,7 @@ class SecurityTests(unittest.TestCase):
                 row=dict(zip(columns,old));row.update(token_hash='old'+str(number),expires_at=ended);row.pop('id',None)
                 db.execute(f"INSERT INTO auth_sessions({','.join(row)}) VALUES({','.join('?'*len(row))})",list(row.values()))
             fields=[x[1] for x in db.execute('PRAGMA table_info(security_audit)')];entry=dict(zip(fields,db.execute('SELECT * FROM security_audit').fetchone()));entry.pop('id')
+            db.execute("INSERT INTO security_meta VALUES('log_keep_rows','20000')")      # Activity > Full log > how long it is kept
             db.executemany(f"INSERT INTO security_audit({','.join(entry)}) VALUES({','.join('?'*len(entry))})",[list(entry.values())]*20050)
         self.login(self.b)
         with sqlite3.connect(self.path) as db:

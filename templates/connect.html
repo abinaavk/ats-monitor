@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark light">
+<script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'jetblack');</script>
+<link rel="stylesheet" href="/static/css/style.css">
+<link rel="stylesheet" href="/static/css/accounts.css">
+<title>Connect an app · ATS Monitor</title>
+</head>
+<body class="cn-body">
+<main class="cn-card">
+    <div class="brand"><div class="brand-mark" aria-hidden="true"></div><div><div class="brand-name">ATS Monitor</div><div class="brand-host">{{ server_name }}</div></div></div>
+    {% if not app %}
+    <h1>This app could not be connected</h1>
+    <p class="cn-error" role="alert">{{ error }}</p>
+    <p><a class="term-btn" href="/">Open the Monitor</a></p>
+    {% else %}
+    <h1>Connect {{ app.name }}?</h1>
+    <p>It will act as <b>{{ account.name }}</b>, on what you may use, within what you choose here. You can change or end this at any time under Settings, API and MCP.</p>
+    <dl class="cn-facts">
+        <div><dt>Says it is</dt><dd>{{ app.name }}{% if app.host %} <span>({{ app.host }})</span>{% endif %}</dd></div>
+        <div><dt>Your approval goes to</dt><dd><b>{{ where }}</b>{% if local %} <span>(this computer)</span>{% endif %}</dd></div>
+    </dl>
+    <p class="cn-note">{% if local %}Only go on if you started this yourself just now, from an app on this computer.{% else %}Only go on if you started this yourself, and {{ where }} is where your app lives.{% endif %}</p>
+    {% if error %}<p class="cn-error" role="alert">{{ error }}</p>{% endif %}
+    <form method="POST" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <fieldset><legend>What it may do</legend>
+        {% for key, label in offered.items() %}{% set now = chosen.get('mode_' + key) or defaults[key] %}
+            <label class="cn-row"><span>{{ label }}</span>
+                <select class="filter-input" name="mode_{{ key }}">{% for value, words in (('allow', 'Yes'), ('ask', 'Ask me each time'), ('off', 'No')) %}<option value="{{ value }}"{% if value == now %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+        {% endfor %}
+        <p class="cn-hint">“Ask me each time”: the request waits {{ minutes }} minutes for you to approve it in the Monitor.</p>
+        </fieldset>
+        <label class="cn-row"><span>Until</span><select class="filter-input" name="days">{% for d in days %}<option value="{{ d }}"{% if chosen.get('days', '90') == d|string %} selected{% endif %}>{{ d }} days from now</option>{% endfor %}<option value="0"{% if chosen.get('days') == '0' %} selected{% endif %}>I end it</option></select></label>
+        <label class="cn-pw" for="cnPw">Your password</label>
+        <input class="filter-input" id="cnPw" type="password" name="password" autocomplete="current-password">
+        <div class="cn-actions"><button class="term-btn" name="decision" value="refuse">Cancel</button><button class="dk-primary" name="decision" value="approve">Connect</button></div>
+    </form>
+    {% endif %}
+</main>
+</body>
+</html>
