@@ -2485,7 +2485,7 @@ function cloudflaredMissing(why) {
 
 function tunnelsSectionHtml() {
     const T = S.tun, busy = S.cfBusy ? ' disabled' : '';
-    const cloud = t => !t.cloud ? '' : t.cloud.error ? flag('warn', 'Cloudflare: unknown') : flag(t.cloud.status === 'healthy' ? 'ok' : t.cloud.status === 'degraded' ? 'warn' : '', 'Cloudflare: ' + t.cloud.status + (t.cloud.locations && t.cloud.locations.length ? ' · ' + t.cloud.locations.join(', ') : ''));
+    const cloud = t => !t.cloud ? '' : t.cloud.error ? flag('warn', 'Cloudflare: unknown') : flag(t.cloud.status === 'healthy' ? 'ok' : t.cloud.status === 'degraded' ? 'warn' : t.cloud.status === 'deleted' ? 'bad' : '', 'Cloudflare: ' + t.cloud.status + (t.cloud.locations && t.cloud.locations.length ? ' · ' + t.cloud.locations.join(', ') : ''));
     const rows = T.tunnels.map(t => `<tr class="mg-tnrow${t.id === S.cfTunnel ? ' mg-sel' : ''}">
         <td data-label="Tunnel"><b>${esc(t.name)}</b> ${t.default ? flag('ok', 'default') : ''}<br><small class="mg-muted"><code>${esc(t.service)}</code>${t.created_by_ats ? '' : ' · added, not created by ATS'}</small></td>
         <td data-label="Account">${t.account ? esc(t.account.label) : `<span class="mg-muted">${t.account_missing ? 'account removed' : 'none'}</span>`}</td>
@@ -2496,6 +2496,7 @@ function tunnelsSectionHtml() {
             <button class="term-btn" data-tn="${t.active ? 'stop' : 'start'}" data-id="${esc(t.id)}"${busy}>${t.active ? 'Stop' : 'Start'}</button>
             <button class="term-btn" data-tn="restart" data-id="${esc(t.id)}"${busy}>Restart</button>
             <button class="term-btn" data-tn="rename" data-id="${esc(t.id)}"${busy}>Rename</button>
+            ${T.accounts.length && !t.created_by_ats ? `<button class="term-btn" data-tn="account" data-id="${esc(t.id)}"${busy}>${t.account ? 'Change account' : 'Set account'}</button>` : ''}
             ${t.default ? '' : `<button class="term-btn" data-tn="default" data-id="${esc(t.id)}"${busy}>Make default</button>`}
             <button class="term-btn mg-del" data-tn="delete" data-id="${esc(t.id)}"${busy}>Delete</button></div></td></tr>`).join('');
     const accounts = T.accounts.map(a => `<li><span><b>${esc(a.label)}</b> <span class="mg-muted">${esc(a.account_name || '')} · token ${esc(a.token_hint)} · ${a.zones.length} domain${a.zones.length === 1 ? '' : 's'} · ${a.tunnels} tunnel${a.tunnels === 1 ? '' : 's'}</span></span>
@@ -2521,7 +2522,7 @@ function tunnelSetupHtml() {
 
 async function pickAccountForToken(token) {
     let r = await POST('/cloudflare/accounts/check', { token });
-    if (!r.ok && r.code === 'denied') {
+    if (!r.ok && (r.code === 'denied' || /give the account ID/.test(r.error || ''))) {       // an older ATS sends the words without the code
         // The token works but may not list its account: the ID says which one, and ATS then proves it.
         const res = await confirmDlg({ title: 'Which Cloudflare account?', confirm: 'Continue',
             body: '<p>This token does not say which account it belongs to. Paste the account ID: the 32 letters and digits after <code>dash.cloudflare.com/</code> in your browser\'s address bar when you open Cloudflare.</p>',
@@ -2529,7 +2530,10 @@ async function pickAccountForToken(token) {
         if (!res) return null;
         r = await POST('/cloudflare/accounts/check', { token, account_id: res.values.id.toLowerCase() });
     }
-    if (!r.ok) { toast(r.error, true); return null; }
+    if (!r.ok) {        // the dialog is closed by now and a toast goes away: the reason stays on the page too
+        toast(r.error, true); S.cfNote = `<span class="mg-bad">${esc(r.error)}</span>`; renderCloudflare();
+        return null;
+    }
     const list = r.data.accounts;
     if (list.length === 1) return list[0];
     const res = await confirmDlg({ title: 'Which Cloudflare account?', confirm: 'Use this account',
@@ -2553,7 +2557,7 @@ async function tunnelAction(act, id) {
         if (!res) return;
         const acct = await pickAccountForToken(res.values.token);
         if (!acct) return;
-        adoptJob(await POST('/tunnels/setup', { token: res.values.token, account_id: acct.id, name: res.values.name, label: acct.name || 'Cloudflare' }), 'Setting up the tunnel', true);
+        adoptJob(await POST('/tunnels/setup', { token: res.values.token, account_id: acct.id, name: res.values.name, label: (acct.name || 'Cloudflare').slice(0, 60).trim() }), 'Setting up the tunnel', true);
         return;
     }
     if (act === 'new') {
@@ -2588,6 +2592,16 @@ async function tunnelAction(act, id) {
         if (!res || res.values.name === t.name) return;
         S.cfBusy = true; renderCloudflare();
         await done(await PATCH('/tunnels/' + encodeURIComponent(id), { name: res.values.name }), 'Tunnel renamed.');
+    } else if (act === 'account') {
+        const accts = T.accounts, now = accts.findIndex(a => t.account && a.id === t.account.id);
+        const res = await confirmDlg({ title: `Which account does ${t.name} belong to?`, confirm: 'Set account',
+            body: `<p>ATS checks that the tunnel is in that Cloudflare account. It then uses the account's token for the DNS records of this tunnel's services and shows its status in Cloudflare.</p><p>${accts.length > 1 ? 'Accounts: ' : 'Account: '}${accts.map((a, i) => accts.length > 1 ? `${i + 1}. ${esc(a.label)}` : `<b>${esc(a.label)}</b>`).join(', ')}</p>`,
+            fields: accts.length > 1 ? [{ id: 'n', label: 'Account number', value: String(now < 0 ? 1 : now + 1), inputmode: 'numeric' }] : [],
+            validate: v => accts.length > 1 && !(/^\d+$/.test(v.n) && +v.n >= 1 && +v.n <= accts.length) ? `Type an account number from 1 to ${accts.length}` : '' });
+        if (!res) return;
+        S.cfBusy = true; renderCloudflare();
+        const r = await POST('/tunnels/' + encodeURIComponent(id) + '/account', { account: (accts.length > 1 ? accts[+res.values.n - 1] : accts[0]).id });
+        await done(r, r.ok ? [`${t.name} now uses the account ${r.data.account ? r.data.account.label : ''}.`].concat(r.data.warnings || []).join(' ') : '');
     } else if (act === 'default') {
         if (!await confirmDlg({ title: `Make ${t.name} the default?`, confirm: 'Make default', body: '<p>New services use it unless you pick another. Services that exist stay on the tunnel they use now.</p>' })) return;
         S.cfBusy = true; renderCloudflare();

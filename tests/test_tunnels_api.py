@@ -5,12 +5,15 @@
 import json
 import os
 import sys
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_manage_api import Base, H  # noqa: E402
 
 import activity  # noqa: E402
+import manage_api  # noqa: E402
 
 TOKEN = 'T' * 40
 TUNNEL = '0123abcd-0000-4000-8000-000000000001'
@@ -52,6 +55,22 @@ class TunnelRoutes(Base):
         self.assertEqual(self.sent('tunnels.rename'), [{'id': TUNNEL, 'name': 'renamed'}])
         self.assertEqual([x['action'] for x in self.sent('tunnels.action')], ['start', 'stop', 'restart'])
         self.assertEqual(self.sent('tunnels.adopt'), [{'config': '/etc/cloudflared/config.yml', 'service': 'cloudflared', 'name': 'home'}])
+
+    def test_setting_the_account_of_a_tunnel(self):
+        u = '/api/manage/tunnels/' + TUNNEL + '/account'
+        for account in ('abcd1234', None):
+            self.assertEqual(self.c.post(u, json={'account': account}, headers=H).status_code, 200)
+        self.assertEqual(self.sent('tunnels.account'), [{'id': TUNNEL, 'account': 'abcd1234'}, {'id': TUNNEL, 'account': None}])
+        self.assertEqual(self.c.post(u, json={}, headers=H).status_code, 400)
+        self.assertEqual(activity.classify('POST', u, {})[0], 'tunnel_account_changed')
+
+    def test_the_page_is_told_when_the_account_id_is_needed(self):
+        # manage.js asks for the ID on code 'denied'; any code this module does not know used to arrive as 'failed'.
+        line = json.dumps({'t': 'result', 'ok': False, 'code': 'denied', 'error': 'The token works but ...'})
+        with patch.object(manage_api.subprocess, 'run', return_value=SimpleNamespace(stdout=line + '\n', stderr='', returncode=1)):
+            r = self.c.post('/api/manage/cloudflare/accounts/check', json={'token': TOKEN}, headers=H)
+        self.assertEqual((r.status_code, self.j(r)['code']), (422, 'denied'))
+        self.assertEqual(manage_api._clean_result({'ok': False, 'code': 'denied', 'error': 'x'})['code'], 'denied')
 
     def test_bad_input_never_reaches_the_cli(self):
         u = '/api/manage/tunnels/' + TUNNEL

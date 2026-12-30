@@ -89,7 +89,7 @@ SETTINGS_READONLY = {'service_user', 'ats_home', 'webhook', 'gdrive', 'limits'}
 
 HTTP_STATUS = {
     'validation': 400, 'forbidden': 403, 'notfound': 404, 'conflict': 409, 'busy': 409,
-    'unsupported': 422, 'not_configured': 503, 'unreachable': 503, 'failed': 500,
+    'unsupported': 422, 'denied': 422, 'not_configured': 503, 'unreachable': 503, 'failed': 500,
 }
 
 _CRED_RE = re.compile(r'(https?://)[^/\s@]+@')
@@ -1143,6 +1143,16 @@ def tunnels_rename(ident):
     src = _body()
     _reject_unknown(src, {'name'}, 'tunnel')
     return _sync('tunnels.rename', {'id': _tunnel(ident, 'id'), 'name': _tunnel(src.get('name'), 'name')})
+
+
+@bp.route('/tunnels/<ident>/account', methods=['POST'])
+def tunnels_account(ident):
+    src = _body()
+    _reject_unknown(src, {'account'}, 'tunnel account')
+    if 'account' not in src:
+        raise ApiError('account is required (null takes it off)')
+    account = None if src['account'] is None else _account(src['account'])
+    return _sync('tunnels.account', {'id': _tunnel(ident, 'id'), 'account': account}, timeout=60)
 
 
 @bp.route('/tunnels/<ident>/default', methods=['POST'])

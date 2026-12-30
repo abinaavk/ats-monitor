@@ -36,6 +36,7 @@ RULES = [
     ('POST', r'/api/manage/tunnels/adopt', 'tunnel_added', 'body:name'),
     ('PATCH', r'/api/manage/tunnels/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', 'tunnel_renamed', 'body:name'),
     ('POST', r'/api/manage/tunnels/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}/default', 'tunnel_made_default', None),
+    ('POST', r'/api/manage/tunnels/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}/account', 'tunnel_account_changed', None),
     ('POST', r'/api/manage/tunnels/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}/action', 'tunnel_action', None),
     ('DELETE', r'/api/manage/tunnels/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', 'tunnel_deleted', 'body:confirm'),
     ('POST', r'/api/manage/cloudflare/accounts', 'cloudflare_account_added', 'body:label'),
