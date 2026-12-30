@@ -157,12 +157,14 @@ def _make_backup(server, service, upload, sleep=time.sleep, clock=time.monotonic
         sleep(2)
         data = _call(server, 'GET', f'/api/manage/jobs/{job}?since=999999999')
         if data.get('status') == 'done':
-            result = data.get('result') or {}
-            if not FILE_RE.fullmatch(str(result.get('filename', ''))):
+            result = data.get('result') if isinstance(data.get('result'), dict) else {}
+            made = result.get('data') if isinstance(result.get('data'), dict) else {}        # a job's result is {"ok": true, "data": {...}}
+            if not FILE_RE.fullmatch(str(made.get('filename', ''))):
                 raise BackupError(f"{server['name']}: the backup finished without a file name")
-            return result
+            return made
         if data.get('status') == 'failed':
-            raise BackupError(f"{server['name']}: {str(data.get('error') or 'the backup failed')[:300]}")
+            result = data.get('result') if isinstance(data.get('result'), dict) else {}
+            raise BackupError(f"{server['name']}: {str(result.get('error') or 'the backup failed')[:300]}")
     raise BackupError(f"{server['name']}: the backup took longer than {JOB_WAIT // 60} minutes")
 
 
@@ -213,11 +215,28 @@ def _upload(remote, server_name, service, local, filename, retain):
     return folder
 
 
+def _prune_uploads(store, server, service, retain, latest):
+    """Keep the newest `retain` uploads this plan made on the server's own Drive. Backups uploaded by hand are never touched."""
+    with store.db() as db:
+        mine = {r['filename'] for r in db.execute("SELECT filename FROM backup_runs WHERE server_id=? AND service=? AND mode='server' AND state='done'",
+                                                  (server['id'], service))} | {latest}
+    listed = _call(server, 'GET', '/api/manage/backups?name=' + service, timeout=120).get('backups') or []
+    uploads = sorted((b for b in listed if isinstance(b, dict) and b.get('location') == 'gdrive' and b.get('filename') in mine),
+                     key=lambda b: b['filename'])                        # <service>_db_<YYYYmmdd_HHMMSS>...: name order is age order
+    for old in uploads[:-retain]:
+        _call(server, 'DELETE', '/api/manage/backups', {'id': old['id']}, timeout=300)
+
+
 def backup_service(store, server, service, mode, retain):
     """One backup of one service. Returns the run record's message."""
     if mode == 'server':
         result = _make_backup(server, service, upload=True)
-        return result.get('filename'), result.get('size_bytes'), 'Uploaded by the server'
+        message = 'Uploaded by the server'
+        try:
+            _prune_uploads(store, server, service, retain, result['filename'])
+        except (BackupError, ValueError, KeyError, cluster_support.TransportError) as exc:
+            message += f'; older uploads were not removed ({str(exc)[:200]})'
+        return result.get('filename'), result.get('size_bytes'), message
     remote = settings(store)['remote']
     if not remote:
         raise BackupError('The Monitor has no rclone remote set')

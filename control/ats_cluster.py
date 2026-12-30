@@ -99,6 +99,18 @@ def github_repository(url):
     return match.group(1)
 
 
+def clone_repository(url):
+    """owner/repository from a clone URL on any Git host (GitHub, or a Forgejo or Gitea of your own): its last two path parts."""
+    text = (url or '').strip()
+    if GITHUB_URL.fullmatch(text):
+        return github_repository(text)
+    match = re.fullmatch(r'(?:https?://|ssh://)[^/\s]+/(?P<path>\S+)|[^@/\s]+@[^:/\s]+:(?P<scp>\S+)', text)
+    parts = [x for x in re.sub(r'(?:\.git)?/*$', '', (match['path'] or match['scp']) if match else '', flags=re.I).split('/') if x]
+    if len(parts) < 2 or not REPO.fullmatch('/'.join(parts[-2:])):
+        raise ValueError('The service repository URL does not name an owner and a repository')
+    return '/'.join(parts[-2:])
+
+
 def canonical_repository(value):
     """owner/repository exactly as GitHub names it in a delivery (repository.full_name), lower-cased for the registry.
 
@@ -782,12 +794,20 @@ class Store:
         jid, now = secrets.token_hex(16), time.time()
         with self.db() as db:
             db.execute('DELETE FROM ai_jobs WHERE created<?', (now - AI_KEEP_SECONDS,))
+            self._expire_ai_jobs(db, now)
             db.execute('INSERT INTO ai_jobs(id,source,target,op,grp,who,args,state,created) VALUES(?,?,?,?,?,?,?,?,?)',
                        (jid, source, target, op, group, str(who or '')[:64], body, 'queued', now))
         return jid
 
+    @staticmethod
+    def _expire_ai_jobs(db, now):
+        """A job whose Monitor process ended (an update, a reboot) has nobody left to finish it: it would read "running" for ever."""
+        result = json.dumps({'t': 'result', 'ok': False, 'code': 'failed', 'error': 'The Monitor restarted before this finished. Check the server, then ask again.'})
+        db.execute("UPDATE ai_jobs SET state='failed',result=?,finished=? WHERE state IN ('queued','running') AND created<?", (result, now, now - AI_RUN_SECONDS - 60))
+
     def ai_job(self, jid, source=None):
         with self.db() as db:
+            self._expire_ai_jobs(db, time.time())
             row = db.execute('SELECT * FROM ai_jobs WHERE id=?', (str(jid or ''),)).fetchone()
         if not row or (source is not None and row['source'] != source):
             return None
@@ -798,6 +818,7 @@ class Store:
 
     def ai_jobs(self, limit=100):
         with self.db() as db:
+            self._expire_ai_jobs(db, time.time())
             rows = db.execute('SELECT id,source,target,op,grp,who,state,created,finished FROM ai_jobs ORDER BY created DESC LIMIT ?', (limit,))
             return [dict(r) for r in rows]
 

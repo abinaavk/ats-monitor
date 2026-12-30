@@ -25,6 +25,7 @@
 /* Eight rows, then the list scrolls inside its card. */
 .ai-acc-history { margin:6px 0 0; padding:0; max-height:calc(8 * 74px); overflow-y:auto; overscroll-behavior:contain; }
 .ai-acc-how summary { cursor:pointer; font-weight:600; min-height:24px; }
+@media (max-width:700px) { .ai-acc-how summary { min-height:44px; display:flex; align-items:center; } }
 .ai-acc-code { margin:10px 0 0; padding:12px; border-radius:var(--r); background:var(--surface-3, var(--surface)); overflow-x:auto; font:500 .78rem/1.5 var(--mono, ui-monospace, monospace); }
 .ai-ask-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 14px; padding:12px 14px;
   border:1px solid var(--warn); border-radius:var(--r); background:var(--warn-soft); color:var(--text-1); }

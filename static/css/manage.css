@@ -388,6 +388,12 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 .mg-sbody .mg-formbar { bottom: -1.25rem; }
 .mg-cfhead { display: flex; flex-direction: column; gap: 0.2rem; }
 .mg-cftable td code { word-break: break-all; }
+/* a tunnel and its buttons are two rows that read as one */
+.mg-cftable .mg-tnrow > td { border-bottom: 0; padding-bottom: 0.25rem; }
+.mg-cftable .mg-tnrow td code { word-break: normal; }
+.mg-cftable .mg-tnact > td { padding-top: 0.25rem; }
+.mg-cftable .mg-tnact .mg-btnrow { margin: 0 0 0.35rem; }
+.mg-op-section .toggle-label { margin-top: 0.6rem; }
 
 /* confirm dialog */
 .mg-cbody { padding: 1rem; display: flex; flex-direction: column; gap: 0.8rem; overflow: auto; }
@@ -525,6 +531,10 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
     .mg-bktable, .mg-bktable tbody, .mg-evtable, .mg-evtable tbody, .mg-cftable, .mg-cftable tbody { display: block; }
     .mg-bktable tr, .mg-evtable tr, .mg-cftable tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 1rem; padding: 0.7rem 0.85rem; border-bottom: 1px solid var(--line); }
     .mg-bktable tr:last-child, .mg-evtable tr:last-child, .mg-cftable tr:last-child { border-bottom: 0; }
+    .mg-cftable .mg-tnrow { border-bottom: 0; padding-bottom: 0.2rem; }
+    .mg-cftable .mg-tnrow > td:first-child, .mg-cftable .mg-tnrow > td[data-label="State"], .mg-cftable .mg-tnact > td { grid-column: 1 / -1; }
+    .mg-cftable .mg-tnact { padding-top: 0.2rem; }
+    .mg-cftable .mg-tnact > td::before { content: none; }
     .mg-bktable td, .mg-evtable td, .mg-cftable td { display: block; padding: 0; border: 0; min-width: 0; }
     .mg-bktable td::before, .mg-evtable td::before, .mg-cftable td::before { content: attr(data-label); display: block; font-size: var(--fs-micro); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); font-family: var(--mono); }
     .mg-bktable td[data-label="Backup"], .mg-evtable td[data-label="Message"], .mg-cftable td[data-label="Hostname"], .mg-cftable td[data-label="Points to"], .mg-bkact { grid-column: 1 / -1; }

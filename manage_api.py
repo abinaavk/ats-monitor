@@ -74,10 +74,12 @@ RANGES = {
     'max_memory_mb': (64, 65536),
     'cpu_quota': (5, 800),
 }
+ENTRYPOINT_RE = re.compile(r'[A-Za-z_./][A-Za-z0-9_./]{0,150}:[A-Za-z_][A-Za-z0-9_]{0,60}(?:\(\))?')
+INSTALLABLE = ('cloudflared', 'docker', 'git', 'node', 'npm', 'rclone')      # what ATS's system.install knows
 DEPLOY_KEYS = {'name', 'domain', 'port', 'repo_url', 'branch', 'runtime', 'storage_root', 'workers', 'database_mode',
-               'max_memory_mb', 'cpu_quota', 'container_port', 'env', 'auto_update', 'tunnel'}
+               'max_memory_mb', 'cpu_quota', 'container_port', 'env', 'auto_update', 'tunnel', 'entrypoint'}
 PATCH_KEYS = {'domain', 'port', 'branch', 'repo_url', 'workers', 'max_memory_mb', 'cpu_quota',
-              'container_port', 'env', 'auto_update', 'tunnel'}
+              'container_port', 'env', 'auto_update', 'tunnel', 'entrypoint'}
 TUNNEL_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$')       # a tunnel's ID (UUID) or name on its ATS server
 ACCOUNT_RE = re.compile(r'^[0-9a-f]{8}$')                          # an account added on an ATS server
 CF_ACCOUNT_RE = re.compile(r'^[0-9a-f]{32}$')                      # a Cloudflare account ID
@@ -265,7 +267,15 @@ def _validate_deploy(src):
         out['database_mode'] = src['database_mode']
     if src.get('tunnel') not in (None, ''):
         out['tunnel'] = _tunnel(src['tunnel'])
+    if src.get('entrypoint') not in (None, ''):
+        out['entrypoint'] = _entrypoint(src['entrypoint'])
     return out
+
+
+def _entrypoint(value):
+    if not isinstance(value, str) or not ENTRYPOINT_RE.fullmatch(value.strip()):
+        raise ApiError('The app entry point must look like app:app (the Python file, a colon, and the app object in it)')
+    return value.strip()
 
 
 def _tunnel(value, field='tunnel'):
@@ -288,6 +298,8 @@ def _validate_patch(src):
     _resource_fields(src, out, ('port', 'workers', 'max_memory_mb', 'cpu_quota', 'container_port'))
     if 'tunnel' in src:
         out['tunnel'] = _tunnel(src['tunnel'])
+    if 'entrypoint' in src:
+        out['entrypoint'] = _entrypoint(src['entrypoint'] or 'app:app')
     if 'env' in src:
         out['env'] = _env(src['env'])
     if 'auto_update' in src:
@@ -723,8 +735,8 @@ def dependency_install():
     src = _body()
     _reject_unknown(src, {'name'}, 'install')
     name = src.get('name')
-    if name not in ('docker', 'rclone'):
-        raise ApiError('only docker and rclone can be installed from here')
+    if name not in INSTALLABLE:
+        raise ApiError('only ' + ', '.join(INSTALLABLE) + ' can be installed from here')
     return _job_accepted(start_job('system.install', name, {'name': name}, lock='system:' + name), 'system.install', name)
 
 
@@ -1163,8 +1175,8 @@ def cloudflare_accounts():
 @bp.route('/cloudflare/accounts/check', methods=['POST'])
 def cloudflare_accounts_check():
     src = _body()
-    _reject_unknown(src, {'token'}, 'token check')
-    return _sync('cloudflare.accounts.check', {'token': _cf_token(src.get('token'))}, timeout=60)
+    _reject_unknown(src, {'token', 'account_id'}, 'token check')
+    return _sync('cloudflare.accounts.check', _account_fields({'account_id': src.get('account_id')}, {'token': _cf_token(src.get('token'))}), timeout=60)
 
 
 @bp.route('/cloudflare/accounts', methods=['POST'])
@@ -1234,8 +1246,8 @@ def service_operations(name):
         return _sync('operations.get', {'name': name})
     src = _body()
     _reject_unknown(src, {'health_enabled', 'health_path', 'expected_status', 'timeout_seconds',
-                          'failure_threshold', 'backup_enabled', 'interval_hours', 'retain_count'}, 'operations')
-    for key in ('health_enabled', 'backup_enabled'):
+                          'failure_threshold', 'backup_enabled', 'interval_hours', 'retain_count', 'nightly'}, 'operations')
+    for key in ('health_enabled', 'backup_enabled', 'nightly'):
         if key in src: _bool(src[key], key)
     for key, lo, hi in (('expected_status', 100, 599), ('timeout_seconds', 1, 10),
                         ('failure_threshold', 1, 20), ('interval_hours', 1, 720), ('retain_count', 1, 100)):

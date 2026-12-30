@@ -476,7 +476,7 @@ class AuditTrailTests(FleetBase):
         self.assertEqual([e for e in self.audit() if e['action'].startswith(('service_', 'tunnel_'))], [])
 
     def test_failed_attempts_say_so(self):
-        self.client.post('/api/manage/dependencies/install', json={'name': 'git'}, headers=self.remote_headers)
+        self.client.post('/api/manage/dependencies/install', json={'name': 'curl'}, headers=self.remote_headers)
         entry = [e for e in self.audit() if e['action'] == 'package_installed'][0]
         self.assertIn('failed (HTTP 400)', entry['detail'])
 

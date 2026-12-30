@@ -147,6 +147,9 @@ def metadata():
 def issue_session(db, device, seconds=None):
     token = secrets.token_urlsafe(32)
     now = time.time()
+    # Tidy up on each sign-in: sessions that ended a month ago, and all but the last 20,000 activity entries.
+    db.execute('DELETE FROM auth_sessions WHERE expires_at<?', (now - 30 * 86400,))
+    db.execute('DELETE FROM security_audit WHERE id<=(SELECT max(id)-20000 FROM security_audit)')
     if seconds:
         expires = now + seconds
     else:
@@ -320,6 +323,8 @@ def init_app(app, legacy_password):
         with database() as db:
             db.execute('UPDATE auth_sessions SET revoked=1 WHERE device_id=?',(g.auth['device_id'],))
             db.execute('UPDATE devices SET trusted_until=NULL WHERE id=?',(g.auth['device_id'],))
+            # Signing out of the Android app makes the phone forget its key, so the key must stop working here too.
+            db.execute("UPDATE devices SET revoked_at=? WHERE id=? AND kind='app'",(time.time(),g.auth['device_id']))
             audit(db,'logout',g.auth['device_id'])
         session.clear()
         g.clear_session=True

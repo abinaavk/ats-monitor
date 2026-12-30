@@ -312,9 +312,9 @@ body[data-tab="terminal"] .rail { display: none; }
     #stNavList { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     #stNavList .st-group { display: contents; }
     #stNavList .term-btn { min-height: 44px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r);
-                           font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+                           font-size: 0.875rem; font-weight: 600; white-space: normal; line-height: 1.2; }
     #stNavList .term-btn.active { border-color: var(--hl); background: var(--hl-soft); }
-    #st-nav-app { grid-column: 1 / -1; }      /* 7 sections in 3 columns: the last (App) fills its row */
+    #st-nav-app { grid-column: auto; }      /* 9 sections in 3 columns */
     #actTabs, #mgChips { display: flex !important; flex-wrap: wrap; gap: 6px; padding: 0; border: 0; background: none; }
     #actTabs .vw-seg-b, #mgChips .dk-chip { flex: 1 1 auto; min-height: 44px; padding: 0 12px; white-space: nowrap;
                                             border: 1px solid var(--line); border-radius: var(--r); font-size: 0.875rem; }
