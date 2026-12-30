@@ -14,7 +14,7 @@ x-monitor: &monitor
   security_opt: ["no-new-privileges:true"]
   volumes:
     - ${MONITOR_DATA:-data}:/data
-  logging: &logging
+  logging:
     driver: json-file
     options: {max-size: 10m, max-file: "3"}
 
@@ -30,6 +30,8 @@ services:
     ports:
       # This machine only. The Cloudflare tunnel (or another HTTPS proxy on this machine) is the way in.
       - "127.0.0.1:${MONITOR_PORT:-9998}:9998"
+      # Pushes sent to the webhook address of an earlier setup: 9999 after a move. 0 means unused (any free port).
+      - "127.0.0.1:${MONITOR_HOOKS_PORT:-0}:9999"
 
   control:
     <<: *monitor
@@ -40,23 +42,5 @@ services:
     depends_on:
       monitor: {condition: service_healthy}
 
-  # Receives pushes from GitHub, Forgejo and Gitea and passes them to the Monitor. Optional: docs/docker.md, "Pushes".
-  webhook:
-    profiles: [webhook]
-    image: ats-webhook
-    build: ${ATS_WEBHOOK_DIR:-../ats-webhook}
-    restart: unless-stopped
-    init: true
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    volumes:
-      - ${WEBHOOK_DATA:-webhook}:/data
-    ports:
-      - "127.0.0.1:${WEBHOOK_PORT:-9999}:9999"
-    logging: *logging
-
 volumes:
   data:
-  webhook:

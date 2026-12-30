@@ -6,7 +6,7 @@
     password   set the sign-in password of a new Monitor, typed at a prompt
     import     fill /data from an older Monitor: docker/move.py on the host sends its files here
     rclone …   rclone with the Monitor's own settings file, for example: rclone config
-    anything else goes to monitor_cli.py: servers, receivers, join-code, migrate …
+    anything else goes to monitor_cli.py: servers, join-code, migrate …
 
 Everything it keeps is in /data (one volume). Nothing here needs root, the Docker socket or anything of the host.
 """
@@ -24,7 +24,7 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent
 HEARTBEAT = os.environ.setdefault('MONITOR_HEARTBEAT', '/tmp/control-alive')
-CLI = ('init', 'join-code', 'servers', 'receivers', 'migrate')
+CLI = ('init', 'join-code', 'servers', 'migrate')
 
 
 def stop(message):

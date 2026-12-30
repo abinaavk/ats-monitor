@@ -41,14 +41,12 @@ Cloudflare route, restart, verification, rollback) and what you provide first (a
 address, Flask), with copy buttons for the `configure`, `setup --apply` and `doctor` commands. Monitor itself never runs
 commands on a Global.
 
-## Webhooks and the central receiver
+## Pushes
 
-GitHub deliveries go to the Local's receiver, which accepts a push only for an explicit mapping (repository → server, service, branch)
-and forwards it over signed HTTPS to the mapped Global (or updates a Local service directly). Mappings are listed per server on
-Settings → Servers (never with their secrets). In Manage → a service → Webhook, **Central receiver** shows whether that service is mapped;
-if not, the page shows the command to run on the Local (`server map --from-service NAME`), which reuses the service's existing secret so a GitHub
-webhook that already uses the payload URL and secret needs no change. For a Global service use `server map … --generate-secret`.
+The Monitor receives them and hands each to its server: see [docker.md](docker.md#pushes). Settings → Servers lists the repositories
+that update each server's services, never with their secrets.
 
+What follows about a Local's receiver is only for a Monitor that still runs beside a primary Local (see "Moving" in docker.md).
 
 ### Busy Settings pages
 
@@ -68,11 +66,10 @@ snapshot to record a before comparison without applying the new assertions.
 
 ## The Git and webhook tab and webhook mappings
 
-- **A service on this (Local) server:** the tab shows the payload URL, the secret (Reveal / Copy / Rotate), whether the service is mapped, and the recent deliveries.
+- **A service on a primary Local:** the tab shows the payload URL, the secret (Reveal / Copy / Rotate), whether the service is mapped, and the recent deliveries.
   Rotating changes the mapping's secret with the service's, so the new secret is the one to give GitHub. If the mapping was made with its own secret
   (Settings → Servers → *Add a webhook mapping*) the tab says so instead of showing a secret that deliveries are not checked against; Rotate puts both in step.
-- **A service on a Global:** GitHub's deliveries are received by the Local, so that tab has no URL or secret of its own. It shows the Local's payload URL
-  and whether a mapping exists for the service, and points to Settings → Servers (*Add a webhook mapping* on that server's card). The secret is shown once, when the mapping is created.
+- **A service on a joined server:** the tab shows the Monitor's address, the secret, whether the repository is connected, and the recent deliveries. **Connect webhook** sets the webhook on the repository.
 - **Settings → Servers → Add a webhook mapping** works on the Local card too. *Test* sends a signed ping through the receiver's real checks, confirms the public address answers and the service exists, and never deploys.
 - Deliveries that need no action (another branch, an unused event) are answered `200` and are not listed as failures; the receiver records `skipped` when auto-update is off and `interrupted` for a delivery cut short by a restart.
 

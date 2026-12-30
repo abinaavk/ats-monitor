@@ -122,7 +122,7 @@ class GitHostTests(Base):
             return 200, {'login': 'abi'}
         if url.startswith('https://git.example.com/api/v1/user/repos'):
             return 200, [{'full_name': 'abi/shop', 'private': True, 'default_branch': 'main', 'clone_url': 'https://git.example.com/abi/shop.git'}]
-        if url.endswith('/repos/abi/shop/hooks') and method == 'GET':
+        if url.split('?')[0].endswith('/repos/abi/shop/hooks') and method == 'GET':
             return 200, self.hooks
         if url.endswith('/repos/abi/shop/hooks') and method == 'POST':
             self.hooks.append(dict(body, id=7))
@@ -338,15 +338,11 @@ for sid, name in ((a, 'one'), (b, 'two')):
     c, _ = s.make_join_code(10, None)
     s.redeem_join(c, sid, name, secrets.token_hex(32), None)
 out = {}
-try:
-    git_hosts.connect_service('git@github.com:abi/shop.git', a, 'shop', 'main')
-except git_hosts.GitError as e:
-    out['no_receiver'] = e.code
-c, _ = s.make_join_code(10, None)
-s.redeem_receiver(c, secrets.token_hex(16), 'hooks', secrets.token_hex(32), 'webhook.example.com')
 seen = []
-with patch.object(git_hosts, 'add_webhook', lambda repo, hook, secret: seen.append((repo, hook, secret)) or {'created': True}):
+with patch.object(git_hosts, 'add_webhook', lambda repo, hook, secret, also: seen.append((repo, hook, secret, also)) or {'created': True}):
     first = git_hosts.connect_service('git@github.com:abi/shop.git', a, 'shop', 'main')
+    with s.db() as db:
+        db.execute("UPDATE node SET webhook='hooks.example.com'")                  # the address of an earlier setup
     again = git_hosts.connect_service('https://github.com/abi/shop', a, 'shop', 'dev')
     try:
         git_hosts.connect_service('https://github.com/abi/shop', b, 'shop', 'main')
@@ -354,15 +350,15 @@ with patch.object(git_hosts, 'add_webhook', lambda repo, hook, secret: seen.appe
         out['second_server'] = e.code
 with s.db() as db:
     row = dict(db.execute("SELECT * FROM routes WHERE repository='abi/shop'").fetchone())
-out.update(hook=first['hook'], same_secret=seen[0][2] == seen[1][2] == row['secret'], branch=row['branch'], calls=len(seen))
+out.update(hook=first['hook'], same_secret=seen[0][2] == seen[1][2] == row['secret'], branch=row['branch'], also=[list(x[3]) for x in seen])
 print(json.dumps(out))
 '''
         root = HERE.parent
         with tempfile.TemporaryDirectory() as tmp:
-            env = dict(os.environ, MONITOR_CONTROL_DB=str(Path(tmp) / 'c.sqlite3'), PYTHONPATH=str(root))
+            env = dict(os.environ, MONITOR_CONTROL_DB=str(Path(tmp) / 'c.sqlite3'), MONITOR_PUBLIC_URL='https://monitor.example.com', PYTHONPATH=str(root))
             env.pop('ATS_MODULE_DIR', None)
             done = subprocess.run([sys.executable, '-c', code], cwd=root, env=env, capture_output=True, text=True, timeout=60)
         self.assertTrue(done.stdout.strip(), done.stderr[-1500:])
         out = json.loads(done.stdout.strip().splitlines()[-1])
-        self.assertEqual(out, {'no_receiver': 'not_ready', 'hook': 'https://webhook.example.com/webhook', 'same_secret': True,
-                               'branch': 'dev', 'calls': 2, 'second_server': 'conflict'})
+        self.assertEqual(out, {'hook': 'https://monitor.example.com/webhook', 'same_secret': True, 'branch': 'dev',
+                               'also': [[], ['https://hooks.example.com/webhook']], 'second_server': 'conflict'})

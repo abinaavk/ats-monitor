@@ -25,10 +25,11 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp \
     MONITOR_BACKUP_STAGING=/data/staging \
     MONITOR_RCLONE_SETUP="docker compose run --rm monitor rclone config" \
     MONITOR_BIND=0.0.0.0:9998 \
+    MONITOR_HOOKS_BIND=0.0.0.0:9999 \
     MONITOR_TRUSTED_PROXIES=gateway
 USER monitor
 VOLUME /data
-EXPOSE 9998
+EXPOSE 9998 9999
 ENTRYPOINT ["python", "/app/docker/start.py"]
 CMD ["web"]
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 CMD ["python", "/app/docker/start.py", "check"]

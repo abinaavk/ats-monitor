@@ -6,12 +6,13 @@ Run it on the machine the Monitor runs on, from a new checkout of ats-monitor (n
     sudo python3 docker/move.py look    --url https://monitor.example.com    what is here, and what would happen
     sudo python3 docker/move.py try     --url https://monitor.example.com    build it and start a copy beside the old one
     sudo python3 docker/move.py switch                                       stop the old one, the new one takes its port
-    sudo python3 docker/move.py back                                         the old one again
-    sudo python3 docker/move.py pushes  --public-host hook.example.com       prepare the push receiver (docs/docker.md)
+    sudo python3 docker/move.py join                                         the ATS here joins, and the Monitor receives the pushes
+    sudo python3 docker/move.py back                                         undo both: everything as it was
 
 "switch" copies the data again, so nothing done in the meantime is lost, starts the new Monitor on the port the old one had
 (the tunnel needs no change) and checks it. If a check fails it goes back by itself. The old Monitor is stopped and kept: its
-service, folder and data stay as they are. Nothing here converts, joins or removes an ATS, and no key or code is printed.
+service, folder and data stay as they are. "join" keeps a copy of /etc/ats, and puts it back by itself when something fails.
+Until then the ATS here goes on receiving and deploying pushes as before. No key or code is printed.
 
 Standard library only. Needs Docker with Compose v2. Run it over SSH: the Monitor's own terminal closes when the Monitor stops.
 """
@@ -39,7 +40,7 @@ STATE = Path(os.environ.get('MONITOR_MOVE_STATE', '/var/lib/ats-monitor-move/sta
 ETC_ATS = Path(os.environ.get('MONITOR_MOVE_ETC_ATS', '/etc/ats'))          # changed only by the tests
 WAIT = float(os.environ.get('MONITOR_MOVE_WAIT', '90'))
 UNIT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,200}\.service')
-HOST = re.compile(r'(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+')
+HOOKS = int(os.environ.get('MONITOR_MOVE_HOOKS', '9999'))                    # where an ATS receives pushes; changed only by the tests
 CODE = re.compile(r'\b[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}\b')
 AGENT = {'Content-Type': 'application/json', 'User-Agent': 'ATS-Cluster/1 (+https://github.com/abinaavk/ats)'}
 
@@ -330,7 +331,8 @@ def look(args):
 try     builds the new Monitor in {HERE}, copies the data and starts it on port {args.port}, beside the old one.
         The old one keeps running and keeps the public address. Changes you make in the copy are not kept.
 switch  stops {m['unit']}, copies the data again and starts the new Monitor on port {m['port']}. Expect under a minute without a Monitor.
-back    stops the new one and starts {m['unit']} again.""")
+join    makes the ATS on this machine a server of the new Monitor, which then receives the pushes too. Your apps keep running.
+back    undoes join and switch: {m['unit']} runs again, as before.""")
     if old['role'] == 'local':
         say(f"\nAfter the switch {old['name']} is out of the Monitor's reach until its ATS joins too. Its apps keep running and pushes keep\n"
             'deploying, because its ATS goes on receiving them until you do that step. docs/docker.md has the steps in order.')
@@ -437,53 +439,148 @@ def back(args):
     state = recall()
     if not state.get('unit'):
         raise Stop('Nothing was switched on this machine')
-    path = Path(find(state['unit'])['registry'])
-    if registry({'control': None, 'registry': str(path)})['role'] == 'global':
-        raise Stop(f'The ATS here was converted, so the old Monitor would find no servers. Put its registry back first: '
-                   'docs/docker.md, "Going back after the ATS here has joined".')
-    confirm(f"Stop the new Monitor and start {state['unit']} again? Servers that joined since wait until you switch again.", args.yes)
+    joined = state.get('joined')
+    if not joined and registry({'control': None, 'registry': str(Path(find(state['unit'])['registry']))})['role'] == 'global':
+        raise Stop('The ATS here was converted by hand, so the old Monitor would find no servers. Put the copy of /etc/ats from before that back first.')
+    confirm(f"Stop the new Monitor and start {state['unit']} again? " + ("The ATS here becomes the primary Local again and receives the pushes. " if joined else '') +
+            'Servers that joined since wait until you switch again.', args.yes)
+    if joined:
+        with contextlib.suppress(Stop):
+            ats(state['ats'], 'address', '--remove')                          # what joining gave it, in the tunnel too
+        compose('down', check=False)                                          # its port for pushes goes back to ATS
+        setting(MONITOR_HOOKS_PORT=0)
+        aside = put_registry_back(state['ats'], Path(state['registry']), Path(state['kept']))
+        run('systemctl', 'start', state['ats']['unit'])
+        remember(joined=None)
+        say(f"The ATS here is the primary Local again. What it had as a joined server is kept in {aside}.")
     go_back(state)
     say(f"{state['unit']} runs again. The new Monitor's data is kept for the next switch.")
 
 
-def pushes(args):
+# ── the ATS on this machine joins ───────────────────────────────────────────
+def find_ats(path):
+    """The service that runs the ATS whose registry is `path`."""
+    found = []
+    for line in run('systemctl', 'list-units', '--type=service', '--state=active', '--plain', '--no-legend', '--no-pager', check=False).stdout.splitlines():
+        unit = (line.split() or [''])[0]
+        if not unit.endswith('.service'):
+            continue
+        info = shown(unit, 'ExecStart', 'Environment', 'WorkingDirectory', 'MainPID')
+        start = re.search(r'argv\[\]=(\S*python\S*)(?:\s+-[A-Za-z]+)*\s+(\S+/app\.py)\s+--daemon', info['ExecStart'])
+        if not start:
+            continue
+        env = environment(info)
+        if Path(env.get('ATS_CLUSTER_DB') or ETC_ATS / 'cluster.sqlite3').resolve() == path.resolve():
+            found.append({'unit': unit, 'python': start[1], 'app': start[2], 'folder': str(Path(start[2]).parent),
+                          'env': {k: v for k, v in env.items() if k.startswith('ATS_')}})
+    if len(found) != 1:
+        raise Stop('The service that runs ATS here was not found' if not found else 'More than one service runs ATS here: ' + ', '.join(f['unit'] for f in found))
+    return found[0]
+
+
+def ats(found, *argv, hide=''):
+    done = run(found['python'], found['app'], 'server', *argv, check=False, timeout=90, cwd=found['folder'],
+               env=dict(os.environ, **found['env']))
+    if done.returncode:
+        said = (done.stderr.strip() or done.stdout.strip() or 'no details').splitlines()[-1]
+        raise Stop(f'ATS could not {argv[0]}: ' + (said.replace(hide, 'the code') if hide else said)[-300:])
+    return done.stdout
+
+
+def hooks_port(port):
+    """Open the old receiver's port on the new Monitor (0 closes it) and wait until both work again."""
+    setting(MONITOR_HOOKS_PORT=port)
+    compose('up', '-d', timeout=300)
+    problem = new_problem(int(settings()['MONITOR_PORT']))
+    if not problem and port and status_of('127.0.0.1', port, 'GET', '/webhook') != 405:
+        problem = f'pushes are not taken on port {port}'
+    if problem:
+        raise Stop(f'The new Monitor does not work: {problem}')
+
+
+def put_registry_back(found, folder, kept):
+    """The ATS here is again what it was before it joined."""
+    run('systemctl', 'stop', found['unit'], check=False)
+    aside = folder.with_name(folder.name + '-joined-' + time.strftime('%Y%m%d-%H%M%S'))
+    os.rename(folder, aside)
+    run('cp', '-a', str(kept), str(folder))
+    return aside
+
+
+def join(args):
     needs_docker()
+    state = recall()
+    if not state.get('switched'):
+        raise Stop('Do the switch first')
+    if state.get('joined'):
+        raise Stop('The ATS here has joined already')
     url = public_url(settings().get('MONITOR_PUBLIC_URL'))
-    host = (args.public_host or '').strip().lower()
-    if not HOST.fullmatch(host):
-        raise Stop('Pass the host GitHub sends pushes to, for example --public-host hook.example.com')
+    path = Path(find(state['unit'])['registry'])
+    old = registry({'control': None, 'registry': str(path)})
+    if old['role'] != 'local':
+        raise Stop('The ATS here is not a primary Local. Join it as any other server: Settings, Servers, Add a server.')
+    found = find_ats(path)
+    if not (Path(found['folder']) / 'companion' / 'SOURCE.json').is_file():
+        raise Stop(f"Update ATS first: git pull in {found['folder']}, then sudo systemctl restart {found['unit']}. Nothing was changed.")
+    if run(found['python'], '-c', 'import flask', check=False).returncode:
+        raise Stop(f"The Python that runs ATS ({found['python']}) has no flask, which it needs to be managed. "
+                   'Install it (Debian and Ubuntu: sudo apt install python3-flask python3-psutil). Nothing was changed.')
     if public_join(url) != 400:
-        raise Stop(f'{url} does not accept servers yet, so the receiver cannot join. Do the switch first.')
-    folder = Path(settings().get('ATS_WEBHOOK_DIR') or HERE.parent / 'ats-webhook')
-    folder = folder if folder.is_absolute() else HERE / folder
-    if not (folder / 'Dockerfile').is_file():
-        raise Stop(f'Clone ats-webhook to {folder}, or name its folder in .env with ATS_WEBHOOK_DIR')
-    compose('--profile', 'webhook', 'build', 'webhook', timeout=900, show_output=True)
-    code = CODE.search(compose('exec', '-T', 'monitor', 'python', '/app/docker/start.py', 'join-code', '--minutes', '10', '--name', 'pushes').stdout)
-    if not code:
-        raise Stop('The Monitor made no join code')
-    joined = compose('--profile', 'webhook', 'run', '--rm', '-T', '--no-deps', 'webhook', 'join', '--monitor', url, '--code', code[0],
-                     '--name', 'pushes', '--public-host', host, check=False)
-    if joined.returncode:
-        raise Stop('The receiver could not join: ' + (joined.stderr.strip().splitlines() or ['no details'])[-1].replace(code[0], 'the code')[:300])
+        raise Stop(f'{url} does not accept servers from here. Something in front of it (a Cloudflare Access page or bot protection) has to let /agent/v1/ through. Nothing was changed.')
+    say(f"{old['name']} joins {url}. Its ATS stops for a moment; the apps keep running.")
+    if old['webhook']:
+        say(f"From then on the Monitor takes the pushes sent to {old['webhook']}, on the port ATS had ({HOOKS}). The tunnel, the webhooks and their secrets stay as they are.")
+    confirm('Go on?', args.yes)
+    kept = STATE.parent / 'etc-ats-before-joining'
+    if kept.exists():
+        os.rename(kept, kept.with_name(kept.name + '-' + time.strftime('%Y%m%d-%H%M%S')))
+    STATE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    run('systemctl', 'stop', found['unit'])
+    changed = False
+    try:
+        run('cp', '-a', str(path.parent), str(kept))                          # the way back; keys are in it, and STATE's folder is private
+        changed = True
+        ats(found, 'convert-to-global', '--yes')
+        hooks_port(HOOKS)
+        code = CODE.search(compose('exec', '-T', 'monitor', 'python', '/app/docker/start.py', 'join-code', '--minutes', '10').stdout)
+        if not code:
+            raise Stop('The Monitor made no join code')
+        ats(found, 'join', '--monitor', url, '--code', code[0], '--no-address', hide=code[0])
+        run('systemctl', 'start', found['unit'])
+        deadline = time.monotonic() + WAIT
+        while not re.search(r'\spaired\s+outbound', next((line for line in compose('exec', '-T', 'monitor', 'python', '/app/docker/start.py', 'servers').stdout.splitlines()
+                                                          if line.startswith(old['name'])), '')):
+            if time.monotonic() > deadline:
+                raise Stop('its ATS did not connect to the Monitor')
+            time.sleep(2)
+    except (Stop, OSError, ValueError, KeyError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
+        say(f'{exc or type(exc).__name__}. Going back.')
+        if changed:
+            put_registry_back(found, path.parent, kept)
+        with contextlib.suppress(Stop):
+            hooks_port(0)
+        run('systemctl', 'start', found['unit'])
+        raise Stop(f"The ATS here is the primary Local again and receives the pushes. The new Monitor runs.") from None
+    remember(joined=int(time.time()), ats=found, registry=str(path.parent), kept=str(kept))
+    with contextlib.suppress(Stop):                                           # an address of its own, once nothing can go back any more
+        say('\n' + ats(found, 'address', '--first').strip())
     say(f"""
-The push receiver has joined the Monitor and is ready. It is not running yet: the ATS here still holds its port.
-Next, docs/docker.md, "The ATS on this machine joins": stop that ATS, start the receiver, and let the ATS join.""")
+{old['name']} has joined, and the Monitor receives the pushes.
+Push a small change to one site and see it arrive in Activity, Full log. Back to before: sudo python3 docker/move.py back""")
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split('\n', 2)[2])
-    parser.add_argument('action', choices=['look', 'try', 'switch', 'back', 'pushes'])
+    parser.add_argument('action', choices=['look', 'try', 'switch', 'join', 'back'])
     parser.add_argument('--url', help='the public https address of the Monitor')
     parser.add_argument('--unit', help='the service of the old Monitor, when it is not found by itself')
     parser.add_argument('--port', type=int, default=9990, help='try: a free port for the copy (default 9990)')
-    parser.add_argument('--public-host', help='pushes: the host Git hosts send to')
     parser.add_argument('--yes', action='store_true', help='do not ask')
     args = parser.parse_args(argv)
     try:
         if os.geteuid() != 0:
             raise Stop('Run it as root: sudo python3 docker/move.py ' + args.action)
-        {'look': look, 'try': attempt, 'switch': switch, 'back': back, 'pushes': pushes}[args.action](args)
+        {'look': look, 'try': attempt, 'switch': switch, 'join': join, 'back': back}[args.action](args)
     except (Stop, OSError, sqlite3.Error, json.JSONDecodeError) as exc:
         print(f'\n{exc}', file=sys.stderr)
         raise SystemExit(1) from None

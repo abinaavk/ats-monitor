@@ -59,15 +59,14 @@ and Docker access for the configured service user. Compose deployment is not
 supported. Systemd owns the container lifecycle; webhook updates rebuild the
 image before restarting the service.
 
-## GitHub webhook setup
+## Updated by pushes
 
-For each service, open **Git & Webhook** and copy its URL and secret into the
-repository's GitHub webhook settings. Use `application/json` and push events.
-Only pushes to the configured branch update the service. Rotating a secret
-requires updating GitHub immediately. Existing unsigned webhooks stop working
-after the ATS security fixes; use each service's newly generated secret.
+The Monitor receives the pushes. A site deployed from it is connected to its repository by itself; for any other, open
+**Git & Webhook** and press **Connect webhook**. The Monitor adds the webhook with the Git account connected in Settings → Git, DNS &
+backups. Where that account cannot reach the repository, the tab shows the address and the secret to add there by hand
+(`application/json`, push events only). Only pushes to the configured branch update the service. **Rotate secret** changes the
+secret on both sides. How pushes travel, and what happens to one that never arrives: [docker.md](docker.md#pushes).
 
-The listener binds to loopback and is reached through the Cloudflare tunnel.
 Use the Cloudflare panel to inspect route state. Sync preserves unrelated routes and the catch-all. Unowned hostnames need manual
 review; the current ATS API does not automatically delete them.
 
@@ -127,8 +126,3 @@ service's route and DNS record to the other tunnel without restarting the app.
 The Monitor only passes these requests to ATS (`tunnels.*`, `cloudflare.accounts.*`); tokens go to the server on stdin and are
 kept there, never in the Monitor. A server whose ATS is older than this feature has no Tunnels list: the tab then shows its one
 tunnel as before, and the tunnel field is hidden. Update ATS and the Monitor companion on each server (the Update button) to get it.
-
-## Adding the webhook for you
-
-On **Git & Webhook**, a service whose pushes arrive through the Monitor has **Add it to the repository for me**. The Monitor adds (or updates) the push
-webhook on GitHub, Forgejo or Gitea with the account connected under Settings → Git, DNS & backups.

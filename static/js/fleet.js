@@ -342,7 +342,7 @@
     const section = (title, ...content) => { const details = el('details', 'srv-section'); details.append(el('summary', '', title), ...content); return details; };
     const secretBox = (info, close) => {
         const box = el('div', 'fleet-secret'); box.setAttribute('role', 'alert');
-        box.append(el('b', '', 'Add this webhook in GitHub now — the secret is shown only once.'));
+        box.append(el('b', '', 'Add this webhook to the repository now. The secret is shown only once.'));
         const rows = [['Payload URL', info.payload_url || '(set a webhook host first)'], ['Content type', info.content_type], ['Secret', info.secret], ['Events', info.events]];
         const dl = el('dl', 'fleet-secret-rows');
         for (const [label, value] of rows) {
@@ -388,7 +388,7 @@
         const form = el('form', 'server-edit'); form.autocomplete = 'off';
         const input = (label, key, placeholder, pattern) => { const wrap = el('label', '', label); const i = el('input'); i.name = key; i.placeholder = placeholder; i.required = key !== 'branch'; i.autocomplete = 'off'; i.spellcheck = false; if (pattern) i.pattern = pattern; wrap.append(i); return wrap; };
         const submit = el('button', 'term-btn srv-primary', 'Create mapping'); submit.type = 'submit';
-        form.append(input('GitHub repository', 'repository', 'owner/name', '[A-Za-z0-9_.\\-]+/[A-Za-z0-9_.\\-]+'), input('Service on this server', 'service', 'service name', '[A-Za-z0-9_\\-]+'), input('Branch', 'branch', 'main (default)'), submit);
+        form.append(input('Repository', 'repository', 'owner/name', '[A-Za-z0-9_.\\-]+/[A-Za-z0-9_.\\-]+'), input('Service on this server', 'service', 'service name', '[A-Za-z0-9_\\-]+'), input('Branch', 'branch', 'main (default)'), submit);
         form.addEventListener('submit', async event => {
             event.preventDefault(); submit.disabled = true;
             try {
@@ -399,7 +399,7 @@
         });
         tools.prepend(section('Add a webhook mapping', el('p', 'srv-hint', isLocal
             ? 'Connect a GitHub repository to a service on this server. A new secret is created and shown once; paste it into the repository\'s GitHub webhook. (To keep a service\'s existing secret instead, run "server map --from-service NAME" on this server.)'
-            : 'Create the secret here and paste it into the repository\'s GitHub webhook. Pushes then update that service on this server.'), form, secretSlot));
+            : 'For a repository the Monitor has no access to: make the secret here and add the webhook there by hand. For any other, use the service\'s Git and webhook tab, which adds it for you.'), form, secretSlot));
         if (!isLocal && card.dataset.connected === '1') {
             const rotate = btn('Rotate key now…', '', async () => {
                 if (!confirm(`Rotate the key for ${name}? A new key is created on that server over the signed channel, checked, and then saved here. The old key keeps working for 10 minutes. Nothing needs to be copied.`)) return;

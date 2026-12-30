@@ -71,33 +71,35 @@ Nothing here runs by itself; each step is a command you choose to run.
    MONITOR_CONTROL_DB=/var/lib/ats-monitor/control.sqlite3 python3 monitor_cli.py migrate --from /etc/ats/cluster.sqlite3
    ```
 
-   Paired Globals, webhook mappings, mutes and alert settings come across; existing Globals keep working over their inbound
+   Paired Globals, push mappings, mutes and alert settings come across; existing Globals keep working over their inbound
    addresses straight away. The old Local is listed as waiting to join, with its own ID, so its mappings still point at it.
 3. Restart the Monitor with `MONITOR_CONTROL_DB` set, and start the control unit.
 4. Switch each existing Global to the outbound connection (optional, no code needed because the Monitor already has its key):
    `sudo python3 app.py server join --monitor https://monitor.example.com` and restart its ATS.
-5. Convert the old Local once webhooks have moved to ats-webhook (its receiver stops after this):
-   `sudo python3 app.py server convert-to-global`, then join it with a code and restart its ATS.
+5. Join the old Local. Its ATS stops receiving pushes, so the Monitor takes over the port in the same go: stop ATS, run
+   `sudo python3 app.py server convert-to-global`, start the Monitor with `MONITOR_HOOKS_BIND=127.0.0.1:9999`, join it with a code
+   and start ATS. In Docker, `docker/move.py join` does all of this and goes back by itself if it fails.
 
 To go back before step 5, remove `MONITOR_CONTROL_DB` from the Monitor's unit and restart it: the old Local registry was
 never changed.
 
-## Webhooks through ats-webhook
+## Pushes
 
-GitHub, Forgejo, Gitea and Gogs deliveries reach the Monitor through an
-[ats-webhook](https://github.com/abinaavk/ats-webhook) receiver, which joins with the same kind of join code as a server
-(`ats-webhook join --monitor URL --code CODE --public-host webhook.example.com`). The receiver holds no secrets. It sends
-each delivery to `POST /agent/v1/webhook`, signed with its own key. The Monitor then:
+GitHub, Forgejo, Gitea and Gogs deliveries arrive at the Monitor itself, at `https://YOUR-MONITOR/webhook` (`push_api.py`). With
+`MONITOR_HOOKS_BIND` it also listens on a second port, for webhooks made for an earlier receiver; only the webhook path answers
+there. The Monitor:
 
-1. checks the Git host's signature (`X-Hub-Signature-256`, `X-Forgejo-Signature`, `X-Gitea-Signature` or
-   `X-Gogs-Signature`) against the mapping's secret;
-2. accepts only `ping` and pushes to the tracked branch, and drops duplicates by delivery ID and by content;
-3. records the delivery before answering, and answers with the status the Git host should see (202, 200, 400, 401);
-4. hands it to the mapped server from the control service (`monitor_cli.py control`), which follows the server's update
-   job and records the result in `webhook_events`.
+1. refuses what is too large (2 MB), too often (120 a minute from one address) or not a delivery;
+2. checks the Git host's signature (`X-Hub-Signature-256`, `X-Forgejo-Signature`, `X-Gitea-Signature` or `X-Gogs-Signature`)
+   against the mapping's secret;
+3. accepts only `ping` and pushes to the tracked branch, and drops duplicates by delivery ID and by content;
+4. records the delivery before answering, and answers with the status the Git host should see (202, 200, 400, 401);
+5. hands it to the mapped server from the control service (`monitor_cli.py control`), which follows the server's update job and
+   records the result in `webhook_events` and in Activity → Full log.
 
-The receiver's public host becomes the payload URL shown when you create a mapping. `monitor_cli.py receivers` lists the
-receivers and when each last delivered.
+Pushes that never arrive are found by `control/ats_catchup.py`: it asks each server for the newest commit on its branches
+(`GET /api/manage/pushes/heads`, run there with `git ls-remote`) and writes a missing one down as a delivery. [docker.md](docker.md#pushes)
+says what it leaves alone and how the webhooks on the repositories are set.
 
 ## Git hosts, Cloudflare and AI rules for every server
 
@@ -107,7 +109,7 @@ Settings → **Git & Cloudflare** holds connections the Monitor uses for all ser
   listed, and any address form is understood (`https://host/owner/name`, `git@host:owner/name.git`, `ssh://git@host:port/...`).
   `POST /api/git/webhook {repository, server_id, service, branch}` routes pushes on a repository to a service and adds the push
   webhook to the repository (GitHub through the existing GitHub connection, Forgejo/Gitea through their token), pointing at the
-  ats-webhook receiver with the routing secret. Running it again keeps the secret and updates the hook instead of adding another.
+  Monitor, with the routing secret. Running it again keeps the secret and updates the hook instead of adding another.
   `POST /api/git/deploy-key` adds a read-only deploy key.
 - **Cloudflare DNS** (`cloudflare_central.py`, `/api/cloudflare-dns/...`): one token on the Monitor lists zones and adds, changes
   and removes A, AAAA, CNAME and TXT records. `point_to_tunnel(hostname, tunnel_id)` makes a proxied CNAME to the tunnel and never

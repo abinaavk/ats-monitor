@@ -4,18 +4,22 @@ Needs root, a running Docker and the image (docker build -t ats-monitor .), so i
 
     sudo python3 tests/docker_move.py
 
-systemctl is tests/fake_systemctl.py; everything else is real.
+systemctl is tests/fake_systemctl.py; everything else is real. The last test joins a real ATS from ../ats (or ATS_DIR), which needs
+port 9999 and openssl; without them it is skipped.
 """
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
 import shutil
 import socket
 import sqlite3
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
@@ -176,7 +180,7 @@ with app.app_context(), security.database() as db:
 
         store = CLUSTER['Store'](self.registry)
         store.convert_to_global()
-        self.assertIn('Going back after the ATS here has joined', self.tool('back', '--yes', code=1))
+        self.assertIn('converted by hand', self.tool('back', '--yes', code=1))
         self.assertEqual(self.join_status(self.port), 400)
 
     def test_a_new_monitor_that_does_not_work_puts_the_old_one_back(self):
@@ -192,6 +196,142 @@ with app.app_context(), security.database() as db:
         done = subprocess.run([sys.executable, str(self.old / 'docker' / 'move.py'), 'look'], env=self.env, capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 1)
         self.assertIn('Clone ats-monitor somewhere else', done.stderr)
+
+
+ATS = Path(os.environ.get('ATS_DIR') or ROOT.parent / 'ats')
+
+
+def taken(port):
+    with socket.socket() as probe:
+        return probe.connect_ex(('127.0.0.1', port)) == 0
+
+
+@unittest.skipUnless((ATS / 'ats_old_receiver.py').is_file() and shutil.which('openssl') and not taken(9999), 'needs ../ats, openssl and port 9999')
+class JoinTests(MoveTests):
+    """switch, then join: the ATS here becomes a server of the new Monitor, which takes over the address of the pushes."""
+    test_try_switch_back_and_switch_again = test_a_new_monitor_that_does_not_work_puts_the_old_one_back = test_it_refuses_to_run_from_the_folder_of_the_old_one = None
+
+    def setUp(self):
+        super().setUp()
+        cert, key = self.root / 'cert.pem', self.root / 'key.pem'
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost',
+                        '-keyout', key, '-out', cert], check=True, capture_output=True)
+        self.public = self.front(cert, key)
+        self.env.update(SSL_CERT_FILE=str(cert))
+        etc = self.root / 'etc-ats'
+        (etc / 'config.yml').write_text(f'ats_home: {self.root}/home\nservice_user: root\ndefault_storage: {self.root}/home\nmain_domain: example.com\n')
+        (self.root / 'home').mkdir()
+        (self.root / 'units' / 'ats.service').write_text(f"""[Service]
+WorkingDirectory={ATS}
+Environment="ATS_CONFIG_FILE={etc}/config.yml" "ATS_CLUSTER_DB={self.registry}" "ATS_HOME={self.root}/home" "SSL_CERT_FILE={cert}" "ATS_GITHUB_CLI=off"
+Environment="ATS_AI_SOCKET_DIR={self.root}/ai" "PATH={Path(sys.executable).parent}:/usr/bin:/bin" "HOME={self.root}/home"
+ExecStart={sys.executable} {ATS}/app.py --daemon
+""")
+        self.addCleanup(self.systemctl, 'disable', '--now', 'ats.service')
+        self.systemctl('daemon-reload')
+        self.systemctl('enable', '--now', 'ats.service')
+        self.until(lambda: taken(9999), 'the ATS never listened')
+
+    def front(self, cert, key):
+        """What the tunnel does: https in front of the Monitor's port. Returns its address."""
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(cert, key)
+        server = socket.create_server(('127.0.0.1', 0))
+        self.addCleanup(server.close)
+
+        def pipe(source, target):
+            try:
+                while data := source.recv(65536):
+                    target.sendall(data)
+            except OSError:
+                pass
+            for end in (source, target):
+                try:
+                    end.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+        def serve(client):
+            try:
+                client = context.wrap_socket(client, server_side=True)
+                inner = socket.create_connection(('127.0.0.1', self.port))
+            except OSError:
+                return client.close()
+            threading.Thread(target=pipe, args=(client, inner), daemon=True).start()
+            pipe(inner, client)
+
+        def accept():
+            while True:
+                try:
+                    client = server.accept()[0]
+                except OSError:
+                    return
+                threading.Thread(target=serve, args=(client,), daemon=True).start()
+        threading.Thread(target=accept, daemon=True).start()
+        return f'https://localhost:{server.getsockname()[1]}'
+
+    def until(self, true, why, seconds=45):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if true():
+                return
+            time.sleep(0.5)
+        log = self.root / 'state' / 'ats.service.log'
+        self.fail(why + '\n' + (log.read_text()[-2000:] if log.exists() else '') + self.compose('logs', '--tail', '30').stdout[-3000:])
+
+    def push(self, number):
+        body = json.dumps({'ref': 'refs/heads/main', 'after': f'{number:040x}', 'repository': {'full_name': 'me/site'}}).encode()
+        request = urllib.request.Request('http://127.0.0.1:9999/webhook/site', body, {
+            'Content-Type': 'application/json', 'X-GitHub-Event': 'push', 'X-GitHub-Delivery': f'push-{number}',
+            'X-Hub-Signature-256': 'sha256=' + hmac.new(HOOK_KEY.encode(), body, hashlib.sha256).hexdigest()})
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=15) as reply:
+                return reply.status
+        except urllib.error.HTTPError as error:
+            return error.code
+        except OSError:
+            return None
+
+    def events(self):
+        return dict(json.loads(self.inside("import json,sqlite3; print(json.dumps(sqlite3.connect('/data/control.sqlite3').execute('SELECT delivery,message FROM webhook_events').fetchall()))")))
+
+    def test_join_and_back(self):
+        self.assertEqual(self.push(1), 202)                                                       # the ATS receives pushes, as before
+        self.tool('try', '--url', self.public, '--port', str(self.trial))
+        self.assertIn('Do the switch first', self.tool('join', '--yes', code=1))
+        self.tool('switch', '--yes')
+        self.assertEqual(self.push(2), 202)                                                       # still the ATS
+        self.assertNotIn('push-2', self.events())
+        out = self.tool('join', '--yes')
+        self.assertIn('gaiaserver has joined, and the Monitor receives the pushes', out)
+        self.assertNotRegex(out, '[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}')                           # the code is not shown
+        self.assertEqual(CLUSTER['Store'](self.registry).node()['role'], 'global')
+        self.assertEqual(self.push(3), 202)                                                       # same address, same secret
+        self.until(lambda: 'gaiaserver' in self.events().get('push-3', ''), 'the push was not handed to the server that joined')
+        self.assertIn('Not found', urllib.request.build_opener(urllib.request.ProxyHandler({}), NoError()).open('http://127.0.0.1:9999/login', timeout=5).read().decode())
+        self.assertIn('joined already', self.tool('join', '--yes', code=1))
+        self.assertIn('primary Local again', self.tool('back', '--yes'))
+        self.assertEqual((CLUSTER['Store'](self.registry).node()['role'], self.join_status(self.port)), ('local', 404))
+        self.until(lambda: taken(9999), 'the ATS does not receive again')
+        self.assertEqual(self.push(4), 202)
+
+    def test_a_join_that_fails_puts_everything_back(self):
+        self.tool('try', '--url', self.public, '--port', str(self.trial))
+        self.tool('switch', '--yes')
+        text = (self.root / 'units' / 'ats.service').read_text()
+        (self.root / 'units' / 'ats.service').write_text(text.replace(f'"SSL_CERT_FILE={self.root}/cert.pem"', '"SSL_CERT_FILE=/dev/null"'))
+        self.systemctl('daemon-reload')                                                          # it will not trust the Monitor's address
+        self.systemctl('restart', 'ats.service')
+        self.assertIn('is the primary Local again and receives the pushes', self.tool('join', '--yes', code=1))
+        self.assertEqual((CLUSTER['Store'](self.registry).node()['role'], self.join_status(self.port)), ('local', 400))
+        self.until(lambda: taken(9999), 'the ATS does not receive again')
+        self.assertEqual(self.push(5), 202)
+
+
+class NoError(urllib.request.HTTPErrorProcessor):
+    def http_response(self, request, response):
+        return response
+    https_response = http_response
 
 
 if __name__ == '__main__':
