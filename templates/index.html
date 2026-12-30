@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/static/css/views.css">
 <link rel="stylesheet" href="/static/css/system.css">
 <link rel="stylesheet" href="/static/css/ai.css">
+<link rel="stylesheet" href="/static/css/databases.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/static/vendor/xterm.css">
@@ -40,6 +41,7 @@
     <nav class="nav-links" aria-label="Sections">
       <button class="nav-link active" data-tab="overview" aria-current="page">Overview</button>
       <button class="nav-link" data-tab="manage">Services</button>
+      <button class="nav-link" data-tab="databases">Databases</button>
       <button class="nav-link" data-tab="docker">Docker</button>
       <button class="nav-link" data-tab="terminal">Terminal</button>
       <button class="nav-link" data-tab="ai">AI Sessions</button>
@@ -135,6 +137,7 @@
 </section>
 
 <section class="tabcontent" id="tab-manage">
+  <div class="db-switch" role="group" aria-label="Services or databases"><button type="button" data-go="manage" aria-current="page">Services</button><button type="button" data-go="databases">Databases</button></div>
   <div class="mg-head">
     <dl class="mg-summary" id="svcSummary" aria-label="Services at a glance"></dl>
     <div class="mg-head-actions">
@@ -156,6 +159,20 @@
     </div>
     <div id="mgList" aria-live="polite"></div>
   </div>
+</section>
+
+<!-- TAB: DATABASES (the databases ATS manages on the target server, and where each service keeps its data; rendered by databases.js) -->
+<section class="tabcontent" id="tab-databases">
+  <div class="db-switch" role="group" aria-label="Services or databases"><button type="button" data-go="manage">Services</button><button type="button" data-go="databases" aria-current="page">Databases</button></div>
+  <div class="mg-head">
+    <dl class="mg-summary" id="dbSummary" aria-label="Databases at a glance"></dl>
+    <div class="mg-head-actions" id="dbHeadActions" hidden>
+      <button class="term-btn mg-lg" id="dbReviveBtn">Bring back a backup</button>
+      <button class="dk-primary mg-lg" id="dbNewBtn">New database</button>
+    </div>
+  </div>
+  <div class="mg-jobs" id="dbJobs" hidden aria-label="Running operations"></div>
+  <div id="dbBody"></div>
 </section>
 
 <!-- TAB: AI SESSIONS (Claude Code, Codex and Antigravity sessions on the target server, reported by that server's ATS; rendered by ai_sessions.js) -->
@@ -350,6 +367,8 @@
 <dialog class="dk-dialog mg-wide" id="mgDeploy" aria-labelledby="mgDeployTitle"></dialog>
 <dialog class="dk-dialog mg-wide" id="mgSettings" aria-labelledby="mgSettingsTitle"></dialog>
 <dialog class="dk-dialog mg-wide" id="mgJob" aria-labelledby="mgJobTitle"></dialog>
+<dialog class="dk-dialog mg-panel" id="dbPanel" aria-labelledby="dbPanelTitle"></dialog>
+<dialog class="dk-dialog mg-confirm db-form" id="dbForm" aria-labelledby="dbFormTitle"></dialog>
 <dialog class="dk-dialog dk-dialog-sm mg-confirm" id="mgConfirm" aria-labelledby="mgConfirmTitle"></dialog>
 <dialog class="dk-dialog mg-wide" id="mgCfEdit" aria-labelledby="mgCfEditTitle"></dialog>
 <dialog class="dk-dialog mg-wide gh-picker" id="ghPicker" aria-labelledby="ghPickerTitle"></dialog>
@@ -720,6 +739,7 @@
 <script src="/static/js/main.js"></script>
 <script src="/static/js/docker.js"></script>
 <script src="/static/js/manage.js"></script>
+<script src="/static/js/databases.js"></script>
 <script src="/static/js/github.js"></script>
 <script src="/static/js/settings.js"></script>
 <script src="/static/js/ai_sessions.js"></script>

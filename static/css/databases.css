@@ -1,0 +1,64 @@
+/* ==========================================================
+   DATABASES PAGE  (databases.js). Built on manage.css: buttons, notes, dialogs, lists and the drawer are the same ones.
+   ========================================================== */
+#tab-databases code, #tab-databases .mg-mono { font-family: var(--mono); font-size: 0.75rem; }
+.db-switch { display: none; }
+
+.db-engine { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; padding: 0.85rem 1rem; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font-size: 0.8125rem; }
+.db-engine > div { min-width: 0; }
+.db-engine dt { color: var(--text-3); font-size: 0.75rem; margin-bottom: 0.15rem; }
+.db-engine dd { color: var(--text-1); overflow-wrap: anywhere; }
+.db-engine .mg-link { margin-left: 0.4rem; }
+
+.db-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0.75rem; }
+.db-card { display: flex; flex-direction: column; gap: 0.55rem; text-align: left; padding: 1rem; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text-2); font: inherit; font-size: 0.8125rem; cursor: pointer; min-width: 0; }
+.db-card:hover { border-color: var(--line-2); background: var(--surface-2); }
+.db-card-h { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+.db-card-h b { color: var(--text-1); font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
+.db-card-u { overflow-wrap: anywhere; }
+.db-card-m { display: flex; justify-content: space-between; gap: 0.75rem; color: var(--text-3); margin-top: auto; }
+
+.db-wheres { list-style: none; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.db-where { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr) auto; gap: 0.35rem 1.25rem; align-items: start; padding: 0.8rem 1rem; border-bottom: 1px solid var(--line); font-size: 0.8125rem; }
+.db-where:last-child { border-bottom: 0; }
+.db-where-h { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; min-width: 0; }
+.db-where-h b { color: var(--text-1); overflow-wrap: anywhere; }
+.db-where-b { min-width: 0; }
+.db-where-b p { color: var(--text-1); overflow-wrap: anywhere; }
+.db-where-b p + p { margin-top: 0.2rem; }
+.db-where-b .mg-muted { color: var(--text-3); } .db-where-b p.mg-warn, #tab-databases .mg-warn { color: var(--warn); }
+
+#dbPanel .mg-domlist li { justify-content: space-between; }
+#dbPanel .mg-domlist li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+#dbPanel .mg-domlist .mg-btnrow { margin: 0; flex-wrap: nowrap; }
+.db-backups { max-height: 22rem; overflow: auto; }
+.db-more { margin: 0.75rem 0; border: 1px solid var(--line); border-radius: var(--r); padding: 0 0.9rem; font-size: 0.8125rem; }
+.db-more summary { padding: 0.65rem 0; cursor: pointer; color: var(--text-1); }
+.db-more[open] { padding-bottom: 0.9rem; }
+.db-more .mg-f + .mg-f, .db-more .mg-hint { margin-top: 0.7rem; }
+.db-code { margin: 0.5rem 0; }
+.db-code .mg-pre { white-space: pre; overflow-x: auto; }
+
+@media (min-width: 901px) { .db-form { width: min(540px, calc(100vw - 2rem)); } }
+.db-form [hidden] { display: none !important; }
+.db-form .mg-warn { font-size: 0.8125rem; }
+.db-form select.filter-input { width: 100%; }
+.db-self { align-self: flex-start; }
+.db-copy { display: flex; gap: 0.5rem; align-items: stretch; }
+.db-copy code { flex: 1; min-width: 0; padding: 8px 10px !important; overflow-wrap: anywhere; user-select: all; }
+
+@media (max-width: 900px) {
+    .db-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 1rem; border: 1px solid var(--line-2); border-radius: var(--r); overflow: hidden; }
+    .db-switch button { min-height: 44px; border: 0; background: var(--surface); color: var(--text-2); font: inherit; font-size: 0.875rem; cursor: pointer; }
+    .db-switch button[aria-current] { background: var(--surface-2); color: var(--text-1); font-weight: 600; }
+    .db-switch button:focus-visible { outline-offset: -3px; }
+    #tab-databases .mg-summary { width: 100%; }
+    .db-engine { flex-direction: column; gap: 0.7rem; }
+    .db-engine .mg-link { min-height: 32px; }
+    .db-where { grid-template-columns: minmax(0, 1fr); }
+    .db-where-h { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .db-where > .term-btn { justify-self: start; min-height: 44px; }
+    #dbPanel .mg-domlist .mg-btnrow { flex-wrap: wrap; }
+    .db-form .filter-input { font-size: 16px; min-height: 44px; }
+    .db-more summary { padding: 0.85rem 0; }
+}

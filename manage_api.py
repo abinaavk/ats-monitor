@@ -75,7 +75,7 @@ RANGES = {
     'cpu_quota': (5, 800),
 }
 ENTRYPOINT_RE = re.compile(r'[A-Za-z_./][A-Za-z0-9_./]{0,150}:[A-Za-z_][A-Za-z0-9_]{0,60}(?:\(\))?')
-INSTALLABLE = ('cloudflared', 'docker', 'git', 'node', 'npm', 'rclone')      # what ATS's system.install knows
+INSTALLABLE = ('cloudflared', 'docker', 'git', 'node', 'npm', 'postgresql', 'rclone')      # what ATS's system.install knows
 DEPLOY_KEYS = {'name', 'domain', 'port', 'repo_url', 'branch', 'runtime', 'storage_root', 'workers', 'database_mode',
                'max_memory_mb', 'cpu_quota', 'container_port', 'env', 'auto_update', 'tunnel', 'entrypoint'}
 PATCH_KEYS = {'domain', 'port', 'branch', 'repo_url', 'workers', 'max_memory_mb', 'cpu_quota',

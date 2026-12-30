@@ -41,6 +41,11 @@ a fresh key is verified. Secrets are never returned by the API or stored in
 browser storage. Global CLI option 12 now offers automatic API service and
 existing Cloudflare config setup; see the ATS automatic-global-setup guide.
 
+## Databases
+
+The databases ATS makes on the target server (create, link to a service, secrets, outside access, backups, restore, delete), and
+where each service keeps its data. See [docs/databases.md](docs/databases.md).
+
 ## AI Sessions
 
 The **AI Sessions** tab shows Claude Code, Codex and Antigravity CLI (`agy`) sessions on the server picked in **Target
