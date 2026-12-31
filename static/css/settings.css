@@ -211,13 +211,17 @@
 .lb-pick select { width:100%; min-height:44px; }
 .lb-copies { border:0; margin:0 0 16px; padding:0; min-width:0; }
 .lb-copies legend { font:500 .9375rem/1.5 var(--sans); padding:0; margin-bottom:4px; }
-.st-panel .lb-choice { display:flex; gap:10px; align-items:center; min-height:44px; margin:0; font-weight:400; cursor:pointer; }
+.st-panel label.lb-choice { display:flex; gap:10px; align-items:center; min-height:44px; margin:0; font-weight:400; cursor:pointer; }
 .lb-choice input { flex:none; width:20px; height:20px; accent-color:var(--hl); }
-.st-panel .lb-accept { margin-top:8px; font-weight:600; }
+.st-panel label.lb-accept { margin-top:8px; font-weight:600; }
 .lb-log { margin-top:14px; font:.875rem/1.5 var(--sans); color:var(--text-2); }
 .lb-log summary { min-height:44px; display:flex; align-items:center; cursor:pointer; }
 .lb-log ul { margin:0; padding-left:18px; overflow-wrap:anywhere; }
 .lc-heading { margin-top:40px; }
+.lc-auto { margin:12px 0 16px; }
+.st-panel .lc-auto .lb-choice { align-items:flex-start; }
+.lc-auto .lb-choice input { margin-top:3px; }
+.lc-auto small { color:var(--text-3); }
 .mv-steps { margin:0 0 14px; padding-left:24px; font:.9375rem/1.8 var(--sans); color:var(--text-3); }
 .mv-steps .mv-done { color:var(--text-2); }
 .mv-steps .mv-done::marker { content:'✓  '; color:var(--ok); }

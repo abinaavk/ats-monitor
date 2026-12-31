@@ -3,6 +3,7 @@ each server and real PostgreSQL. Not part of the ordinary tests: needs what test
 
 ATS_MODULE_DIR=../ats python3 tests/copies_rehearsal.py [test name]
 """
+import signal
 import sys
 import time
 import unittest
@@ -10,7 +11,14 @@ import unittest
 import move_rehearsal
 from move_rehearsal import machine
 
-move_rehearsal.MONITOR = move_rehearsal.MONITOR.replace('cluster_support, moves', 'cluster_support, copies, moves').replace('asyncio.run(moves.worker(store))', 'asyncio.run(copies.worker(store))')
+move_rehearsal.MONITOR = move_rehearsal.MONITOR.replace('cluster_support, moves', 'cluster_support, copies, moves').replace('asyncio.run(moves.worker(store))', '''
+import cloudflare_central, os                                 # the pretend Cloudflare of the two servers
+real = cloudflare_central._call
+def pretend(*args, **more):
+    cloudflare_central.API = open(os.path.dirname(os.environ['MONITOR_CONTROL_DB']) + '/cloudflare').read()
+    return real(*args, **more)
+cloudflare_central._call, cloudflare_central._load = pretend, lambda: {'token': 'T' * 40}
+asyncio.run(copies.worker(store))''')
 
 
 class Copies(unittest.TestCase):
@@ -32,6 +40,7 @@ class Copies(unittest.TestCase):
         return self.until(good, seconds, f'{condition} on {primary.name}')
 
     def begin(self):
+        (self.folder / 'cloudflare').write_text(self.world.cf.url)
         for server in (self.home, self.cloud):
             server.api('databases.setup')
         self.home.api('services.deploy', dict(name='demo', domain='demo.example.com', repo_url=machine.REPO, runtime='node', env={'SECRET': 'only-here'}))
@@ -83,6 +92,71 @@ class Copies(unittest.TestCase):
         writer.end()
         self.assertEqual((writer.two, self.saved(writer, ('big',))), (0, {'big': []}))
         self.assertFalse(self.home.running('demo'))
+
+    def auto(self):
+        self.begin()
+        self.act('auto', on=True)
+        self.until(lambda: self.state()['auto'] and not self.state()['pending'], 60, 'both servers hearing it')
+        self.known()
+
+    def known(self):
+        import json
+        import sqlite3
+
+        def told():
+            with sqlite3.connect(self.folder / 'registry.sqlite3') as db:
+                return ((json.loads(db.execute('SELECT data FROM service_copies').fetchone()[0]).get('judge')) or {}).get('in_step')
+        self.until(told, 60, 'the judge hearing that the copy is in step')
+
+    def cut(self, what, seconds=60):
+        writer, hammer, began = machine.Writer(self.world), machine.Hammer(self.home), time.monotonic()
+        time.sleep(3)
+        began = time.monotonic()
+        what()
+        self.until(lambda: self.world.visit()[0] == 200 and [m.name for m, _ in self.world.serving()] == ['cloud'], seconds, 'the takeover')
+        took, lost = time.monotonic() - began, hammer.lost(self.cloud)
+        print(f"\n  back after {took:.0f} s, {hammer.count} writes confirmed by PostgreSQL, {lost} missing")
+        self.assertEqual(lost, 0)
+        return writer
+
+    def test_the_second_server_takes_over_by_itself(self):
+        self.auto()
+        writer = self.cut(self.home.power_off)
+        self.home.boot()
+        self.is_('ok', self.cloud, 120)
+        writer.end()
+        self.assertEqual((writer.two, self.saved(writer, ('big',))), (0, {'big': []}))
+        self.assertTrue(any('took over by itself' in x['text'] for x in self.state()['log']))
+
+    def test_the_monitor_and_the_primary_go_together_and_cloudflare_decides(self):
+        self.auto()
+        self.world.cf.no_d1.add(machine.token('cloud'))
+        self.assertEqual(self.ask('POST', '/api/copies/backup', {'on': True})[0], 200)
+        trouble = self.until(lambda: self.state()['troubles'], 60, 'the missing permission being said')
+        self.assertEqual((trouble[0]['server'], 'Account > D1 > Edit' in trouble[0]['text']), ('cloud', True))
+        self.world.cf.no_d1.clear()
+        self.until(lambda: not self.state()['troubles'], 120, 'the permission being there')
+        self.known()
+
+        def both():
+            self.pause()
+            self.home.power_off()
+        writer = self.cut(both, 90)
+        self.resume()                                         # the Monitor is back, and learns what was decided without it
+        self.home.boot()
+        self.is_('ok', self.cloud, 120)
+        writer.end()
+        self.assertEqual((writer.two, self.saved(writer, ('big',))), (0, {'big': []}))
+        self.known()                                          # and decides again itself
+        self.home.power_off()
+        self.assertTrue(self.ask('GET', '/api/copies')[1]['data']['judge']['holds'])
+        self.assertEqual(self.ask('POST', '/api/copies/backup', {'on': False})[0], 200)
+
+    def pause(self):
+        self.monitor.send_signal(signal.SIGSTOP)
+
+    def resume(self):
+        self.monitor.send_signal(signal.SIGCONT)
 
 
 if __name__ == '__main__':

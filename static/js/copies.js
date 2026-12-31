@@ -11,6 +11,10 @@
         safe: ['Safe', 'A save counts only once both servers have it, so a server that dies takes nothing with it. Saving is a little slower, and waits a few seconds when the second server drops out.'],
         fast: ['Fast', 'Saving does not wait for the second server. What was saved in the last moment can be missing there if the primary dies.'],
     };
+    // What the second server may lack when it takes over by itself, in words; empty when that is nothing.
+    const risk = (files, mode, databases) => [
+        mode === 'fast' && databases.length ? 'In fast mode, what was saved in the last moment can be missing.' : '',
+        files.length ? `Files and SQLite of ${list(files)} follow about once a minute, so up to a minute of them can be missing.` : ''].filter(Boolean).join(' ');
     let servers = [], timer = null, checked = null, turn = 0, drawn = '';
 
     async function call(path, method = 'GET', body) {
@@ -72,6 +76,51 @@
         return row;
     }
 
+    // Whether the second server takes over without anybody asking.
+    function auto(s) {
+        const box = el('div', 'lc-auto'), label = el('label', 'lb-choice'), input = el('input'), text = el('span'), lack = risk(s.files, s.mode, s.databases);
+        input.type = 'checkbox'; input.checked = s.auto;
+        text.append(el('strong', '', 'Switch by itself'), ' ', el('small', '', `When ${s.primary.name} cannot be reached for about 15 seconds, ${s.secondary.name} takes over. The site is away for about half a minute then.` + (lack ? ' ' + lack : '')));
+        label.append(input, text); box.append(label);
+        input.addEventListener('change', async () => {
+            const on = input.checked;
+            if (on && lack && !confirm(`Let ${s.secondary.name} take over ${s.service} by itself? ${lack}`)) { input.checked = false; return; }
+            input.disabled = true;
+            try { await act(s, 'auto', {on}); say(on ? `${s.secondary.name} takes over by itself from now on.` : `${s.secondary.name} takes over only when you say so.`); }
+            catch (e) { input.checked = !on; say(e.message, true); }
+            finally { input.disabled = false; input.blur(); drawn = ''; refresh(); }
+        });
+        const waits = s.pending.map(id => id === s.primary.id ? s.primary.name : s.secondary.name);
+        if (waits.length) box.append(el('p', 'st-muted', `${list(waits)} ${waits.length > 1 ? 'have' : 'has'} not heard this yet.`));
+        for (const x of s.troubles) box.append(el('p', 'lb-problem', `${x.server}: ${x.text}`));
+        return box;
+    }
+
+    // Who decides, and who does when this Monitor is off.
+    function judgeCard(j, sets) {
+        const mine = sets.filter(s => s.auto);
+        if (!mine.length && !j.on) return [];
+        const box = el('article', 'st-card lb-card'), head = el('div', 'lb-line');
+        head.append(el('h3', '', 'When this Monitor is off'), el('span', 'st-badge' + (j.on && j.holds && !j.leaving ? ' trusted' : ''), j.leaving ? 'Being turned off' : !j.on ? 'Not covered' : j.holds ? 'Covered' : 'No contact'));
+        box.append(head);
+        if (j.beside.length) box.append(el('p', 'lb-problem', `This Monitor runs on ${list(j.beside)} itself. When that machine goes off, the one that decides goes with it. Run the Monitor on a machine of its own` + (j.on ? ', or leave this backup on.' : ', or turn on the backup below.')));
+        box.append(el('p', '', 'This Monitor decides when a second server takes over, so that the two never run a site at the same time.'));
+        if (j.on) {
+            box.append(el('p', '', j.leaving ? 'It ends as soon as both servers have heard it.' : 'While this Monitor is off or cannot be reached, a small record in your Cloudflare account decides by the same rules.'));
+            if (j.error) box.append(el('p', 'lb-problem', `Cloudflare: ${j.error}`));
+            else if (!j.holds) box.append(el('p', 'lb-problem', 'This Monitor has not reached the record for a while.'));
+        } else {
+            box.append(el('p', '', 'While it is off, the two servers keep each other going, but nobody takes over. And if the second server cannot be reached at the same time, the primary stops the site too, because it cannot know whether the other one runs it.'),
+                el('p', '', `As a backup, a small record in your Cloudflare account can decide meanwhile. It fits in Cloudflare's free plan. The Cloudflare tokens of this Monitor and of both servers need the permission ${j.need} for it.`));
+        }
+        const row = el('div', 'lb-actions');
+        row.append(j.on && !j.leaving
+            ? button('Turn off the backup', async () => { if (confirm('Turn off the backup at Cloudflare? Nobody takes over while this Monitor is off then.')) { await call('copies/backup', 'POST', {on: false}); say('Turning off the backup.'); } }, 'st-sensitive')
+            : button('Turn on the backup', async () => { await call('copies/backup', 'POST', {on: true}); say('The backup is on.'); }));
+        box.append(row);
+        return [box];
+    }
+
     const HEAD = {making: 'Being set up', failed: 'Not set up', switching: 'Changing places', taking: 'Taking over', stopping: 'Stopping'};
     function card(s) {
         const box = el('article', 'st-card lb-card'), head = el('div', 'lb-line');
@@ -89,6 +138,7 @@
             rows.append(serverRow(s, s.primary, true), serverRow(s, s.secondary, false));
             box.append(rows);
         }
+        if (s.state === 'on') box.append(auto(s));
         if (s.unseen) box.append(el('p', 'lb-problem', `No answer right now: ${s.unseen}`));
         if (s.error) box.append(el('p', 'lb-problem', s.error));
         const actions = el('div', 'lb-actions');
@@ -119,7 +169,7 @@
         }
         if (actions.children.length) box.append(actions);
         if (s.gone) {
-            box.append(el('p', 'mv-end', `${s.primary.name} does not answer. If it only restarted, wait: it goes on by itself. If it is broken, ${s.secondary.name} can take over with everything that reached it` +
+            box.append(el('p', 'mv-end', `${s.primary.name} does not answer. ` + (s.auto ? `${s.secondary.name} takes over by itself if the copy was in step. If that has not happened after a minute, it was not.` : 'If it only restarted, wait: it goes on by itself.') + ` If it is broken, ${s.secondary.name} can take over with everything that reached it` +
                 (s.databases.length && s.mode === 'safe' ? '. In safe mode that is every save to the database while the two were in step.' : '.') + (s.files.length ? ' Files and SQLite can miss up to the last minute.' : '')),
                 typed(s, `Let ${s.secondary.name} take over`, async name => { await act(s, 'takeover', {confirm: name}); say(`${s.secondary.name} is taking over ${s.service}.`); }));
         }
@@ -143,12 +193,12 @@
         servers = data.servers;
         $('lcAdd').hidden = servers.length < 2;
         if (JSON.stringify(servers) !== known) fillServers();
-        const now = JSON.stringify(data.sets);
-        if (now === drawn || (box.contains(document.activeElement) && ['INPUT', 'SELECT'].includes(document.activeElement.tagName))) return;       // never take away what is being typed
+        const now = JSON.stringify([data.sets, data.judge]);
+        if (now === drawn || (box.contains(document.activeElement) && document.activeElement.matches('select,input:not([type=checkbox])'))) return;       // never take away what is being typed
         drawn = now;
         const open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.id));
         const focus = [...box.querySelectorAll('button,summary')].indexOf(document.activeElement);
-        box.replaceChildren(...(data.sets.length ? data.sets.map(card)
+        box.replaceChildren(...(data.sets.length ? [...data.sets.map(card), ...judgeCard(data.judge, data.sets)]
             : [el('p', 'st-muted', servers.length < 2 ? 'A live copy needs at least two servers that have joined this Monitor. Add one in Settings → Servers.' : 'No site has a live copy yet.')]));
         box.querySelectorAll('details').forEach(d => { d.open = open.has(d.dataset.id); });
         if (focus >= 0) box.querySelectorAll('button,summary')[focus]?.focus();
@@ -165,7 +215,7 @@
         if ($('lcFrom').value !== keep) pickedServer();
     }
     function reset(all) {
-        checked = null; $('lcCheck').replaceChildren(); $('lcStart').disabled = true; $('lcMode').hidden = true;
+        checked = null; $('lcCheck').replaceChildren(); $('lcStart').disabled = true; $('lcMode').hidden = $('lcAutoRow').hidden = true;
         if (all) { fill($('lcTo'), 'Choose a site first', []); $('lcTo').disabled = true; }
     }
     async function pickedServer() {
@@ -205,8 +255,15 @@
         $('lcCheck').replaceChildren(box);
         checked = found;
         $('lcMode').hidden = Boolean(found.problems.length || !found.databases.length);
-        $('lcStart').disabled = Boolean(found.problems.length);
+        $('lcStart').disabled = $('lcAutoRow').hidden = Boolean(found.problems.length);
+        $('lcAuto').checked = !risk(found.files, 'safe', found.databases);
+        describe();
     }
+    const chosen = () => document.querySelector('input[name="lcModeOf"]:checked')?.value || 'safe';
+    function describe() {
+        $('lcAutoText').textContent = 'When the primary cannot be reached for about 15 seconds, the secondary takes over without anybody asking. ' + (checked ? risk(checked.files, chosen(), checked.databases) : '');
+    }
+    document.querySelectorAll('input[name="lcModeOf"]').forEach(x => x.addEventListener('change', describe));
     $('lcFrom')?.addEventListener('change', pickedServer);
     $('lcService')?.addEventListener('change', pickedSite);
     $('lcTo')?.addEventListener('change', pickedTarget);
@@ -214,11 +271,11 @@
         event.preventDefault();
         if (!checked) return;
         const service = $('lcService').value, to = $('lcTo').selectedOptions[0].textContent, from = $('lcFrom').selectedOptions[0].textContent;
-        const mode = document.querySelector('input[name="lcModeOf"]:checked')?.value || 'safe';
+        const mode = chosen();
         if (!confirm(`Keep a live copy of ${list(checked.names)} on ${to}?\n\n${from} goes on running it.` + (checked.databases.length ? ' Its database is moved into a PostgreSQL of its own first, which takes the site away for some seconds.' : ''))) return;
         $('lcStart').disabled = true;
         try {
-            await call('copies', 'POST', {service, from: $('lcFrom').value, to: $('lcTo').value, mode});
+            await call('copies', 'POST', {service, from: $('lcFrom').value, to: $('lcTo').value, mode, auto: $('lcAuto').checked});
             say(`Setting up a live copy of ${service} on ${to}.`);
             $('lcFrom').value = ''; pickedServer();
         } catch (e) { say(e.message, true); $('lcStart').disabled = false; }

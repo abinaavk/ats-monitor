@@ -596,7 +596,7 @@
             <button class="term-btn srv-primary" id="lbStart" type="submit" disabled>Start load balancing</button>
           </form></article>
         <p class="st-note">Cloudflare sends each visitor to the nearest healthy copy, so this keeps a site up but does not split visitors evenly. Pushes update the main server first; the copies follow once it is healthy.</p>
-        <div class="st-heading lc-heading"><div><h2>Live copies</h2><p>For a site that keeps data. A primary server runs it, and a secondary follows with its database, files and settings, ready to take its place.</p></div></div>
+        <div class="st-heading lc-heading"><div><h2>Live copies</h2><p>For a site that keeps data. A primary server runs it, and a secondary follows with its database, files and settings, ready to take its place: when you say so, or by itself when the primary cannot be reached.</p></div></div>
         <div id="lcList" aria-live="polite"><p class="st-muted">Loading…</p></div>
         <article class="st-card lb-add" id="lcAdd" hidden><h3>Keep a live copy</h3>
           <form id="lcForm" autocomplete="off">
@@ -607,6 +607,7 @@
             <fieldset class="lb-copies" id="lcMode" hidden><legend>How the database is copied</legend>
               <label class="lb-choice"><input type="radio" name="lcModeOf" value="safe" checked> <span><strong>Safe</strong> <small>A save counts only once both servers have it. A server that dies takes nothing with it.</small></span></label>
               <label class="lb-choice"><input type="radio" name="lcModeOf" value="fast"> <span><strong>Fast</strong> <small>Saving does not wait. The last moment can be missing if the primary dies.</small></span></label></fieldset>
+            <div class="lc-auto" id="lcAutoRow" hidden><label class="lb-choice"><input type="checkbox" id="lcAuto"> <span><strong>Switch by itself</strong> <small id="lcAutoText"></small></span></label></div>
             <button class="term-btn srv-primary" id="lcStart" type="submit" disabled>Start the live copy</button>
           </form></article>
         <p class="st-note">Only PostgreSQL databases made by ATS are copied as they change. SQLite and files follow about once a minute. Backups are made on the primary only.</p>
