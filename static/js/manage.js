@@ -48,7 +48,7 @@ async function call(method, path, json) {
 }
 // Requests that are answered with a job on every server. The others are normally done at once; when one is not (the connection to the
 // server was lost, or it is not connected at all), the Monitor answers with a job as well (docs/jobs.md).
-const JOB_REQUESTS = /^(POST \/services(\/[^/]+\/(redeploy|rollback|webhook\/test))?|DELETE \/services\/[^/]+|POST \/backups(\/restore|\/verify)?|POST \/dependencies\/install|PUT \/cloudflare\/config|POST \/cloudflare\/restore|POST \/tunnels(\/setup|\/[^/]+\/(action|server|move))?|DELETE \/tunnels\/[^/]+)$/;
+const JOB_REQUESTS = /^(POST \/services(\/[^/]+\/(redeploy|build|rollback|webhook\/test))?|DELETE \/services\/[^/]+|POST \/backups(\/restore|\/verify)?|POST \/dependencies\/install|PUT \/cloudflare\/config|POST \/cloudflare\/restore|POST \/tunnels(\/setup|\/[^/]+\/(action|server|move))?|DELETE \/tunnels\/[^/]+)$/;
 const startsJob = (method, path, json) => JOB_REQUESTS.test(method + ' ' + path.split('?')[0]) || (/\/action$/.test(path) && /^\/services/.test(path) && !['start', 'stop', 'restart'].includes(json && json.action)) || /^\/databases\//.test(path);
 const GIVE_UP = 20000;          // a server that has been gone for this long: the job is shown above the list, and the form is free again
 function pendingAnswer(data, asJob) {
@@ -120,7 +120,7 @@ function fmtDur(s) { return s == null ? '' : s >= 60 ? Math.floor(s / 60) + 'm '
 function repoShort(url) {
     return String(url || '').replace(/^https?:\/\/(?:[^@/]*@)?/, '').replace(/^git@([^:]+):/, '$1/').replace(/\.git$/, '');
 }
-const RT = { python: 'Python', node: 'Node', docker: 'Docker' };
+const RT = { python: 'Python', node: 'Node', static: 'Static site', docker: 'Docker' };
 const rtBadge = r => `<span class="mg-rt">${esc(RT[r] || r || '—')}</span>`;
 
 function stInfo(s) {
@@ -544,7 +544,7 @@ window.mgLoadDeps = () => loadDeps();                               // Settings 
 //   JOBS (deploy, update, backups ... run detached on the server)
 // ═══════════════════════════════════════════════════════════
 const STEP_LABELS = {
-    tunnel: 'Make its own tunnel', clone: 'Clone repository', build: 'Dependencies and build', deps: 'Dependencies', unit: 'Systemd unit', cloudflare: 'Cloudflare route and DNS',
+    tunnel: 'Make its own tunnel', clone: 'Clone repository', build: 'Dependencies and build', deps: 'Dependencies', compile: 'Build the app', unit: 'Systemd unit', cloudflare: 'Cloudflare route and DNS',
     start: 'Start service', health: 'Health check', fetch: 'Fetch source', restart: 'Restart service', stop: 'Stop service',
     archive: 'Archive files', checksum: 'Checksum', upload: 'Upload to Google Drive', verify: 'Verify', extract: 'Extract archive',
     backup: 'Backup', remove: 'Remove', deliver: 'Deliver test push', update: 'Run update',
@@ -552,11 +552,11 @@ const STEP_LABELS = {
     record: 'Remove from ATS', reload: 'Reload systemd', validate: 'Validate config', write: 'Write config file',
     prepare: 'Update package lists', install: 'Install packages', enable: 'Start the service', access: 'Grant the service user access'
 };
-const DEPLOY_STEPS = ['clone', 'build', 'unit', 'cloudflare', 'start', 'health'];
+const DEPLOY_STEPS = ['clone', 'deps', 'compile', 'build', 'unit', 'cloudflare', 'start', 'health'];
 // `files` is a step of deleting a service and of creating a tunnel: the job decides what it means.
-const stepLabel = (id, op) => (id === 'files' && /^tunnels\./.test(op || '') && (op === 'tunnels.delete' ? 'Delete tunnel files' : 'Write tunnel files')) || (id === 'files' && op === 'databases.setup' && 'Create the data folder') || (id === 'start' && op === 'databases.setup' && 'Start PostgreSQL') || (id === 'swap' && 'Put it in place') || STEP_LABELS[id] || id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' ');
+const stepLabel = (id, op) => (id === 'files' && /^tunnels\./.test(op || '') && (op === 'tunnels.delete' ? 'Delete tunnel files' : 'Write tunnel files')) || (id === 'files' && op === 'databases.setup' && 'Create the data folder') || (id === 'start' && op === 'databases.setup' && 'Start PostgreSQL') || (id === 'swap' && (op === 'services.action' || op === 'services.build' ? 'Put the new version in place' : 'Put it in place')) || STEP_LABELS[id] || id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' ');
 const OP_LABELS = {
-    'services.deploy': 'Deploying', 'services.redeploy': 'Redeploying', 'services.delete': 'Deleting', 'services.action': 'Updating',
+    'services.deploy': 'Deploying', 'services.redeploy': 'Redeploying', 'services.build': 'Building', 'services.delete': 'Deleting', 'services.action': 'Updating',
     'backups.create': 'Backing up', 'backups.restore': 'Restoring', 'webhook.test': 'Testing webhook', 'webhook.deliver': 'Deploying a push', 'deployments.rollback': 'Rolling back', 'backups.verify': 'Verifying backup',
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
     'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel',
@@ -569,7 +569,7 @@ const OP_LABELS = {
     'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
-const JOB_NOUN = { 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification',
+const JOB_NOUN = { 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
     'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
@@ -610,7 +610,7 @@ function onJobDone(j) {
     j.done = true;
     const ok = j.status === 'done';
     const noun = JOB_NOUN[j.op] || 'Operation';
-    if (!j.quiet) toast(ok ? `${noun} of ${j.name} finished` : j.end === 'cancelled' ? `${noun} of ${j.name} was cancelled` : `${noun} of ${j.name} failed: ${(j.result && j.result.error) || 'see the log'}`, !ok);
+    if (!j.quiet) toast(ok ? `${noun} of ${j.op === 'system.install' && DEP_INFO[j.name] ? DEP_INFO[j.name][0] : j.name} finished` : j.end === 'cancelled' ? `${noun} of ${j.name} was cancelled` : `${noun} of ${j.name} failed: ${(j.result && j.result.error) || 'see the log'}`, !ok);
     renderJobStrip();
     fetchManage(true);
     afterJob(j);
@@ -621,7 +621,7 @@ function jobStepsHtml(j, deploy) {
     let list = j.steps.slice();
     if (deploy) {
         const seen = new Set(list.map(s => s.id));
-        const base = DEPLOY_STEPS.filter(id => !seen.has(id)).map(id => ({ id, state: 'pending' }));
+        const base = DEPLOY_STEPS.filter(id => !seen.has(id) && !['deps', 'compile'].includes(id) && !(id === 'build' && seen.has('deps'))).map(id => ({ id, state: 'pending' }));
         list = list.concat(base);
         list.sort((a, b) => (DEPLOY_STEPS.indexOf(a.id) + 99 * (DEPLOY_STEPS.indexOf(a.id) < 0)) - (DEPLOY_STEPS.indexOf(b.id) + 99 * (DEPLOY_STEPS.indexOf(b.id) < 0)));
     }
@@ -661,6 +661,7 @@ function resultSummary(j) {
         case 'backups.restore': return 'Backup restored and the service started again.';
         case 'webhook.test': return `${d.message || (d.ok ? 'Accepted' : 'Rejected')}${d.status ? ' (HTTP ' + d.status + ')' : ''}`;
         case 'services.delete': return 'Service deleted.';
+        case 'services.build': return d.restarted ? 'Built, and the service runs the new build.' : 'Built. The service is stopped; it uses the new build when you start it.';
         case 'system.install': return d.already ? `${d.name} was already installed.` : `${d.name} ${d.version ? '(' + d.version + ') ' : ''}was installed.`;
         case 'cloudflare.config.set': return d.restarted ? 'Saved, and cloudflared restarted with the new config.' : 'Saved. cloudflared was not restarted.';
         case 'cloudflare.config.restore': return d.restarted ? 'The earlier version was restored, and cloudflared restarted with it.' : 'The earlier version was restored. cloudflared was not restarted.';
@@ -719,7 +720,7 @@ function paintJob(first) {
 function jobResultHtml(j) {
     if (j.status !== 'done') {
         const r = j.result || {};
-        return `<div class="mg-final bad" role="alert"><h3>${esc(jobLabel(j).replace(/ing$/, 'ing'))} failed</h3><p>${esc(r.error || 'The operation did not finish.')}</p>
+        return `<div class="mg-final bad" role="alert"><h3>${esc(jobLabel(j).replace(/ing$/, 'ing'))} failed</h3><p>${esc(r.error || 'The operation did not finish.')}</p>${/Install Node\.js for newer apps/.test(r.error || '') ? `<div class="mg-btnrow">${nodeInstallHtml()}</div>` : ''}
             <div class="mg-final-act">${J.opts.retry ? '<button class="dk-primary mg-lg" data-act="job-retry">Edit and retry</button>' : ''}<button class="term-btn mg-lg" data-close>Close</button></div></div>`;
     }
     const d = (j.result && j.result.data) || {};
@@ -839,7 +840,7 @@ function bindDomain(root, ns, current, onChange) {
         paint('checking', `<code>https://${esc(v)}</code> <span class="mg-muted">checking...</span>`);
         timer = setTimeout(async () => {
             const r = await GET('/domains/check?domain=' + encodeURIComponent(v));
-            if (readDomain(root, ns) !== v) return;
+            if (!qs('#' + ns + '-dom', root) || readDomain(root, ns) !== v) return;           // the dialog went on, or something else was typed
             const url = `<code>https://${esc(v)}</code>`;
             if (!r.ok) paint('unknown', `${url} <span class="mg-muted">could not be checked (${esc(r.error)}); ats will validate it</span>`);
             else if (!r.data.valid) paint('bad', `<span class="mg-bad">Not a valid hostname:</span> <code>${esc(v)}</code>`);
@@ -1068,7 +1069,7 @@ function onListRefreshed() { if (panelOpen() && !$('mgPanel').querySelector('.mg
 document.addEventListener('click', e => { document.querySelectorAll('.mg-more[open]').forEach(m => { if (!m.contains(e.target)) m.removeAttribute('open'); }); });
 
 function afterJob(j) {
-    if (j.op === 'system.install') { mg.depsAt = 0; mg.tunnels = null; loadDeps().then(() => { if ($('mgSettings').open && S.tab === 'cf') loadCloudflare(); }); }
+    if (j.op === 'system.install') { if (D.insp) { D.insp = null; if ($('dd-insp')) inspectRepo(); } mg.depsAt = 0; mg.tunnels = null; loadDeps().then(() => { if ($('mgSettings').open && S.tab === 'cf') loadCloudflare(); }); }
     if (j.op.startsWith('tunnels.') && $('mgSettings').open && S.tab === 'cf') {
         if (['tunnels.server', 'tunnels.routes.move'].includes(j.op) && j.result && j.result.ok && j.result.data.undo) S.undo = { op: j.op, args: j.result.data.undo };
         loadCloudflare();
@@ -1158,10 +1159,10 @@ async function panelAction(act) {
             return;
         case 'update': {
             const docker = s.runtime === 'docker';
-            const how = docker ? 'pull the latest code, rebuild the Docker image and restart the container' : 'pull the latest code, reinstall dependencies if they changed and restart the service';
+            const how = docker ? 'pull the latest code, rebuild the Docker image and restart the container' : s.build_command && s.runtime !== 'python' ? 'get the latest code and build it while the current version keeps running, then switch to the new one' : 'pull the latest code, reinstall dependencies if they changed and restart the service';
             // confirmDlg escapes its labels itself: plain text here ('&amp;' showed up literally on the button).
             const answer = await confirmDlg({ title: 'Pull and restart ' + name + '?', body: `<p>This will ${how}. The service is briefly unavailable while it restarts.</p>`, confirm: 'Pull & restart',
-                checks: [{ id: 'fresh', label: docker ? 'Also rebuild the image from scratch (no build cache)' : 'Also reinstall dependencies, even if they did not change' }] });
+                checks: [{ id: 'fresh', label: docker ? 'Also rebuild the image from scratch (no build cache)' : s.build_command ? 'Also build again when there is no new code' : 'Also reinstall dependencies, even if they did not change' }] });
             if (!answer) return;
             const fresh = !!answer.checks.fresh;
             adoptJob(await POST(svcPath(name, '/action'), { action: fresh ? 'reinstall_deps' : 'update' }), fresh ? 'Reinstalling' : 'Updating', true);
@@ -1273,6 +1274,8 @@ PANES.overview = {
                     <div class="sec-label">Service</div>
                     ${dl([['Runtime', esc(RT[d.runtime] || d.runtime)], ['Domain', d.domain ? `<a href="https://${esc(d.domain)}" target="_blank" rel="noopener noreferrer">${esc(d.domain)}</a>` : '—'],
                         ['Port', num(d.port) + (d.docker ? ' &rarr; container ' + num(d.docker.container_port) : '')], ['Path', `<code>${esc(d.path)}</code>`],
+                        d.build_command ? ['Build', `<code>${esc(d.build_command)}</code>`] : null, d.start_command ? ['Start', `<code>${esc(d.start_command)}</code>`] : null,
+                        d.runtime === 'static' ? ['Serves', d.static_dir && d.static_dir !== '.' ? `the folder <code>${esc(d.static_dir)}</code>` : 'the repository as it is'] : null, d.app_server === 'asgi' ? ['Server', 'ASGI (uvicorn workers)'] : null,
                         ['Resources', [d.workers != null ? `${d.workers} workers` : '', d.max_memory_mb != null ? fmtMem(d.max_memory_mb) : '', d.cpu_quota != null ? `${d.cpu_quota}% CPU` : ''].filter(Boolean).join(', ') || '—'], ['Updates', d.auto_update ? 'automatic on push' : 'manual only'],
                         d.docker ? ['Container', `<code>${esc(d.docker.container)}</code> from <code>${esc(d.docker.image)}</code>`] : null,
                         ['Created', esc(fmtDate(d.created_at))]])}
@@ -1395,7 +1398,7 @@ PANES.config = {
     init() {
         const d = P.d, host = $('mgp-config'), dock = d.runtime === 'docker';
         // Configuration holds two independent forms: connection and source settings, then resource limits.
-        host.innerHTML = '<div id="mgp-config-main"></div><section class="mg-config-res" aria-labelledby="mgResTitle"><h3 class="mg-config-res-h" id="mgResTitle">Resources</h3><div id="mgp-resources"></div></section>';
+        host.innerHTML = '<div id="mgp-config-main"></div><section class="mg-config-res" id="mgp-build" aria-labelledby="mgBuildTitle" hidden></section><section class="mg-config-res" aria-labelledby="mgResTitle"><h3 class="mg-config-res-h" id="mgResTitle">Resources</h3><div id="mgp-resources"></div></section>';
         const el = $('mgp-config-main');
         const redacted = /\*\*\*/.test(d.repo_url || '');
         el.innerHTML = `<form class="mg-form" id="mgCfg" novalidate autocomplete="off">
@@ -1444,6 +1447,7 @@ PANES.config = {
         $('cf-discard').addEventListener('click', () => { P.dirty.config = false; P.inited.delete('config'); showTab('config'); });
         form.addEventListener('submit', e => { e.preventDefault(); PANES.config.save(); });
         upd();
+        initBuildForm();
         PANES.resources.init();
     },
     collect() {
@@ -1515,6 +1519,75 @@ PANES.config = {
         if (!ok && $('cf-save')) { $('cf-save').textContent = 'Review and save'; PANES.config.update(); }
     }
 };
+
+// ── How it is built and started ────────────────────────────
+// The same fields in the deploy dialog and in Configuration. An ATS that does not know them says so by leaving them out of its answers.
+const BUILD_FIELDS = { python: ['app_server', 'build_command'], node: ['build_command', 'start_command'], static: ['build_command', 'static_dir'] };
+function buildFieldsHtml(prefix, runtime, v) {
+    const field = {
+        app_server: () => `<div class="mg-f"><label for="${prefix}-app_server">Kind of app</label><select class="filter-input" id="${prefix}-app_server"><option value="">WSGI: Flask, Django, Bottle</option><option value="asgi"${v.app_server === 'asgi' ? ' selected' : ''}>ASGI: FastAPI, Starlette, Quart</option></select>
+            <p class="mg-hint">ATS installs the server this kind needs. An app that uses WebSockets and keeps people in memory should have one worker.</p></div>`,
+        build_command: () => `<div class="mg-f"><label for="${prefix}-build_command">Build command <span class="mg-opt">optional</span></label><input class="filter-input" id="${prefix}-build_command" value="${esc(v.build_command || '')}" placeholder="${runtime === 'python' ? 'python manage.py collectstatic --noinput' : 'npm run build'}" maxlength="500" spellcheck="false" autocapitalize="off">
+            <p class="mg-hint">${runtime === 'python' ? 'Runs after the packages are installed, before the start.' : 'Leave empty when there is nothing to build.'} One command, without <code>&amp;&amp;</code>.</p></div>`,
+        start_command: () => `<div class="mg-f"><label for="${prefix}-start_command">Start command <span class="mg-opt">optional</span></label><input class="filter-input" id="${prefix}-start_command" value="${esc(v.start_command || '')}" placeholder="npm start" maxlength="500" spellcheck="false" autocapitalize="off">
+            <p class="mg-hint">The app must listen on the port in the <code>PORT</code> variable.</p></div>`,
+        static_dir: () => `<div class="mg-f"><label for="${prefix}-static_dir">Folder with the finished files</label><input class="filter-input" id="${prefix}-static_dir" value="${esc(v.static_dir || '')}" placeholder="dist" maxlength="200" spellcheck="false" autocapitalize="off">
+            <p class="mg-hint">Inside the repository. It holds the <code>index.html</code>. A dot (<code>.</code>) is the repository itself.</p></div>`
+    };
+    return (BUILD_FIELDS[runtime] || []).map(k => field[k]()).join('');
+}
+// {values, ok}: what the fields say, null for an empty one.
+function readBuildFields(prefix, runtime, root) {
+    const values = {}; let ok = true;
+    (BUILD_FIELDS[runtime] || []).forEach(k => {
+        const el = qs(`#${prefix}-${k}`, root); if (!el) return;
+        const v = el.value.trim();
+        values[k] = v || null;
+        const err = k.endsWith('_command') && /&&|\|\||[;|<>]/.test(v.replace(/"[^"]*"|'[^']*'/g, '')) ? 'One command only. Put several steps in a script in the repository, or in package.json, and name that.'
+            : k === 'static_dir' && (/^\//.test(v) || v.split('/').includes('..')) ? 'A folder inside the repository, such as dist' : '';
+        if (el.tagName === 'INPUT') fieldErr(el, err);
+        if (err) ok = false;
+    });
+    return { values, ok };
+}
+const nodeInstallHtml = () => `<button type="button" class="term-btn" data-act="dep-install" data-dep="nodejs-lts">Install Node.js for newer apps</button>`;
+function nodeLine(d) {
+    const own = (mg.deps || {})['nodejs-lts'], sys = (mg.deps || {}).node;
+    if (!own || !['node', 'static'].includes(d.runtime) || (d.runtime === 'static' && !d.build_command)) return '';
+    const text = d.node ? `Built and run with Node.js ${esc((own.version || '').replace(/^v/, '') || d.node)}, which ATS installed.` : `Uses this server's Node.js${sys && sys.ok ? ' ' + esc(sys.version.replace(/^v/, '')) : ', which is missing'}.`;
+    return `<p class="mg-hint">${text}${own.installable ? ' An app that needs a newer one can have it; the server\'s own stays as it is.' : ''}</p>${own.installable ? `<div class="mg-btnrow">${nodeInstallHtml()}</div>` : ''}`;
+}
+function initBuildForm() {
+    const d = P.d, box = $('mgp-build');
+    if (!BUILD_FIELDS[d.runtime] || !('build_command' in d)) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = `<h3 class="mg-config-res-h" id="mgBuildTitle">Build and start</h3><form class="mg-form" id="mgBuild" novalidate autocomplete="off">
+        ${buildFieldsHtml('cb', d.runtime, d)}
+        ${nodeLine(d)}
+        <p class="mg-hint">${d.runtime === 'python' ? 'Saving installs what is needed and restarts the service.' : 'The new build is made while the site keeps running. If it fails, the running version stays.'}</p>
+        <div class="mg-formbar"><span class="mg-fstate" id="cb-state" aria-live="polite"></span><button type="submit" class="dk-primary mg-lg" id="cb-save">Build now</button></div></form>`;
+    const form = $('mgBuild');
+    const changed = values => Object.keys(values).filter(k => (values[k] || null) !== ((k === 'static_dir' ? d.static_dir || '.' : d[k]) || null));
+    const upd = () => {
+        const r = readBuildFields('cb', d.runtime, form), n = changed(r.values).length;
+        $('cb-state').textContent = !r.ok ? 'Something to fix' : n ? n + (n === 1 ? ' unsaved change' : ' unsaved changes') : 'No changes';
+        $('cb-state').classList.toggle('bad', !r.ok);
+        $('cb-save').textContent = n ? 'Save and build' : 'Build now';
+        $('cb-save').disabled = !r.ok;
+    };
+    form.addEventListener('input', upd);
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const r = readBuildFields('cb', d.runtime, form); if (!r.ok) return;
+        const names = { build_command: 'Build command', start_command: 'Start command', static_dir: 'Folder with the finished files', app_server: 'Kind of app' };
+        const rows = changed(r.values).map(k => ({ key: k, label: names[k], from: d[k] || '—', to: r.values[k] || '—' }));
+        const run = isRunning(curSvc());
+        if (!await confirmDlg({ title: (rows.length ? 'Save and build ' : 'Build ') + P.name + '?', confirm: rows.length ? 'Save and build' : 'Build now',
+            body: (rows.length ? diffHtml(rows) : '') + `<p>${run ? 'The service restarts once the build is done. If the build fails, or the app does not answer, the version that runs now stays.' : 'The service is stopped and stays stopped.'}</p>` })) return;
+        adoptJob(await POST(svcPath(P.name, '/build'), r.values), 'Building', true);
+    });
+    upd();
+}
 
 // ── Resources ──────────────────────────────────────────────
 PANES.resources = {
@@ -2061,12 +2134,13 @@ function deployRead() {
     const val = id => { const el = qs('#' + id, b); return el ? el.value.trim() : null; };
     switch (D.step) {
         case 0: v.name = val('dd-name'); v.repo_url = val('dd-repo'); v.branch = val('dd-branch'); break;
-        case 1: { const r = qs('input[name="dd-rt"]:checked', b); if (r) v.runtime = r.value; const en = val('dd-entry'); if (en != null) v.entrypoint = en; break; }
+        case 1: { const r = qs('input[name="dd-rt"]:checked', b); if (r) v.runtime = r.value; const en = val('dd-entry'); if (en != null) v.entrypoint = en;
+            if (buildOffered()) { v.build = readBuildFields('dd', v.runtime, b).values; v.build_for = v.runtime; } break; }
         case 2: { v.domain = readDomain(b, 'dd'); v.port = val('dd-port'); const cp = val('dd-cport'); if (cp != null) v.container_port = cp;
             const tn = val('dd-tunnel'); if (tn != null) v.tunnel = tn;
             if (v.tunnel === NEW_TUNNEL) v.new_tunnel = { name: val('dd-newtun-name') || '', account: val('dd-newtun-acct') || '' };
             const db = qs('input[name="dd-db"]:checked', b); if (db) v.database_mode = db.value; break; }
-        case 3: ['workers', 'max_memory_mb', 'cpu_quota'].forEach(k => { const x = val('dd-' + k); if (x != null) v[k] = x; }); v.env = readEnv(b, 'dd').env; v.auto_update = qs('#dd-auto', b).checked; break;
+        case 3: ['workers', 'max_memory_mb', 'cpu_quota'].forEach(k => { const x = val('dd-' + k); if (x != null) { if (k === 'workers' && x !== String(v[k])) v.workers_picked = true; v[k] = x; } }); v.env = readEnv(b, 'dd').env; v.auto_update = qs('#dd-auto', b).checked; break;
     }
 }
 
@@ -2116,19 +2190,37 @@ function dockerReason() {
 // Offered once this server's ATS says what it found in the code: an older ATS does not know the setting.
 const entryOffered = () => D.v.runtime === 'python' && !!(D.insp && D.insp.data && 'entrypoint' in D.insp.data);
 function dRuntime() {
-    const v = D.v, ok = dockerUsable();
+    const v = D.v, ok = dockerUsable(), oldAts = !!(D.insp && D.insp.data && !('app' in D.insp.data));
     const card = (id, title, desc, dis, why) => `<label class="mg-rtcard${dis ? ' off' : ''}"><input type="radio" name="dd-rt" value="${id}"${v.runtime === id ? ' checked' : ''}${dis ? ' disabled' : ''}${why ? ` aria-describedby="dd-rt-${id}-why"` : ''}>
         <span class="mg-rtc-t">${title}</span><span class="mg-rtc-d">${desc}</span>${why ? `<span class="mg-rtc-why" id="dd-rt-${id}-why">Unavailable: ${esc(why)}</span>` : ''}</label>`;
     return `<div class="mg-form"><fieldset class="mg-fs"><legend>Runtime</legend><div class="mg-rtcards" role="radiogroup" aria-label="Runtime">
-        ${card('python', 'Python', 'Flask or any WSGI app, served by gunicorn in a virtualenv. Needs a requirements.txt.')}
-        ${card('node', 'Node', 'Node.js app. Dependencies are installed with npm and the app is started by the unit.')}
+        ${card('python', 'Python', 'Flask, Django, FastAPI and the like, in a virtualenv. Needs a requirements.txt.')}
+        ${card('node', 'Node', 'A Node.js app, also one that is built first, such as Next.js, Nuxt or NestJS.')}
+        ${card('static', 'Static site', 'Plain HTML, or a site that builds to files, such as Vite, Astro or React.', oldAts, oldAts ? 'the ATS on this server is too old. Update it first.' : '')}
         ${card('docker', 'Docker <span class="mg-opt">optional</span>', 'Builds the repository Dockerfile and runs it as a container, wrapped by systemd so start, stop and logs work the same.', !ok, ok ? '' : dockerReason())}
         </div></fieldset>
         <div class="mg-f" id="dd-entry-box"${entryOffered() ? '' : ' hidden'}><label for="dd-entry">App entry point</label><input class="filter-input" id="dd-entry" value="${esc(v.entrypoint || '')}" placeholder="app:app" spellcheck="false" autocapitalize="off">
             <p class="mg-hint">${ENTRY_HINT}</p></div>
+        <div id="dd-build-box">${buildBox()}</div>
         <p class="mg-hint">The runtime cannot be changed after deploy. Python and Node never need Docker.</p>
         <p class="mg-hint" id="dd-insp" aria-live="polite">${inspectNote()}</p></div>`;
 }
+// Filled in from what ATS found in the code; what is typed here wins.
+const buildOffered = () => !!(BUILD_FIELDS[D.v.runtime] && D.insp && D.insp.data && 'app' in D.insp.data);
+function buildFor(runtime) {
+    const app = D.insp && D.insp.data && D.insp.data.app;
+    return app && app.runtime === runtime ? { build_command: app.build_command, start_command: app.start_command, static_dir: app.static_dir, app_server: app.app_server } : runtime === 'static' ? { static_dir: '.' } : {};
+}
+// Said above the fields: without it the deploy would only fail later.
+function nodeMissing() {
+    const d = D.insp && D.insp.data;
+    if (!d || !d.node_missing || !['node', 'static'].includes(D.v.runtime)) return '';
+    const why = ((d.advice || []).find(x => /Node\.js/.test(x)) || '').split(' Install Node.js')[0];
+    return `<div class="mg-note warn" role="status"><b>${esc(why || 'This server needs a newer Node.js for this app.')}</b> Install one for the apps that need it; services that run now keep theirs.
+        <div class="mg-btnrow">${nodeInstallHtml()}</div></div>`;
+}
+const buildBox = () => buildOffered() ? nodeMissing() + buildFieldsHtml('dd', D.v.runtime, D.v.build && D.v.build_for === D.v.runtime ? D.v.build : buildFor(D.v.runtime)) : '';
+function paintBuild() { const box = $('dd-build-box'); if (box) box.innerHTML = buildBox(); }
 // Look at the repository once per repository and branch: runtime, ports and database, read on the server from a shallow clone.
 function inspectRepo() {
     const v = D.v, key = v.repo_url + '#' + v.branch;
@@ -2141,6 +2233,8 @@ function inspectRepo() {
             if (r.data.runtime && !v.runtime_picked && (r.data.runtime !== 'docker' || dockerUsable())) v.runtime = r.data.runtime;
             if (r.data.container_port && !v.container_port_picked) v.container_port = r.data.container_port;
             if (r.data.database_mode && !v.database_picked) v.database_mode = r.data.database_mode;
+            v.build = null; paintBuild();
+            if (r.data.app && r.data.app.workers && !v.workers_picked) v.workers = r.data.app.workers;
             if (r.data.entrypoint && !v.entrypoint_picked) { v.entrypoint = r.data.entrypoint; const en = $('dd-entry'); if (en) en.value = v.entrypoint; }
         } else insp.error = r.error || 'Could not look at the repository';
         const note = $('dd-insp'); if (note) note.innerHTML = inspectNote();
@@ -2155,7 +2249,9 @@ function inspectNote() {
     if (i.error) return `<span class="mg-muted">Could not look at the code: ${esc(i.error)}</span>`;
     if (!i.data) return '<span class="mg-muted">Looking at the code…</span>';
     const d = i.data, bits = [];
-    if (d.runtime) bits.push(`Looks like a <b>${esc(RT[d.runtime] || d.runtime)}</b> app.`);
+    if (d.framework) bits.push(`Looks like <b>${esc(d.framework)}</b>.`);
+    else if (d.runtime) bits.push(`Looks like a <b>${esc(RT[d.runtime] || d.runtime)}</b>${d.runtime === 'static' ? '' : ' app'}.`);
+    if (d.app && d.app.note) bits.push(`<b>${esc(d.app.note)}</b>`);
     if (d.ports && d.ports.length) bits.push('Ports in the code: ' + d.ports.slice(0, 3).map(p => `<code>${esc(p.port)}</code> <span class="mg-muted">${esc(p.source)}</span>`).join(', ') + '.');
     if (d.entrypoint && D.v.runtime === 'python') bits.push(`Starts from <code>${esc(d.entrypoint)}</code> <span class="mg-muted">${esc(d.entrypoint_source || '')}</span>.`);
     if (d.entrypoint_warning && D.v.runtime === 'python') bits.push(`<b>${esc(d.entrypoint_warning)}</b>`);
@@ -2163,7 +2259,7 @@ function inspectNote() {
     return bits.join(' ') || '<span class="mg-muted">Nothing found to suggest; the defaults apply.</span>';
 }
 function bRuntime(b) {
-    qs('.mg-rtcards', b).addEventListener('change', e => { D.v.runtime_picked = true; D.v.runtime = e.target.value; $('dd-entry-box').hidden = !entryOffered(); $('dd-insp').innerHTML = inspectNote(); });
+    qs('.mg-rtcards', b).addEventListener('change', e => { D.v.runtime_picked = true; D.v.runtime = e.target.value; D.v.build = null; paintBuild(); $('dd-entry-box').hidden = !entryOffered(); $('dd-insp').innerHTML = inspectNote(); });
     $('dd-entry').addEventListener('input', () => { D.v.entrypoint_picked = true; });
     inspectRepo();
 }
@@ -2225,6 +2321,7 @@ function deployPayload() {
     if (v.port) p.port = +v.port;
     if (v.runtime === 'docker') p.container_port = +v.container_port;
     if (entryOffered() && v.entrypoint) p.entrypoint = v.entrypoint;
+    if (v.build && v.build_for === v.runtime && buildOffered()) Object.assign(p, v.build);        // empty ones too: they say that there is none
     p.database_mode = v.database_mode || 'local';
     if (v.tunnel === NEW_TUNNEL) p.new_tunnel = v.new_tunnel;
     else if (v.tunnel) p.tunnel = v.tunnel;
@@ -2237,7 +2334,8 @@ function dReview() {
     const tag = (k) => +v[k] === +df[k] ? ' <span class="mg-muted">default</span>' : ' <span class="mg-muted">default ' + df[k] + '</span>';
     return `<div class="mg-form"><div id="dd-err" class="mg-form-err" role="alert" ${D.err ? '' : 'hidden'}>${esc(D.err)}</div>
         ${dl([['Name', `<b>${esc(v.name)}</b>`], ['Repository', `<code>${esc(repoShort(v.repo_url))}</code>${v.github_repo ? ' <span class="mg-muted">private, cloned through gh on the server</span>' : /@/.test(v.repo_url.replace(/^git@/, '')) ? ' <span class="mg-muted">token hidden</span>' : ''}`], ['Branch', `<code>${esc(v.branch)}</code>`],
-            ['Runtime', esc(RT[v.runtime])], entryOffered() ? ['Entry point', `<code>${esc(v.entrypoint || 'app:app')}</code>`] : null, ['Address', `<a href="https://${esc(v.domain)}" target="_blank" rel="noopener noreferrer">https://${esc(v.domain)}</a>`],
+            ['Runtime', esc(RT[v.runtime])], ...(v.build && buildOffered() ? [v.build.build_command ? ['Build', `<code>${esc(v.build.build_command)}</code>`] : null, v.build.start_command ? ['Start', `<code>${esc(v.build.start_command)}</code>`] : null,
+                v.runtime === 'static' ? ['Serves', v.build.static_dir && v.build.static_dir !== '.' ? `<code>${esc(v.build.static_dir)}</code>` : 'the repository as it is'] : null, v.build.app_server === 'asgi' ? ['Kind of app', 'ASGI'] : null] : []), entryOffered() ? ['Entry point', `<code>${esc(v.entrypoint || 'app:app')}</code>`] : null, ['Address', `<a href="https://${esc(v.domain)}" target="_blank" rel="noopener noreferrer">https://${esc(v.domain)}</a>`],
             mg.tunnels && mg.tunnels.tunnels.length ? ['Tunnel', v.tunnel === NEW_TUNNEL ? `new tunnel <b>${esc(v.new_tunnel.name)}</b> <span class="mg-muted">made while deploying</span>` : esc(tunnelName(v.tunnel || mg.tunnels.default))] : null,
             ['Port', v.port ? esc(v.port) : '<span class="mg-muted">first free from 8000</span>'], v.runtime === 'docker' ? ['Container port', esc(v.container_port)] : null,
             ['Workers', esc(v.workers) + tag('workers')], ['Max memory', fmtMem(+v.max_memory_mb) + tag('max_memory_mb')], ['CPU quota', esc(v.cpu_quota) + '%' + tag('cpu_quota')],
@@ -2258,6 +2356,7 @@ function deployValidate(i) {
         bad('dd-branch', !BRANCH_RE.test(v.branch) || v.branch.includes('..') ? 'Branch name is not valid' : '');
     } else if (i === 1) {
         if (entryOffered()) bad('dd-entry', v.entrypoint && !ENTRY_RE.test(v.entrypoint) ? ENTRY_ERR : '');
+        if (buildOffered() && !readBuildFields('dd', v.runtime, b).ok) ok = false;
     } else if (i === 2) {
         const d = D.dp;
         const dom = qs('#dd-sub, #dd-manual', b), vis = qs('input[name="dd-mode"]:checked', b);
@@ -2365,7 +2464,7 @@ function renderGeneral() {
         <div class="mg-inline mg-adddom"><input class="filter-input" id="st-newdom" placeholder="example.com" aria-label="New domain" spellcheck="false" autocapitalize="off" autocomplete="off"><button type="button" class="term-btn" id="st-adddom">Add domain</button></div>
         <div class="sec-label">Defaults for new services</div>
         <div class="mg-grid3">
-            <div class="mg-f mg-f-sm"><label for="st-runtime">Runtime</label><select class="filter-input" id="st-runtime"><option value="python">Python</option><option value="node">Node</option><option value="docker"${dockerUsable() ? '' : ' disabled'}>Docker${dockerUsable() ? '' : ' (unavailable)'}</option></select></div>
+            <div class="mg-f mg-f-sm"><label for="st-runtime">Runtime</label><select class="filter-input" id="st-runtime"><option value="python">Python</option><option value="node">Node</option><option value="static">Static site</option><option value="docker"${dockerUsable() ? '' : ' disabled'}>Docker${dockerUsable() ? '' : ' (unavailable)'}</option></select></div>
             <div class="mg-f mg-f-sm"><label for="st-branch">Branch</label><input class="filter-input" id="st-branch" value="${esc(dr.defaults.branch)}" spellcheck="false" autocapitalize="off"></div>
             ${numField('st-workers', 'workers', 'Workers', dr.defaults.workers, lim.workers)}
             ${numField('st-mem', 'max_memory_mb', 'Max memory', dr.defaults.max_memory_mb, lim.max_memory_mb)}
@@ -2940,6 +3039,7 @@ const DEP_INFO = {
     rclone: ['rclone', 'This installs the <code>rclone</code> package from your distribution. You still configure the Google Drive remote on that server with <code>rclone config</code>.'],
     git: ['git', 'This installs the <code>git</code> package from your distribution.'],
     node: ['Node.js', 'This installs the <code>nodejs</code> and <code>npm</code> packages from your distribution, for services with the Node runtime.'],
+    'nodejs-lts': ['Node.js for newer apps', 'This downloads the current long-term version of Node.js from <code>nodejs.org</code>, checks it, and keeps it in a folder of ATS\'s own. Only services that need a newer Node.js than the server\'s own use it, from their next build.'],
     npm: ['npm', 'This installs the <code>nodejs</code> and <code>npm</code> packages from your distribution, for services with the Node runtime.'],
     cloudflared: ['cloudflared', 'This adds Cloudflare\'s own signed package repository (<code>pkg.cloudflare.com</code>) to the server and installs <code>cloudflared</code> from it, the program that runs your tunnels.']
 };
@@ -2947,7 +3047,7 @@ async function installDependency(name) {
     const [label, what] = DEP_INFO[name] || [name, ''];
     const server = document.querySelector('#activeServer option:checked')?.textContent || 'this server';
     const ok = await confirmDlg({ title: `Install ${label} on ${server}?`, confirm: `Install ${label}`,
-        body: `<p>${what}</p><p>It runs as root on <b>${esc(server)}</b>, needs internet access and can take a minute or two. ${name === 'cloudflared' ? '' : 'Nothing is downloaded except the distribution\'s own packages.'}</p>` });
+        body: `<p>${what}</p><p>It runs as root on <b>${esc(server)}</b>, needs internet access and can take a minute or two. ${['cloudflared', 'nodejs-lts'].includes(name) ? '' : 'Nothing is downloaded except the distribution\'s own packages.'}</p>` });
     if (!ok) return;
     adoptJob(await POST('/dependencies/install', { name }), 'Installing', true);
 }

@@ -40,7 +40,7 @@ AI_GROUPS = {
              'cloudflare.dns.check', 'backups.list'),
     'create': ('services.deploy',),
     'edit': ('services.config.set', 'services.env.set', 'services.resources', 'webhook.set', 'cloudflare.dns.set'),
-    'deploy': ('services.redeploy', 'deployments.rollback'),
+    'deploy': ('services.redeploy', 'services.build', 'deployments.rollback'),
     'control': ('services.action', 'backups.create'),
     'delete': ('services.delete', 'services.logs.clear'),
 }

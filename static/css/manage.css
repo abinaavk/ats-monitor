@@ -362,7 +362,9 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 #mgSettings { height: min(780px, 92dvh); }
 .mg-dfoot { padding: 0.85rem 1.25rem; border-top: 1px solid var(--line); flex-shrink: 0; align-items: center; }
 .dk-dialog .mg-dfoot { padding: 0.85rem 1.25rem; }
-.mg-rtcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.mg-rtcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+#dd-build-box { display: grid; gap: 1rem; }
+#dd-build-box:empty { display: none; }
 .mg-rtcard { position: relative; display: flex; flex-direction: column; gap: 0.4rem; padding: 0.9rem 1rem; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); cursor: pointer; }
 .mg-rtcard:hover:not(.off) { border-color: var(--text-3); }
 .mg-rtcard input { position: absolute; top: 0.9rem; right: 0.9rem; accent-color: var(--hl); width: 16px; height: 16px; margin: 0; }
