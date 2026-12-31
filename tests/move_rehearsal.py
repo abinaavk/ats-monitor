@@ -75,7 +75,7 @@ class Rehearsal(unittest.TestCase):
             if value:
                 return value
             time.sleep(.5)
-        self.fail(f"{what} did not happen in {seconds} seconds\n{json.dumps(self.ask('GET', '/api/moves'))[:3000]}\n" + (self.folder / 'monitor.log').read_text()[-3000:])
+        self.fail(f"{what} did not happen in {seconds} seconds\n{json.dumps(self.state())[:3000]}\n" + (self.folder / 'monitor.log').read_text()[-3000:])
 
     def state(self):
         listed = self.ask('GET', '/api/moves')[1]['data']['moves']

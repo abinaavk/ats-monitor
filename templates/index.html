@@ -597,6 +597,20 @@
             <button class="term-btn srv-primary" id="lbStart" type="submit" disabled>Start load balancing</button>
           </form></article>
         <p class="st-note">Cloudflare sends each visitor to the nearest healthy copy, so this keeps a site up but does not split visitors evenly. Pushes update the main server first; the copies follow once it is healthy.</p>
+        <div class="st-heading lc-heading"><div><h2>Live copies</h2><p>For a site that keeps data. A primary server runs it, and a secondary follows with its database, files and settings, ready to take its place.</p></div></div>
+        <div id="lcList" aria-live="polite"><p class="st-muted">Loading…</p></div>
+        <article class="st-card lb-add" id="lcAdd" hidden><h3>Keep a live copy</h3>
+          <form id="lcForm" autocomplete="off">
+            <div class="lb-pick"><div><label for="lcFrom">Primary: the server it runs on now</label><select class="filter-input" id="lcFrom" required></select></div>
+              <div><label for="lcService">Site</label><select class="filter-input" id="lcService" required disabled></select></div>
+              <div><label for="lcTo">Secondary</label><select class="filter-input" id="lcTo" required disabled></select></div></div>
+            <div id="lcCheck" aria-live="polite"></div>
+            <fieldset class="lb-copies" id="lcMode" hidden><legend>How the database is copied</legend>
+              <label class="lb-choice"><input type="radio" name="lcModeOf" value="safe" checked> <span><strong>Safe</strong> <small>A save counts only once both servers have it. A server that dies takes nothing with it.</small></span></label>
+              <label class="lb-choice"><input type="radio" name="lcModeOf" value="fast"> <span><strong>Fast</strong> <small>Saving does not wait. The last moment can be missing if the primary dies.</small></span></label></fieldset>
+            <button class="term-btn srv-primary" id="lcStart" type="submit" disabled>Start the live copy</button>
+          </form></article>
+        <p class="st-note">Only PostgreSQL databases made by ATS are copied as they change. SQLite and files follow about once a minute. Backups are made on the primary only.</p>
       </section>
       <section class="st-panel" id="st-move" aria-labelledby="st-nav-move" hidden>
         <div class="st-heading"><div><h2>Move a site</h2><p>Bring a site to another server with its code, settings, files, databases, backups and address. It keeps running while it is copied, is away for a short time at the end, and the old copy stays as a way back until you delete it.</p></div>
@@ -807,6 +821,7 @@
 <script src="/static/js/integrations.js"></script>
 <script src="/static/js/balance.js"></script>
 <script src="/static/js/moves.js"></script>
+<script src="/static/js/copies.js"></script>
 
 </body>
 </html>

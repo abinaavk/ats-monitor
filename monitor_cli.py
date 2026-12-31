@@ -119,9 +119,10 @@ async def control(store):
     import hooks_runtime
     import balance
     import central_backups
+    import copies
     import moves
     await asyncio.gather(heartbeat(os.environ.get('MONITOR_HEARTBEAT')), ats_fleet.worker(store), ats_fleet.backup_worker(store), ats_routing.worker(hooks_runtime),
-                         ats_catchup.worker(hooks_runtime), central_backups.worker(), balance.worker(), moves.worker())
+                         ats_catchup.worker(hooks_runtime), central_backups.worker(), balance.worker(), moves.worker(), copies.worker())
 
 
 def registry_backups(store, args, parser):
