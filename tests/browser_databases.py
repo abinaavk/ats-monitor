@@ -127,10 +127,9 @@ try:
             text = lambda sel: page.locator(sel).inner_text()
 
             page.goto(origin); page.wait_for_selector('#activeServer:not([disabled])')
-            # On a phone the page is reached from Services: the bottom bar has no room for a seventh button.
             if width < 900:
-                page.click('.tabbar [data-tab=manage]'); page.click('#tab-manage .db-switch [data-go=databases]')
-                check(page.locator('.tabbar [data-tab=manage].active').count() == 1, f'{width}px: Services stays marked in the bottom bar')
+                page.click('.tabbar [data-tab=databases]')
+                check(page.locator('.tabbar .active').get_attribute('data-tab') == 'databases', f'{width}px: Databases has a button of its own in the bottom bar')
             else: page.click('.nav-link[data-tab=databases]')
             page.wait_for_selector('[data-act=setup]'); shot('1-not-set-up')
 

@@ -200,7 +200,7 @@ document.querySelectorAll('.nav-link').forEach(btn => {
 // Bottom bar mirrors the sidebar buttons; it just clicks the real .nav-link. Settings is in the top bar.
 function syncTabbar() {
     document.querySelectorAll('.tb-btn[data-tab]').forEach(b => {
-        const on = b.dataset.tab === (activeTab === 'databases' ? 'manage' : activeTab);      // Databases sits beside Services on phones
+        const on = b.dataset.tab === activeTab;
         b.classList.toggle('active', on);
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
@@ -214,7 +214,6 @@ document.querySelectorAll('.tb-btn[data-tab]').forEach(b => b.addEventListener('
 }));
 document.getElementById('hdrSettings')?.addEventListener('click', () => { document.querySelector('.nav-link[data-tab="settings"]')?.click(); window.scrollTo(0, 0); });
 syncTabbar();
-document.querySelectorAll('.db-switch [data-go]').forEach(b => b.addEventListener('click', () => document.querySelector('.nav-link[data-tab="' + b.dataset.go + '"]')?.click()));
 
 // Active alerts are shown on the Activity button wherever you are.
 window.setActivityBadge = count => {

@@ -313,6 +313,8 @@ class Tests(unittest.TestCase):
         ident = self.begin(self.b, self.c)
         self.work(ident)
         self.ask('DELETE', '/' + ident, status=202)
+        self.assertEqual([(s['main'], s['words']) for s in self.ask('GET')['data']['groups'][0]['servers']],
+                         [(True, 'Serves the site alone'), (False, 'Being removed'), (False, 'Being removed')])
         balance.work_once(self.store, ident)
         self.assertEqual(self.ask('GET')['data']['groups'], [])
         self.assertEqual((self.a.services, self.b.services, self.c.services, self.a.role), ({'demo'}, set(), set(), None))
