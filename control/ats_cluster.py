@@ -867,8 +867,9 @@ class Store:
             row = db.execute('SELECT at,protocol FROM agent_seen WHERE server_id=?', (sid,)).fetchone()
         return (row['at'], row['protocol']) if row else (None, None)
 
-    def agent_send(self, server, body, headers, timeout):
-        """Queue one signed request for a connected server and wait for its reply: (status, reply dict)."""
+    def agent_send(self, server, body, headers, timeout, collect=None):
+        """Queue one signed request for a connected server and wait for its reply: (status, reply dict). With `collect`, give up
+        when the server has not fetched it within that many seconds (a connection that was lost shows after 75 only)."""
         rid = uuid.uuid4().hex
         now = time.time()
         with self.db() as db:
@@ -884,11 +885,13 @@ class Store:
                 if row and row['state'] == 'done':
                     reply = _safe_json(row['reply'] or '') or {}
                     return row['status'], reply
+                if collect and row and row['state'] == 'pending' and time.time() - now > collect:
+                    break
                 time.sleep(pause)
                 pause = min(pause * 1.5, 0.2)
             with self.db() as db:
-                row = db.execute('SELECT state FROM agent_queue WHERE id=?', (rid,)).fetchone()
-            if row and row['state'] == 'pending':
+                never = db.execute("DELETE FROM agent_queue WHERE id=? AND state='pending'", (rid,)).rowcount     # so it cannot be fetched any more
+            if never:
                 raise TransportError(f"{server['name']} has not collected the request: its ATS is not connected to this Monitor. "
                                      'Check that the ATS daemon is running there ("server doctor").', 'unavailable')
             raise TransportError(f"Timed out waiting for {server['name']} to answer.", 'timeout')
@@ -1043,7 +1046,7 @@ def connected_by_agent(server, store=None):
     return bool(seen and time.time() - seen < AGENT_FRESH)
 
 
-def remote(server, payload, *, timeout=None):
+def remote(server, payload, *, timeout=None, collect=None):
     if server['local'] or not server['connected'] or not server['secret']:
         raise TransportError('Selected Global server is disconnected or revoked', 'disabled')
     body = json.dumps(payload, separators=(',', ':')).encode()
@@ -1058,7 +1061,7 @@ def remote(server, payload, *, timeout=None):
             raise TransportError(f"{server['name']} is not connected: its ATS has not reached this Monitor in the last "
                                  f'{AGENT_FRESH} seconds. Check that the ATS daemon is running there ("server doctor").', 'unavailable')
         host = server['name']
-        status, result = store.agent_send(server, body, headers, wait + 5)
+        status, result = store.agent_send(server, body, headers, wait + 5, collect)
         if status != 200:
             raise _http_failure(host, status, {}, json.dumps(result).encode())
     else:

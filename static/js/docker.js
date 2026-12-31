@@ -30,6 +30,7 @@ async function dkApi(url, opts = {}) {
         const r = await fetch(url, o);
         if (r.status === 401) { window.atsToLogin(); return { ok: false, error: 'signed out' }; }
         const d = await r.json().catch(() => ({}));
+        if (d.ok && d.data && d.data.pending) return window.mgKit.pendingAnswer(d.data);       // the server did not answer yet (docs/jobs.md)
         if (!r.ok) return { ok: false, error: d.error || `HTTP ${r.status}` };
         return { ok: true, ...d };
     } catch (e) {
