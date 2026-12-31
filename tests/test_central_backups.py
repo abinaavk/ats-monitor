@@ -117,7 +117,7 @@ def fake_remote(server, payload, timeout=None):
         data, i = FILES[q['filename']], int(q['index'])
         piece = data[i * 2097152:(i + 1) * 2097152]
         if os.environ.get('CORRUPT') and i == 1:
-            piece = b'x' + piece[1:]
+            piece = bytes([piece[0] ^ 1]) + piece[1:]
         return {'status': 200, 'body': {'ok': True, 'data': {'filename': q['filename'], 'index': i, 'parts': 3, 'size': len(data),
                 'sha256': hashlib.sha256(data).hexdigest() if i == 0 else None, 'data': base64.b64encode(piece).decode()}}}
     raise AssertionError(path)
