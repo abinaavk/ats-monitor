@@ -50,11 +50,48 @@ class TunnelRoutes(Base):
         self.assertEqual(self.c.patch(u, json={'name': 'renamed'}, headers=H).status_code, 200)
         self.assertEqual(self.c.post(u + '/default', json={}, headers=H).status_code, 200)
         for action in ('start', 'stop', 'restart'):
-            self.assertEqual(self.c.post(u + '/action', json={'action': action}, headers=H).status_code, 200)
+            r = self.c.post(u + '/action', json={'action': action}, headers=H)
+            self.assertEqual(r.status_code, 202)        # a job: it finishes on the server even if the restart cuts this connection
+            self.wait_job(self.j(r)['data']['job_id'])
         self.assertEqual(self.c.post('/api/manage/tunnels/adopt', json={'config': '/etc/cloudflared/config.yml', 'service': 'cloudflared', 'name': 'home'}, headers=H).status_code, 200)
         self.assertEqual(self.sent('tunnels.rename'), [{'id': TUNNEL, 'name': 'renamed'}])
         self.assertEqual([x['action'] for x in self.sent('tunnels.action')], ['start', 'stop', 'restart'])
         self.assertEqual(self.sent('tunnels.adopt'), [{'config': '/etc/cloudflared/config.yml', 'service': 'cloudflared', 'name': 'home'}])
+
+    def test_the_server_link_impact_and_moving_routes(self):
+        u = '/api/manage/tunnels/' + TUNNEL
+        self.assertEqual(self.c.get(u + '/impact').status_code, 200)
+        self.assertEqual(self.sent('tunnels.impact'), [{'id': TUNNEL}])
+        r = self.c.post(u + '/action', json={'action': 'restart', 'confirm_server_link': True}, headers=H)
+        self.wait_job(self.j(r)['data']['job_id'])
+        self.assertEqual(self.sent('tunnels.action'), [{'id': TUNNEL, 'action': 'restart', 'confirm_server_link': True}])
+        r = self.c.post(u + '/server', json={}, headers=H)
+        self.assertEqual(r.status_code, 202)
+        self.wait_job(self.j(r)['data']['job_id'])
+        self.assertEqual(self.sent('tunnels.server'), [{'id': TUNNEL}])
+        r = self.c.post(u + '/move', json={'to': 'apps', 'hostnames': ['Shop.Example.com']}, headers=H)
+        self.assertEqual(r.status_code, 202)
+        self.wait_job(self.j(r)['data']['job_id'])
+        self.assertEqual(self.sent('tunnels.routes.move'), [{'from': TUNNEL, 'to': 'apps', 'hostnames': ['shop.example.com']}])
+        r = self.c.delete(u, json={'confirm': 'edge', 'confirm_server_link': True}, headers=H)
+        self.wait_job(self.j(r)['data']['job_id'])
+        self.assertEqual(self.sent('tunnels.delete'), [{'id': TUNNEL, 'confirm': 'edge', 'confirm_server_link': True}])
+        for method, path, body in (('post', u + '/move', {'to': 'apps', 'hostnames': []}), ('post', u + '/move', {'to': 'a b', 'hostnames': ['x.example.com']}),
+                                   ('post', u + '/move', {'to': 'apps', 'hostnames': ['not a host']}), ('post', u + '/server', {'x': 1}),
+                                   ('post', u + '/action', {'action': 'stop', 'confirm_server_link': 'yes'})):
+            self.assertEqual(getattr(self.c, method)(path, json=body, headers=H).status_code, 400, (path, body))
+        self.assertEqual(activity.classify('POST', u + '/move', {})[0], 'tunnel_routes_moved')
+        self.assertEqual(activity.classify('POST', u + '/server', {})[0], 'tunnel_server_link_moved')
+
+    def test_a_deploy_can_ask_for_a_new_tunnel(self):
+        body = {'name': 'shop', 'repo_url': 'https://github.com/o/r.git', 'domain': 'shop.example.com'}
+        self.assertEqual(manage_api._validate_deploy(dict(body, new_tunnel={'name': 'shop-own', 'account': 'abcd1234'}))['new_tunnel'],
+                         {'name': 'shop-own', 'account': 'abcd1234'})
+        for wanted, extra in (({'name': 'x y', 'account': 'abcd1234'}, {}), ({'name': 'ok', 'account': 'nope'}, {}),
+                              ({'name': 'ok', 'account': 'abcd1234', 'x': 1}, {}), ('ok', {}),
+                              ({'name': 'ok', 'account': 'abcd1234'}, {'tunnel': 'default'})):
+            with self.assertRaises(manage_api.ApiError):
+                manage_api._validate_deploy(dict(body, new_tunnel=wanted, **extra))
 
     def test_setting_the_account_of_a_tunnel(self):
         u = '/api/manage/tunnels/' + TUNNEL + '/account'

@@ -452,6 +452,12 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         if(data?.data?.pending)return {ok:false,code:'waiting',error:data.data.note||'It is still being done.'};
         return data&&typeof data.ok==='boolean'?data:{ok:false,error:'HTTP '+reply.status};
     }
+    // A read from another server than the selected one (Tunnels lists every server's tunnels).
+    async function get(id,path) {
+        const reply=await originalFetch(path,{headers:{'X-Requested-With':'ats-monitor','X-ATS-Target':id},credentials:'same-origin'});
+        const data=await reply.json().catch(()=>null);
+        return data&&typeof data.ok==='boolean'?data:{ok:false,error:'HTTP '+reply.status};
+    }
     const jobId=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
     // A change is sent again when the connection to the Monitor breaks. It has an id that is never carried out twice, so this is safe
     // also when the first one arrived and only its answer was lost.
@@ -582,6 +588,6 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         catch(error){show(error.message,true);}finally{form.elements.codeValue.value='';submit.disabled=false;}
     });
     // The fleet panel (fleet.js) reuses these so it shares one session, CSRF and message line.
-    window.atsServers={others,on,jobId,json,change,show,el,button,copy,reload:load};
+    window.atsServers={others,on,get,jobId,json,change,show,el,button,copy,reload:load};
     document.dispatchEvent(new Event('ats-servers-ready'));
 })();
