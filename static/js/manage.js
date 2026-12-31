@@ -666,6 +666,15 @@ function jobResultHtml(j) {
             <div class="mg-final-act">${J.opts.retry ? '<button class="dk-primary mg-lg" data-act="job-retry">Edit and retry</button>' : ''}<button class="term-btn mg-lg" data-close>Close</button></div></div>`;
     }
     const d = (j.result && j.result.data) || {};
+    if (isDeployOp(j) && d.url && !d.webhook) {
+        return `<div class="mg-final ok"><h3>${j.op === 'services.deploy' ? 'Deployed' : 'Redeployed'}</h3>
+            <dl class="mg-dl mg-dl-wide">
+                <dt>URL</dt><dd><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.url)}</a></dd>
+                <dt>Port</dt><dd>${esc(d.port)} <span class="mg-muted">${esc(RT[d.runtime] || d.runtime)}</span></dd>
+            </dl>
+            <p class="mg-muted">${j.op === 'services.deploy' ? 'The Monitor now adds the push webhook to the repository. The Git and webhook tab shows whether that worked.' : 'Pushes keep reaching it through the Monitor. Check the Git and webhook tab if the repository changed.'}</p>
+            <div class="mg-final-act"><button class="dk-primary mg-lg" data-act="job-open" data-name="${esc(d.name || j.name)}">Open service</button><button class="term-btn mg-lg" data-close>Close</button></div></div>`;
+    }
     if (isDeployOp(j) && d.webhook) {
         const mask = '&bull;'.repeat(20);
         return `<div class="mg-final ok"><h3>${j.op === 'services.deploy' ? 'Deployed' : 'Redeployed'}</h3>
@@ -1729,27 +1738,20 @@ PANES.hook = {
             case 'copy-url': copyText(s.url, 'Webhook URL'); break;
             case 'copy-central-url': copyText(P.hookCentral.payload_url, 'Webhook URL'); break;
             case 'copy-central-secret': copyText(P.hookCentral.secret, 'Secret'); break;
-            case 'connect': b.disabled = true; await changeCentralHook('connect'); break;
+            case 'connect': b.disabled = true; b.textContent = 'Connecting…'; await connectHook(false); break;
             case 'rotate-central': {
                 const ok = await confirmDlg({ title: 'Rotate the webhook secret?', danger: true, confirm: 'Rotate secret',
-                    body: '<p>The old secret stops working immediately. Update the secret in the GitHub webhook settings, or deliveries will be rejected with 401 until you do.</p>' });
-                if (ok) await changeCentralHook('rotate');
+                    body: '<p>The old secret stops working immediately. The Monitor then changes it on the repository as well. If it cannot, it says so and you change it there by hand.</p>' });
+                if (ok && await changeCentralHook('rotate')) await connectHook(true);
                 break;
             }
             case 'add-hook': {
-                const repo = String(P.d.repo_url || '').replace(/^(https?:\/\/)[^/@]*@/, '$1'), host = repoShort(repo).split('/')[0];
-                const ok = await confirmDlg({ title: `Add the webhook on ${host}?`, confirm: 'Add webhook',
-                    body: `<p>The Monitor adds a push webhook to <b>${esc(repoShort(repo))}</b> with the account connected under Settings, Git, DNS &amp; backups. Pushes to <code>${esc(s.branch)}</code> then reach <b>${esc(name)}</b>. A webhook that is already there is updated, not doubled.</p>` });
+                const host = hookHost();
+                const ok = await confirmDlg({ title: `Set the webhook on ${host}?`, confirm: 'Set webhook',
+                    body: `<p>The Monitor adds its push webhook to <b>${esc(repoShort(hookRepo()))}</b>, or puts the one that is there right. Pushes to <code>${esc(s.branch)}</code> then reach <b>${esc(name)}</b>.</p>` });
                 if (!ok) break;
-                b.disabled = true; b.textContent = 'Adding…';
-                try {
-                    const reply = await fetch('/api/git/webhook', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ats-monitor' },
-                        body: JSON.stringify({ repository: repo, server_id: window.atsTarget && window.atsTarget.id, service: name, branch: s.branch }) });
-                    const body = await reply.json().catch(() => null);
-                    if (!reply.ok || !body || !body.ok) throw new Error((body && body.error) || 'HTTP ' + reply.status);
-                    toast(`Webhook ${body.data.created ? 'added' : 'updated'} on ${host}`);
-                } catch (error) { toast('Webhook not added: ' + error.message, true); }
-                if (P.name === name) loadHook();
+                b.disabled = true; b.textContent = 'Setting…';
+                await connectHook(true);
                 break;
             }
             case 'copy-map': copyText(`sudo python3 app.py server map --from-service ${P.name}`, 'Command'); break;
@@ -1792,7 +1794,7 @@ async function loadHook() {
     P.hook = r.data;
     P.hookCentral = null;
     if (r.data.listener && r.data.listener.centralized) {
-        // The receiver for a service on a Global runs on the Local, which also keeps its URL and secret: ask it.
+        // The Monitor receives this service's pushes, and keeps its address and secret: ask it.
         P.hookCentral = await centralHook();
         if (gen !== P.gen || !$('mgHook')) return;
     }
@@ -1808,15 +1810,37 @@ async function centralHook() {
     } catch { return { known: false, error: 'The monitor did not respond' }; }
 }
 
-async function changeCentralHook(action) {
+const hookRepo = () => String(P.d.repo_url || '').replace(/^(https?:\/\/)[^/@]*@/, '$1');
+const hookHost = () => repoShort(hookRepo()).split('/')[0];
+// Route the repository's pushes to this service and set the webhook on it with the connected account. Where the Monitor has no
+// access to the repository, the address and the secret are shown instead, to be added there by hand.
+async function connectHook(only) {
+    const name = P.name, gen = P.gen, branch = P.hook.service.branch;
+    try {
+        const reply = await fetch('/api/git/webhook', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ats-monitor' },
+            body: JSON.stringify({ repository: hookRepo(), server_id: window.atsTarget && window.atsTarget.id, service: name, branch }) });
+        const body = await reply.json().catch(() => null);
+        if (!reply.ok || !body || !body.ok) throw new Error((body && body.error) || 'HTTP ' + reply.status);
+        toast(`Webhook ${body.data.created ? 'added' : 'set'} on ${hookHost()}`);
+    } catch (error) {
+        if (gen !== P.gen) return;
+        toast('The Monitor could not set it on the repository: ' + error.message, true);
+        P.hookReveal = true;
+        if (!only) { await changeCentralHook('connect', true); return; }
+    }
+    if (gen === P.gen) loadHook();
+}
+
+async function changeCentralHook(action, byHand) {
     const sid = window.atsTarget && window.atsTarget.id;
     try {
         const r = await window.atsServers.change(`/api/servers/${encodeURIComponent(sid)}/webhook/${encodeURIComponent(P.name)}`, { action });
         P.hookCentral = Object.assign({ known: true }, r.data);
         P.hookReveal = true;
         renderHook();
-        toast(action === 'connect' ? 'Connected. Copy the URL and secret into GitHub.' : 'Secret rotated. Copy the new one into GitHub.');
-    } catch (error) { toast(error.message || 'Could not change the webhook', true); }
+        if (!byHand) toast(action === 'connect' ? 'Connected.' : 'Secret rotated.');
+        return true;
+    } catch (error) { toast(error.message || 'Could not change the webhook', true); return false; }
 }
 
 function renderHook() {
@@ -1826,8 +1850,7 @@ function renderHook() {
     const mask = '&bull;'.repeat(24);
     const ev = s.last_events || [];
     const central = l.centralized ? (P.hookCentral || { known: false }) : null;
-    // A service on a Global: the Local receives GitHub's deliveries, checks the signature and forwards them here. Its URL and
-    // secret are kept on the Local and shown here just like a Local service's.
+    // The Monitor receives the deliveries of a service on a joined server, checks the signature and hands them to that server.
     const branchOff = central && central.mapped && central.branch && central.branch !== s.branch;
     const centralHtml = !central ? '' : !central.known ? `<div class="mg-hook-warn" role="note"><b>Could not read this service's webhook from the Monitor.</b> ${esc(central.error || '')}</div>` : `
             <dl class="mg-dl mg-dl-wide">
@@ -1835,12 +1858,12 @@ function renderHook() {
                 <dt>Secret</dt>${central.mapped
                     ? `<dd class="mg-copyrow"><code id="hkSecret">${P.hookReveal ? esc(central.secret) : mask}</code>
                     <span class="mg-secret-actions"><button class="term-btn" data-hk="reveal" aria-controls="hkSecret" aria-label="${P.hookReveal ? 'Hide' : 'Reveal'} webhook secret" aria-pressed="${!!P.hookReveal}">${P.hookReveal ? 'Hide' : 'Reveal'}</button><button class="term-btn" data-hk="copy-central-secret" aria-label="Copy webhook secret">Copy</button><button class="term-btn mg-del" data-hk="rotate-central">Rotate secret</button></span></dd>`
-                    : `<dd><span class="mg-muted">Created when you connect this service.</span></dd>`}
-                <dt>Receiver</dt><dd>${central.mapped ? flag('ok', 'connected') + ` <span class="mg-muted">${esc(central.repository)} · branch ${esc(central.branch)}</span>` : flag('bad', 'not connected: deliveries are rejected')}${branchOff ? ' ' + flag('warn', `this service deploys ${esc(s.branch)}`) : ''}</dd>
-                <dt>Delivered by</dt><dd><span class="mg-muted">the Monitor, over the signed channel to this server</span></dd>
+                    : `<dd><span class="mg-muted">Made when you connect this service.</span></dd>`}
+                <dt>Pushes</dt><dd>${central.mapped ? flag('ok', 'connected') + ` <span class="mg-muted">${esc(central.repository)} · branch ${esc(central.branch)}</span>` : flag('bad', 'not connected: pushes are refused')}${branchOff ? ' ' + flag('warn', `this service deploys ${esc(s.branch)}`) : ''}</dd>
+                <dt>Delivered by</dt><dd><span class="mg-muted">the Monitor, over this server's own connection to it</span></dd>
             </dl>
-            ${!central.mapped ? `<div class="mg-hook-warn mg-hook-connect" role="note"><span><b>Not connected yet.</b> Connect creates the URL and secret for <code>${esc(s.branch)}</code> of this service's repository. Then add them in GitHub.</span><button class="term-btn srv-primary" data-hk="connect">Connect webhook</button></div>` : ''}
-            ${central.payload_url ? `<div class="mg-btnrow"><button class="term-btn" data-hk="add-hook">Add it to the repository for me</button></div>` : ''}`;
+            ${!central.mapped ? `<div class="mg-hook-warn mg-hook-connect" role="note"><span><b>Not connected yet.</b> The Monitor adds the webhook to the repository, and pushes to <code>${esc(s.branch)}</code> then update this service.</span><button class="term-btn srv-primary" data-hk="connect">Connect webhook</button></div>` : ''}
+            ${central.mapped && central.payload_url ? `<div class="mg-btnrow"><button class="term-btn" data-hk="add-hook">Set it on the repository</button></div>` : ''}`;
     const localHtml = central ? '' : `
             <dl class="mg-dl mg-dl-wide">
                 <dt>Payload URL</dt><dd class="mg-copyrow"><code>${esc(s.url)}</code><button class="term-btn" data-hk="copy-url" aria-label="Copy webhook URL">Copy</button></dd>
@@ -1871,13 +1894,13 @@ function renderHook() {
         ${ev.length ? `<div class="mg-tablewrap"><table class="mg-mini mg-evtable"><thead><tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">Ref</th><th scope="col">Commit</th><th scope="col">Result</th><th scope="col">Message</th></tr></thead><tbody>${ev.slice(0, 20).map(x =>
             `<tr><td data-label="When"><time datetime="${esc(String(x.timestamp || ''))}">${esc(fmtDate(x.timestamp))}</time> <span class="mg-muted">${esc(fmtAgo(x.timestamp))}</span></td><td data-label="Event">${esc(x.event)}</td><td data-label="Ref">${x.ref ? `<code>${esc(String(x.ref).replace('refs/heads/', ''))}</code>` : '—'}</td><td data-label="Commit">${x.commit ? `<code>${esc(String(x.commit).slice(0, 7))}</code>` : '—'}</td>
              <td data-label="Result">${flag(RESULT_CLS[x.result] != null ? RESULT_CLS[x.result] : '', esc(String(x.result).replace(/_/g, ' ')))}</td><td data-label="Message" class="mg-evmsg">${esc(x.message)}</td></tr>`).join('')}</tbody></table></div>`
-            : emptyBlock('No deliveries yet', 'Once GitHub sends a push, or you press Test webhook, it shows up here.')}</section>
-        <details class="mg-details mg-gh"><summary>GitHub setup</summary>
+            : emptyBlock('No deliveries yet', 'Once the Git host sends a push, or you press Test webhook, it shows up here.')}</section>
+        <details class="mg-details mg-gh"><summary>${central ? 'Add the webhook by hand' : 'GitHub setup'}</summary>
             <ol>
                 <li>In the repository, open <b>Settings</b>, then <b>Webhooks</b>, then <b>Add webhook</b>.</li>
                 <li>Payload URL: <code>${esc(central ? (central.payload_url || 'your webhook address') : s.url)}</code></li>
                 <li>Content type: <code>application/json</code> (the form-encoded default also works).</li>
-                <li>${central && !central.mapped ? 'Secret: press Connect webhook above, then copy the secret it shows.' : 'Secret: the secret shown above.'}</li>
+                <li>${central && !central.mapped ? 'Secret: press Connect webhook above; it is shown there.' : 'Secret: the secret shown above.'}</li>
                 <li>Events: choose <b>Just the push event</b>. Leave SSL verification enabled.</li>
                 <li>Pushes to <code>${esc(s.branch)}</code> ${s.auto_update ? 'update this service' : 'are recorded only (auto-update is off)'}. Pushes to other branches are ignored.</li>
             </ol></details>`;
@@ -1983,11 +2006,11 @@ function dSource() {
     const v = D.v, df = defaultsOf();
     return `<div class="mg-form">
         <div class="mg-f"><label for="dd-name">Service name</label><input class="filter-input" id="dd-name" value="${esc(v.name)}" placeholder="my-api" maxlength="64" spellcheck="false" autocapitalize="off" autofocus>
-            <p class="mg-hint">Letters, digits, dash and underscore. Used for the systemd unit, the folder and the webhook URL. Cannot be changed later.</p></div>
+            <p class="mg-hint">Letters, digits, dash and underscore. Used for the systemd unit and the folder. Cannot be changed later.</p></div>
         <div class="mg-f"><label for="dd-repo">Repository URL</label><div class="mg-inline"><input class="filter-input" id="dd-repo" value="${esc(v.repo_url)}" placeholder="https://github.com/owner/repo.git" spellcheck="false" autocapitalize="off" inputmode="url"><button type="button" class="term-btn" id="dd-gh">Choose from GitHub</button></div>
             <p class="mg-hint" id="dd-gh-note">${githubNote()}</p></div>
         <div class="mg-f"><div class="mg-lbl-row"><label for="dd-branch">Branch</label>${defTag(df.branch)}</div><input class="filter-input" id="dd-branch" list="dd-branch-list" value="${esc(v.branch)}" spellcheck="false" autocapitalize="off"><datalist id="dd-branch-list">${(v.github_branches || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-            <p class="mg-hint">Webhook pushes and updates follow this branch.</p></div></div>`;
+            <p class="mg-hint">Pushes and updates follow this branch.</p></div></div>`;
 }
 function githubNote() {
     const v = D.v;
@@ -2117,7 +2140,7 @@ function dResources() {
     return `<div class="mg-form"><p class="mg-lead">Each field starts at the default from Settings. Change only what this service needs.</p>
         <div class="mg-resbox">${['workers', 'max_memory_mb', 'cpu_quota'].map(k => resFieldHtml('dd', k, +v[k], df[k], lim[k], hint[k])).join('')}</div>
         <div class="mg-f"><span class="mg-lbl">Environment variables <span class="mg-opt">optional</span></span>${envEditorHtml('dd', v.env)}</div>
-        <label class="mg-switch"><input type="checkbox" id="dd-auto" role="switch"${v.auto_update ? ' checked' : ''}><span class="mg-track" aria-hidden="true"></span><span>Update automatically when GitHub pushes to the branch</span></label>
+        <label class="mg-switch"><input type="checkbox" id="dd-auto" role="switch"${v.auto_update ? ' checked' : ''}><span class="mg-track" aria-hidden="true"></span><span>Update automatically on every push to the branch</span></label>
     </div>`;
 }
 function bResources(b) {
@@ -2251,7 +2274,7 @@ function numField(id, key, label, val, lim, df) {
 
 function renderGeneral() {
     const s = mg.settings, dr = S.draft, lim = limitsOf(), el = $('mgs-general');
-    const ro = [['Service user', s.service_user], ['ATS home', s.ats_home], ['Webhook domain', s.webhook && s.webhook.domain], ['Webhook port', s.webhook && s.webhook.port],
+    const ro = [['Service user', s.service_user], ['ATS home', s.ats_home], ['Webhook domain', s.webhook && s.webhook.domain], ['Webhook port', s.webhook && s.webhook.domain && s.webhook.port],
         ['Google Drive remote', s.gdrive && s.gdrive.remote], ['Drive retention', s.gdrive && s.gdrive.retention_days != null ? s.gdrive.retention_days + ' days' : null]].filter(r => r[1] != null);
     const keepFocus = document.activeElement && document.activeElement.id;
     el.innerHTML = `<form class="mg-form" id="mgSetForm" novalidate autocomplete="off">

@@ -33,6 +33,11 @@ Several people can sign in, each with access to the servers, services and databa
 Claude and your own programs can use the Monitor within the same limits, over MCP or an HTTP API: see [docs/api.md](docs/api.md).
 Everything anyone does is in Activity → Full log.
 
+## Pushes
+
+The Monitor receives pushes from GitHub, Forgejo and Gitea, adds the webhooks to your repositories, hands each push to the server
+that runs the site, and finds the ones that never arrived: see [docs/docker.md](docs/docker.md#pushes). No other service is needed.
+
 ## Fleet panel
 
 Overview, updates, key rotation, pairing codes, webhook mappings, alerts, registry backups and the audit trail: see [docs/fleet.md](docs/fleet.md).

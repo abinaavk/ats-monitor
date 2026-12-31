@@ -7,3 +7,13 @@ worker_class = 'geventwebsocket.gunicorn.workers.GeventWebSocketWorker'
 timeout = 120
 accesslog = '-'
 errorlog = '-'
+
+# A second port for webhooks made for an earlier receiver (its tunnel route stays as it is): only the webhook path answers there.
+hooks_bind = os.environ.get('MONITOR_HOOKS_BIND', '')
+
+
+def post_worker_init(worker):
+    if hooks_bind and os.environ.get('MONITOR_CONTROL_DB'):
+        import push_api
+        worker.push_server = push_api.listen(worker.wsgi, hooks_bind)
+        worker.log.info('Pushes sent to the old webhook address are taken on %s', hooks_bind)

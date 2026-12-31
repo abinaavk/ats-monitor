@@ -37,7 +37,7 @@ Cookie flags follow [Flask security guidance](https://flask.palletsprojects.com/
 ## Settings page overview
 
 - **General** shows the selected server's host settings (domains, storage root, service user, Cloudflare file and tunnel service,
-  webhook receiver, defaults for new services, Google Drive backups) as read-only cards, loaded when the section opens.
+  webhook receiver of a primary Local, defaults for new services, Google Drive backups) as read-only cards, loaded when the section opens.
   *Edit host settings* and *Cloudflare…* open the existing editors in Manage.
 - **Account** has the shared display name, **Change password** and the current session. Changing the password needs the
   current password (rate limited), accepts any nonempty password up to 1024 characters, signs out every other device (including trusted ones) and

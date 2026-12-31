@@ -216,7 +216,7 @@
             ...(data.runs.length ? [el('h4', '', 'Recent backups'), recent] : []));
     }
 
-    const load = () => { loadGit(); loadCf(); loadBackups(); };
+    const load = () => { window.atsPushes?.load(); loadGit(); loadCf(); loadBackups(); };
     $('intRefresh')?.addEventListener('click', load);
     window.atsIntegrations = {load, loadAiRules};
 })();

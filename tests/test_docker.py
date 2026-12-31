@@ -247,7 +247,7 @@ class PackagingTests(unittest.TestCase):
     def test_nothing_of_the_host_is_given_to_the_containers(self):
         import yaml
         services = yaml.safe_load((ROOT / 'compose.yml').read_text())['services']
-        self.assertEqual(sorted(services), ['control', 'monitor', 'webhook'])
+        self.assertEqual(sorted(services), ['control', 'monitor'])
         for name, service in services.items():
             self.assertEqual((service['read_only'], service['cap_drop'], service['security_opt']), (True, ['ALL'], ['no-new-privileges:true']), name)
             self.assertFalse({'privileged', 'network_mode', 'pid', 'cap_add', 'devices', 'user'} & set(service), name)

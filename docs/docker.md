@@ -4,15 +4,14 @@ The Monitor runs in containers of its own and controls every ATS from there. It 
 ([global-only.md](global-only.md)): each ATS, the one on the same machine too, joins it with a one-time code.
 
 ```
-browser / app ──► tunnel ──► monitor container ◄── outbound HTTPS ── ATS on each server
-GitHub        ──► tunnel ──► webhook container ──► monitor
+browser / app            ──► tunnel ──► Monitor ◄── outbound HTTPS ── ATS on each server
+GitHub, Forgejo, Gitea   ──► tunnel ──► Monitor ──► the server that runs the site
 ```
 
 | Container | What it does |
 | --- | --- |
-| `monitor` | the pages, sign-in, the API and the connections of your servers |
-| `control` | the background work: watching servers, alerts, handing pushes to servers, scheduled backups, load balancing |
-| `webhook` | optional: receives pushes from GitHub, Forgejo and Gitea ([ats-webhook](https://github.com/abinaavk/ats-webhook)) |
+| `monitor` | the pages, sign-in, the API, the connections of your servers, and the address that takes pushes |
+| `control` | the background work: watching servers, alerts, handing pushes to servers and looking for missed ones, scheduled backups, load balancing |
 
 They run without root, with a read-only file system and no capabilities. They get no Docker socket, no folder of the host and
 no systemd. Their ports are open on this machine only (127.0.0.1); your tunnel is the way in. Everything they keep is in
@@ -39,8 +38,32 @@ Send the Monitor's address to `http://localhost:9998` in your tunnel. Then add s
 cd /opt/ats-monitor && git pull && docker compose up -d --build
 ```
 
-The data stays. To go back to an earlier version: `git checkout COMMIT` and the same `docker compose` command. If the push
-receiver is in use, add `--profile webhook` after `docker compose`, and `git pull` in its folder too.
+The data stays. A push that arrives while the Monitor restarts is found a few minutes later ([Pushes](#pushes)). To go back to an earlier version: `git checkout COMMIT` and the same `docker compose` command.
+
+## Pushes
+
+Git hosts send pushes to `https://YOUR-MONITOR/webhook`. The Monitor checks the signature against the secret of that repository,
+writes the delivery down, answers, and hands it to the server that runs the site. ATS on the servers receives nothing from outside.
+
+- **New site:** when a deploy from the Monitor is done, the Monitor connects the repository and adds the webhook, with the GitHub,
+  Forgejo or Gitea account connected in Settings → Git, DNS & backups. Where it has no access to the repository, the service's
+  **Git & Webhook** tab shows the address and the secret, to add there by hand.
+- **All of them at once:** Settings → Git, DNS & backups → Pushes lists every connected repository with its last push, checks the
+  webhooks, and sets the missing and outdated ones when you press the button.
+- **Missed pushes:** a Git host sends a push once and does not repeat it. 20 seconds after a start and every ten minutes after
+  that, the Monitor asks each server for the newest commit on the branches it follows, and updates a service whose push never
+  arrived. It leaves alone: services with automatic updates off, a version you rolled back, and a service that was already behind
+  when the Monitor first looked at it (the page says so). It needs an ATS that has `push.heads`; an older one is named on the page.
+- **The log:** Activity → Full log has every delivery, with how it ended.
+
+Limits: only `/webhook` and `/hooks` are open without a sign-in, for pushes of at most 2 MB, 120 a minute from one address. A
+delivery with a wrong signature changes nothing. If something stands in front of the Monitor (Cloudflare Access, bot protection),
+let `/webhook` and `/agent/v1/` through.
+
+**An address from before.** Webhooks made for an ATS that received pushes itself go to port 9999 on its machine. With
+`MONITOR_HOOKS_PORT=9999` in `.env` the Monitor answers there too, for the webhook path only, so those webhooks and their secrets
+go on working. The move below sets this by itself. To be rid of the old address, press **Set them on the repositories** on the
+Pushes page, wait until the check finds every webhook right, then set the port to 0 and remove the old host from the tunnel.
 
 ## Moving from a Monitor that runs as a service
 
@@ -69,54 +92,36 @@ sudo python3 docker/move.py switch
 
 Going back at this point is one command: `sudo python3 docker/move.py back`.
 
-Now the ATS on this machine is out of the Monitor's reach until step 5. Your other servers work as before. Pushes still arrive
-at that ATS and deploy on all servers, exactly as they did. Take your time here.
+Now the ATS on this machine is out of the Monitor's reach until the next step. Your other servers work as before. Pushes still
+arrive at that ATS and deploy on all servers, exactly as they did. Take your time here.
 
-**4. Get the push receiver ready.** It takes over from that ATS in the next step. Skip this, and the receiver's line in step 5,
-if you have no push mappings. `hook.example.com` is the host your Git webhooks already use:
-
-```sh
-sudo git clone https://github.com/abinaavk/ats-webhook /opt/ats-webhook
-sudo python3 docker/move.py pushes --public-host hook.example.com
-```
-
-**5. The ATS on this machine joins.** Make a code in the Monitor (Settings → Servers → Add a server). Then, in one go:
+**4. The ATS on this machine joins**, and the Monitor takes over the pushes:
 
 ```sh
-sudo systemctl stop ats
-sudo cp -a /etc/ats /root/etc-ats-before-joining                                # the way back
-cd ATS_FOLDER && sudo python3 app.py server convert-to-global
-cd /opt/ats-monitor-docker && sudo docker compose --profile webhook up -d       # takes over port 9999
-cd ATS_FOLDER && sudo python3 app.py server join --monitor https://monitor.example.com --code CODE
-sudo systemctl start ats
+sudo python3 docker/move.py join
 ```
 
-The receiver listens on the port that ATS used, so the tunnel, the webhook addresses and their secrets stay as they are.
-A push that arrives while the ATS is joining is kept and delivered when it is back, for up to an hour. Only a push in the
-seconds between the first and the fourth command finds nobody: GitHub lists it as failed, and **Redeliver** there sends it again.
+It first checks that this can work, asks you, and keeps a copy of `/etc/ats`. Then ATS stops for a moment, stops being the primary
+Local, and joins with a code the script makes itself. The Monitor listens on the port where ATS took pushes, so the tunnel, the
+webhooks on your repositories and their secrets stay as they are. Your sites keep running. If any of it fails, the script puts
+everything back by itself. A push that arrives in the seconds between is found afterwards.
 
-If `join` says that flask is missing, install it as it says and restart ATS: without it the server shows up but cannot be managed.
+**5. Check.** Settings → Servers shows the server as connected. Open its services, and push a small change to one site: it shows in
+Activity → Full log within seconds. In Settings → Git, DNS & backups → Pushes, **Check webhooks** looks at every repository.
 
-**6. Check.** Settings → Servers shows the server as connected. Open its services, and push a small change to one site.
+Until now everything can be undone with one command: `sudo python3 docker/move.py back`. The ATS here is then the primary Local
+again and receives the pushes, and the old Monitor runs. Servers that joined the new Monitor with a code are not in the old one.
 
-**7. Remove the old Monitor**, when you no longer want the way back: delete it in Manage like any other service. ATS sees that the
+**6. Remove the old Monitor**, when you no longer want the way back: delete it in Manage like any other service. ATS sees that the
 new Monitor answers on that port and keeps the address and its DNS record. Do this only while the new Monitor is running. Until
-then, turn off auto update for it, so a push to ats-monitor does not start it again.
+then, turn off automatic updates for it, so a push to ats-monitor does not start it again.
 
 Your other servers keep working over the address they were paired with. Moving one to the outbound connection is optional and
 needs no code: `sudo python3 app.py server join --monitor https://monitor.example.com` there, then restart its ATS.
 
-### Going back after the ATS here has joined
-
-```sh
-sudo systemctl stop ats
-cd /opt/ats-monitor-docker && sudo docker compose --profile webhook stop webhook
-sudo mv /etc/ats /root/etc-ats-joined && sudo cp -a /root/etc-ats-before-joining /etc/ats
-sudo systemctl start ats
-sudo python3 docker/move.py back
-```
-
-The ATS is the primary Local again and receives pushes. Servers that joined the new Monitor with a code are not in the old one.
+**If you already run the separate push receiver** (`ats-webhook`): it is not needed any more. Update the Monitor and put
+`MONITOR_HOOKS_PORT=9999` in its `.env`, then run `docker compose down --remove-orphans && docker compose up -d --build`. The Monitor
+answers where the receiver did. The addresses and secrets stay the same.
 
 ## What is different from a Monitor on the host
 

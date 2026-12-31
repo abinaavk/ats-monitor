@@ -133,19 +133,19 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             const [adapterRow, adapterValue] = fact('Management', server.local ? 'Runs here' : '—');
             const [lastRow, lastValue] = fact('Last check', server.local ? 'Not needed · this server' : '—');
             const mapped = server.mappings || [];
-            const [mapRow, mapValue] = fact('GitHub webhooks');
+            const [mapRow, mapValue] = fact('Updated by pushes');
             if (mapped.length) {
                 const ul = el('ul', 'srv-maps');
-                ul.tabIndex = 0; ul.setAttribute('aria-label', 'Webhook mappings for ' + server.name);
+                ul.tabIndex = 0; ul.setAttribute('aria-label', 'Repositories that update ' + server.name);
                 for (const item of mapped) {
                     const li = el('li'); li.dataset.repository = item.repository;
                     li.append(el('span', 'srv-mono srv-map-name', `${item.repository} → ${item.service} @ ${item.branch}`));
                     ul.append(li);
                 }
                 const details = el('details', 'srv-mappings');
-                details.append(el('summary', '', `${mapped.length} webhook mapping${mapped.length === 1 ? '' : 's'}`), ul);
+                details.append(el('summary', '', `${mapped.length} ${mapped.length === 1 ? 'repository' : 'repositories'}`), ul);
                 mapValue.append(details);
-            } else mapValue.append(el('span', 'srv-muted', server.local ? 'None mapped. Use “Add a webhook mapping” below, or run: server map --from-service NAME' : 'None mapped. On this server: server map --generate-secret'));
+            } else mapValue.append(el('span', 'srv-muted', server.local ? 'None mapped. Use “Add a webhook mapping” below, or run: server map --from-service NAME' : 'No repository yet. A service\'s Git and webhook tab connects it.'));
             for (const row of [addressRow, idRow, mapRow]) row.classList.add('srv-span');
             facts.append(addressRow, idRow, adapterRow, lastRow, mapRow);
             const apply = (state, detail, ms) => {

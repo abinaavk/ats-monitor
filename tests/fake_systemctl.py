@@ -85,13 +85,16 @@ args = [a for a in sys.argv[1:] if not a.startswith('--')]
 options = [a for a in sys.argv[1:] if a.startswith('--')]
 action, units = args[0], args[1:]
 if action in ('list-unit-files', 'list-units'):
-    print('\n'.join(f'{p.name} enabled' for p in UNITS.glob('*.service')))
+    print('\n'.join(f'{p.name} enabled' for p in UNITS.glob('*.service') if '--state=active' not in options or pid(p.name)))
 elif action == 'daemon-reload':
     reload()
 elif action in ('start', 'restart'):
     for unit in units:
         stop(unit)
         start(unit)
+elif action == 'stop':
+    for unit in units:
+        stop(unit)
 elif action in ('enable', 'disable'):
     for unit in units:
         mark = STATE / (unit + '.enabled')

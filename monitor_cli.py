@@ -31,6 +31,21 @@ def _store(path):
     return ats_cluster, ats_cluster.Store(path)
 
 
+def _last_pushes(results, routes):
+    """{repository: {branch, commit}} of the newest push the old Local took for each mapping, from its records of the last 30 days.
+    With it, a push that gets lost during the move is recognised as missed (control/ats_catchup.py)."""
+    branches, out = {r['repository'].lower(): r['branch'] for r in routes}, {}
+    for text in results:
+        try:
+            data = json.loads(text)
+            repository, commit = data['route']['repository'].lower(), data['payload']['after']
+            if data['payload']['ref'] == 'refs/heads/' + branches[repository] and isinstance(commit, str):
+                out[repository] = {'branch': branches[repository], 'commit': commit}
+        except (ValueError, TypeError, KeyError):
+            continue
+    return out
+
+
 def migrate(store, source, merge=False):
     """Copy the old Local registry into this Monitor's registry. Returns counts. The source file is opened read-only."""
     node = store.node()
@@ -48,6 +63,8 @@ def migrate(store, source, merge=False):
         routes = [dict(r) for r in src.execute('SELECT * FROM routes')]
         kv = [dict(r) for r in src.execute('SELECT key,value FROM kv')] if src.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='kv'").fetchone() else []
+        pushed = [r[0] for r in src.execute("SELECT result FROM seen WHERE scope='webhook' AND result IS NOT NULL ORDER BY created")] if src.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='seen'").fetchone() else []
     finally:
         src.close()
     with store.db() as db:
@@ -73,6 +90,10 @@ def migrate(store, source, merge=False):
             db.execute('INSERT INTO kv(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (item['key'], item['value']))
             copied += 1
         db.execute('INSERT INTO kv(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+                   ('push_heads', json.dumps(_last_pushes(pushed, routes))))
+        if old_node['webhook']:
+            db.execute('UPDATE node SET webhook=?', (old_node['webhook'],))          # its webhooks keep calling that address: docs/docker.md
+        db.execute('INSERT INTO kv(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
                    ('migrated_from', json.dumps({'path': str(source), 'local_id': old_node['id'], 'at': int(time.time())})))
     return {'servers': sum(1 for s in servers if not s['local']), 'local': old_node['name'], 'routes': len(routes), 'settings': copied}
 
@@ -88,18 +109,19 @@ async def heartbeat(path, interval=20):
 
 
 async def control(store):
+    import ats_catchup
     import ats_fleet
     import ats_routing
     import hooks_runtime
     import balance
     import central_backups
     await asyncio.gather(heartbeat(os.environ.get('MONITOR_HEARTBEAT')), ats_fleet.worker(store), ats_fleet.backup_worker(store), ats_routing.worker(hooks_runtime),
-                         central_backups.worker(), balance.worker())
+                         ats_catchup.worker(hooks_runtime), central_backups.worker(), balance.worker())
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='ATS Monitor control commands (global-only mode)')
-    parser.add_argument('action', choices=['init', 'join-code', 'servers', 'receivers', 'migrate', 'control'])
+    parser.add_argument('action', choices=['init', 'join-code', 'servers', 'migrate', 'control'])
     parser.add_argument('--db', default=os.environ.get('MONITOR_CONTROL_DB'))
     parser.add_argument('--name')
     parser.add_argument('--minutes', type=int, default=30)
@@ -125,10 +147,6 @@ def main(argv=None):
                 seen, _ = store.agent_seen(s['id'])
                 how = 'outbound' if seen and now - seen < cluster.AGENT_FRESH else ('inbound ' + s['domain'] if s['domain'] else 'not connected')
                 print(f"{s['name']:<24} {s['id']}  {'paired' if s['paired'] else 'waiting to join':<16} {how}")
-        elif args.action == 'receivers':
-            for r in store.receivers():
-                seen = time.strftime('%Y-%m-%d %H:%M', time.localtime(r['last_seen'])) if r['last_seen'] else 'never'
-                print(f"{r['name']:<24} {r['id']}  https://{r['public_host'] or '?'}/webhook  last delivery {seen}")
         elif args.action == 'migrate':
             if not args.source:
                 parser.error('migrate needs --from PATH (the old Local\'s cluster.sqlite3)')

@@ -156,7 +156,7 @@ async function loadHost() {
             card('Deployment', [field('Main domain', code(d.main_domain)), field('Saved domains', (d.domains||[]).map(code).join(' ') || '—'),
                 field('Storage root', code(d.storage_root)), field('Service user', code(d.service_user)), field('ATS home', code(d.ats_home))]),
             card('Cloudflare tunnel', [field('Config file', code(d.cloudflare_config)), field('Tunnel service', code(d.cloudflared_service))]),
-            card('GitHub webhooks', [field('Receiver', code(hook.domain ? `${hook.domain}:${hook.port}` : '—'))]),
+            ...(hook.domain ? [card('GitHub webhooks', [field('Receiver', code(`${hook.domain}:${hook.port}`))])] : []),
             card('Defaults for new services', [field('Runtime', esc(defaults.runtime ?? '—')), field('Branch', code(defaults.branch)),
                 field('Workers', esc(defaults.workers ?? '—')), field('Memory', esc(defaults.max_memory_mb ? defaults.max_memory_mb+' MB' : '—')),
                 field('CPU quota', esc(defaults.cpu_quota ? defaults.cpu_quota+' %' : '—')), field('Container port', esc(defaults.container_port ?? '—'))]),

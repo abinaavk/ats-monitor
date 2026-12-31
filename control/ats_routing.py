@@ -1,9 +1,9 @@
 """Webhook routing in the Monitor (global-only mode): explicit repository → server/service mappings only.
 
-This began as ATS's ats_routing.py. Deliveries now arrive from an ats-webhook receiver (agent_api /agent/v1/webhook) instead
-of a listener in the primary Local, and every destination is a paired server. GitHub, Forgejo, Gitea and Gogs signatures
-are accepted (all HMAC-SHA256 over the raw body with the mapping's secret). `accept` checks and records a delivery
-synchronously; the Monitor's control service runs `worker`, which hands each accepted delivery to its server.
+This began as ATS's ats_routing.py. Deliveries now arrive at the Monitor itself (push_api.py), and every destination is a paired
+server. GitHub, Forgejo, Gitea and Gogs signatures are accepted (all HMAC-SHA256 over the raw body with the mapping's secret).
+`take` checks and records a delivery synchronously; the Monitor's control service runs `worker`, which hands each accepted
+delivery to its server.
 """
 import asyncio
 import hashlib
@@ -12,6 +12,7 @@ import json
 import re
 import time
 import urllib.parse
+import ats_catchup
 from ats_cluster import Store, TransportError, clone_repository, remote
 
 
@@ -118,7 +119,8 @@ def route(store, target, headers, body):
     fingerprint = hashlib.sha256(body).hexdigest()
     with store.db() as db:
         db.execute('BEGIN IMMEDIATE')
-        if db.execute('SELECT 1 FROM seen WHERE scope=? AND nonce IN (?,?)', ('webhook', delivery, fingerprint)).fetchone():
+        caught_up = ats_catchup.nonce(repository, row['branch'], payload['after'])          # found missing a moment before it arrived
+        if db.execute('SELECT 1 FROM seen WHERE scope=? AND nonce IN (?,?,?)', ('webhook', delivery, fingerprint, caught_up)).fetchone():
             return row, payload, False
         db.execute("DELETE FROM seen WHERE scope='webhook' AND created<?", (time.time()-RETAIN_SECONDS,))
         # Only what processing needs: the whole push payload can be 100 KB, and this table lives in the registry that is backed up and
@@ -304,8 +306,8 @@ async def _process(a, store, delivery, sleep, clock):
             if wait and clock() < give_up:
                 if event is None:
                     where = 'its server is reachable again' if wait == OFFLINE_INTERVAL else 'the update already running has finished'
-                    event = a.record_webhook_event(mapping['service'], 'push', ref, commit, 'accepted',
-                                                   'Waiting until ' + where, delivery=delivery, signature='verified')
+                    event = a.record_webhook_event(mapping['service'], 'push', ref, commit, 'accepted', 'Waiting until ' + where,
+                                                   delivery=delivery, signature='verified', server_id=mapping['server_id'])
                 with store.db() as db:                     # pending again: a restart while waiting picks it up too
                     db.execute("UPDATE seen SET state='pending' WHERE scope='webhook' AND nonce=? AND state='running'", (delivery,))
                 await sleep(wait)
@@ -320,12 +322,14 @@ async def _process(a, store, delivery, sleep, clock):
         db.execute('UPDATE seen SET state=?,result=? WHERE scope=\'webhook\' AND nonce IN (%s)' % ','.join('?' * len(nonces)), (status, json.dumps(result), *nonces))
     message = ('Forwarded to ' + server['name'] + '; waiting for its update to finish') if status == 'dispatched' and job_id else json.dumps(result)[:500]
     if event is None:
-        event = a.record_webhook_event(mapping['service'], 'push', ref, commit, status, message, delivery=delivery, signature='verified')
+        event = a.record_webhook_event(mapping['service'], 'push', ref, commit, status, message, delivery=delivery, signature='verified', server_id=mapping['server_id'])
     else:
         a.update_webhook_event(event, status, message)
+    a.finished(delivery, status, message)
     if status == 'dispatched' and job_id and isinstance(job_id, str) and re.fullmatch('[0-9a-f]{16}', job_id):
         final, text = await follow_remote_job(server, job_id)
         a.update_webhook_event(event, final, text)
+        a.finished(delivery, final, text)
         with store.db() as db:
             db.execute('UPDATE seen SET state=? WHERE scope=\'webhook\' AND nonce IN (%s)' % ','.join('?' * len(nonces)), (final, *nonces))
 
@@ -369,27 +373,30 @@ async def recover(a):
         task.add_done_callback(tasks.discard)
 
 
-def accept(a, store, target, headers, body):
-    """Check and record one delivery: (HTTP status for the Git host, short message). Never raises for a bad delivery.
-    An accepted push is durable before this returns; the control service's `worker` runs it."""
+def take(a, store, target, headers, body):
+    """Check and record one delivery. Never raises for a bad one. An accepted push is durable before this returns; the control
+    service's `worker` runs it. Returns the HTTP status and short message for the Git host, and for the log the mapping, commit and
+    delivery (None until the signature has proved who sent it) and whether it is worth an entry."""
+    out = {'status': 400, 'message': 'Invalid or unmapped delivery', 'mapping': None, 'commit': None, 'delivery': None, 'noted': True}
     try:
-        _mapping, _payload, delivery = route(store, target, headers, body)
+        mapping, payload, delivery = route(store, target, headers, body)
     except PermissionError:
         a.logger.warning("Webhook delivery rejected (401) for %s: its signature does not match the mapping's secret", _sender_repository(body, headers))
-        return 401, 'Unauthorized'
+        return dict(out, status=401, message='Unauthorized')
     except Ignored as ignored:
-        return 200, 'Ignored: ' + ignored.reason
+        return dict(out, status=200, message='Ignored: ' + ignored.reason, noted=False)
     except (ValueError, TypeError) as exc:
         a.logger.warning('Webhook delivery rejected (400) for %s at %s: %s', _sender_repository(body, headers),
                          clean_path(target)[:80], str(exc)[:160] or type(exc).__name__)
-        return 400, 'Invalid or unmapped delivery'
+        return out
     except ConnectionError:
-        return 503, 'Mapped server disconnected'
+        return dict(out, status=503, message='Mapped server disconnected')
+    out.update(status=200, mapping={k: v for k, v in mapping.items() if k != 'secret'}, commit=payload.get('after'))
     if delivery is None:
-        return 200, 'OK'
+        return dict(out, message='OK')
     if delivery is False:
-        return 200, 'Duplicate delivery; inspect recorded status before retrying'
-    return 202, 'Accepted'
+        return dict(out, message='Duplicate delivery; inspect recorded status before retrying')
+    return dict(out, status=202, message='Accepted', delivery=delivery)
 
 
 async def worker(a, interval=2):
