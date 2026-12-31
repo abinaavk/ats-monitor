@@ -108,7 +108,7 @@ try:
         check(keys == ['disk:/', 'unit:coturn.service'], f'1 hour is saved too, beside the disk muted as a warning  {keys}')
         page.set_viewport_size({'width': 1280, 'height': 900})
         page.locator('.nav-link[data-tab="settings"]').click(); page.locator('[data-settings="servers"]').click()
-        page.wait_for_selector('#fleetMutes li', timeout=10000)
+        page.locator('#fleetMutes', has_text='(2)').wait_for(timeout=10000)          # it reads the list again when the section opens
         text = page.locator('#fleetMutes').inner_text()
         check('Muted issues (2)' in text and 'coturn' in text and 'Local' in text and 'Unknown server' not in text and 'warning level only' in text,
               f'Settings → Alerts lists both, with the server and level  {text!r}')

@@ -68,7 +68,7 @@ try:
         login = ctx.request.get(origin + '/login'); csrf = re.search(r'name="csrf_token" value="([^"]+)"', login.text())[1]
         assert ctx.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
         page.goto(origin + '/#settings/move'); page.locator('#mvAdd').wait_for(state='visible')
-        again = lambda: (page.locator('#mvRefresh').click(), page.wait_for_timeout(500))
+        again = lambda: (page.locator('#freshness').click(), page.wait_for_timeout(500))
         check(page.locator('#mvList').inner_text() == 'Nothing is being moved.', 'a direct link opens the section, and it says that nothing is being moved')
         check(page.locator('#mvStart').is_disabled() and page.locator('#mvTo').is_disabled(), 'nothing can be started before a site and a server are chosen')
 
