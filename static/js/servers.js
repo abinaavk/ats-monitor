@@ -9,6 +9,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
     const controller = new AbortController();
     const selectedKey = 'ats.activeServer';
     let switching = false;
+    let control = false;               // a Monitor in control mode: changes are jobs with an id (docs/jobs.md)
     // The sticky "Target server" bar is taller on some screens; everything that sticks or scrolls below it follows its real height.
     const bar = document.querySelector('.server-control');
     if (bar && window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--srv-bar-h', Math.ceil(bar.getBoundingClientRect().height) + 'px')).observe(bar);
@@ -369,7 +370,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         } catch (error) { await load().catch(() => {}); show(error.message, true); }
     }
     async function load() {
-        const data=await json('/api/servers');known=data.servers;render(data);
+        const data=await json('/api/servers');known=data.servers;control=data.mode==='monitor';render(data);
         const joinBox=document.getElementById('joinBox');
         if(joinBox)joinBox.hidden=data.mode!=='monitor';
         document.querySelectorAll('.srv-legacy').forEach(node=>{node.hidden=data.mode==='monitor';});
@@ -388,7 +389,25 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
     async function on(id,path,body,method='POST') {
         const reply=await originalFetch(path,{method,headers:{'Content-Type':'application/json','X-Requested-With':'ats-monitor','X-ATS-Target':id},body:JSON.stringify(body)});
         const data=await reply.json().catch(()=>null);
+        if(data?.data?.pending)return {ok:false,code:'waiting',error:data.data.note||'It is still being done.'};
         return data&&typeof data.ok==='boolean'?data:{ok:false,error:'HTTP '+reply.status};
+    }
+    const jobId=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    // A change is sent again when the connection to the Monitor breaks. It has an id that is never carried out twice, so this is safe
+    // also when the first one arrived and only its answer was lost.
+    const LOST=[502,504,520,521,522,523,524,530];             // said by Cloudflare or a proxy in between, not by the Monitor
+    async function sendUntilHeard(request,options) {
+        const again=[1,2,3,5,5,10,10,15,15,30];
+        for(let turn=0;;turn++) {
+            const last=turn===again.length;
+            try {
+                const response=await originalFetch(last?request:request.clone(),options);
+                if(!LOST.includes(response.status)||last||(response.headers.get('Content-Type')||'').includes('json'))return response;
+            } catch(error) {if(last||options.signal?.aborted)throw error;}
+            setStatus('Reconnecting','attention');
+            await new Promise(resolve=>setTimeout(resolve,again[turn]*1000));
+            if(options.signal?.aborted)throw new DOMException('Stopped','AbortError');
+        }
     }
     async function change(path,body,method='POST') {
         const settings=await json('/api/settings');
@@ -445,7 +464,9 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true});
         }
         let response;
-        try {response=await originalFetch(request,{headers,signal:combined.signal});}
+        const isJob=control&&request.method!=='GET'&&!headers.has('X-ATS-Job');
+        if(isJob)headers.set('X-ATS-Job',jobId());
+        try {response=await (isJob?sendUntilHeard:originalFetch)(request,{headers,signal:combined.signal});}
         finally {request.signal.removeEventListener('abort',abort);controller.signal.removeEventListener('abort',abort);}
         if(switching)throw new DOMException('Server changed','AbortError');
         if(response.status===503)setStatus('Offline', 'offline');
@@ -496,6 +517,6 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         catch(error){show(error.message,true);}finally{form.elements.codeValue.value='';submit.disabled=false;}
     });
     // The fleet panel (fleet.js) reuses these so it shares one session, CSRF and message line.
-    window.atsServers={others,on,json,change,show,el,button,copy,reload:load};
+    window.atsServers={others,on,jobId,json,change,show,el,button,copy,reload:load};
     document.dispatchEvent(new Event('ats-servers-ready'));
 })();
