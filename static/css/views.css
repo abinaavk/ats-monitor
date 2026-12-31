@@ -42,6 +42,7 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
 .vw-dot.warn { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
 .vw-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vw-name small { display: block; font-weight: 400; color: var(--bad); font-size: 0.75rem; }
+.vw-dot.warn + .vw-name small { color: var(--warn); }
 .vw-domain { font-family: var(--mono); font-size: 0.8125rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vw-domain a:hover { color: var(--hl); text-decoration: underline; }
 .vw-tag { font-family: var(--mono); font-size: var(--fs-micro); color: var(--text-2); border: 1px solid var(--line-2); border-radius: 3px; padding: 1px 6px; justify-self: start; white-space: nowrap; }
@@ -384,7 +385,7 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
 .ov-spark small { display: block; font-size: var(--fs-micro); color: var(--text-3); font-family: var(--mono); margin-top: 2px; }
 .ov-strip { display: flex; gap: 3px; margin-top: 0.55rem; flex-wrap: wrap; }
 .ov-strip i { width: 10px; height: 10px; border-radius: 2px; background: var(--text-4); }
-.ov-strip i.ok { background: var(--ok); } .ov-strip i.bad { background: var(--bad); }
+.ov-strip i.ok { background: var(--ok); } .ov-strip i.warn { background: var(--warn); } .ov-strip i.bad { background: var(--bad); }
 .ov-sub { font-family: var(--mono); font-size: var(--fs-micro); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); font-weight: 500; margin: 1.1rem 0 0.6rem; }
 .ov-net { list-style: none; display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .ov-net li { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; padding: 0.25rem 0.6rem; border: 1px solid var(--line); border-radius: 99px; }

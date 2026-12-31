@@ -426,7 +426,7 @@ class Store:
                 self._unchanged(db, server)
                 db.execute('UPDATE servers SET connected=0,revocation_pending=1,revision=revision+1 WHERE id=?', (sid,))
             server.update(connected=0, revocation_pending=1, revision=server['revision']+1)
-            result = remote(dict(server, connected=1), {'kind': 'revoke'})
+            result = self._revoke(server)
             if not isinstance(result, dict) or result.get('revoked') is not True:
                 raise ValueError('Global did not confirm revocation')
         else:
@@ -438,6 +438,16 @@ class Store:
                 db.execute('UPDATE servers SET connected=1,revision=revision+1 WHERE id=?', (sid,))
             else:
                 db.execute('UPDATE servers SET connected=0,secret=NULL,revocation_pending=0,revision=revision+1 WHERE id=?', (sid,))
+
+    def _revoke(self, server):
+        """Have the server drop its key. An ATS from before agent protocol 2 signs its answer with the key it has just made, which this
+        Monitor cannot know: for a server without an address, one that took the request and then fell silent has dropped it."""
+        try:
+            return remote(dict(server, connected=1), {'kind': 'revoke'})
+        except TransportError as exc:
+            if exc.code == 'timeout' and not server.get('domain') and (self.agent_seen(server['id'])[1] or 1) < 2:
+                return {'revoked': True}
+            raise
 
     def removal(self, sid):
         """What removing saved Global `sid` takes away here, for the operator to read before confirming."""
@@ -467,7 +477,7 @@ class Store:
         revoked = None                                  # None: it had no key here to revoke
         if server['secret']:
             try:
-                result = remote(dict(server, connected=1), {'kind': 'revoke'})
+                result = self._revoke(server)
                 if not isinstance(result, dict) or result.get('revoked') is not True:
                     raise TransportError('the Global did not confirm it', 'protocol')
                 revoked = True
@@ -494,7 +504,15 @@ class Store:
         server = self.server(sid)
         if server['local']:
             raise ValueError('Configure the primary Local from its ATS CLI')
-        name(label); origin = domain(origin)
+        name(label)
+        if not origin and self.node()['role'] == 'monitor':
+            # A server that connects out has no address here, or tells its own (agent_address). Its name is only this Monitor's label for it.
+            with self.db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                self._unchanged(db, server)
+                db.execute('UPDATE servers SET name=?,revision=revision+1 WHERE id=?', (label, sid))
+            return
+        origin = domain(origin)
         self._verified(dict(server, name=label, domain=origin, connected=1))
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -567,6 +585,8 @@ class Store:
         server = self.server(sid)
         if server['local'] or not server['secret'] or not server['connected'] or server['revocation_pending']:
             raise ValueError('Reconnect this server with a verified key before rotating it')
+        if connected_by_agent(server, self) and (self.agent_seen(sid)[1] or 1) < 2:
+            raise ValueError(f"ATS on {server['name']} is too old to change its key from here: it would lose its connection. Update it first")
         result = remote(server, {'kind': 'rotate'})
         fresh = result.get('secret')
         if not isinstance(fresh, str) or not re.fullmatch('[0-9a-f]{64}', fresh):
@@ -783,8 +803,12 @@ class Store:
                        ('done' if result.get('ok') else 'failed', json.dumps(result), time.time(), jid))
         return self.ai_job(jid)
 
-    def agent_authenticate(self, path, body, headers):
-        """The server a signed poll comes from, after checking its signature, time window and one-use nonce."""
+    def agent_authenticate(self, path, body, headers, paused=False):
+        """The server a signed poll comes from, after checking its signature, time window and one-use nonce.
+
+        `paused` also lets in a server that is disconnected here, or whose revocation is not confirmed. Its polls carry nothing then
+        but the check that reconnects it or the request that revokes its key (remote() sends no other to such a server); turned
+        away, it could never be reached for either."""
         node = self._local()
         sid, ts, nonce, sig = (headers.get(k, '') for k in ('X-ATS-Server', 'X-ATS-Time', 'X-ATS-Nonce', 'X-ATS-Signature'))
         if not ID.fullmatch(sid or '') or not re.fullmatch('[0-9]{1,12}', ts or '') or abs(time.time() - int(ts)) > WINDOW \
@@ -793,7 +817,7 @@ class Store:
         with self.db() as db:
             row = db.execute('SELECT * FROM servers WHERE id=?', (sid,)).fetchone()
         server = dict(row) if row else None
-        if not server or not server['secret'] or not server['connected'] or server['revocation_pending']:
+        if not server or not server['secret'] or not paused and (not server['connected'] or server['revocation_pending']):
             raise PermissionError('Unauthorized')
         message = canonical('POST', path, body, sid, ts, nonce)
         if not hmac.compare_digest(hmac.new(server['secret'].encode(), message, hashlib.sha256).hexdigest(), sig):

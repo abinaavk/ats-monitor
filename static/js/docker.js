@@ -129,7 +129,6 @@ $('dkChips').addEventListener('click', e => {
 });
 
 $('dkSearch').addEventListener('input', e => { dk.query = e.target.value.trim().toLowerCase(); renderContainers(); });
-$('dkRefresh').addEventListener('click', () => fetchDocker());
 
 function stateInfo(c) {
     const s = (c.state || '').toLowerCase();

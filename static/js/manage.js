@@ -290,8 +290,8 @@ function renderDeps() {
     // Node.js is only worth a reminder where a service needs it.
     const missing = items.filter(([n, x]) => x && !x.ok && (n !== 'node' || mg.services.some(x => x.runtime === 'node')));
     const required = missing.some(([, , req]) => req);
-    $('mgToolsToggle').hidden = !missing.length;
-    $('mgToolsToggle').innerHTML = `<span class="mg-dotx ${required ? 'bad' : 'warn'}" aria-hidden="true"></span>${missing.length} host tool${missing.length === 1 ? ' is' : 's are'} ${required ? 'missing' : 'not installed'}: ${missing.map(([n]) => esc(n)).join(', ')}<span class="mg-muted">${required ? ' · deployments may fail' : ' · optional'}</span><span class="mg-toolsline-go">Set up in Settings →</span>`;
+    $('mgToolsToggle').hidden = !missing.length || !!(window.ATS_ME && !window.ATS_ME.admin);          // whoever cannot install them need not read about them
+    $('mgToolsToggle').innerHTML = `<span class="mg-dotx ${required ? 'bad' : 'warn'}" aria-hidden="true"></span>${missing.length} host tool${missing.length === 1 ? ' is' : 's are'} ${required ? 'missing' : 'not ready'}: ${missing.map(([n]) => esc(n)).join(', ')}<span class="mg-muted">${required ? ' · deployments may fail' : ' · optional'}</span><span class="mg-toolsline-go">Set up in Settings →</span>`;
     $('mgToolsToggle').classList.toggle('mg-warn', required);
     const hl = [];
     box.innerHTML = items.map(([name, x, required]) => {
@@ -988,7 +988,7 @@ let panelReturn = null;
 const panelOpen = () => !!P.name && $('mgPanel').open;
 const curSvc = () => {
     const s = mg.services.find(x => x.name === P.name) || {};
-    return Object.assign({}, P.d || {}, s.status ? { status: s.status, healthy: s.healthy, pid: s.pid } : {}, { name: P.name });
+    return Object.assign({ can: s.can }, P.d || {}, s.status ? { status: s.status, healthy: s.healthy, pid: s.pid } : {}, { name: P.name });
 };
 const svcJob = () => [...mg.jobs.values()].find(j => j.name === P.name && j.status === 'running');
 
@@ -1664,6 +1664,14 @@ async function loadLogs(manual) {
         qs('b', b).textContent = s ? (s.exists ? fmtBytes(s.size_bytes) : 'n/a') : have.length ? 'n/a' : '';
     });
     const lines = r.data.lines || [];
+    // The tab opens on the log that has something in it: an app that logs through gunicorn leaves stdout empty, and that read as "no logs".
+    if (!lines.length && !L.grep && !L.chosen) {
+        const other = (r.data.sources || []).find(x => x.exists && x.size_bytes > 0 && x.id !== 'access' && x.id !== L.source);
+        L.chosen = true;
+        const button = other && qs(`[data-src="${other.id}"]`, $('mgSrcs'));
+        if (button) { button.click(); return; }
+    }
+    L.chosen = true;
     const atEnd = view.scrollHeight - view.scrollTop - view.clientHeight < 60;
     view.innerHTML = lines.length
         ? lines.map(l => `<div class="log-line ${logCls(l)}">${esc(l)}</div>`).join('')

@@ -43,7 +43,7 @@ try:
         def settings_servers():
             page.keyboard.press('Escape'); page.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")      # a service panel may be open
             page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.evaluate("document.querySelector('[data-settings=servers]').click()")
-            page.locator('#serverList .srv-card').first.wait_for(); page.locator('#serverList details').evaluate_all('(items)=>items.forEach(item=>item.open=true)')
+            page.locator('#serverList .srv-card').first.wait_for(); page.wait_for_load_state('networkidle'); page.locator('#serverList details').evaluate_all('(items)=>items.forEach(item=>item.open=true)')
 
         def open_details():   # the mapping list sits in a collapsed summary ("1 webhook mapping"); a user opens it to see the entries
             page.locator('#serverList details').evaluate_all('(items)=>items.forEach(item=>item.open=true)')
@@ -51,7 +51,7 @@ try:
         def switch_to(sid):
             if page.locator('#activeServer').input_value() == sid: return
             page.evaluate('window.__old = true'); page.locator('#activeServer').select_option(sid)
-            page.wait_for_function('window.__old === undefined'); page.evaluate('window.atsServerReady')
+            page.wait_for_function('window.__old === undefined'); page.wait_for_load_state('load'); page.evaluate('window.atsServerReady')
 
         # ── A. a mapping on the LOCAL card ──
         switch_to(fixture.local['id']); settings_servers()
@@ -59,6 +59,7 @@ try:
         check(local.locator('summary', has_text='Add a webhook mapping').count() == 1, 'the Local card offers "Add a webhook mapping"')
         check(local.locator('summary', has_text='Rotate key').count() == 0, 'but not key rotation (the Local has no key)')
         # The stub service deploys github.com/owner/repo from main: the test checks the mapping matches it, as a delivery does.
+        open_details()
         local.locator('input[name=repository]').fill('Owner/Repo'); local.locator('input[name=service]').fill('service')
         local.locator('button', has_text='Create mapping').click(); page.wait_for_selector('.fleet-secret')
         secret = page.locator('.fleet-secret code').nth(2).inner_text()
@@ -86,7 +87,7 @@ try:
         text = pane.inner_text()
         check(pane.locator('#hkSecret').count() == 0 and pane.locator('[data-hk=rotate]').count() == 0 and pane.locator('[data-hk=reveal]').count() == 0,
               'a service on a Global shows no empty secret and no Reveal/Copy/Rotate buttons')
-        check('the Monitor, over the signed channel' in text and 'Delivered by' in text, 'it explains that the Monitor receives the deliveries')
+        check('the Monitor, over this server\'s own connection to it' in text and 'Delivered by' in text, 'it explains that the Monitor receives the deliveries')
         check('https://hooks.example.com/webhook/global-service' in text, 'it shows the real payload URL (the Local\'s webhook host)')
         check('not connected' in text.lower() and pane.locator('[data-hk=connect]').count() == 1, 'it says the service is not connected and offers Connect webhook right there')
         check(all(word in text for word in ('dispatched', 'skipped', 'interrupted')), 'recent deliveries show the outcomes the receiver now produces')
@@ -94,6 +95,7 @@ try:
         # map it from the Global's card, then the pane notices
         settings_servers()
         card = page.locator(f'#serverList .srv-card[data-id="{fixture.node["id"]}"]')
+        open_details()
         card.locator('input[name=repository]').fill('Owner/Remote'); card.locator('input[name=service]').fill('global-service')
         card.locator('button', has_text='Create mapping').click(); page.wait_for_selector('.fleet-secret'); page.locator('.fleet-secret button', has_text='I have saved it').click()
         page.wait_for_selector(f'#serverList .srv-card[data-id="{fixture.node["id"]}"] .srv-maps li[data-repository="owner/remote"]', state='attached')

@@ -55,7 +55,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
     const activeId = () => { try { return localStorage.getItem(selectedKey); } catch (error) { return null; } };
     const BADGES = {local:['Primary','ok'],checking:['Checking…','muted'],online:['Online','ok'],attention:['Needs attention','warn'],
         offline:['Unreachable','bad'],disconnected:['Disconnected','warn'],revoked:['Access revoked','bad'],pending:['Revocation unconfirmed','bad']};
-    const results = new Map();
+    const results = new Map(), openMore = new Set();
     const stateOf = server => server.local ? 'local' : server.revocation_pending ? 'pending' : !server.paired ? 'revoked'
         : !server.connected ? 'disconnected' : (results.get(server.id)?.state || 'checking');
     const PROBLEMS = {
@@ -63,6 +63,10 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         revoked: 'Access was revoked and no key is saved. Pair this server again with a fresh pairing file.',
         disconnected: 'You disconnected this server. Nothing is sent to it until you reconnect.',
         attention: 'Reachable, but it cannot be managed yet. Update ATS on that server: it brings what is missing'
+    };
+    const JOINED_PROBLEMS = {
+        pending: 'This server never confirmed that it dropped its key. Try Revoke access again while its ATS is running, or remove the server.',
+        revoked: 'Access was revoked and no key is saved. Make a new join code for it below; its repositories are kept.'
     };
     const summarize = servers => {
         const remote = servers.filter(server => !server.local);
@@ -80,7 +84,15 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         try { await navigator.clipboard.writeText(text); show(`${label} copied.`); return true; }
         catch (error) { show(`Copy ${label.toLowerCase()} manually: ${text}`); return false; }
     };
+    let monitorMode = false;                 // control mode: servers join with a code and connect out; there is no address or pairing file to type
     const focusPairing = prefill => {
+        if (monitorMode) {
+            const join = document.getElementById('joinForm');
+            if (prefill) join.elements.joinName.value = prefill.name || '';
+            join.elements.joinName.focus({preventScroll:true});
+            join.scrollIntoView({behavior:'smooth', block:'center'});
+            return;
+        }
         const form = document.getElementById('pairServer');
         if (prefill) {
             document.getElementById('pairingFile').open = true;
@@ -96,6 +108,39 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         const wrap = el('div'); wrap.append(el('dt', '', label)); const value = el('dd'); value.append(...content); wrap.append(value);
         return [wrap, value];
     };
+    // Nearly every page shows what ATS on a server answers. While none has joined, say that once instead of an error on each page.
+    function noServers() {
+        document.body.classList.add('no-servers');
+        const box=document.getElementById('noServers');if(!box)return;
+        box.hidden=false;
+        document.getElementById('noServersAdd').addEventListener('click',()=>{
+            document.querySelector('.nav-link[data-tab="settings"]')?.click();
+            document.querySelector('[data-settings="servers"]')?.click();
+            document.getElementById('addServer')?.scrollIntoView({block:'start'});
+        });
+        watchForJoin();
+    }
+    // A server that joins shows up by itself: the page asks for the list while one is expected.
+    let joining=null;
+    function watchForJoin(until=Infinity) {
+        clearInterval(joining);
+        const before=new Set(known.map(server=>server.id));
+        joining=setInterval(async()=>{
+            if(Date.now()>until){clearInterval(joining);return;}
+            if(document.hidden)return;
+            let data;try{data=await json('/api/servers');}catch(error){return;}
+            const fresh=data.servers.filter(server=>!before.has(server.id)&&server.connected);
+            if(!fresh.length)return;
+            clearInterval(joining);
+            if(!window.atsTarget?.id){location.reload();return;}
+            await load().catch(()=>{});document.getElementById('joinResult').hidden=true;
+            show(`${fresh.map(server=>server.name).join(', ')} has joined.`);
+        },5000);
+    }
+    const refresh=()=>{
+        load(false).catch(error=>show(error.message,true));
+        document.dispatchEvent(new Event('ats-servers-refresh'));};
+    document.addEventListener('ats-servers-ready',()=>{window.atsServers.refresh=refresh;},{once:true});       // for the page's refresh button (settings.js)
     const button = (text, className, handler) => {
         const node = el('button', 'term-btn ' + (className || ''), text); node.type = 'button';
         node.addEventListener('click', handler); return node;
@@ -103,7 +148,9 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
     const render = data => {
         const list = document.getElementById('serverList');
         list.replaceChildren();
+        monitorMode = data.mode === 'monitor';
         for (const server of data.servers) {
+            const joined = monitorMode && (server.connection === 'outbound' || !server.domain);
             const card = el('article', 'srv-card st-device');
             Object.assign(card.dataset, {id: server.id, local: server.local ? '1' : '0', paired: server.paired ? '1' : '0', connected: server.connected ? '1' : '0', name: server.name});
             const head = el('header', 'srv-head');
@@ -152,7 +199,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             const apply = (state, detail, ms) => {
                 const [label, tone] = BADGES[state];
                 badge.textContent = label; badge.dataset.tone = tone; card.dataset.state = state;
-                const text = detail || PROBLEMS[state] || '';
+                const text = detail || (joined && JOINED_PROBLEMS[state]) || PROBLEMS[state] || '';
                 problem.textContent = text; problem.hidden = !text; problem.dataset.tone = tone;
                 if (state === 'online' || state === 'attention') adapterValue.textContent = state === 'online' ? 'Adapter ready' : 'Adapter missing';
                 else if (state === 'offline') adapterValue.textContent = 'Unknown';
@@ -189,11 +236,10 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
                 });
                 actions.append(test);
             }
-            if (!server.local && server.paired && server.connected) actions.append(button('Disconnect', '', () => connectionAction(server, 'disconnect')));
             if (!server.local && server.paired && !server.connected && !server.revocation_pending)
                 actions.append(button('Reconnect', 'srv-primary', () => connectionAction(server, 'reconnect')));
             if (!server.local && (!server.paired || server.revocation_pending))
-                actions.append(button('Pair again', 'srv-primary', () => focusPairing(server)));
+                actions.append(button(joined ? 'Join again' : 'Pair again', 'srv-primary', () => focusPairing(server)));
             const foot = el('div', 'srv-foot');
             card.append(head, problem, facts, foot);
             foot.append(testBox);
@@ -201,24 +247,24 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
 
             if (!server.local && server.paired) {
                 const details = el('details', 'srv-section');
-                details.append(el('summary', '', 'Edit name and address'));
+                details.append(el('summary', '', joined ? 'Rename' : 'Edit name and address'));
                 const form = el('form', 'server-edit');
                 const label = el('label', '', 'Server name');
                 const name = el('input'); name.value = server.name; name.required = true; name.maxLength = 64; label.append(name);
                 const endpoint = el('label', '', 'HTTPS API origin');
-                const domain = el('input'); domain.value = server.domain; domain.required = true; domain.type = 'url'; endpoint.append(domain);
-                const save = el('button', 'term-btn srv-primary', 'Save and verify'); save.type = 'submit';
-                form.append(label, endpoint, save); details.append(form); more.append(details);
+                const domain = el('input'); domain.value = server.domain || ''; domain.required = !joined; domain.type = 'url'; endpoint.append(domain);
+                const save = el('button', 'term-btn srv-primary', joined ? 'Save' : 'Save and verify'); save.type = 'submit';
+                form.append(label, ...(joined ? [] : [endpoint]), save); details.append(form); more.append(details);
                 form.addEventListener('submit', async event => {
-                    event.preventDefault(); save.disabled = true; show('Checking the address before saving…');
+                    event.preventDefault(); save.disabled = true; show(joined ? 'Saving…' : 'Checking the address before saving…');
                     try {
-                        await change(`/api/servers/${server.id}`, {name:name.value, domain:domain.value}, 'PATCH');
-                        await load(); show('Server settings saved and verified.');
+                        await change(`/api/servers/${server.id}`, {name:name.value, domain:joined ? '' : domain.value}, 'PATCH');
+                        await load(); show(joined ? 'Name saved.' : 'Server settings saved and verified.');
                         if (window.atsTarget?.id === server.id) location.reload();
                     } catch (error) { show(error.message, true); } finally { save.disabled = false; }
                 });
             }
-            if (!server.local) {
+            if (!server.local && !joined) {
                 const details = el('details', 'srv-section');
                 details.append(el('summary', '', 'Update ID and passkey'));
                 details.append(el('p', 'srv-hint', 'Paste the current pairing file from this server (files/pairing.json). The new credentials are verified before anything is saved. Connection state and webhook mappings are preserved.'));
@@ -259,7 +305,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             if (!server.local) {
                 const details = el('details', 'srv-section srv-danger');
                 details.append(el('summary', '', 'Danger zone'));
-                if (server.paired) details.append(el('p', 'srv-hint', 'Revoking invalidates this server\'s key on the server itself, then removes the saved copy here. You will need a fresh pairing file to use it again.'));
+                if (server.paired) details.append(el('p', 'srv-hint', 'Revoking invalidates this server\'s key on the server itself, then removes the saved copy here. ' + (joined ? 'It needs a new join code to come back.' : 'You will need a fresh pairing file to use it again.')));
                 details.append(el('p', 'srv-hint', 'Removing forgets this server here: its key is revoked on it first, and its webhook mappings and muted issues are deleted. Services on it keep running.'));
                 const row = el('div', 'srv-danger-actions');
                 if (server.paired) row.append(button('Revoke access…', 'srv-bad', () => connectionAction(server, 'revoke')));
@@ -268,12 +314,19 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
                 more.append(details);
             }
             if (server.local) more.append(el('span', 'srv-muted srv-note', 'This server\'s name is set in the ATS command line (server configure).'));
-            foot.append(more, actions);
+            if (!server.local && server.paired && server.connected) more.append(button('Disconnect', 'srv-mini', () => connectionAction(server, 'disconnect')));
+            // Two buttons per card for every day; what is needed now and then is behind one, the same on each card.
+            const rest = el('details', 'srv-more');
+            rest.append(el('summary', 'term-btn', 'More'), more);
+            rest.open = openMore.has(server.id);
+            rest.addEventListener('toggle', () => openMore[rest.open ? 'add' : 'delete'](server.id));
+            foot.append(rest, actions);
             list.append(card);
             apply(state, '');
             if (!server.local && server.paired && server.connected) {
+                const look = () => {
                 const started = performance.now();
-                json(`/api/servers/${server.id}/health`).then(result => {
+                return json(`/api/servers/${server.id}/health`).then(result => {
                     const ms = Math.round(performance.now() - started);
                     results.set(server.id, {state: result.management_ready === false ? 'attention' : 'online'});
                     apply(results.get(server.id).state, '', ms);
@@ -281,6 +334,8 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
                     results.set(server.id, {state: 'offline'});
                     apply('offline', error.message && error.message !== 'Server unavailable' ? error.message : 'Cannot reach this server. Check its ATS service and connection.', Math.round(performance.now() - started));
                 });
+                };
+                looks.push(look); look();
             }
         }
         if (!data.servers.some(item => !item.local)) {
@@ -317,7 +372,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             : 'No webhook mappings point at it.'));
         if (impact.mutes) list.append(el('li', '', `${impact.mutes} muted issue${impact.mutes === 1 ? '' : 's'} deleted.`));
         $('srvRemoveBody').replaceChildren(el('p', '', `This removes ${impact.name} from this Monitor:`), list,
-            el('p', '', `Services on ${impact.name} keep running. To manage it again, pair it with a fresh pairing file.`));
+            el('p', '', `Services on ${impact.name} keep running. To manage it again, ${monitorMode ? 'make a join code for it' : 'pair it with a fresh pairing file'}.`));
         $('srvRemoveConfirm').hidden = false;
         if (!window.matchMedia('(pointer: coarse)').matches) $('srvRemoveName').focus();
     }
@@ -363,21 +418,26 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
     }
     async function connectionAction(server, action) {
         if (action === 'revoke' && !confirm(`Revoke ${server.name}? You will need a new join code or pairing file to connect it again.`)) return;
+        if (action === 'disconnect' && !confirm(`Disconnect ${server.name}? Its sites keep running, but pushes, backups and changes from here wait until you reconnect it.`)) return;
         show(action === 'disconnect' ? 'Disconnecting…' : action === 'revoke' ? 'Revoking access…' : 'Checking the connection…');
         try {
             await change(`/api/servers/${server.id}/${action}`, {}); await load(); show('Connection updated.');
             if (window.atsTarget?.id === server.id) location.reload();
         } catch (error) { await load().catch(() => {}); show(error.message, true); }
     }
-    async function load() {
-        const data=await json('/api/servers');known=data.servers;control=data.mode==='monitor';render(data);
+    let drawn=null,looks=[];
+    async function load(fresh=true) {
+        const data=await json('/api/servers');known=data.servers;control=data.mode==='monitor';
+        // The same servers as before: ask each how it is, but leave the cards, and what is open or half typed in them, alone.
+        const now=JSON.stringify(data,(key,value)=>key==='last_seen'?undefined:value);
+        if(now!==drawn||fresh){drawn=now;looks=[];render(data);}else looks.forEach(look=>look());
         const joinBox=document.getElementById('joinBox');
         if(joinBox)joinBox.hidden=data.mode!=='monitor';
         document.querySelectorAll('.srv-legacy').forEach(node=>{node.hidden=data.mode==='monitor';});
         if(window.atsTarget) {
             const id=window.atsTarget.id;
             selector.replaceChildren(...data.servers.map(server=>new Option(server.name,server.id)));
-            if(!data.servers.some(server=>server.id===id))selector.add(new Option('Selected server unavailable',id));
+            if(!data.servers.some(server=>server.id===id))selector.add(new Option(id?'Selected server unavailable':'No servers yet',id));
             selector.value=id;
             selector.title=selector.selectedOptions[0]?.textContent || '';
         }
@@ -421,7 +481,13 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             if(!id){id=data.primary_id||'';if(id)localStorage.setItem(selectedKey,id);else localStorage.removeItem(selectedKey);}
             selector.replaceChildren(...data.servers.map(server=>new Option(server.name,server.id)));
             let selected=data.servers.find(s=>s.id===id);
-            if(!selected){selector.add(new Option(id?'Selected server unavailable':'No servers yet',id));selected={id,local:0,connected:0};}
+            if(!selected&&data.servers.length) {
+                // The one this browser last looked at was removed, or joined again as another. Show a server there is, and say so.
+                selected=data.servers.find(s=>s.id===data.primary_id)||data.servers[0];id=selected.id;
+                try{localStorage.setItem(selectedKey,id);}catch(error){/* a convenience only */}
+                show(`The server this browser showed last is no longer here. Showing ${selected.name}.`);
+            }
+            if(!selected){id='';selector.add(new Option('No servers yet',id));selected={id,local:0,connected:0};noServers();}
             selector.value=id;selector.title=selector.selectedOptions[0]?.textContent || '';selector.disabled=false;window.atsTarget=Object.freeze(selected);
             setStatus(selected.connected?'Checking':id?'Disconnected':'Add a server', selected.connected?'pending':'attention');
             if(id)json(`/api/servers/${id}/health`).then(result=>{setStatus(result.management_ready===false?'API online · Adapter missing':'Online', result.management_ready===false?'attention':'online');}).catch(()=>{setStatus('Offline', 'offline');});
@@ -469,7 +535,8 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         try {response=await (isJob?sendUntilHeard:originalFetch)(request,{headers,signal:combined.signal});}
         finally {request.signal.removeEventListener('abort',abort);controller.signal.removeEventListener('abort',abort);}
         if(switching)throw new DOMException('Server changed','AbortError');
-        if(response.status===503)setStatus('Offline', 'offline');
+        // 503 is the Monitor saying that it could not get an answer. "adapter": the server answered and one part of it could not, so it is not offline.
+        if(response.status===503){const why=await response.clone().json().catch(()=>null);if(why?.code!=='adapter')setStatus('Offline', 'offline');}
         else if(response.ok)setStatus('Online', 'online');
         return response;
     };
@@ -492,24 +559,22 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         try {await change('/api/servers',{id:form.elements.serverId.value,name:form.elements.serverName.value,domain:form.elements.serverDomain.value,secret:secret.value});form.reset();await load();show('Paired and verified. Reload to refresh the selector.');}
         catch(error){show(error.message,true);}finally{secret.value='';button.disabled=false;}
     });
-    document.getElementById('refreshServers').addEventListener('click',()=>{results.clear();show('Refreshing…');load().then(()=>show('')).catch(error=>show(error.message,true));});
     document.getElementById('addServerJump').addEventListener('click',()=>focusPairing());
     document.addEventListener('click',event=>{const target=event.target.closest('[data-copy]');if(target)copy(target.dataset.copy,'Command');});
     document.getElementById('joinForm')?.addEventListener('submit',async event=>{
         event.preventDefault();
-        const form=event.currentTarget;
+        const form=event.currentTarget,submit=form.querySelector('button[type="submit"]');submit.disabled=true;
         try {
             const made=await change('/api/servers/join-code',{name:form.elements.joinName.value,minutes:Number(form.elements.joinMinutes.value)});
-            document.getElementById('joinCommand').textContent=made.command;
-            document.getElementById('joinCopy').dataset.copy=made.command;
+            for(const [name,command] of [['joinCommand',made.command],['joinInstall',made.installer]]) {
+                document.getElementById(name).textContent=command||'';
+                document.getElementById(name).nextElementSibling.dataset.copy=command||'';
+            }
             document.getElementById('joinExpires').textContent='Code '+made.code+' works once, until '+new Date(made.expires*1000).toLocaleString()+'.';
             document.getElementById('joinResult').hidden=false;
-            show('Join code ready. Run the command on the new server; it appears here once its ATS connects.');
-        } catch (error) { show(error.message, true); }
-    });
-    document.getElementById('joinCopy')?.addEventListener('click',event=>{
-        const text=event.currentTarget.dataset.copy||'';
-        navigator.clipboard?.writeText(text).then(()=>show('Command copied.')).catch(()=>{});
+            show('Join code ready. Run one of the commands on the new server; it appears here by itself once its ATS connects.');
+            watchForJoin(made.expires*1000);
+        } catch (error) { show(error.message, true); } finally { submit.disabled=false; }
     });
     document.getElementById('pairCode').addEventListener('submit',async event=>{
         event.preventDefault();const form=event.currentTarget;const submit=form.querySelector('button[type="submit"]');submit.disabled=true;show('Pairing with the one-time code…');

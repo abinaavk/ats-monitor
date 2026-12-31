@@ -98,11 +98,11 @@ try:
             page.locator('#stSearch').fill('no matching settings')
             assert page.locator('#stNoMatch').is_visible()
             page.locator('#stSearch').press('Escape')
-            assert page.locator('#stNavList [data-settings]:visible').count() == 9
+            assert page.locator('#stNavList [data-settings]:visible').count() == 12
             page.keyboard.press('/')
             assert page.locator('#stSearch').evaluate('(e) => e === document.activeElement')
             page.locator('#stSearch').press('Escape')
-            page.locator('[data-jump=security]').click()
+            page.locator('#st-nav-security').click()
             assert page.locator('#st-security').is_visible()
             # The real Settings endpoint remains password-confirmed through the dialog.
             page.locator('#st-nav-account').click()

@@ -81,7 +81,7 @@ try:
                     assert metrics['labelTargets'], (width, theme, metrics)
                     assert max(metrics['labelLines']) <= (3 if width == 320 else 2), (width, theme, metrics)
                     local = page.locator('#serverList .srv-card[data-local="1"]')
-                    assert local.locator('.srv-mappings summary').inner_text() == '24 webhook mappings'
+                    assert local.locator('.srv-mappings summary').inner_text() == '24 repositories'
                     assert not local.locator('.srv-maps').is_visible()
                     closed_heights = [c.bounding_box()['height'] for c in page.locator('#serverList .srv-card').all()]
                     # Keyboard opens the list; the list is bounded and scrollable, and other cards retain their height.

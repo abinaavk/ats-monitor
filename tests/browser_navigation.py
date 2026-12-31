@@ -64,13 +64,13 @@ try:
             for section in SECTIONS:
                 open_tab('settings'); click(f'[data-settings={section}]'); expect(f'Settings → {section} is kept', 'tab-settings', 'st-' + section, switch())
             # the ways of reaching a section that are not a click on its sidebar button
-            open_tab('settings'); click('[data-settings=general]'); click('[data-jump=servers]')
-            expect('Settings reached through a summary tile is kept', 'tab-settings', 'st-servers', switch())
+            open_tab('settings'); click('[data-settings=security]'); click('#stOpenDevices')
+            expect('Devices reached through the link in Security is kept', 'tab-settings', 'st-devices', switch())
             click('[data-settings=general]'); page.locator('#stSearch').fill('device'); page.locator('#stSearch').press('Enter'); page.wait_for_timeout(300)
             expect('Settings reached through search is kept', 'tab-settings', 'st-devices', switch())
             page.goto(origin + '/#settings/security'); page.wait_for_selector('#activeServer:not([disabled])'); page.wait_for_timeout(1000)
             expect('a #settings/security link opens that section', 'tab-settings', 'st-security', page.evaluate(STATE))
-            click('[data-settings=general]'); click('[data-jump=devices]')
+            click('[data-settings=general]'); click('[data-settings=devices]')
             expect('a section chosen after a deep link is kept', 'tab-settings', 'st-devices', switch())
             # leaving Settings must not leave a link behind that drags the next reload back into it
             open_tab('settings'); click('[data-settings=servers]'); open_tab('activity')
