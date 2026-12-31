@@ -383,8 +383,9 @@ class Jobs(unittest.TestCase):
         self.until(lambda: 'blog' in self.did('services.redeploy', 'start'), 'waited for another service')
         self.assertEqual(self.ask('DELETE', f'/api/manage/jobs/{self.JOB(3)}')[0], 200)
         self.assertEqual(self.finished(self.JOB(3), 'failed')['result']['code'], 'cancelled')
-        self.assertEqual(self.did('backups.create', 'start'), [])
         self.finished(self.JOB(2))
+        log = [(x[0], x[2]) for x in map(json.loads, (self.home / 'done.log').read_text().splitlines()) if x[1] == 'shop']
+        self.assertEqual(log, [('services.redeploy', 'start'), ('services.redeploy', 'end'), ('backups.create', 'start'), ('backups.create', 'end')])
         self.assertEqual(self.did('backups.verify', 'start'), [])
         self.assertEqual(self.ask('DELETE', f'/api/manage/jobs/{self.JOB(2)}')[0], 409)
 
