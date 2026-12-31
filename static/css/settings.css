@@ -217,6 +217,7 @@
 .lb-log { margin-top:14px; font:.875rem/1.5 var(--sans); color:var(--text-2); }
 .lb-log summary { min-height:44px; display:flex; align-items:center; cursor:pointer; }
 .lb-log ul { margin:0; padding-left:18px; overflow-wrap:anywhere; }
+.lc-heading { margin-top:40px; }
 .mv-steps { margin:0 0 14px; padding-left:24px; font:.9375rem/1.8 var(--sans); color:var(--text-3); }
 .mv-steps .mv-done { color:var(--text-2); }
 .mv-steps .mv-done::marker { content:'✓  '; color:var(--ok); }

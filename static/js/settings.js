@@ -65,7 +65,7 @@ function fill(name) {
     if(name==='move') window.atsMoves?.load();
     if(name==='api') window.atsApi?.load();
     if(name==='integrations') window.atsIntegrations?.load();
-    if(name==='balance') window.atsBalance?.load();
+    if(name==='balance') { window.atsBalance?.load(); window.atsCopies?.load(); }
 }
 const current = () => document.querySelector('#stNavList [data-settings].active')?.dataset.settings || 'general';
 let hostLoadedAt = 0;
