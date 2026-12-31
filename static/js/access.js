@@ -24,6 +24,10 @@
     paint();
     window.atsServerReady?.then(paint, () => {});
 
+    // The one page of an administrator's menu that can be given to someone else: a terminal, limited and only on some servers.
+    const terminals = (me.grants || []).filter(g => g.kind === 'terminal').map(g => g.server);
+    if (!me.admin && terminals.length) document.querySelectorAll('[data-tab="terminal"][data-admin]').forEach(b => b.removeAttribute('data-admin'));
+
     if (!me.admin) {
         // Pages and settings that are for administrators are not on this person's menu, so a remembered or linked one opens the nearest that is.
         const hidden = name => !!document.querySelector(`.nav-link[data-tab="${name}"][data-admin]`);
@@ -35,5 +39,5 @@
         const link = /^#settings\/([a-z]+)$/.exec(location.hash);
         if (link && document.querySelector(`[data-settings="${link[1]}"][data-admin]`)) history.replaceState(null, '', '#settings/account');
     }
-    window.atsAccess = { me, limit, mayCreate };
+    window.atsAccess = { me, limit, mayCreate, terminalOn: server => me.admin || terminals.includes(server) || !server && terminals.includes('this') };
 })();

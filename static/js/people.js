@@ -95,7 +95,7 @@
         suggest();
         return { nodes: [server, kind, name, list], read: () => ({ server: server.value, kind: kind.value, name: name.value.trim() || '*' }) };
     }
-    const where = g => `${g.name === '*' ? (g.kind === 'service' ? 'all services' : 'all databases') : (g.kind === 'database' ? 'database ' : '') + g.name} on ${serverName(g.server)}`;
+    const where = g => g.kind === 'terminal' ? `a limited terminal on ${serverName(g.server)}` : `${g.name === '*' ? (g.kind === 'service' ? 'all services' : 'all databases') : (g.kind === 'database' ? 'database ' : '') + g.name} on ${serverName(g.server)}`;
 
     const PRESETS = [['see', 'See only', ['read']], ['run', 'See, start, stop, back up', ['read', 'control']], ['deploy', 'Run and update', ['read', 'control', 'deploy']],
                      ['all', 'Everything', ['read', 'control', 'deploy', 'edit', 'create', 'delete', 'secrets']]];
@@ -135,7 +135,7 @@
             const ul = el('ul', 'acc-grants');
             for (const g of a.grants) {
                 const li = el('li'), preset = PRESETS.find(p => p[2].length === g.perms.length && p[2].every(x => g.perms.includes(x)));
-                li.append(el('b', '', where(g)), el('span', '', preset ? preset[1] : ORDER.filter(p => g.perms.includes(p)).map(p => data.groups[p].split(/[:,]/)[0].toLowerCase()).join(', ')));
+                li.append(el('b', '', where(g)), el('span', '', g.kind === 'terminal' ? 'a shell of their own that sees nothing of the server' : preset ? preset[1] : ORDER.filter(p => g.perms.includes(p)).map(p => data.groups[p].split(/[:,]/)[0].toLowerCase()).join(', ')));
                 ul.append(li);
             }
             box.append(ul);
@@ -205,26 +205,38 @@
             const entry = { read: () => ({ ...at.read(), perms: perms() }), perms };
             all.push(entry); risky();
         };
-        (a ? a.grants : [{ server: servers.length === 1 ? servers[0].id : '*', kind: 'service', name: '*', perms: ['read'] }]).forEach(add);
+        const TERMINAL = 'terminal';
+        (a ? a.grants.filter(g => g.kind !== TERMINAL) : [{ server: servers.length === 1 ? servers[0].id : '*', kind: 'service', name: '*', perms: ['read'] }]).forEach(add);
         access.append(rows, button('Add a server, service or database', 'term-btn', () => add({ server: servers[0]?.id || '*', kind: 'service', name: '*', perms: ['read'] })), warn);
 
         const api = el('input'); api.type = 'checkbox'; api.checked = !!a?.api;
         const apiRow = el('label', 'toggle-label acc-api'); apiRow.append(api, el('span', '', 'May make API keys and connect apps such as Claude, never with more access than this account'));
         access.append(apiRow);
+        // A terminal is given one server at a time. ATS on that server makes the Linux user when this is saved, so say so first.
+        const shells = el('fieldset', 'acc-access'), shell = {}, had = new Set((a?.grants || []).filter(g => g.kind === TERMINAL).map(g => g.server));
+        shells.append(el('legend', '', 'Terminal'), el('p', 'st-muted', 'Off unless you turn it on, for each server. They get a shell of their own: an ordinary Linux user without sudo, in a closed room with the server\'s programs and one folder of their own. It cannot see services, their settings, databases, other people\'s files or ATS, and cannot reach this server\'s own ports or the local network. The full terminal stays with administrators.'));
+        const known = [...servers, ...[...had].filter(id => !servers.some(s => s.id === id)).map(id => ({ id, name: 'A removed server' }))];
+        const makes = el('p', 'acc-warn');
+        const tell = () => { const fresh = known.filter(s => shell[s.id].checked && !had.has(s.id)); makes.hidden = !fresh.length; makes.textContent = `Saving makes a Linux user on ${fresh.map(s => s.name).join(', ')}, named ats-shell-…, with a folder in /var/lib/ats-shell. A server that cannot close such a room says so, and then gives no terminal.`; };
+        for (const s of known) { const w = el('label', 'toggle-label'), c = el('input'); c.type = 'checkbox'; c.checked = had.has(s.id); c.addEventListener('change', tell); w.append(c, el('span', '', s.name)); shells.append(w); shell[s.id] = c; }
+        shells.append(makes); tell(); shells.hidden = role.admin.checked;
+        for (const input of Object.values(role)) input.addEventListener('change', () => { shells.hidden = role.admin.checked; });
         const pw = el('input', 'filter-input'); pw.type = 'password'; pw.required = true; pw.autocomplete = 'current-password';
         const error = el('p', 'acc-error'); error.setAttribute('role', 'alert');
         const ok = el('button', 'dk-primary', a ? 'Save' : 'Add'); ok.type = 'submit';
         const foot = el('div', 'dk-form-actions'); foot.append(button('Cancel', 'term-btn', () => d.close()), ok);
-        form.append(heading, two, roles, access, field('Your password', pw), error, foot);
+        form.append(heading, two, roles, access, shells, field('Your password', pw), error, foot);
         form.addEventListener('submit', async event => {
             event.preventDefault(); ok.disabled = true; error.textContent = '';
-            const admin = role.admin.checked, body = { password: pw.value, username: user.value.trim(), role: admin ? 'admin' : 'user', grants: admin ? [] : all.map(r => r.read()), api: api.checked };
+            const admin = role.admin.checked, body = { password: pw.value, username: user.value.trim(), role: admin ? 'admin' : 'user', grants: admin ? [] : [...all.map(r => r.read()), ...known.filter(s => shell[s.id].checked).map(s => ({ server: s.id, kind: TERMINAL, name: '*', perms: ['open'] }))], api: api.checked };
             if (name.value.trim()) body.name = name.value.trim();
             if (a?.id === data.me) delete body.role;
             try {
                 const r = await send('/api/accounts' + (a ? '/' + a.id : ''), a ? 'PATCH' : 'POST', body);
                 d.close();
                 await after(a ? `${r.account.name} is saved. It counts from their next click.` : `${r.account.name} is added.`);
+                const failed = (r.terminal || []).filter(t => !t.ok);
+                if (failed.length) say(`${r.account.name} is saved, but without a terminal on ${failed.map(t => `${serverName(t.server)}: ${t.error}`).join('; ')}`, true);
                 if (r.password) showOnce(`Password for ${r.account.name}`, `Give it to them privately. They sign in as ${r.account.username} and then choose their own.`, r.password);
             } catch (problem) { error.textContent = problem.message; }
             finally { ok.disabled = false; pw.value = ''; }

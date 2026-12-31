@@ -123,7 +123,9 @@ with app.app_context(), security.database() as db:
         """What the API says this key may do, asked of the Monitor on the usual port."""
         request = urllib.request.Request(f'http://127.0.0.1:{self.port}/api/v1', headers={'Authorization': 'Bearer ' + key})
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=10) as answer:
-            return json.load(answer)
+            said = json.load(answer)
+        said['data']['whoami'].pop('monitor')          # the Monitor's own name: before the move it was that of the server it ran on
+        return said
 
     def tool(self, *args, code=0):
         done = subprocess.run([sys.executable, str(self.new / 'docker' / 'move.py'), *args], env=self.env, capture_output=True, text=True, timeout=200, stdin=subprocess.DEVNULL)

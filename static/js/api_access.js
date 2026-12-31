@@ -38,18 +38,20 @@
             parts.push(card);
         }
         if (data.enabled) {
-            const claude = el('article', 'st-card'); claude.append(el('h3', '', 'Connect Claude'));
+            const claude = el('article', 'st-card'); claude.append(el('h3', '', 'Connect Claude or Codex'));
             const steps = el('ol', 'acc-steps');
             const first = el('li', '', 'In Claude, open Customize, then Connectors, and press Add custom connector.');
             const second = el('li', '', 'Paste this address and press Add:'); second.append(code(data.url + '/mcp'));
             const third = el('li', '', 'Press Connect. This Monitor opens: sign in, choose what Claude may do, and approve.');
             steps.append(first, second, third); claude.append(steps);
-            const more = el('details', 'ai-acc-how'); more.append(el('summary', '', 'Claude Code, and other programs'));
+            const more = el('details', 'ai-acc-how'); more.append(el('summary', '', 'Claude Code, Codex, and other programs'));
             more.append(el('p', 'st-muted', 'Claude Code: run this, then type /mcp in it and approve in the browser.'), code(`claude mcp add --transport http ats-monitor ${data.url}/mcp`),
+                el('p', 'st-muted', 'Codex: run these two. The second opens this Monitor in the browser to approve.'), code(`codex mcp add ats-monitor --url ${data.url}/mcp`), code('codex mcp login ats-monitor'),
                 el('p', 'st-muted', 'Anything else can use the API with a key. This lists what the key may do; docs/api.md in the Monitor has the rest.'), code(`curl -H "Authorization: Bearer YOUR_KEY" ${data.url}/api/v1`),
                 el('p', 'st-muted', 'If Cloudflare Access or a bot rule stands before this Monitor, let /mcp, /oauth and /.well-known through it: Claude\'s servers call them, not your browser.'));
             claude.append(more); parts.push(claude);
         }
+        parts.push(neverCard());
         const list = el('article', 'st-card'), top = el('div', 'ai-acc-row'), words = el('div');
         words.append(el('h3', '', 'Keys and connected apps'), el('p', 'st-muted', 'Each acts for the person it belongs to and never has more access than they do. The terminal, Docker, tunnels, people and settings are out of reach for all of them.'));
         top.append(words);
@@ -60,6 +62,35 @@
         else { const ul = el('ul', 'acc-keys'); data.keys.forEach(k => ul.append(item(k))); list.append(ul); }
         parts.push(list);
         $('apiBody').replaceChildren(...parts);
+    }
+
+    // ── what no AI does ──
+    function neverCard() {
+        const card = el('article', 'st-card'), row = el('div', 'ai-acc-row'), words = el('div'), ul = el('ul', 'acc-never');
+        words.append(el('h3', '', 'What AI never does'), el('p', 'st-muted', 'Whatever a key, an app or an approval allows. It holds for every key and connected app here, and for the AI sessions on every server.'));
+        row.append(words); if (data.admin) row.append(button('Change', 'term-btn', editNever));
+        for (const n of data.never) ul.append(el('li', '', n.text));
+        card.append(row, data.never.length ? ul : el('p', 'acc-warn', 'Nothing is on the list, so only the limits of each key, app and server count.'));
+        const how = el('details', 'ai-acc-how');
+        how.append(el('summary', '', 'What this can and cannot stop'),
+            el('p', 'st-muted', 'Every request that comes through this Monitor or ATS is checked against the list, and refused. The AI is also told whose account it works for, what it may do and what it never does, so that it says so instead of trying. That note only guides it; the check is what stops it.'),
+            el('p', 'st-muted', 'An AI session you start on a server also has a shell there, as the AI sessions account. A command it types in that shell does not come through ATS, so what that account can read on the server, it can read. docs/ai-access.md in ATS says how to narrow that account. And whoever may put code on a service can write code that reads that service\'s own settings.'));
+        card.append(how);
+        return card;
+    }
+    async function editNever() {
+        let now;
+        try { now = await window.atsServers.json('/api/ai-limits'); } catch (error) { return say(error.message, true); }
+        const box = el('div', 'acc-never-edit'), ticks = {}, state = list => list.map(s => `${s.name}: ${s.error || (s.same ? 'has this list' : 'has another list')}`);
+        for (const { id, text } of now.choices) { const w = el('label', 'toggle-label'), c = el('input'); c.type = 'checkbox'; c.checked = now.never.includes(id); w.append(c, el('span', '', text)); box.append(w); ticks[id] = c; }
+        const off = now.servers.filter(s => !s.same);
+        confirmWith({ title: 'What AI never does', go: 'Save', text: ['Ticked things are refused for every key, connected app and AI session, also when you would approve them.', box,
+                ...(off.length ? [`Not the same on every server. ${state(off).join('. ')}. Saving sends the list again.`] : [])],
+            run: async password => {
+                const r = await change('/api/ai-limits', 'PUT', { password, never: Object.keys(ticks).filter(id => ticks[id].checked) });
+                const left = r.servers.filter(s => !s.same);
+                await load(); say(left.length ? `Saved here. Not on ${state(left).join('; ')}. AI sessions there still follow their old list.` : 'Saved, here and on every server.', !!left.length);
+            } });
     }
 
     const may = modes => Object.entries(MODES.reduce((o, [m]) => ({ ...o, [m]: groups(data.groups).map(([g]) => g).filter(g => (modes[g] || 'off') === m) }), {}))
