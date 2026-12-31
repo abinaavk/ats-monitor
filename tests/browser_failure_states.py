@@ -55,7 +55,9 @@ try:
             problems = []
             for tab in TABS:
                 errors.clear()
-                page.evaluate('(t)=>document.querySelector(`.nav-link[data-tab="${t}"]`).click()', tab); page.wait_for_timeout(1200)
+                page.evaluate('(t)=>document.querySelector(`.nav-link[data-tab="${t}"]`).click()', tab)
+                if tab == 'activity': page.evaluate("document.querySelector('#actTabs [data-act-pane=audit]').click()")          # it opens on the Monitor's own log, which does not come from a server
+                page.wait_for_timeout(1200)
                 try:       # give a loaded machine time, but a placeholder that never goes away is still a failure
                     page.wait_for_function(f'({PLACEHOLDERS}) === 0', timeout=8000)
                 except Exception:
@@ -72,7 +74,7 @@ try:
         # the message is the backend's own, and Retry recovers once the backend does
         ctx, page, errors = new_page(browser)
         page.route(HOST_API, SCENARIOS['a 503 that explains itself'])
-        page.evaluate("document.querySelector('.nav-link[data-tab=activity]').click()"); page.wait_for_selector('#tab-activity > .tab-error')
+        page.evaluate("document.querySelector('.nav-link[data-tab=activity]').click()"); page.evaluate("document.querySelector('#actTabs [data-act-pane=audit]').click()"); page.wait_for_selector('#tab-activity > .tab-error')
         check('Selected server is unavailable' in page.locator('#tab-activity > .tab-error').inner_text(), "the banner shows the backend's own explanation")
         check('failed' in page.locator('#freshness').inner_text().lower(), 'the freshness control turns into a failure notice')
         page.unroute(HOST_API); page.locator('#tab-activity > .tab-error button', has_text='Retry').click(); page.wait_for_function("!document.querySelector('#tab-activity > .tab-error')", timeout=15000)

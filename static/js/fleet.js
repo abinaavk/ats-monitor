@@ -86,14 +86,14 @@
     const renderOverview = () => {
         const box = $('fleetOverview');
         box.replaceChildren();
-        const head = heading('fleetTitle', 'Fleet overview', 'CPU, memory and the fullest disk on every server, checked every minute by the ATS daemon on this server.');
+        const head = heading('fleetTitle', 'Fleet overview', 'CPU, memory and the fullest disk on every server, checked every minute.');
         const refresh = btn('Check now', 'srv-mini', refreshNow); refresh.id = 'fleetRefresh';
         head.append(refresh);
         box.append(head);
         if (!fleet) { box.append(el('p', 'srv-muted', 'Loading…')); return; }
         const note = el('p', 'fleet-note');
         if (live) note.textContent = 'Live check ' + ago(live.at) + '. Saved history continues in the background.';
-        else if (fleet.watcher.stale) { note.textContent = 'The background check has not reported lately. Is the ATS daemon running on this server? "Check now" asks every server right away.'; note.dataset.tone = 'warn'; }
+        else if (fleet.watcher.stale) { note.textContent = 'The background check has not reported lately, so these figures may be old. ' + (fleet.servers.some(s => s.local) ? 'Is the ATS daemon running on this server?' : 'Is the Monitor\'s "control" container running? Look with: docker compose ps.') + ' "Check now" asks every server right away.'; note.dataset.tone = 'warn'; }
         else note.textContent = 'Last background check ' + ago(fleet.watcher.last_run) + '.';
         box.append(note);
         const table = el('table', 'fleet-table');
@@ -180,9 +180,12 @@
 
     // ── alerts ───────────────────────────────────────────────────────────────
     async function renderAlerts() {
-        const box = $('fleetAlerts'); box.replaceChildren(heading('alertsTitle', 'Alerts', 'Get a message when a server goes down, comes back, or its disk or memory runs out. Tokens stay on this server and are never shown again.'));
+        const box = $('fleetAlerts'), title = heading('alertsTitle', 'Alerts', 'Get a message when a server goes down, comes back, or its disk or memory runs out. Tokens stay on this Monitor and are never shown again.');
+        if (!box.childElementCount) box.append(title);
         let data;
-        try { data = await api.json('/api/alerts'); } catch (error) { box.append(el('p', 'fleet-note', error.message)); return; }
+        // Emptied only once the answer is here: two of these at once each added a whole form, and every button was there twice.
+        try { data = await api.json('/api/alerts'); } catch (error) { box.replaceChildren(title, el('p', 'fleet-note', error.message)); return; }
+        box.replaceChildren(title);
         const config = data.config;
         const form = el('form', 'alert-form'); form.autocomplete = 'off';
         const field = (label, name, value, type = 'text', extra = {}) => {
@@ -295,14 +298,16 @@
 
     // ── registry backup ──────────────────────────────────────────────────────
     async function renderBackup() {
-        const box = $('fleetBackup'); box.replaceChildren(heading('backupTitle', 'Registry backup', 'The registry holds every server\'s identity and key. Without a copy, losing it means pairing every server again. ATS makes one daily and keeps seven.'));
+        const box = $('fleetBackup'), title = heading('backupTitle', 'Registry backup', 'The registry holds every server\'s identity and key. Without a copy, losing it means pairing every server again. One is made every day and seven are kept.');
+        if (!box.childElementCount) box.append(title);
         let data;
-        try { data = await api.json('/api/registry-backup'); } catch (error) { box.append(el('p', 'fleet-note', error.message)); return; }
+        try { data = await api.json('/api/registry-backup'); } catch (error) { box.replaceChildren(title, el('p', 'fleet-note', error.message)); return; }
+        box.replaceChildren(title);
         const newest = data.status.newest, last = data.status.last;
         const line = el('p', 'fleet-note');
         if (last?.error) { line.textContent = 'The last automatic backup failed: ' + last.error; line.dataset.tone = 'bad'; }
         else if (newest) line.textContent = `Newest backup ${ago(newest.at)} · ${bytes(newest.size)} · ${newest.encrypted ? 'encrypted' : 'not encrypted'} · ${data.status.count} kept in ${data.directory}`;
-        else { line.textContent = 'No backup yet. The ATS daemon makes the first within an hour of starting; or back up now.'; line.dataset.tone = 'warn'; }
+        else { line.textContent = 'No backup yet. The first is made within an hour of starting; or back up now.'; line.dataset.tone = 'warn'; }
         box.append(line);
         const form = el('form', 'backup-form'); form.autocomplete = 'off';
         const pass = el('input'); pass.type = 'password'; pass.autocomplete = 'new-password'; pass.minLength = 8; pass.placeholder = 'Passphrase to encrypt (optional, 8+ characters)'; pass.setAttribute('aria-label', 'Passphrase to encrypt the backup (optional)');
@@ -333,8 +338,11 @@
             offsite.append(sendForm);
         }
         box.append(offsite);
-        box.append(el('p', 'srv-hint', 'Backups stay on this server (mode 0600) and are never sent to the browser. An unencrypted backup contains private keys: keep it out of shared storage. To restore, run this on this server and restart ATS (to bring a copy back from a Global first: sudo python3 app.py server backup-fetch --output FILE):'));
-        const cmd = el('div', 'srv-cmd'); const code = el('code', '', 'sudo python3 app.py server restore --input FILE');
+        const local = !data.restore || !data.restore.includes('start.py') && !data.restore.includes('monitor_cli');
+        box.append(el('p', 'srv-hint', 'Backups stay where this Monitor runs (mode 0600) and are never sent to the browser. An unencrypted backup contains private keys: keep it out of shared storage. ' + (local
+            ? 'To restore, run this on this server and restart ATS (to bring a copy back from another server first: sudo python3 app.py server backup-fetch --output FILE):'
+            : 'To restore, run this where the Monitor runs, then restart it (to bring a copy back from another server first, put backup-fetch --name SERVER --output FILE in place of restore):')));
+        const cmd = el('div', 'srv-cmd'); const code = el('code', '', data.restore || 'sudo python3 app.py server restore --input FILE');
         cmd.append(code, btn('Copy', 'srv-mini', () => api.copy(code.textContent, 'Command'))); box.append(cmd);
     }
 
@@ -420,8 +428,10 @@
     const start = () => {
         api = window.atsServers; if (!api) return;
         renderOverview(); renderAlerts(); renderBackup(); watchCards();
-        document.getElementById('refreshServers')?.addEventListener('click', () => { live = null; loadFleet(); renderAlerts(); renderBackup(); });
-        document.getElementById('st-nav-servers')?.addEventListener('click', () => { live = null; loadFleet(); });
+        document.addEventListener('ats-servers-refresh', () => {
+            live = null; loadFleet(); renderBackup();
+            if (!$('fleetAlerts').contains(document.activeElement)) renderAlerts();          // not under someone's hands
+        });
         poll();
     };
     if (window.atsServers) start(); else document.addEventListener('ats-servers-ready', start, {once: true});

@@ -1,0 +1,283 @@
+{
+ "current": {
+  "body": {
+   "cloudflare": true,
+   "cores": 4,
+   "cpu": 1.0,
+   "cpu_temp": null,
+   "db_exists": true,
+   "db_integrity": true,
+   "db_path": "/srv/ats/home/ats.db",
+   "db_stats": {
+    "backups": 2,
+    "deployments": 3,
+    "metrics_history": 0,
+    "services": 2
+   },
+   "db_status": "ok",
+   "disk_root": {
+    "path": "/",
+    "pct": 12.6,
+    "total": 252.0,
+    "used": 8.5
+   },
+   "disk_storage": {
+    "path": "/srv/ats/storage",
+    "pct": 12.6,
+    "total": 252.0,
+    "used": 8.5
+   },
+   "disks": [
+    {
+     "path": "/",
+     "pct": 12.6,
+     "total": 252.0,
+     "used": 8.5
+    },
+    {
+     "path": "/srv",
+     "pct": 92.8,
+     "total": 0.3,
+     "used": 0.3
+    },
+    {
+     "path": "/data",
+     "pct": 69.1,
+     "total": 0.1,
+     "used": 0.0
+    }
+   ],
+   "dns": true,
+   "internet": true,
+   "load": [
+    2.0,
+    3.4,
+    2.33
+   ],
+   "mounts": [],
+   "online": 1,
+   "ram": {
+    "pct": 4.9,
+    "total": 15.71,
+    "used": 0.77
+   },
+   "services": [
+    {
+     "domain": "blog.example.com",
+     "name": "blog",
+     "port": 8001,
+     "runtime": "python",
+     "state": "inactive",
+     "status": "offline"
+    },
+    {
+     "domain": "shop.example.com",
+     "name": "shop",
+     "port": 8000,
+     "runtime": "python",
+     "state": "active",
+     "status": "online"
+    }
+   ],
+   "smart": null,
+   "swap": {
+    "pct": 0.0,
+    "total": 0,
+    "used": 0
+   },
+   "timestamp": "08:12:22",
+   "total": 2,
+   "tunnels": [
+    {
+     "active": true,
+     "name": "home"
+    }
+   ],
+   "uptime": "0h 52m"
+  },
+  "status": 200
+ },
+ "databases_on_old": {
+  "body": {
+   "code": "unsupported",
+   "error": "ATS on oldie is too old for this. Update it in Settings, Servers.",
+   "ok": false
+  },
+  "status": 422
+ },
+ "log": {
+  "body": {
+   "data": {
+    "entries": [
+     {
+      "actor": "ATS",
+      "actor_kind": "system",
+      "at": 1798684508.3902576,
+      "code": null,
+      "detail": {},
+      "error": null,
+      "id": 52,
+      "ms": null,
+      "op": "ATS_STARTED",
+      "repeats": 0,
+      "state": "event",
+      "target": "SYSTEM",
+      "via": "daemon"
+     },
+     {
+      "actor": "Administrator",
+      "actor_kind": "person",
+      "at": 1798683672.5620785,
+      "code": null,
+      "detail": {
+       "kind": "shell",
+       "seconds": 32,
+       "user": "atslab"
+      },
+      "error": null,
+      "id": 51,
+      "ms": null,
+      "op": "TERMINAL_ENDED",
+      "repeats": 0,
+      "state": "event",
+      "target": "SYSTEM",
+      "via": "terminal"
+     },
+     {
+      "actor": "Monitor",
+      "actor_kind": "system",
+      "at": 1798683672.5590944,
+      "code": null,
+      "detail": {},
+      "error": null,
+      "id": 50,
+      "ms": 2,
+      "op": "monitor.term.close",
+      "repeats": 0,
+      "state": "ok",
+      "target": "SYSTEM",
+      "via": "monitor"
+     },
+     {
+      "actor": "Administrator",
+      "actor_kind": "person",
+      "at": 1798683672.5594718,
+      "code": null,
+      "detail": {
+       "kind": "shell",
+       "seconds": 75,
+       "user": "atslab"
+      },
+      "error": null,
+      "id": 49,
+      "ms": null,
+      "op": "TERMINAL_ENDED",
+      "repeats": 0,
+      "state": "event",
+      "target": "SYSTEM",
+      "via": "terminal"
+     },
+     {
+      "actor": "Monitor",
+      "actor_kind": "system",
+      "at": 1798683672.556559,
+      "code": null,
+      "detail": {},
+      "error": null,
+      "id": 48,
+      "ms": 2,
+      "op": "monitor.term.close",
+      "repeats": 0,
+      "state": "ok",
+      "target": "SYSTEM",
+      "via": "monitor"
+     }
+    ],
+    "more": true,
+    "oldest": 1798682151.0539913,
+    "settings": {
+     "keep_days": 90,
+     "keep_rows": 100000
+    },
+    "total": 52
+   },
+   "ok": true
+  },
+  "status": 200
+ },
+ "old": {
+  "body": {
+   "cloudflare": false,
+   "cores": 4,
+   "cpu": 2.0,
+   "cpu_temp": null,
+   "db_exists": true,
+   "db_integrity": true,
+   "db_path": "/srv/ats/home/ats.db",
+   "db_stats": {
+    "backups": 0,
+    "deployments": 0,
+    "metrics_history": 0,
+    "services": 0
+   },
+   "db_status": "ok",
+   "disk_root": {
+    "path": "/",
+    "pct": 12.6,
+    "total": 252.0,
+    "used": 8.5
+   },
+   "disk_storage": {
+    "path": "/srv/ats/storage",
+    "pct": 12.6,
+    "total": 252.0,
+    "used": 8.5
+   },
+   "disks": [
+    {
+     "path": "/",
+     "pct": 12.6,
+     "total": 252.0,
+     "used": 8.5
+    },
+    {
+     "path": "/srv",
+     "pct": 92.8,
+     "total": 0.3,
+     "used": 0.3
+    },
+    {
+     "path": "/data",
+     "pct": 69.1,
+     "total": 0.1,
+     "used": 0.0
+    }
+   ],
+   "dns": false,
+   "internet": false,
+   "load": [
+    2.0,
+    3.4,
+    2.33
+   ],
+   "mounts": [],
+   "online": 0,
+   "ram": {
+    "pct": 4.9,
+    "total": 15.71,
+    "used": 0.77
+   },
+   "services": [],
+   "smart": null,
+   "swap": {
+    "pct": 0.0,
+    "total": 0,
+    "used": 0
+   },
+   "timestamp": "08:12:23",
+   "total": 0,
+   "uptime": "0h 52m"
+  },
+  "status": 200
+ }
+}

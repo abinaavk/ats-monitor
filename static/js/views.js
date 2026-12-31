@@ -138,7 +138,7 @@ function vwPaintFleet() {
             <span class="vw-srv-m">${up ? metric('CPU', m.cpu) + (typeof m.cpu_temp === 'number' ? `<span><b>${esc(vwDeg(m.cpu_temp))}</b></span>` : '') + metric('mem', m.memory) + metric('disk', m.disk) : `<span>${esc(word(s))}</span>`}</span>
             <span class="vw-srv-f">${m.ats ? `<code>${esc(m.ats)}</code>` : ''}${s.outdated ? ' <span class="vw-srv-warn">update available</span>' : ''}${alerts ? ` <span class="${onlyWarn ? 'vw-srv-warn' : 'vw-srv-bad'}">${alerts} ${onlyWarn ? 'warning' : 'problem'}${alerts === 1 ? '' : 's'}</span>` : ''}</span>
         </button>`;
-    }).join('') + (vwFleetWatcherStale ? '<p class="vw-muted vw-fleet-note">The fleet watcher has not run recently: restart ATS on this server to refresh these cards.</p>' : '');
+    }).join('') + (vwFleetWatcherStale ? '<p class="vw-muted vw-fleet-note">The background check has not reported lately, so these cards may be old. Settings → Servers says why.</p>' : '');
     if (box.innerHTML !== html) box.innerHTML = html;
 }
 document.getElementById('ovFleet')?.addEventListener('click', e => {
@@ -227,11 +227,26 @@ function vwWatcherIssues(d, add) {
     if (d.smart === undefined) (m.disk_health || []).forEach(text => add('bad', `Disk ${text}`, null, 'smart:' + String(text).split(':')[0]));
 }
 
+// One service in words. systemd tells a service that was stopped (inactive) from one that failed; an older ATS only says "not online".
+function vwSvc(s) {
+    if (s.status === 'online') return { tone: 'ok', word: 'running', stopped: false };
+    if (s.state === 'inactive') return { tone: 'warn', word: 'stopped', stopped: true };
+    if (s.state === 'activating' || s.state === 'reloading') return { tone: 'warn', word: 'starting', stopped: false };
+    return { tone: 'bad', word: s.state === 'failed' ? 'failed' : 'not running', stopped: false };
+}
+
+// The server's Cloudflare tunnels. Before ATS listed them there was one yes or no; null is a server without a tunnel, which is no problem.
+function vwTunnels(d) {
+    if (!Array.isArray(d.tunnels)) return d.cloudflare == null ? { has: false, ok: true, down: [], word: 'none on this server' } : { has: true, ok: d.cloudflare, down: d.cloudflare ? [] : [''], word: d.cloudflare ? 'running' : 'not running' };
+    const down = d.tunnels.filter(t => !t.active).map(t => t.name), n = d.tunnels.length;
+    return { has: n > 0, ok: !down.length, down, word: !n ? 'none on this server' : down.length ? (n === 1 ? 'not running' : `${down.join(', ')} not running`) : n === 1 ? 'running' : `all ${n} running` };
+}
+
 function vwIssues(d, h) {
     const current = (window.atsTarget && window.atsTarget.id) || null;
     const issues = [], add = (tone, text, action, key = null, server = current) =>
         issues.push({ tone, text, action, key, server, muted: vwIsMuted(server, key, tone) });
-    d.services.filter(s => s.status !== 'online').forEach(s => add('bad', `${s.name} is not running`, { svc: s.name, label: 'Open' }, 'service:' + s.name));
+    d.services.filter(s => s.status !== 'online').forEach(s => add(vwSvc(s).tone, vwSvc(s).stopped ? `${s.name} is stopped` : `${s.name} is not running`, { svc: s.name, label: 'Open' }, 'service:' + s.name));
     const cpu = vwRecent(h.cpu) ?? d.cpu, ram = vwRecent(h.ram) ?? (d.ram && d.ram.pct);
     if (cpu != null && cpu >= 70) add(cpu >= 90 ? 'bad' : 'warn', `CPU has averaged ${vwPct(cpu)} over the last readings`, null, 'cpu');
     if (ram != null && ram >= 75) add(ram >= 90 ? 'bad' : 'warn', `Memory is ${vwPct(ram)} used${d.ram ? ` (${d.ram.used} of ${d.ram.total} GB)` : ''}`, null, 'memory');
@@ -249,7 +264,8 @@ function vwIssues(d, h) {
     vwDisks(d).forEach(x => { if (x.pct >= 75) add(x.pct >= 90 ? 'bad' : 'warn', `Disk ${x.path} is ${vwPct(x.pct)} full (${Math.round((x.total - x.used) * 10) / 10} GB free)`, null, 'disk:' + x.path); });
     if (d.internet === false) add('bad', 'This server cannot reach the internet', null, 'net:internet');
     if (d.dns === false) add('bad', 'DNS lookups are failing on this server', null, 'net:dns');
-    if (d.cloudflare === false) add('warn', 'The Cloudflare tunnel service is not running: sites routed through it are unreachable', { tab: 'settings', label: 'Settings' }, 'cloudflare');
+    const tunnels = vwTunnels(d), named = tunnels.down.filter(name => name && name !== 'default');
+    if (!tunnels.ok) add('warn', named.length ? `Cloudflare tunnel${named.length > 1 ? 's' : ''} ${named.join(', ')} ${named.length > 1 ? 'are' : 'is'} not running: sites routed through ${named.length > 1 ? 'them' : 'it'} are unreachable` : 'The Cloudflare tunnel is not running: sites routed through it are unreachable', { tab: 'settings', label: 'Settings' }, 'cloudflare');
     if (d.db_exists && !d.db_integrity) add('bad', 'The ATS database failed its integrity check: ' + (d.db_status || 'unknown problem'), null, 'db');
     vwWatcherIssues(d, add);
     vwOwn = issues.filter(i => !i.muted);                // up to here: this server, less what is muted. Below: the others
@@ -381,9 +397,9 @@ function vwOverview(d) {
     const kpi = (id, cls) => document.getElementById(id)?.closest('.vw-kpi')?.setAttribute('class', 'vw-kpi ' + (cls || ''));
     vwSet('ov-online', `${online}<small>/${total}</small>`);
     vwSet('ov-total', esc(total === 0 ? 'none deployed' : down ? down + ' not running' : 'all running'));
-    kpi('ov-online', total === 0 ? '' : down ? 'bad' : 'ok');
+    kpi('ov-online', total === 0 ? '' : d.services.some(s => vwSvc(s).tone === 'bad') ? 'bad' : down ? 'warn' : 'ok');
     vwSet('ovSvcStrip', d.services.slice().sort((a, b) => String(a.name).localeCompare(b.name))
-        .map(s => `<i class="${s.status === 'online' ? 'ok' : 'bad'}" title="${esc(s.name)}"></i>`).join(''));
+        .map(s => `<i class="${vwSvc(s).tone}" title="${esc(s.name)}: ${vwSvc(s).word}"></i>`).join(''));
     const cores = d.cores || 1;
     vwSet('ov-cpu', d.cpu == null ? 'N/A' : esc(vwPct(d.cpu)));
     vwSet('ov-load', esc((d.load ? `load ${d.load[0]} · ${cores} core${cores === 1 ? '' : 's'}` : '') + (vwTemp(d) ? ` · ${vwDeg(vwTemp(d).celsius)}` : '')));
@@ -407,15 +423,15 @@ function vwOverview(d) {
     // services: problems first
     const rows = d.services.slice().sort((a, b) => (a.status === 'online') - (b.status === 'online') || String(a.name).localeCompare(b.name));
     vwSet('ov-services', rows.length ? rows.map(s => {
-        const on = s.status === 'online';
-        return `<div class="vw-row" role="button" tabindex="0" data-svc="${esc(s.name)}" aria-label="Manage ${esc(s.name)} (${on ? 'running' : 'not running'})">
-            <span class="vw-dot ${on ? 'ok' : 'bad'}" aria-hidden="true"></span>
-            <span class="vw-name">${esc(s.name)}${on ? '' : '<small>not running</small>'}</span>
+        const is = vwSvc(s);
+        return `<div class="vw-row" role="button" tabindex="0" data-svc="${esc(s.name)}" aria-label="Manage ${esc(s.name)} (${is.word})">
+            <span class="vw-dot ${is.tone}" aria-hidden="true"></span>
+            <span class="vw-name">${esc(s.name)}${is.tone === 'ok' ? '' : `<small>${is.word}</small>`}</span>
             <span class="vw-domain">${s.domain ? `<a href="https://${esc(s.domain)}" target="_blank" rel="noopener noreferrer">${esc(s.domain)}</a>` : '—'}</span>
             <span class="vw-tag">${esc(s.runtime || 'python')}</span>
             <span class="vw-port">:${esc(s.port)}</span>
             <span class="vw-go" aria-hidden="true">›</span></div>`;
-    }).join('') : '<div class="vw-empty"><b>No services yet</b>Deploy one from the Services page.</div>');
+    }).join('') : `<div class="vw-empty"><b>No services yet</b>${window.ATS_ME && !window.ATS_ME.admin ? 'None on this server is shared with your account.' : 'Deploy one from the Services page.'}</div>`);
     vwRail(d);                 // the same figures feed the "This server" panel shown on every page
 }
 
@@ -454,9 +470,9 @@ document.getElementById('ov-services')?.addEventListener('keydown', e => {
 });
 
 function vwMetrics(d) {
-    const groups = [];
+    const groups = [], tunnels = vwTunnels(d);
     const level = (v, warn, bad) => vwLevel(v, warn, bad) || 'info';
-    groups.push(['Services', d.services.map(s => [s.status === 'online' ? 'ok' : 'bad', s.name, s.status === 'online' ? 'running' : 'not running', s.domain || '', s.name])]);
+    groups.push(['Services', d.services.map(s => [vwSvc(s).tone, s.name, vwSvc(s).word, s.domain || '', s.name])]);
     const res = [];
     if (d.cpu != null) res.push([level(d.cpu, 70, 90), 'CPU', vwPct(d.cpu), 'warning from 70%, failing from 90%']);
     if (d.ram) res.push([level(d.ram.pct, 75, 90), 'Memory', `${vwPct(d.ram.pct)} · ${d.ram.used} of ${d.ram.total} GB`, 'warning from 75%, failing from 90%']);
@@ -478,9 +494,9 @@ function vwMetrics(d) {
             const state = x.available === false ? (x.reason || 'no SMART data') : problems.length ? problems.map(p => p.text).join('; ') : 'healthy';
             return [problems.some(p => p.level === 'bad') ? 'bad' : problems.length ? 'warn' : 'ok', `Health ${x.device}`, `${state}${facts ? ' · ' + facts : ''}`, `${x.model || ''} · SMART`];
         }))]);
-    groups.push(['Network', [[d.internet ? 'ok' : 'bad', 'Internet', d.internet ? 'reachable' : 'unreachable', 'ping 1.1.1.1'],
-        [d.dns ? 'ok' : 'bad', 'DNS', d.dns ? 'resolving' : 'failing', 'ping github.com'],
-        [d.cloudflare ? 'ok' : 'warn', 'Cloudflare tunnel', d.cloudflare ? 'running' : 'not running', 'cloudflared service']]]);
+    groups.push(['Network', [[d.internet ? 'ok' : 'bad', 'Internet', d.internet ? 'reachable' : 'unreachable', 'connection to 1.1.1.1'],
+        [d.dns ? 'ok' : 'bad', 'DNS', d.dns ? 'resolving' : 'failing', 'looking up github.com'],
+        [tunnels.has ? (tunnels.ok ? 'ok' : 'warn') : 'info', 'Cloudflare tunnel', tunnels.word, 'cloudflared']]]);
     const dbRows = [[d.db_integrity ? 'ok' : d.db_exists ? 'bad' : 'warn', 'ATS database', d.db_exists ? (d.db_integrity ? 'integrity ok' : d.db_status || 'check failed') : 'not found', d.db_path || '']];
     Object.entries(d.db_stats || {}).forEach(([t, c]) => dbRows.push(['info', t.replace(/_/g, ' '), vwNum(c) + ' rows', '']));
     groups.push(['Database', dbRows]);
@@ -656,6 +672,7 @@ function vwAuditDetail(e) {
 
 async function fetchAudit() {
     const d = await api('/api/audit?n=500');
+    if (vwAct.pane !== 'audit') return;
     if (!d || !Array.isArray(d.entries)) {
         if (d) lastApiError = { status: 200, message: 'The server sent an unexpected answer.' };
         tabFailure('activity', true); return;
@@ -785,6 +802,7 @@ const vwAct = { pane: 'full', at: {} };
 const VW_SLOW = 30000;          // the audit trail, alerts and tables change slowly: refresh them every 30 s, logs every 5 s
 
 function vwShowActPane(pane) {
+    if (vwAct.pane !== pane && typeof tabFailure === 'function') tabFailure('activity', false);         // what failed was another list
     vwAct.pane = pane;
     try { sessionStorage.setItem('ats.activityPane', pane); } catch (_) { /* a convenience only */ }
     document.querySelectorAll('#actTabs [data-act-pane]').forEach(b => { const on = b.dataset.actPane === pane; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
@@ -868,7 +886,7 @@ function vwRail(d) {
             <small><span class="num">${esc(x.used)}</span> of <span class="num">${esc(x.total)}</span> GB</small></div>`;
     }).join('') : gone ? '' : '<span class="vw-muted">Not available.</span>'));
     const net = (ok, label, soft) => `<li class="${ok ? 'ok' : soft ? 'warn' : 'bad'}" title="${esc(label)}: ${ok ? 'working' : 'failing'}"><span class="vw-dot ${ok ? 'ok' : soft ? 'warn' : 'bad'}" aria-hidden="true"></span>${esc(label)}</li>`;
-    vwSet('railNet', net(d.internet, 'Internet') + net(d.dns, 'DNS') + net(d.cloudflare, 'Tunnel', true));
+    vwSet('railNet', net(d.internet, 'Internet') + net(d.dns, 'DNS') + (vwTunnels(d).has ? net(vwTunnels(d).ok, 'Tunnel', true) : '<li title="No Cloudflare tunnel on this server"><span class="vw-dot" aria-hidden="true"></span>No tunnel</li>'));
     // the one-line summary of the collapsed bar (narrow screens)
     const bad = d.internet === false || d.dns === false || (worst && worst.pct >= 90) || (d.ram && d.ram.pct >= 90);
     vwSet('railSum', `<span class="vw-dot ${bad ? 'bad' : 'ok'}" aria-hidden="true"></span><b>${esc(name || 'This server')}</b>

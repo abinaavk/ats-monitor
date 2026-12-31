@@ -1,0 +1,113 @@
+"""What servers answer and what the pages make of it, in a real browser: PYTHONPATH=<deps>:.:../ats:tests python3 tests/browser_server_data.py
+
+answers/servers.json holds the answers of two real ATS servers, a current one and one from before tunnels were listed, taken through a
+Monitor they had joined. Only addresses and folders are changed. Exit status: 0 all pass, 1 a check failed.
+"""
+import copy, json, os, re, sys, threading, time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from werkzeug.serving import make_server
+from test_servers import ServersTests
+
+fixture = ServersTests(methodName='test_all_host_reads_use_real_global_http_with_zero_local_calls'); fixture.setUp()
+os.environ['ATS_ACCESS_PASSWORD'] = 'password'
+import app as host
+server = make_server('127.0.0.1', 0, host.app, threaded=True); threading.Thread(target=server.serve_forever, daemon=True).start()
+origin = 'http://127.0.0.1:' + str(server.server_port)
+REAL = json.loads((Path(__file__).parent / 'answers' / 'servers.json').read_text())
+CURRENT = REAL['current']['body']
+results = []
+
+
+def check(ok, label):
+    results.append(bool(ok)); print(('PASS ' if ok else 'FAIL ') + label, flush=True)
+
+
+def with_(**changes):
+    return dict(copy.deepcopy(CURRENT), disks=[], smart=[], **changes)
+
+
+def two(first, second):
+    return with_(tunnels=[{'name': 'home', 'active': first}, {'name': 'shops', 'active': second}], cloudflare=first and second)
+
+
+try:
+    with sync_playwright() as p:
+        options = {'headless': True, 'args': ['--no-sandbox']}
+        if os.environ.get('BROWSER_EXECUTABLE'): options['executable_path'] = os.environ['BROWSER_EXECUTABLE']
+        browser = p.chromium.launch(**options)
+        errors = []
+
+        def new_page(width=1440):
+            ctx = browser.new_context(viewport={'width': width, 'height': 900}, service_workers='block')
+            for pattern in ('https://fonts.googleapis.com/**', 'https://fonts.gstatic.com/**'): ctx.route(pattern, lambda r: r.abort())
+            csrf = re.search(r'name="csrf_token" value="([^"]+)"', ctx.request.get(origin + '/login').text())[1]
+            assert ctx.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
+            page = ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)[:160]))
+            return ctx, page
+
+        # ── the Overview ──
+        def overview(answer):
+            ctx, page = new_page()
+            page.route('**/api/overview*', lambda r: r.fulfill(json=answer))
+            page.goto(origin); page.wait_for_selector('#ov-services .vw-row, #ov-services .vw-empty'); page.wait_for_timeout(700)
+            for tab in ('warn', 'bad'):
+                if page.locator(f'#ovStatus [data-tab-key="{tab}"]').count(): page.locator(f'#ovStatus [data-tab-key="{tab}"]').click()
+            said = page.evaluate("document.getElementById('ovStatus').innerText") + ' ' + (page.evaluate("JSON.stringify(vwIssues(vwLast, vwHistory(vwLast)).map(i => [i.tone, i.text]))"))
+            page.evaluate("document.getElementById('ovChecks').open = true")
+            checks, rail, services = page.locator('#mtGroups').inner_text(), page.locator('#railNet').inner_text(), page.locator('#ov-services').inner_text()
+            ctx.close()
+            return said, checks, rail, services
+        said, checks, rail, services = overview(with_())
+        check('unnel' not in said and 'Tunnel' in rail and 'running' in checks, 'a running tunnel whose service is not called "cloudflared" is not reported as down')
+        check('"warn","blog is stopped"' in said and 'blog is not running' not in said, 'a site that was stopped is a warning that says "stopped", not an error')
+        check('stopped' in services, 'and its row says so')
+        failed = with_(); failed['services'][0]['state'] = 'failed'
+        said, _, _, services = overview(failed)
+        check('"bad","blog is not running"' in said and 'failed' in services, 'a site that failed is an error')
+        said, checks, rail, _ = overview(with_(tunnels=[], cloudflare=None))
+        check('unnel' not in said and 'No tunnel' in rail and 'none on this server' in checks, 'a server without a tunnel has nothing broken')
+        said, checks, _, _ = overview(two(True, False))
+        check('Cloudflare tunnel shops is not running' in said and 'shops not running' in checks, 'of two tunnels, the one that is down is named')
+        said, checks, _, _ = overview(two(True, True))
+        check('unnel' not in said and 'all 2 running' in checks, 'two running tunnels are fine')
+        said, checks, _, _ = overview(dict(REAL['old']['body'], cloudflare=True))
+        check('unnel' not in said and 'running' in checks, 'an older ATS, which only says yes or no, is still understood')
+
+        # ── the full log: an answer that comes late belongs to the list that was left ──
+        ctx, page = new_page()
+        def monitor_log(route): time.sleep(1.2); route.continue_()
+        page.route('**/api/log?*', monitor_log)
+        page.route('**/api/manage/log?*', lambda r: r.fulfill(json=REAL['log']['body']))
+        page.goto(origin); page.wait_for_selector('#activeServer:not([disabled])')
+        page.evaluate("document.querySelector('.nav-link[data-tab=activity]').click()"); page.locator('#flSource [data-source=server]').click()
+        page.wait_for_timeout(2500)
+        rows = page.locator('#flList .vw-ev-a').all_inner_texts()
+        check(len(rows) == len(REAL['log']['body']['data']['entries']) and all(r.strip() for r in rows), f'switching to the server\'s log shows its entries, each with its name  {rows[:2]}')
+        ctx.close()
+
+        # ── Settings ──
+        for width in (1440, 390):
+            ctx, page = new_page(width)
+            page.goto(origin + '/#settings/servers'); page.wait_for_selector('#fleetAlerts .alert-form'); page.wait_for_selector('#fleetBackup .backup-form')
+            page.evaluate("for (let i = 0; i < 3; i++) window.atsServers.refresh()"); page.wait_for_timeout(1500)
+            check(page.locator('#fleetAlerts .alert-form').count() == 1 and page.locator('#fleetBackup .backup-form').count() <= 2 and page.locator('#fleetBackup h3').count() == 1,
+                  f'{width}: reading the page again while it is still loading does not add its forms a second time')
+            seen = {}
+            for section in page.locator('#stNavList [data-settings]').evaluate_all('a => a.map(b => b.dataset.settings)'):
+                page.locator(f'#stNavList [data-settings={section}]').click(); page.wait_for_timeout(250)
+                refresh = page.locator('.st-panel:not([hidden]) button:visible').filter(has_text=re.compile('^Refresh$')).count()
+                if refresh: seen[section] = refresh
+            check(not seen, f'{width}: one refresh button for the page, none in the sections  {seen}')
+            check(page.locator('#freshness').is_visible(), f'{width}: and it is there')
+            outs = page.locator('a:visible').filter(has_text=re.compile('^Sign out$')).count()
+            check(outs == 1, f'{width}: one way to sign out at a time ({outs})')
+            hidden = page.evaluate("[...document.querySelectorAll('[hidden]')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id || e.className)")
+            check(not hidden, f'{width}: nothing hidden is shown  {hidden}')
+            ctx.close()
+        check(not errors, f'no script errors  {errors}')
+        browser.close()
+finally:
+    server.shutdown(); fixture.doCleanups()
+print('\nALL PASSED' if results and all(results) else f'\n{results.count(False)} CHECK(S) FAILED')
+sys.exit(0 if results and all(results) else 1)

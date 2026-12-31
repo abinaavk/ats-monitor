@@ -99,6 +99,62 @@ class GlobalOnlyEndToEnd(unittest.TestCase):
         self.assertIn('rejected', out['wrong_key'])                   # signed with the wrong key: refused by the ATS, not run
         self.assertLess(out['health_ms'], 3000, out)
 
+    def test_a_joined_server_can_be_renamed_rekeyed_disconnected_and_revoked_from_its_card(self):
+        # The buttons on a server's card, against a real ATS. It has no address, so every one of them has to work through its own polls.
+        with tempfile.TemporaryDirectory() as tmp:
+            agent_script = Path(tmp) / 'agent.py'
+            agent_script.write_text(AGENT)
+            env = dict(os.environ, MONITOR_CONTROL_DB=str(Path(tmp) / 'control.sqlite3'), ATS_SECURITY_DB=str(Path(tmp) / 'security.sqlite3'),
+                       ATS_COOKIE_SECURE='false', ATS_ACCESS_PASSWORD='x', ATS_HOME=tmp, MONITOR_AGENT_HOLD='2', ATS_DIR=str(ATS_DIR), PYTHONPATH=str(ROOT))
+            env.pop('ATS_MODULE_DIR', None)
+            done = subprocess.run([sys.executable, '-c', CARD, str(agent_script), str(Path(tmp) / 'ats-cluster.sqlite3')],
+                                  cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
+        line = next((l for l in done.stdout.splitlines() if l.startswith('RESULT ')), None)
+        self.assertIsNotNone(line, done.stderr[-1500:])
+        out = json.loads(line[7:])
+        self.assertEqual(out['renamed'], 'shop-server', out)
+        # Neither ATS nor the Monitor has a release on GitHub, so the installer has to be told to take the code from the repository.
+        self.assertIn('/install.sh | sudo bash -s -- ats --from-git --monitor https://monitor.example.com --code ' + out['join']['code'], out['join']['installer'])
+        self.assertIn('server join --monitor https://monitor.example.com --code ' + out['join']['code'], out['join']['command'])
+        if out['protocol'] >= 2:
+            self.assertEqual((out['rotate'], out['new_key'], out['after_rotate']), ('done', True, True), out)
+        else:                                              # an ATS that would lose its connection by it is left alone
+            self.assertIn('too old', out['rotate'], out)
+            self.assertTrue(out['after_rotate'], out)
+        self.assertIn('disconnected', out['while_disconnected'], out)
+        self.assertTrue(out['reconnected'], out)
+        self.assertEqual((out['revoked'], out['paired']), ('done', False), out)
+        self.assertNotIn('Traceback', out['agent_err'], out)
+
+
+CARD = MONITOR.split("    sid = store.servers()[0]['id']")[0] + r'''
+    sid = store.servers()[0]['id']
+    def ask():
+        return cluster_support.remote(store.server(sid), {'kind': 'health'})['server_id'] == sid
+    def tried(work, *args):
+        try:
+            work(*args); return 'done'
+        except ValueError as exc:
+            return str(exc)
+    out['protocol'] = store.agent_seen(sid)[1] or 1
+    servers_api.guard = lambda: None                         # signed in, for this one call
+    with host.app.test_request_context('/api/servers/join-code', method='POST', json={}, base_url='https://monitor.example.com'):
+        out['join'] = servers_api.join_code().get_json()
+    store.update_server(sid, 'shop-server', '')
+    out['renamed'] = store.server(sid)['name']
+    before = store.server(sid)['secret']
+    out['rotate'] = tried(store.rotate_global, sid)
+    out['new_key'] = store.server(sid)['secret'] != before
+    out['after_rotate'] = ask()
+    store.connection(sid, 'disconnect')
+    out['while_disconnected'] = tried(ask)
+    time.sleep(3)                                            # longer than one poll: the server has to keep calling
+    out['reconnect'] = tried(store.connection, sid, 'reconnect')
+    out['reconnected'] = bool(store.server(sid)['connected']) and ask()
+    out['revoked'] = tried(store.connection, sid, 'revoke')
+    out['paired'] = store.server(sid)['secret'] is not None
+''' + MONITOR[MONITOR.index("finally:\n    agent.terminate()"):]
+
 
 class ControlRegistryTests(unittest.TestCase):
     """The control registry in this process (no app import)."""

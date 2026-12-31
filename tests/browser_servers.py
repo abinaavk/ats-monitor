@@ -97,10 +97,11 @@ try:
                 assert metrics['long']['ellipsis'] and metrics['long']['clipped'] and metrics['long']['lines']==1,(width,theme,'address must stay on one line',metrics['long'])
                 if width>=1201:   # the vertical rail sticks below the target bar on wide desktops
                     page.evaluate('window.scrollTo(0,500)');page.wait_for_timeout(120)
-                    gap=page.evaluate("document.getElementById('stSearch').getBoundingClientRect().top-document.querySelector('.server-control').getBoundingClientRect().bottom")
+                    gap=page.evaluate("document.querySelector('.st-nav').getBoundingClientRect().top-document.querySelector('.server-control').getBoundingClientRect().bottom")
                     page.evaluate('window.scrollTo(0,0)')
                     assert gap>=0,(width,theme,'section list is under the sticky header',gap)
-                assert page.locator('#stGlance .st-tile').count()==4 and page.locator('#stGlance').is_visible()==(width>600),(width,theme,'glance strip')
+                assert page.locator('#glanceServers').inner_text() if width>1200 else True,(width,theme,'the server count is beside its section')
+                assert page.locator('.rail').is_hidden(),(width,theme,'the figures panel leaves Settings its width')
                 if width>=1440:   # a PC uses the whole page, not a narrow column
                     box=page.locator('#st-servers').bounding_box();right=page.evaluate("document.querySelector('.main').getBoundingClientRect().right")
                     # the content area ends where the pinned "This server" panel begins
@@ -110,14 +111,14 @@ try:
                 page.locator('#stSearch').fill('password')
                 assert page.locator('#stNavList [data-settings]:not([hidden])').count()==1 and page.locator('[data-settings=account]').is_visible(),(width,theme,'search')
                 page.locator('#stSearch').fill('zzzz');assert page.locator('#stNoMatch').is_visible(),(width,theme,'no-match message')
-                page.locator('#stSearch').fill('');assert page.locator('#stNavList [data-settings]:not([hidden])').count()==9,(width,theme,'search reset')
+                page.locator('#stSearch').fill('');assert page.locator('#stNavList [data-settings]:not([hidden])').count()==12,(width,theme,'search reset')
                 # Fleet panel: overview table (stacked cards on phones), alerts, backup and one-time-code form all fit the viewport.
                 for panel in ('#fleetOverview','#fleetAlerts','#fleetBackup','#pairCode'):
                     assert page.locator(panel).is_visible(),(width,theme,panel,'missing')
                     bounds=page.locator(panel).bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=width+1,(width,theme,panel,bounds)
                 assert page.evaluate("getComputedStyle(document.querySelector('.fleet-table thead')).display==='none'")==(width<=700),(width,theme,'table should stack on phones only')
                 assert page.evaluate("[...document.querySelectorAll('#fleetAlerts input:not([type=checkbox]),#fleetBackup input,#pairCode input')].every(e=>e.getBoundingClientRect().height>=40)"),(width,theme,'inputs must be touch sized')
-                assert page.locator('#st-servers .srv-setup').is_visible() and page.locator('#st-servers [data-copy]').count()==5,(width,theme,'setup guide')
+                assert page.locator('#st-servers .srv-setup').is_visible() and page.locator('#st-servers [data-copy]:not(#joinBox [data-copy])').count()==5,(width,theme,'setup guide')
                 assert 'server setup --apply' in page.locator('#st-servers .srv-setup').inner_text(),(width,theme,'setup command')
                 report['layouts'].append({'width':width,'theme':theme,'pass':True})
         page.set_viewport_size({'width':1440,'height':1000})
@@ -131,7 +132,7 @@ try:
         assert page.locator('#activeServer').input_value()==fixture.node['id']
         assert page.evaluate('window.atsTarget.local')==0
         # Six pages now: Metrics is part of Overview, Stats feeds the Services list, Logs/Audit/Database are Activity panes.
-        for tab,paths in [('overview',['/api/overview']),('manage',['/api/manage/services','/api/stats']),('docker',['/api/docker/containers']),('activity',['/api/audit']),('activity:atslog',['/api/logs']),('activity:tables',['/api/database'])]:
+        for tab,paths in [('overview',['/api/overview']),('manage',['/api/manage/services','/api/stats']),('docker',['/api/docker/containers']),('activity:audit',['/api/audit']),('activity:atslog',['/api/logs']),('activity:tables',['/api/database'])]:
             start=len(requests)
             base,_,pane=tab.partition(':')
             page.evaluate('(tab)=>document.querySelector(`.nav-link[data-tab="${tab}"]`).click()',base)
@@ -230,7 +231,7 @@ try:
         page.locator('#fleetAlerts input[name="watch.ignore_units"]').fill('atopacct.service morphic.service')
         page.locator('#fleetAlerts button[type=submit]').click()
         page.wait_for_function("document.querySelector('#serversMessage').textContent.includes('Alert settings saved')")
-        page.locator('#refreshServers').click()
+        page.locator('#freshness').click()
         page.wait_for_function("document.querySelector('#fleetAlerts input[name=\"ntfy.token\"]')?.value==='********'")
         assert page.locator('#fleetAlerts input[name="watch.ignore_units"]').input_value()=='atopacct.service morphic.service'
         assert page.locator('#fleetAlerts input[data-kind=backup]').is_checked()==False and page.locator('#fleetAlerts input[data-kind=deployment]').is_checked()

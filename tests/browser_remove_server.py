@@ -53,7 +53,7 @@ try:
             page.locator('[data-settings=servers]').click()
             card = page.locator('#serverList .srv-card[data-local="0"]')
             card.wait_for()
-            card.locator('details.srv-danger').evaluate('d => d.open = true')
+            card.locator('details.srv-more').evaluate('d => d.open = true'); card.locator('details.srv-danger').evaluate('d => d.open = true')
             card.locator('button', has_text='Remove server…').click()
             page.wait_for_selector('#srvRemoveConfirm:not([hidden])')
 

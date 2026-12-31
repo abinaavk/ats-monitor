@@ -172,7 +172,6 @@
         banner.replaceChildren(text, button('Review', 'term-btn srv-primary', () => { document.querySelector('.nav-link[data-tab="settings"]')?.click(); $('st-nav-api')?.click(); window.scrollTo(0, 0); }));
         if (!$('st-api')?.hidden && data && data.waiting.length !== waiting.length) load();
     }
-    $('apiRefresh')?.addEventListener('click', load);
     const start = () => { poll(); setInterval(poll, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); }); };
     if (window.atsServers) start(); else document.addEventListener('ats-servers-ready', start, { once: true });
     window.atsApi = { load };
