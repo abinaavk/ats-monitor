@@ -390,6 +390,12 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         const data=await reply.json().catch(()=>null);
         return data&&typeof data.ok==='boolean'?data:{ok:false,error:'HTTP '+reply.status};
     }
+    // A read from another server than the selected one (Tunnels lists every server's tunnels).
+    async function get(id,path) {
+        const reply=await originalFetch(path,{headers:{'X-Requested-With':'ats-monitor','X-ATS-Target':id},credentials:'same-origin'});
+        const data=await reply.json().catch(()=>null);
+        return data&&typeof data.ok==='boolean'?data:{ok:false,error:'HTTP '+reply.status};
+    }
     async function change(path,body,method='POST') {
         const settings=await json('/api/settings');
         return json(path,{method,headers:{'Content-Type':'application/json','X-CSRF-Token':settings.csrf_token},body:JSON.stringify(body)});
@@ -496,6 +502,6 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         catch(error){show(error.message,true);}finally{form.elements.codeValue.value='';submit.disabled=false;}
     });
     // The fleet panel (fleet.js) reuses these so it shares one session, CSRF and message line.
-    window.atsServers={others,on,json,change,show,el,button,copy,reload:load};
+    window.atsServers={others,on,get,json,change,show,el,button,copy,reload:load};
     document.dispatchEvent(new Event('ats-servers-ready'));
 })();

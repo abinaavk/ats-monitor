@@ -121,7 +121,20 @@ and the deploy dialog asks for one first.
 them. A token that does not show its account asks for the account ID.
 
 The deploy dialog's Address step and a service's Configuration tab have a **Cloudflare tunnel** field. Changing it moves the
-service's route and DNS record to the other tunnel without restarting the app.
+service's route and DNS record to the other tunnel without restarting the app. While deploying, **New tunnel for this service…**
+makes a tunnel in one of the server's accounts for it (deleted again if the deploy fails; other services can use it later).
+
+**The server link.** The server's own address (and, on the server that runs the Monitor, the Monitor's own hostname) are marked on the
+tunnel that carries them. **Use for the server link** on another tunnel moves them there, so app deploys never restart it. **Move
+routes** moves any routes to another tunnel. Both add each route to the new tunnel first, point its DNS record there and remove it from
+the old tunnel only once Cloudflare answers through the new one; a route ATS cannot repoint stays where it was. A **Move back** note
+appears afterwards. Stopping, restarting or deleting a tunnel first lists what goes offline, and one that carries the server link needs a
+ticked box. Start, stop, restart, delete and both moves run as jobs on the server, so they finish even when the change cuts the
+connection to the Monitor.
+
+**Other tunnels on this server** lists cloudflared units and config files found on the server but not in the list, each with **Add**
+(one run with a token is managed in the Cloudflare dashboard and only shown). **Tunnels on your other servers** shows every other
+connected server's tunnels, with **Manage** to switch to that server.
 
 The Monitor only passes these requests to ATS (`tunnels.*`, `cloudflare.accounts.*`); tokens go to the server on stdin and are
 kept there, never in the Monitor. A server whose ATS is older than this feature has no Tunnels list: the tab then shows its one

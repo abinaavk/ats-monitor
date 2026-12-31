@@ -194,9 +194,10 @@ function confirmDlg({ title, body, confirm = 'Confirm', danger = false, type = n
             e.preventDefault();
             if (go.disabled) return;
             const values = Object.fromEntries(qsa('[data-field]', d).map(c => [c.dataset.field, c.value.trim()]));
-            const problem = validate ? validate(values) : '';
+            const checked = Object.fromEntries(qsa('[data-check]', d).map(c => [c.dataset.check, c.checked]));
+            const problem = validate ? validate(values, checked) : '';
             if (problem) { const er = qs('#mgConfirmErr', d); er.textContent = problem; er.hidden = false; return; }
-            result = { checks: Object.fromEntries(qsa('[data-check]', d).map(c => [c.dataset.check, c.checked])), values };
+            result = { checks: checked, values };
             d.close();
         });
         d.addEventListener('close', () => resolve(result), { once: true });
@@ -500,7 +501,7 @@ window.mgLoadDeps = () => loadDeps();                               // Settings 
 //   JOBS (deploy, update, backups ... run detached on the server)
 // ═══════════════════════════════════════════════════════════
 const STEP_LABELS = {
-    clone: 'Clone repository', build: 'Dependencies and build', deps: 'Dependencies', unit: 'Systemd unit', cloudflare: 'Cloudflare route and DNS',
+    tunnel: 'Make its own tunnel', clone: 'Clone repository', build: 'Dependencies and build', deps: 'Dependencies', unit: 'Systemd unit', cloudflare: 'Cloudflare route and DNS',
     start: 'Start service', health: 'Health check', fetch: 'Fetch source', restart: 'Restart service', stop: 'Stop service',
     archive: 'Archive files', checksum: 'Checksum', upload: 'Upload to Google Drive', verify: 'Verify', extract: 'Extract archive',
     backup: 'Backup', remove: 'Remove', deliver: 'Deliver test push', update: 'Run update',
@@ -516,6 +517,7 @@ const OP_LABELS = {
     'backups.create': 'Backing up', 'backups.restore': 'Restoring', 'webhook.test': 'Testing webhook', 'webhook.deliver': 'Deploying a push', 'deployments.rollback': 'Rolling back', 'backups.verify': 'Verifying backup',
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
     'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel',
+    'tunnels.action': 'Tunnel', 'tunnels.server': 'Moving the server link to', 'tunnels.routes.move': 'Moving routes from',
     'databases.setup': 'Setting up', 'databases.engine': 'Starting', 'databases.host': 'Changing the databases\' address to', 'databases.public': 'Changing outside access for',
     'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
@@ -523,6 +525,7 @@ const OP_LABELS = {
 const JOB_NOUN = { 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
+    'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
     'databases.setup': 'Setup', 'databases.engine': 'Start', 'databases.host': 'Change of address', 'databases.public': 'Change of outside access', 'databases.link': 'Link', 'databases.unlink': 'Unlink',
     'databases.backup': 'Backup', 'databases.restore': 'Restore', 'databases.revive': 'Restore', 'databases.delete': 'Delete', 'databases.where.set': 'Change of data location' };
 const jobLabel = j => j.label || OP_LABELS[j.op] || j.op;
@@ -613,6 +616,9 @@ function resultSummary(j) {
         case 'cloudflare.config.restore': return d.restarted ? 'The earlier version was restored, and cloudflared restarted with it.' : 'The earlier version was restored. cloudflared was not restarted.';
         case 'tunnels.create': case 'tunnels.setup': return `Tunnel ${d.name || ''} is ${d.active ? 'running' : 'set up but not running'}${d.default ? ' and is the default for new services' : ''}.` + ((d.warnings || []).length ? ' ' + d.warnings.join(' ') : '');
         case 'tunnels.delete': return `Tunnel ${d.name || ''} deleted.` + ((d.warnings || []).length ? ' ' + d.warnings.join(' ') : '');
+        case 'tunnels.action': return `The tunnel is ${d.active ? 'running' : 'stopped'}.`;
+        case 'tunnels.server': case 'tunnels.routes.move': return [(d.moved || []).length ? `Moved: ${d.moved.join(', ')}.` : 'Nothing was moved.',
+            (d.kept || []).length ? `Left where they were: ${d.kept.join(', ')}.` : ''].concat(d.warnings || []).filter(Boolean).join(' ');
         default: return 'Completed';
     }
 }
@@ -1011,7 +1017,10 @@ document.addEventListener('click', e => { document.querySelectorAll('.mg-more[op
 
 function afterJob(j) {
     if (j.op === 'system.install') { mg.depsAt = 0; mg.tunnels = null; loadDeps().then(() => { if ($('mgSettings').open && S.tab === 'cf') loadCloudflare(); }); }
-    if (['cloudflare.config.set', 'tunnels.create', 'tunnels.setup', 'tunnels.delete'].includes(j.op) && $('mgSettings').open && S.tab === 'cf') loadCloudflare();
+    if (j.op.startsWith('tunnels.') && $('mgSettings').open && S.tab === 'cf') {
+        if (['tunnels.server', 'tunnels.routes.move'].includes(j.op) && j.result && j.result.ok && j.result.data.undo) S.undo = { op: j.op, args: j.result.data.undo };
+        loadCloudflare();
+    } else if (j.op === 'cloudflare.config.set' && $('mgSettings').open && S.tab === 'cf') loadCloudflare();
     if (j.op.startsWith('tunnels.')) mg.tunnels = null;
     if (j.op === 'services.delete' && j.status === 'done') fetchManage(true);
     if (j.op === 'services.deploy' && j.status === 'done' && D.v && D.v.name === j.name) D.v = null;
@@ -1995,6 +2004,7 @@ function deployRead() {
         case 1: { const r = qs('input[name="dd-rt"]:checked', b); if (r) v.runtime = r.value; const en = val('dd-entry'); if (en != null) v.entrypoint = en; break; }
         case 2: { v.domain = readDomain(b, 'dd'); v.port = val('dd-port'); const cp = val('dd-cport'); if (cp != null) v.container_port = cp;
             const tn = val('dd-tunnel'); if (tn != null) v.tunnel = tn;
+            if (v.tunnel === NEW_TUNNEL) v.new_tunnel = { name: val('dd-newtun-name') || '', account: val('dd-newtun-acct') || '' };
             const db = qs('input[name="dd-db"]:checked', b); if (db) v.database_mode = db.value; break; }
         case 3: ['workers', 'max_memory_mb', 'cpu_quota'].forEach(k => { const x = val('dd-' + k); if (x != null) v[k] = x; }); v.env = readEnv(b, 'dd').env; v.auto_update = qs('#dd-auto', b).checked; break;
     }
@@ -2156,7 +2166,8 @@ function deployPayload() {
     if (v.runtime === 'docker') p.container_port = +v.container_port;
     if (entryOffered() && v.entrypoint) p.entrypoint = v.entrypoint;
     p.database_mode = v.database_mode || 'local';
-    if (v.tunnel) p.tunnel = v.tunnel;
+    if (v.tunnel === NEW_TUNNEL) p.new_tunnel = v.new_tunnel;
+    else if (v.tunnel) p.tunnel = v.tunnel;
     if (Object.keys(v.env).length) p.env = v.env;
     if (v.github_repo && v.repo_url === v.github_url) p.github_repo = v.github_repo;      // the Monitor checks the account can see it
     return p;
@@ -2167,7 +2178,7 @@ function dReview() {
     return `<div class="mg-form"><div id="dd-err" class="mg-form-err" role="alert" ${D.err ? '' : 'hidden'}>${esc(D.err)}</div>
         ${dl([['Name', `<b>${esc(v.name)}</b>`], ['Repository', `<code>${esc(repoShort(v.repo_url))}</code>${v.github_repo ? ' <span class="mg-muted">private, cloned through gh on the server</span>' : /@/.test(v.repo_url.replace(/^git@/, '')) ? ' <span class="mg-muted">token hidden</span>' : ''}`], ['Branch', `<code>${esc(v.branch)}</code>`],
             ['Runtime', esc(RT[v.runtime])], entryOffered() ? ['Entry point', `<code>${esc(v.entrypoint || 'app:app')}</code>`] : null, ['Address', `<a href="https://${esc(v.domain)}" target="_blank" rel="noopener noreferrer">https://${esc(v.domain)}</a>`],
-            mg.tunnels && mg.tunnels.tunnels.length ? ['Tunnel', esc(tunnelName(v.tunnel || mg.tunnels.default))] : null,
+            mg.tunnels && mg.tunnels.tunnels.length ? ['Tunnel', v.tunnel === NEW_TUNNEL ? `new tunnel <b>${esc(v.new_tunnel.name)}</b> <span class="mg-muted">made while deploying</span>` : esc(tunnelName(v.tunnel || mg.tunnels.default))] : null,
             ['Port', v.port ? esc(v.port) : '<span class="mg-muted">first free from 8000</span>'], v.runtime === 'docker' ? ['Container port', esc(v.container_port)] : null,
             ['Workers', esc(v.workers) + tag('workers')], ['Max memory', fmtMem(+v.max_memory_mb) + tag('max_memory_mb')], ['CPU quota', esc(v.cpu_quota) + '%' + tag('cpu_quota')],
             ['Environment', Object.keys(v.env).length ? Object.keys(v.env).map(k => `<code>${esc(k)}</code>`).join(' ') + ' <span class="mg-muted">values hidden</span>' : '<span class="mg-muted">none</span>'],
@@ -2196,6 +2207,11 @@ function deployValidate(i) {
         if (v.port) bad('dd-port', !/^\d+$/.test(v.port) || +v.port < 1 || +v.port > 65535 ? 'Port must be between 1 and 65535' : mg.services.some(s => String(s.port) === v.port) ? 'Another service already uses this port' : '');
         if (v.runtime === 'docker') bad('dd-cport', !/^\d+$/.test(String(v.container_port)) || +v.container_port < 1 || +v.container_port > 65535 ? 'Container port must be between 1 and 65535' : '');
         if (mg.tunnels && mg.tunnels.setup_needed) { ok = false; const box = $('dd-tunnel-box'); if (box) box.querySelector('.mg-note')?.classList.add('bad'); }
+        if (v.tunnel === NEW_TUNNEL) {
+            const nm = (v.new_tunnel || {}).name || '';
+            bad('dd-newtun-name', !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(nm) ? 'Name the new tunnel: letters, digits, dots, dashes or underscores, up to 64'
+                : mg.tunnels.tunnels.some(t => t.name.toLowerCase() === nm.toLowerCase()) ? 'This server already has a tunnel with that name; choose it above instead' : '');
+        }
     } else if (i === 3) {
         const lim = limitsOf();
         ['workers', 'max_memory_mb', 'cpu_quota'].forEach(k => { if (readRes(b, 'dd', k, lim[k]).err) ok = false; });
@@ -2227,7 +2243,7 @@ $('mgDeploy').addEventListener('close', () => { /* keep D.v so a failed deploy c
 // ═══════════════════════════════════════════════════════════
 //   SETTINGS DIALOG + CLOUDFLARE PANEL
 // ═══════════════════════════════════════════════════════════
-const S = { tab: 'general', draft: null, orig: null, cf: null, cfBusy: false, cfNote: '', tun: null, cfTunnel: null };
+const S = { tab: 'general', draft: null, orig: null, cf: null, cfBusy: false, cfNote: '', tun: null, cfTunnel: null, undo: null, allTunnels: '' };
 const cloneSettings = s => JSON.parse(JSON.stringify({ storage_root: s.storage_root, domains: s.domains || [], main_domain: s.main_domain || null,
     defaults: s.defaults || {}, cloudflare_config: s.cloudflare_config || '', cloudflared_service: s.cloudflared_service || '' }));
 
@@ -2427,6 +2443,7 @@ async function loadCloudflare() {
     // An older ATS has no DNS support: the section then says so instead of pretending it is off.
     S.cfDns = dns.ok ? Object.assign({ configured: false, target: null, target_error: null }, dns.data) : { unsupported: true, error: dns.error };
     renderCloudflare();
+    loadAllTunnels();
 }
 
 function renderCloudflare() {
@@ -2470,6 +2487,7 @@ function tunnelFieldHtml(prefix) {
     return `<div class="mg-f"><label for="${prefix}-tunnel">Cloudflare tunnel</label><p class="mg-muted" id="${prefix}-tunnel-wait"><span class="mg-spin" aria-hidden="true"></span> Loading this server's tunnels…</p></div>`;
 }
 // Fills the field once the list is in. An older ATS has no tunnel list: the field then disappears and the server's one tunnel is used.
+const NEW_TUNNEL = '+new';
 async function fillTunnelField(prefix, current, onChange, existing) {
     const r = await loadTunnels(true), box = $(prefix + '-tunnel-box');
     if (!box) return;
@@ -2488,11 +2506,17 @@ async function fillTunnelField(prefix, current, onChange, existing) {
         return acct ? `DNS records are made in the Cloudflare account <b>${esc(acct.label)}</b>${acct.zones.length ? ` (${acct.zones.slice(0, 4).map(esc).join(', ')}${acct.zones.length > 4 ? ', …' : ''})` : ''}. A domain from another account needs its own record.`
             : 'This tunnel has no Cloudflare account here, so ATS uses the DNS token from Settings (if one is saved) for its records.';
     };
-    box.innerHTML = `<div class="mg-f"><label for="${prefix}-tunnel">Cloudflare tunnel</label><select class="filter-input" id="${prefix}-tunnel">${T.tunnels.map(t =>
-        `<option value="${esc(t.id)}"${t.id === chosen ? ' selected' : ''}>${esc(tunnelLabel(t))}</option>`).join('')}</select>
-        <p class="mg-hint" id="${prefix}-tunnel-hint">${hint()}</p>${existing ? '<p class="mg-hint">Moving a service changes only the tunnel that carries its address; the app is not restarted.</p>' : ''}</div>`;
+    // While deploying, a tunnel can be made for this service alone (others can use it later too).
+    const canNew = !existing && T.cloudflared && T.accounts.length;
+    const nt = (D && D.v && D.v.new_tunnel) || {};
+    box.innerHTML = `<div class="mg-f"><label for="${prefix}-tunnel">Cloudflare tunnel</label><select class="filter-input" id="${prefix}-tunnel">${T.tunnels.filter(t => !t.shared).map(t =>
+        `<option value="${esc(t.id)}"${t.id === chosen ? ' selected' : ''}>${esc(tunnelLabel(t))}</option>`).join('')}${canNew ? `<option value="${NEW_TUNNEL}"${chosen === NEW_TUNNEL ? ' selected' : ''}>New tunnel for this service…</option>` : ''}</select>
+        <p class="mg-hint" id="${prefix}-tunnel-hint">${hint()}</p>${existing ? '<p class="mg-hint">Moving a service changes only the tunnel that carries its address; the app is not restarted.</p>' : ''}
+        ${canNew ? `<div id="${prefix}-newtun" ${chosen === NEW_TUNNEL ? '' : 'hidden'}><div class="mg-f"><label for="${prefix}-newtun-name">New tunnel's name</label><input class="filter-input" id="${prefix}-newtun-name" value="${esc(nt.name || '')}" spellcheck="false" autocapitalize="off"></div>
+            <div class="mg-f"><label for="${prefix}-newtun-acct">Cloudflare account</label><select class="filter-input" id="${prefix}-newtun-acct">${T.accounts.map(a => `<option value="${esc(a.id)}"${a.id === nt.account ? ' selected' : ''}>${esc(a.label)}</option>`).join('')}</select>
+            <p class="mg-hint">ATS makes the tunnel while deploying and deletes it again if the deploy fails. Other services can use it later.</p></div></div>` : ''}</div>`;
     const sel = $(prefix + '-tunnel');
-    sel.addEventListener('change', () => { $(prefix + '-tunnel-hint').innerHTML = hint(); if (onChange) onChange(sel.value); });
+    sel.addEventListener('change', () => { $(prefix + '-tunnel-hint').innerHTML = hint(); const n = $(prefix + '-newtun'); if (n) n.hidden = sel.value !== NEW_TUNNEL; if (onChange) onChange(sel.value); });
     if (onChange && !existing) onChange(sel.value);
 }
 document.addEventListener('click', e => {
@@ -2521,7 +2545,7 @@ function tunnelsSectionHtml() {
         <td data-label="Tunnel"><b>${esc(t.name)}</b> ${t.default ? flag('ok', 'default') : ''}<br><small class="mg-muted"><code>${esc(t.service)}</code>${t.created_by_ats ? '' : ' · added, not created by ATS'}</small></td>
         <td data-label="Account">${t.account ? esc(t.account.label) : `<span class="mg-muted">${t.account_missing ? 'account removed' : 'none'}</span>`}</td>
         <td data-label="State">${flag(t.active ? 'ok' : 'bad', t.active ? 'running' : 'not running')} ${cloud(t)}</td>
-        <td data-label="Serves">${t.services.length} service${t.services.length === 1 ? '' : 's'} · ${t.routes.length} route${t.routes.length === 1 ? '' : 's'}</td></tr>
+        <td data-label="Serves">${t.services.length} service${t.services.length === 1 ? '' : 's'} · ${t.routes.length} route${t.routes.length === 1 ? '' : 's'}${linkNote(t)}</td></tr>
         <tr class="mg-tnact${t.id === S.cfTunnel ? ' mg-sel' : ''}"><td colspan="4"><div class="mg-btnrow" role="group" aria-label="${esc(t.name)}">
             <button class="term-btn" data-tn="routes" data-id="${esc(t.id)}"${t.id === S.cfTunnel ? ' disabled' : ''}>Routes</button>
             <button class="term-btn" data-tn="${t.active ? 'stop' : 'start'}" data-id="${esc(t.id)}"${busy}>${t.active ? 'Stop' : 'Start'}</button>
@@ -2529,17 +2553,71 @@ function tunnelsSectionHtml() {
             <button class="term-btn" data-tn="rename" data-id="${esc(t.id)}"${busy}>Rename</button>
             ${T.accounts.length && !t.created_by_ats ? `<button class="term-btn" data-tn="account" data-id="${esc(t.id)}"${busy}>${t.account ? 'Change account' : 'Set account'}</button>` : ''}
             ${t.default ? '' : `<button class="term-btn" data-tn="default" data-id="${esc(t.id)}"${busy}>Make default</button>`}
+            ${!t.server_link || t.server_link.server_tunnel || t.shared ? '' : `<button class="term-btn" data-tn="server" data-id="${esc(t.id)}"${busy}>Use for the server link</button>`}
+            ${t.routes.length && T.tunnels.length > 1 && !t.shared ? `<button class="term-btn" data-tn="move" data-id="${esc(t.id)}"${busy}>Move routes</button>` : ''}
             <button class="term-btn mg-del" data-tn="delete" data-id="${esc(t.id)}"${busy}>Delete</button></div></td></tr>`).join('');
     const accounts = T.accounts.map(a => `<li><span><b>${esc(a.label)}</b> <span class="mg-muted">${esc(a.account_name || '')} · token ${esc(a.token_hint)} · ${a.zones.length} domain${a.zones.length === 1 ? '' : 's'} · ${a.tunnels} tunnel${a.tunnels === 1 ? '' : 's'}</span></span>
         <span class="mg-btnrow"><button class="term-btn" data-ac="refresh" data-id="${esc(a.id)}"${busy}>Refresh</button><button class="term-btn" data-ac="token" data-id="${esc(a.id)}"${busy}>Replace token</button><button class="term-btn mg-del" data-ac="remove" data-id="${esc(a.id)}"${busy}>Remove</button></span></li>`).join('');
+    const found = (T.found || []).map((f, i) => `<li><span><b>${esc(f.service || 'no systemd unit')}</b> <span class="mg-muted">${f.config ? '<code>' + esc(f.config) + '</code> · ' : ''}${f.active ? 'running' : 'not running'}${f.routes.length ? ' · ' + f.routes.map(esc).join(', ') : ''}</span></span>
+        ${f.remote ? '<span class="mg-muted">Run with a token: managed in the Cloudflare dashboard</span>' : `<span class="mg-btnrow"><button class="term-btn" data-tn="found" data-id="${i}"${busy}>Add</button></span>`}</li>`).join('');
+    const sl = T.tunnels.find(t => t.server_link && t.server_link.server_tunnel);
+    const sharedLink = sl && T.tunnels.length > 1 && sl.default && sl.services.some(n => !/\(ATS\)$/.test(n));
     return `<div class="sec-label">Tunnels</div>
         <p class="mg-hint mg-hint-top">Each service is served by one tunnel; new services use the default one. Tunnels can come from different Cloudflare accounts.</p>
+        ${S.undo ? `<div class="mg-note" role="status">${S.undo.op === 'tunnels.server' ? 'The server link was moved.' : 'Routes were moved.'} <button class="term-btn" data-tn="undo"${busy}>Move ${S.undo.op === 'tunnels.server' ? 'it' : 'them'} back</button></div>` : ''}
+        ${sharedLink ? `<div class="mg-note warn" role="status">This server's own address shares the tunnel <b>${esc(sl.name)}</b> with your apps, so every deploy restarts it. Choose <b>Use for the server link</b> on another tunnel to keep them apart.</div>` : ''}
         <div class="mg-tablewrap"><table class="mg-mini mg-cftable"><thead><tr><th scope="col">Tunnel</th><th scope="col">Account</th><th scope="col">State</th><th scope="col">Serves</th></tr></thead><tbody>${rows}</tbody></table></div>
         <div class="mg-btnrow"><button class="dk-primary mg-lg" data-tn="new"${busy}${T.cloudflared ? '' : ' disabled'}>New tunnel</button><button class="term-btn mg-lg" data-tn="adopt"${busy}>Add an existing tunnel</button></div>
         ${T.cloudflared ? '' : cloudflaredMissing('so new tunnels cannot be created here yet')}
+        ${found ? `<div class="sec-label">Other tunnels on this server</div><p class="mg-hint mg-hint-top">Found on the server but not in the list. Add one to see its routes and start, stop or restart it here; ATS changes nothing else in it.</p><ul class="mg-domlist">${found}</ul>` : ''}
+        <div id="mg-alltun">${S.allTunnels || ''}</div>
         <div class="sec-label">Cloudflare accounts</div>
         ${T.accounts.length ? `<ul class="mg-domlist">${accounts}</ul>` : '<p class="mg-muted">No accounts yet. Add one to create tunnels; each account needs its own API token.</p>'}
         <div class="mg-btnrow"><button class="term-btn mg-lg" data-ac="add"${busy}>Add account</button></div>`;
+}
+
+function linkNote(t) {
+    const l = t.server_link;
+    if (!l) return '';
+    const parts = [l.server_tunnel ? 'server link' : '', l.monitor.length ? 'the Monitor' : ''].filter(Boolean);
+    return parts.length ? '<br>' + flag(l.monitor.length ? 'warn' : 'ok', parts.join(' · ')) : '';
+}
+// Every connected server's tunnels at a glance, read straight from each server; Manage switches to that server.
+async function loadAllTunnels() {
+    const others = window.atsServers && window.atsServers.others ? window.atsServers.others() : [];
+    if (!others.length || !window.atsServers.get) { S.allTunnels = ''; return; }
+    const rows = await Promise.all(others.map(async x => {
+        const r = await window.atsServers.get(x.id, '/api/manage/tunnels').catch(() => ({ ok: false, error: 'not reachable' }));
+        const list = r.ok ? (r.data.tunnels || []) : [];
+        const what = !r.ok ? `<span class="mg-muted">${esc(r.error || 'not reachable')}</span>` : !list.length ? '<span class="mg-muted">no tunnel yet</span>'
+            : list.map(t => `${esc(t.name)} ${flag(t.active ? 'ok' : 'bad', t.active ? 'running' : 'not running')}${t.server_link && t.server_link.server_tunnel ? ' ' + flag('', 'server link') : ''} <span class="mg-muted">${t.services.length} service${t.services.length === 1 ? '' : 's'}</span>`).join('<br>')
+              + ((r.data.found || []).length ? `<br><span class="mg-muted">${r.data.found.length} more found, not added</span>` : '');
+        return `<li><span><b>${esc(x.name)}</b><br>${what}</span><span class="mg-btnrow"><button class="term-btn" data-tn="goto" data-id="${esc(x.id)}">Manage</button></span></li>`;
+    }));
+    S.allTunnels = `<div class="sec-label">Tunnels on your other servers</div><ul class="mg-domlist">${rows.join('')}</ul>`;
+    const box = $('mg-alltun'); if (box) box.innerHTML = S.allTunnels;
+}
+// Stopping, restarting or deleting: say what goes offline, and ask for a clear yes when it cuts this server's own link.
+async function impactConfirm(t, act) {
+    const r = await GET('/tunnels/' + encodeURIComponent(t.id) + '/impact');
+    const d = r.ok ? r.data : null;
+    const verb = act === 'stop' ? 'Stopping it takes these offline until it is started again' : act === 'restart' ? 'Restarting it drops these for a moment' : 'Deleting it takes these offline';
+    const items = d ? d.services.map(s => `<li>${esc(s.name)} <span class="mg-muted">${esc(s.domain)}</span></li>`)
+        .concat(d.other_routes.map(h => `<li>${esc(h)} <span class="mg-muted">route</span></li>`))
+        .concat(d.server_address.map(h => `<li><b>${esc(h)}</b> <span class="mg-muted">this server's own address, the Monitor's second way in</span></li>`))
+        .concat(d.monitor.map(h => `<li><b>${esc(h)}</b> <span class="mg-muted">the Monitor itself: every server loses its connection to it until the tunnel is back</span></li>`)) : [];
+    const body = !d ? `<p>What it serves could not be read (${esc(r.error)}).</p>` : items.length ? `<p>${verb}:</p><ul>${items.join('')}</ul>` : '<p>Nothing is routed through it.</p>';
+    const cuts = d && d.cuts_server_link;
+    const res = await confirmDlg({ title: `${act === 'stop' ? 'Stop' : act === 'restart' ? 'Restart' : 'Delete'} ${t.name}?`, danger: true,
+        confirm: act === 'stop' ? 'Stop' : act === 'restart' ? 'Restart' : 'Delete tunnel', type: act === 'delete' ? t.name : null,
+        body: body + (cuts ? '<p class="mg-bad">This tunnel carries the server link. Move it to a tunnel of its own first (Use for the server link) unless you mean to cut it. The job still finishes on the server if the connection drops.</p>' : '')
+            + (act === 'delete' ? (t.created_by_ats ? `<p>ATS stops it, removes its systemd unit, config and credentials, removes the DNS records that point at it${t.account ? ' and deletes it in Cloudflare' : ''}. It cannot be undone.</p>`
+                : '<p>ATS did not create this tunnel, so it is only removed from this list. Its config file, systemd unit and Cloudflare tunnel stay as they are.</p>') : ''),
+        checks: cuts ? [{ id: 'link', label: 'I understand this cuts the server link', checked: false }] : [],
+        validate: cuts ? (v, c) => c && c.link ? '' : 'Tick the box to confirm' : null });
+    if (!res) return null;
+    if (cuts && !(res.checks && res.checks.link)) { toast('Nothing was changed: the box was not ticked.', true); return null; }
+    return cuts ? { confirm_server_link: true } : {};
 }
 
 function tunnelSetupHtml() {
@@ -2582,6 +2660,25 @@ async function tunnelAction(act, id) {
     const server = document.querySelector('#activeServer option:checked')?.textContent || 'this server';
     const done = async (r, ok) => { S.cfBusy = false; S.cfNote = r.ok ? ok : `<span class="mg-bad">${esc(r.error)}</span>`; toast(r.ok ? ok : r.error, !r.ok); mg.tunnels = null; await loadCloudflare(); };
     if (act === 'routes') { S.cfTunnel = id; S.cfNote = ''; await loadCloudflare(); return; }
+    if (act === 'goto') { const sel = $('activeServer'); if (sel) { sel.value = id; sel.dispatchEvent(new Event('change')); } return; }
+    if (act === 'undo' && S.undo) {
+        const u = S.undo; S.undo = null;
+        if (u.op === 'tunnels.server') adoptJob(await POST('/tunnels/' + encodeURIComponent(u.args.id) + '/server', {}), 'Moving the server link back', true);
+        else adoptJob(await POST('/tunnels/' + encodeURIComponent(u.args.from) + '/move', { to: u.args.to, hostnames: u.args.hostnames }), 'Moving routes back', true);
+        return;
+    }
+    if (act === 'found') {
+        const f = (T.found || [])[+id]; if (!f) return;
+        const res = await confirmDlg({ title: 'Add this tunnel', confirm: 'Add tunnel', fields: [{ id: 'name', label: 'Name here', value: '' }],
+            body: `<p><code>${esc(f.service)}</code> with <code>${esc(f.config)}</code>. ATS adds it to the list and does not change it; deleting it here later only removes it from the list.</p>`,
+            validate: v => v.name && TUN_NAME_OK(v) });
+        if (!res) return;
+        S.cfBusy = true; renderCloudflare();
+        const body = { config: f.config, service: f.service || 'cloudflared' };
+        if (res.values.name) body.name = res.values.name;
+        await done(await POST('/tunnels/adopt', body), 'Tunnel added.');
+        return;
+    }
     if (act === 'setup' && T.accounts.length) act = 'new';      // an account is already here (added first, or kept from a try that failed): no token again
     if (act === 'setup') {
         const res = await confirmDlg({ title: 'Create a Cloudflare tunnel', confirm: 'Create tunnel', body: CF_TOKEN_HELP + `<p>ATS creates the tunnel in your Cloudflare account and runs it on <b>${esc(server)}</b>.</p>`,
@@ -2640,18 +2737,34 @@ async function tunnelAction(act, id) {
         S.cfBusy = true; renderCloudflare();
         await done(await POST('/tunnels/' + encodeURIComponent(id) + '/default', {}), `${t.name} is now the default tunnel.`);
     } else if (['start', 'stop', 'restart'].includes(act)) {
-        if (act !== 'start' && !await confirmDlg({ title: `${act === 'stop' ? 'Stop' : 'Restart'} ${t.name}?`, danger: true, confirm: act === 'stop' ? 'Stop' : 'Restart',
-            body: `<p>${act === 'stop' ? 'Every address served by this tunnel stops working until you start it again' : 'Every address served by this tunnel drops for a moment'}${t.services.length ? ` (${t.services.map(esc).join(', ')})` : ''}.</p>` })) return;
-        S.cfBusy = true; renderCloudflare();
-        const r = await POST('/tunnels/' + encodeURIComponent(id) + '/action', { action: act });
-        await done(r, r.ok ? `${t.name} is ${r.data.active ? 'running' : 'stopped'}.` : '');
+        const extra = act === 'start' ? {} : await impactConfirm(t, act);
+        if (!extra) return;
+        adoptJob(await POST('/tunnels/' + encodeURIComponent(id) + '/action', Object.assign({ action: act }, extra)), `${act === 'stop' ? 'Stopping' : act === 'restart' ? 'Restarting' : 'Starting'} ${t.name}`, true);
     } else if (act === 'delete') {
-        if (t.services.length) { toast(`Move ${t.services.join(', ')} to another tunnel first (service > Configuration > Cloudflare tunnel).`, true); return; }
-        const res = await confirmDlg({ title: `Delete ${t.name}?`, danger: true, confirm: 'Delete tunnel', type: t.name,
-            body: t.created_by_ats ? `<p>ATS stops it, removes its systemd unit, config and credentials, removes the DNS records that point at it${t.account ? ' and deletes it in Cloudflare' : ''}. It cannot be undone.</p>`
-                : '<p>ATS did not create this tunnel, so it is only removed from this list. Its config file, systemd unit and Cloudflare tunnel stay as they are.</p>' });
+        const apps = t.services.filter(n => !/\(ATS\)$/.test(n));
+        if (apps.length) { toast(`Move ${apps.join(', ')} to another tunnel first (Move routes, or service > Configuration > Cloudflare tunnel).`, true); return; }
+        const extra = await impactConfirm(t, 'delete');
+        if (!extra) return;
+        adoptJob(await DEL('/tunnels/' + encodeURIComponent(id), Object.assign({ confirm: t.name }, extra)), 'Deleting tunnel', true);
+    } else if (act === 'server') {
+        const now = T.tunnels.find(x => x.server_link && x.server_link.server_tunnel);
+        if (!await confirmDlg({ title: `Use ${t.name} for the server link?`, confirm: 'Move the server link',
+            body: `<p>This server's own address${now && now.server_link.monitor.length ? ' and the Monitor\'s address' : ''} move${now ? ` from <b>${esc(now.name)}</b>` : ''} to <b>${esc(t.name)}</b>. Deploys and route changes of your apps then never restart it.</p>
+                <p>Each route is added to ${esc(t.name)} first and its DNS record pointed there; the old route is removed only once the new one answers. A route whose DNS record ATS cannot change stays where it is, and you are told. You can move it back afterwards.</p>` })) return;
+        adoptJob(await POST('/tunnels/' + encodeURIComponent(id) + '/server', {}), 'Moving the server link to ' + t.name, true);
+    } else if (act === 'move') {
+        const targets = T.tunnels.filter(x => x.id !== t.id && !x.shared), hosts = t.routes.map(r => r.hostname);
+        if (!targets.length) { toast('Make another tunnel first.', true); return; }
+        const res = await confirmDlg({ title: `Move routes from ${t.name}`, confirm: 'Move routes',
+            body: `<p>Each route is added to the other tunnel first and its DNS record pointed there. It leaves ${esc(t.name)} only once Cloudflare answers for it through the new tunnel, so the site does not go offline. Routes whose DNS record ATS cannot change stay where they are. You can move them back afterwards.</p>
+                <p>Tunnels: ${targets.map((x, i) => `${i + 1}. ${esc(x.name)}`).join(', ')}</p><p>Routes: ${hosts.map(esc).join(', ')}</p>`,
+            fields: [{ id: 'n', label: 'Move to tunnel number', value: '1', inputmode: 'numeric' }, { id: 'hosts', label: 'Routes to move (separate with commas)', value: hosts.join(', ') }],
+            validate: v => !(/^\d+$/.test(v.n) && +v.n >= 1 && +v.n <= targets.length) ? `Type a tunnel number from 1 to ${targets.length}`
+                : !v.hosts.split(',').map(h => h.trim()).filter(Boolean).length ? 'Name at least one route'
+                : v.hosts.split(',').map(h => h.trim().toLowerCase()).filter(Boolean).some(h => !hosts.includes(h)) ? 'Use only routes of this tunnel' : '' });
         if (!res) return;
-        adoptJob(await DEL('/tunnels/' + encodeURIComponent(id), { confirm: t.name }), 'Deleting tunnel', true);
+        const list = res.values.hosts.split(',').map(h => h.trim().toLowerCase()).filter(Boolean);
+        adoptJob(await POST('/tunnels/' + encodeURIComponent(id) + '/move', { to: targets[+res.values.n - 1].id, hostnames: list }), 'Moving routes from ' + t.name, true);
     }
 }
 
