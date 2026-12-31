@@ -388,6 +388,12 @@ class Jobs(unittest.TestCase):
         self.assertEqual(self.did('backups.verify', 'start'), [])
         self.assertEqual(self.ask('DELETE', f'/api/manage/jobs/{self.JOB(2)}')[0], 409)
 
+    def test_looking_something_up_is_not_a_job(self):
+        status, body = self.ask('POST', '/api/manage/repo/inspect', SOURCE, self.JOB(1))
+        self.assertEqual((status, body['data']['did']), (200, 'repo.inspect'), body)
+        self.assertEqual(self.registry('SELECT count(*) FROM outbox') if self.registry("SELECT 1 FROM sqlite_master WHERE name='outbox'") else [(0,)], [(0,)])
+        self.assertEqual(list((self.home / 'jobs').glob('0*')), [])
+
     # ── what waited ──
     def test_a_waiting_job_can_be_cancelled(self):
         self.wire.off_and_noticed()

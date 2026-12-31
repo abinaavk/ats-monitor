@@ -2,7 +2,8 @@
 
 Every change asked for in the Monitor (a deploy, a restart, a setting, a backup, a Docker action, an ATS update) is a **job** of the
 server it is for. ATS there writes it down, runs it in a process of its own and keeps its steps, log and result. A lost connection,
-a closed browser, a restarted Monitor or a restarted ATS does not stop it. Reading (every GET) is not a job.
+a closed browser, a restarted Monitor or a restarted ATS does not stop it. Reading is not a job: every GET, and the few POSTs that only look something up (`LOOKS` in `outbox.py`). They can come
+every few seconds, and their answers may hold what must not be written to disk.
 
 ## One id from the browser to the server
 
