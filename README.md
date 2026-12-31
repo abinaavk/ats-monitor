@@ -42,7 +42,7 @@ that runs the site, and finds the ones that never arrived: see [docs/docker.md](
 
 Overview, updates, key rotation, pairing codes, webhook mappings, alerts, registry backups and the audit trail: see [docs/fleet.md](docs/fleet.md).
 
-Running one site on several servers, with a takeover when a copy fails: see [docs/load-balancing.md](docs/load-balancing.md).
+Running one site on several servers, with a takeover when a copy fails: see [docs/load-balancing.md](docs/load-balancing.md). Moving a site to another server with its data, and back: [docs/moving-a-site.md](docs/moving-a-site.md).
 
 ### Updating an existing Global pairing
 

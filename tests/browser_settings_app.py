@@ -37,7 +37,7 @@ try:
         check(page.locator('#pwaInstall').count() == 0, 'no install banner on the Overview any more')
         page.locator('.nav-link[data-tab="settings"]').click()
         order = page.locator('.st-group').first.locator('[data-settings]').evaluate_all('b => b.map(x => x.dataset.settings)')
-        check(order == ['general', 'servers', 'balance', 'integrations'], f'Workspace: This server first, then Servers, Load balancing, then Git, DNS & backups  {order}')
+        check(order == ['general', 'servers', 'balance', 'move', 'integrations'], f'Workspace: This server first, then Servers, Load balancing, Move a site, then Git, DNS & backups  {order}')
         page.locator('#st-nav-app').click()
         check(page.locator('#st-app').is_visible() and page.locator('#pwaCard').get_attribute('data-state') == 'manual'
               and page.locator('#pwaSteps li').count() >= 2, 'without an offer from the browser, App explains how to install')

@@ -215,4 +215,12 @@
 .lb-log { margin-top:14px; font:.875rem/1.5 var(--sans); color:var(--text-2); }
 .lb-log summary { min-height:44px; display:flex; align-items:center; cursor:pointer; }
 .lb-log ul { margin:0; padding-left:18px; overflow-wrap:anywhere; }
+.mv-steps { margin:0 0 14px; padding-left:24px; font:.9375rem/1.8 var(--sans); color:var(--text-3); }
+.mv-steps .mv-done { color:var(--text-2); }
+.mv-steps .mv-done::marker { content:'✓  '; color:var(--ok); }
+.mv-steps .mv-now { color:var(--text-1); font-weight:600; }
+.mv-lines { margin:0; max-height:220px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:.8125rem/1.55 var(--mono); }
+.st-panel .mv-end { margin:18px 0 0; padding-top:14px; border-top:1px solid var(--line); }
+.st-panel .mv-typed label { margin:0; }
+.mv-typed input { min-height:44px; width:220px; max-width:100%; }
 @media(max-width:600px) { .lb-more { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
