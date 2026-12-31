@@ -116,6 +116,8 @@ with host.app.test_request_context('/api/stats'):
 OVERVIEW_SCRIPT = r"""
 import json
 import app as host
+def closed(*args, **kwargs): raise OSError('no route to host')
+host.socket.create_connection = closed
 with host.app.test_request_context('/api/overview'):
     print(json.dumps(host.api_overview().get_json()))
 """

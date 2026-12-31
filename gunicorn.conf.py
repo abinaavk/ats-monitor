@@ -13,6 +13,11 @@ hooks_bind = os.environ.get('MONITOR_HOOKS_BIND', '')
 
 
 def post_worker_init(worker):
+    if os.environ.get('MONITOR_CONTROL_DB'):
+        import gevent
+        import app
+        import outbox
+        worker.jobs = gevent.spawn(outbox.work, app.app)          # changes for servers that were not connected (docs/jobs.md)
     if hooks_bind and os.environ.get('MONITOR_CONTROL_DB'):
         import push_api
         worker.push_server = push_api.listen(worker.wsgi, hooks_bind)

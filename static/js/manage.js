@@ -39,11 +39,36 @@ async function call(method, path, json) {
         const d = await r.json().catch(() => null);
         if (!d) return { ok: false, error: 'Unexpected response (HTTP ' + r.status + ')', code: 'http', status: r.status };
         // Every ATS answer is {ok: true, data} or {ok: false, error}; anything else (an older server, a proxy page) is an error, not success.
+        if (d.ok === true && d.data && d.data.pending && method !== 'GET') return pendingAnswer(d.data, startsJob(method, path, json));
         if (!r.ok || d.ok !== true) return { ...d, ok: false, status: r.status, error: d.error || (r.ok ? 'Unexpected response from the server.' : 'HTTP ' + r.status) };
         return { ok: true, data: d.data, status: r.status };
     } catch {
         return { ok: false, error: 'The monitor did not respond (network error)', code: 'network' };
     }
+}
+// Requests that are answered with a job on every server. The others are normally done at once; when one is not (the connection to the
+// server was lost, or it is not connected at all), the Monitor answers with a job as well (docs/jobs.md).
+const JOB_REQUESTS = /^(POST \/services(\/[^/]+\/(redeploy|rollback|webhook\/test))?|DELETE \/services\/[^/]+|POST \/backups(\/restore|\/verify)?|POST \/dependencies\/install|PUT \/cloudflare\/config|POST \/cloudflare\/restore|POST \/tunnels(\/setup|\/[^/]+\/(action|server|move))?|DELETE \/tunnels\/[^/]+)$/;
+const startsJob = (method, path, json) => JOB_REQUESTS.test(method + ' ' + path.split('?')[0]) || (/\/action$/.test(path) && /^\/services/.test(path) && !['start', 'stop', 'restart'].includes(json && json.action)) || /^\/databases\//.test(path);
+const GIVE_UP = 20000;          // a server that has been gone for this long: the job is shown above the list, and the form is free again
+function pendingAnswer(data, asJob) {
+    if (asJob) return { ok: true, data, status: 202 };
+    const j = trackJob(data.job_id, data.op, data.name);
+    if (data.status) { j.phase = data.status; j.note = data.note || ''; }
+    const since = Date.now();
+    j.quiet = true;
+    return new Promise(resolve => {
+        const look = () => {
+            const over = j.status !== 'running';
+            if (!over && !['waiting', 'confirm'].includes(j.phase) && !(j.phase === 'lost' && Date.now() - since > GIVE_UP)) return;
+            j.subs.delete(look);
+            if (over) { resolve(j.status === 'done' ? { ok: true, data: (j.result && j.result.data) || {}, status: 200 } : { ok: false, ...(j.result || {}), error: (j.result && j.result.error) || 'It failed' }); return; }
+            j.quiet = false;
+            renderJobStrip();
+            resolve({ ok: false, code: 'waiting', error: j.note || 'The server is not connected. This is done when it is back.' });
+        };
+        j.subs.add(look); look();
+    });
 }
 const GET = p => call('GET', p);
 const POST = (p, j = {}) => call('POST', p, j);
@@ -266,8 +291,8 @@ function renderDeps() {
     // Node.js is only worth a reminder where a service needs it.
     const missing = items.filter(([n, x]) => x && !x.ok && (n !== 'node' || mg.services.some(x => x.runtime === 'node')));
     const required = missing.some(([, , req]) => req);
-    $('mgToolsToggle').hidden = !missing.length;
-    $('mgToolsToggle').innerHTML = `<span class="mg-dotx ${required ? 'bad' : 'warn'}" aria-hidden="true"></span>${missing.length} host tool${missing.length === 1 ? ' is' : 's are'} ${required ? 'missing' : 'not installed'}: ${missing.map(([n]) => esc(n)).join(', ')}<span class="mg-muted">${required ? ' · deployments may fail' : ' · optional'}</span><span class="mg-toolsline-go">Set up in Settings →</span>`;
+    $('mgToolsToggle').hidden = !missing.length || !!(window.ATS_ME && !window.ATS_ME.admin);          // whoever cannot install them need not read about them
+    $('mgToolsToggle').innerHTML = `<span class="mg-dotx ${required ? 'bad' : 'warn'}" aria-hidden="true"></span>${missing.length} host tool${missing.length === 1 ? ' is' : 's are'} ${required ? 'missing' : 'not ready'}: ${missing.map(([n]) => esc(n)).join(', ')}<span class="mg-muted">${required ? ' · deployments may fail' : ' · optional'}</span><span class="mg-toolsline-go">Set up in Settings →</span>`;
     $('mgToolsToggle').classList.toggle('mg-warn', required);
     const hl = [];
     box.innerHTML = items.map(([name, x, required]) => {
@@ -282,13 +307,30 @@ function renderDeps() {
     hints.innerHTML = hl.map(h => `<p>${h}</p>`).join('');
 }
 
+// Where an unfinished job is: 'running', 'queued' (behind another one on the server), 'waiting' (for the server to connect), 'confirm' (it
+// waited long and wants another yes) or 'lost' (it goes on there, but the server cannot be asked now).
+const UNFINISHED = ['running', 'queued', 'waiting', 'confirm'];
+const PHASES = { queued: 'waits for its turn', waiting: 'waits for the server to connect', confirm: 'needs your yes again', lost: 'the server is not connected, the work goes on there' };
+const phaseText = j => PHASES[j.phase] || '';
+const phaseButtons = j => (j.phase === 'confirm' ? `<button class="term-btn" data-act="job-confirm" data-job="${esc(j.id)}">Do it now</button>` : '') +
+    (['queued', 'waiting', 'confirm'].includes(j.phase) ? `<button class="term-btn" data-act="job-cancel" data-job="${esc(j.id)}">Cancel</button>` : '');
+async function answerJob(id, act) {
+    const j = mg.jobs.get(id);
+    if (!j) return;
+    const r = act === 'job-cancel' ? await DEL('/jobs/' + id) : await POST('/jobs/' + id + '/confirm');
+    if (!r.ok) toast(r.error, true);
+    clearTimeout(j.timer);
+    pollJob(j);
+}
+
 function renderJobStrip() {
     const box = $('mgJobs');
     const run = [...mg.jobs.values()].filter(j => j.status === 'running');
     box.hidden = !run.length;
     box.innerHTML = run.map(j => {
         const cur = [...j.steps].reverse().find(s => s.state === 'start');
-        return `<div class="mg-job-pill"><span class="mg-spin" aria-hidden="true"></span><span><b>${esc(jobLabel(j))}</b> ${esc(j.name)}${cur ? ' <span class="mg-muted">· ' + esc(stepLabel(cur.id, j.op)) + '</span>' : ''}</span>
+        const say = phaseText(j) || (cur ? stepLabel(cur.id, j.op) : '');
+        return `<div class="mg-job-pill">${j.phase === 'running' ? '<span class="mg-spin" aria-hidden="true"></span>' : ''}<span title="${esc(j.note || '')}"><b>${esc(jobLabel(j))}</b> ${esc(j.name)}${say ? ' <span class="mg-muted">· ' + esc(say) + '</span>' : ''}</span>${phaseButtons(j)}
             <button class="term-btn" data-act="job-view" data-job="${esc(j.id)}">View</button></div>`;
     }).join('');
 }
@@ -429,6 +471,7 @@ $('tab-manage').addEventListener('click', e => {
         if (a === 'deploy') { openDeploy(); return; }
         if (a === 'clear-filters') { mg.filter = 'all'; mg.runtime = 'all'; mg.query = ''; $('mgSearch').value = ''; $('mgRuntime').value = 'all'; renderList(); $('mgSearch').focus({ preventScroll: true }); return; }
         if (a === 'job-view') { const j = mg.jobs.get(b.dataset.job); if (j) openJob(j); return; }
+        if (a === 'job-cancel' || a === 'job-confirm') { b.disabled = true; answerJob(b.dataset.job, a); return; }
     }
     if (t.closest('a')) return;
     const row = t.closest('.mg-row');
@@ -481,7 +524,7 @@ async function fetchManage(force) {
     }
     if (jobs.ok) {
         mg.history = jobs.data.jobs || [];
-        mg.history.filter(j => j.status === 'running' && !mg.jobs.has(j.id)).forEach(j => trackJob(j.id, j.op, j.name));
+        mg.history.filter(j => UNFINISHED.includes(j.status) && !mg.jobs.has(j.id)).forEach(j => trackJob(j.id, j.op, j.name));
     }
     mg.last = Date.now();
     mg.loading = false;
@@ -492,7 +535,7 @@ async function fetchManage(force) {
 }
 window.fetchManage = fetchManage;
 // What databases.js builds on: the same requests, jobs, messages and formats as this page.
-window.mgKit = { GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg };
+window.mgKit = { pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg };
 window.openPanel = (name, tab) => openPanel(name, tab);           // Overview, Activity and the fleet open a service directly
 window.mgReady = () => mg.loaded && !mg.err;                        // Settings asks before opening the host settings dialog
 window.mgLoadDeps = () => loadDeps();                               // Settings → This server shows the host tools
@@ -517,12 +560,16 @@ const OP_LABELS = {
     'backups.create': 'Backing up', 'backups.restore': 'Restoring', 'webhook.test': 'Testing webhook', 'webhook.deliver': 'Deploying a push', 'deployments.rollback': 'Rolling back', 'backups.verify': 'Verifying backup',
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
     'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel',
-    'tunnels.action': 'Tunnel', 'tunnels.server': 'Moving the server link to', 'tunnels.routes.move': 'Moving routes from',
+    'tunnels.server': 'Moving the server link to', 'tunnels.routes.move': 'Moving routes from',
+    'services.config.set': 'Saving the settings of', 'webhook.set': 'Changing the webhook of', 'services.logs.clear': 'Clearing the logs of', 'operations.set': 'Saving the rules of', 'settings.set': 'Saving settings on',
+    'ats.update.server': 'Updating', 'cloudflare.restart': 'Restarting', 'cloudflare.sync': 'Putting the routes in', 'tunnels.action': 'Changing tunnel', 'backups.delete': 'Deleting backup',
+    'docker.pull': 'Pulling', 'docker.run': 'Creating container', 'docker.rm': 'Removing container', 'docker.rmi': 'Removing image', 'docker.volume': 'Removing volume', 'docker.network': 'Removing network',
+    'docker.start': 'Starting container', 'docker.stop': 'Stopping container', 'docker.restart': 'Restarting container',
     'databases.setup': 'Setting up', 'databases.engine': 'Starting', 'databases.host': 'Changing the databases\' address to', 'databases.public': 'Changing outside access for',
     'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
-const JOB_NOUN = { 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification',
+const JOB_NOUN = { 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
     'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
@@ -533,7 +580,7 @@ const jobLabel = j => j.label || OP_LABELS[j.op] || j.op;
 function trackJob(id, op, name, label) {
     let j = mg.jobs.get(id);
     if (j) { if (label) j.label = label; return j; }
-    j = { id, op, name, label, status: 'running', lines: [], steps: [], next: 0, result: null, subs: new Set(), timer: null, started: null, finished: null, done: false };
+    j = { id, op, name, label, status: 'running', phase: 'running', note: '', lines: [], steps: [], next: 0, result: null, subs: new Set(), timer: null, started: null, finished: null, done: false };
     mg.jobs.set(id, j);
     pollJob(j);
     renderJobStrip();
@@ -542,16 +589,19 @@ function trackJob(id, op, name, label) {
 
 async function pollJob(j) {
     const r = await GET('/jobs/' + j.id + '?since=' + j.next);
+    if (j.status !== 'running') return;                 // answered while a cancel asked as well
     if (r.ok) {
-        const d = r.data;
-        j.lines.push(...d.lines); j.next = d.next; j.steps = d.steps; j.status = d.status;
+        const d = r.data, open = UNFINISHED.includes(d.status);
+        j.lines.push(...d.lines); j.next = d.next; if (d.steps.length || d.connected !== false) j.steps = d.steps;
+        j.status = open ? 'running' : d.status === 'done' ? 'done' : 'failed'; j.end = d.status; j.note = d.note || '';
+        j.phase = d.status === 'running' && d.connected === false ? 'lost' : d.status;
         j.result = d.result; j.started = d.started; j.finished = d.finished; j.op = d.op; j.name = d.name;
     } else if (r.code === 'notfound') {
         j.status = 'failed'; j.result = { ok: false, code: 'notfound', error: 'The job record is gone (it may have been cleaned up).' };
     }
     j.subs.forEach(fn => fn(j));
     renderJobStrip();
-    if (j.status === 'running') j.timer = setTimeout(() => pollJob(j), r.ok ? 1000 : 2500);
+    if (j.status === 'running') j.timer = setTimeout(() => pollJob(j), r.ok && (j.phase === 'running' || j.phase === 'queued') ? 1000 : 2500);
     else onJobDone(j);
 }
 
@@ -560,7 +610,7 @@ function onJobDone(j) {
     j.done = true;
     const ok = j.status === 'done';
     const noun = JOB_NOUN[j.op] || 'Operation';
-    toast(ok ? `${noun} of ${j.name} finished` : `${noun} of ${j.name} failed: ${(j.result && j.result.error) || 'see the log'}`, !ok);
+    if (!j.quiet) toast(ok ? `${noun} of ${j.name} finished` : j.end === 'cancelled' ? `${noun} of ${j.name} was cancelled` : `${noun} of ${j.name} failed: ${(j.result && j.result.error) || 'see the log'}`, !ok);
     renderJobStrip();
     fetchManage(true);
     afterJob(j);
@@ -653,8 +703,9 @@ function paintJob(first) {
     $('mgJobTitle').textContent = `${jobLabel(j)} ${j.name}`;
     const st = $('mgJobSt');
     st.className = 'mg-st ' + (running ? 'warn' : j.status === 'done' ? 'ok' : 'bad');
-    st.textContent = running ? 'Running' : j.status === 'done' ? 'Done' : 'Failed';
-    $('mgJobNote').textContent = running ? 'This keeps running on the server if you close this window.' : '';
+    st.textContent = running ? ({ queued: 'Queued', waiting: 'Waiting', confirm: 'Your yes', lost: 'Not connected' }[j.phase] || 'Running') : j.status === 'done' ? 'Done' : j.end === 'cancelled' ? 'Cancelled' : j.end === 'expired' ? 'Expired' : 'Failed';
+    $('mgJobNote').innerHTML = !running ? '' : j.phase === 'running' ? 'This keeps running on the server if you close this window or the connection is lost.'
+        : `${esc(j.note || (j.phase === 'queued' ? 'Another job for the same thing is running. This one starts after it.' : 'The server is not connected.'))} ${phaseButtons(j)}`;
     $('mgJobSteps').innerHTML = jobStepsHtml(j, isDeployOp(j));
     const log = $('mgJobLog');
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
@@ -706,6 +757,7 @@ $('mgJob').addEventListener('click', e => {
     if (!b || !J.job) return;
     const j = J.job, d = (j.result && j.result.data) || {};
     switch (b.dataset.act) {
+        case 'job-cancel': case 'job-confirm': b.disabled = true; answerJob(j.id, b.dataset.act); break;
         case 'job-copylog': copyText(j.lines.filter(l => l.t === 'log').map(l => l.m).join('\n'), 'Log'); break;
         case 'job-reveal': J.reveal = !J.reveal; $('mgJobResult').innerHTML = jobResultHtml(j); break;
         case 'job-copy': copyText(b.dataset.v === 'secret' ? d.webhook.secret : d.webhook.url, b.dataset.v === 'secret' ? 'Secret' : 'Webhook URL'); break;
@@ -942,7 +994,7 @@ let panelReturn = null;
 const panelOpen = () => !!P.name && $('mgPanel').open;
 const curSvc = () => {
     const s = mg.services.find(x => x.name === P.name) || {};
-    return Object.assign({}, P.d || {}, s.status ? { status: s.status, healthy: s.healthy, pid: s.pid } : {}, { name: P.name });
+    return Object.assign({ can: s.can }, P.d || {}, s.status ? { status: s.status, healthy: s.healthy, pid: s.pid } : {}, { name: P.name });
 };
 const svcJob = () => [...mg.jobs.values()].find(j => j.name === P.name && j.status === 'running');
 
@@ -1621,6 +1673,14 @@ async function loadLogs(manual) {
         qs('b', b).textContent = s ? (s.exists ? fmtBytes(s.size_bytes) : 'n/a') : have.length ? 'n/a' : '';
     });
     const lines = r.data.lines || [];
+    // The tab opens on the log that has something in it: an app that logs through gunicorn leaves stdout empty, and that read as "no logs".
+    if (!lines.length && !L.grep && !L.chosen) {
+        const other = (r.data.sources || []).find(x => x.exists && x.size_bytes > 0 && x.id !== 'access' && x.id !== L.source);
+        L.chosen = true;
+        const button = other && qs(`[data-src="${other.id}"]`, $('mgSrcs'));
+        if (button) { button.click(); return; }
+    }
+    L.chosen = true;
     const atEnd = view.scrollHeight - view.scrollTop - view.clientHeight < 60;
     view.innerHTML = lines.length
         ? lines.map(l => `<div class="log-line ${logCls(l)}">${esc(l)}</div>`).join('')

@@ -173,8 +173,7 @@
         if (!$('st-ai')?.hidden && data && data.requests.filter(r => r.status === 'pending').length + (data.elsewhere || []).length !== pending.length) load();
     }
 
-    $('aiAccessRefresh')?.addEventListener('click', load);
-    const start = () => { poll(); setInterval(poll, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); }); };
+    const start = () => { if (window.ATS_ME && !window.ATS_ME.admin) return; poll(); setInterval(poll, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); }); };
     if (window.atsServers) start(); else document.addEventListener('ats-servers-ready', start, {once: true});
     window.atsAiAccess = {load, poll};
 })();

@@ -244,10 +244,10 @@
         } catch (e) { say(e.message, true); ready(); }
         refresh();
     });
-    $('lbRefresh')?.addEventListener('click', () => { drawn = ''; refresh(); });
+    if ($('lbForm')) { fillServers(); pickedServer(); }          // the lists say "Choose a server" before there is an answer, never nothing
 
     function load() {
-        refresh();
+        drawn = ''; refresh();
         clearInterval(timer);
         timer = setInterval(() => {
             if ($('st-balance').hidden || !$('tab-settings').classList.contains('active')) { clearInterval(timer); timer = null; return; }

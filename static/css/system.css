@@ -93,7 +93,7 @@
 .mg-toolsline-go { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-3); }
 
 /* ── cards: one padding, one radius, one label style ───────────────────────────────────── */
-.vw-kpi, .vw-panel, .ov-status, .vw-srv, .vw-summary, .vw-list, .vw-events, .mg-tablewrap, .vw-tablewrap, .st-card, .st-panel, .st-tile, .srv-card,
+.vw-kpi, .vw-panel, .ov-status, .vw-srv, .vw-summary, .vw-list, .vw-events, .mg-tablewrap, .vw-tablewrap, .st-card, .st-panel, .srv-card,
 .mg-stats, .mg-trend, .dk-card, .dk-empty, .vw-log, .status-banner, .mg-note, .fleet-scroll, .mg-jobbox, .mg-final, .ov-checks > summary, .mg-toolsline, .rail {
     border-radius: var(--r-lg); border-color: var(--line);
 }
@@ -168,12 +168,12 @@
 .rail-dl dd small { display: block; font-size: var(--fs-micro); color: var(--text-3); font-family: var(--mono); }
 .rail-sub { margin: var(--s4) 0 var(--s2); }
 .rail .vw-disks { gap: var(--s2); }
-body[data-tab="terminal"] .rail { display: none; }
+body[data-tab="terminal"] .rail, body[data-tab="settings"] .rail { display: none; }      /* Settings has two columns of its own, and forms and tables that need the width */
 
 @media (min-width: 1440px) {
     /* pinned on the right of every page except Terminal (which needs the full width) */
     .rail { position: fixed; top: var(--rail-top, 100px); right: var(--s4); max-height: calc(100vh - var(--rail-top, 100px) - var(--s4)); width: var(--rail-w); overflow-y: auto; z-index: 5; }
-    body:not([data-tab="terminal"]) .main { margin-right: calc(var(--rail-w) + var(--s4) * 2); max-width: none; }
+    body:not([data-tab="terminal"]):not([data-tab="settings"]) .main { margin-right: calc(var(--rail-w) + var(--s4) * 2); max-width: none; }
 }
 @media (max-width: 1439px) {
     /* a slim, expandable summary bar under the page title */

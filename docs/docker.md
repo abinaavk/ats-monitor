@@ -142,8 +142,16 @@ docker compose exec monitor python docker/start.py servers
 docker compose exec monitor python docker/start.py join-code
 ```
 
-The Monitor saves its server registry every day in the volume (`/data/registry-backups`). For a full private copy of
-everything, sign-in and tokens included:
+The Monitor saves its server registry every day in the volume (`/data/registry-backups`). To put one back (it asks first
+and keeps a safety copy of the registry it replaces):
+
+```sh
+docker compose exec monitor python docker/start.py backups
+docker compose exec monitor python docker/start.py restore --input /data/registry-backups/FILE
+docker compose restart
+```
+
+For a full private copy of everything, sign-in and tokens included:
 
 ```sh
 docker compose stop
