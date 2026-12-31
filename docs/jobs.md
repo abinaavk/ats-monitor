@@ -33,7 +33,8 @@ refuses a job after that time and remembers its jobs for longer (3 days), so an 
 A job that runs on a server the Monitor cannot reach is still `running`, with `"connected": false`. It is not failed: nobody knows
 yet. The Monitor asks for the result when the server is back.
 
-Jobs for the same thing take turns, in the order they arrived: one service, `system:cloudflare`, `system:databases`, `system:docker`,
+A change asked for while an earlier one for that server still waits goes behind it, so that an older setting never replaces a newer one.
+Jobs for the same thing take turns, in the order they arrived: one service, one container or image, `system:cloudflare`, `system:databases`,
 `system:ats`. Asking for the same operation on the same thing while it runs is refused with `busy` and the id of the running one.
 
 ## Starting and reading one
@@ -75,5 +76,5 @@ answer is lost, make a new secret.
 
 ## Older servers
 
-A server whose ATS does not know jobs yet (its agent says protocol 1) gets requests as before: a job for it can wait in the Monitor, but once
-sent it is not sent again.
+A server whose ATS does not know jobs yet (its agent does not say `"jobs": true`) gets requests as before: a job for it can wait in the Monitor, but once
+sent it is not sent again. The same holds while the server uses a separate, older copy of the Monitor's files (`ATS_MONITOR_ADAPTER`).

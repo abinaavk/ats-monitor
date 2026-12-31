@@ -146,6 +146,18 @@
         }
         say(`The Monitor has not answered for two minutes. On the server, run: sudo systemctl status ats monitor`, true);
     }
+    // The update is a job of that server (docs/jobs.md): it goes on when the connection breaks, and waits for a server that is away.
+    async function followUpdate(server, job) {
+        for (;;) {
+            if (job.status === 'waiting' || job.connected === false) say(`${server.name}: ${job.note || 'not connected. The update goes on there.'}`);
+            await new Promise(r => setTimeout(r, 3000));
+            const now = await api.json(`/api/manage/jobs/${job.job_id || job.id}`, {headers: {'X-ATS-Target': server.id}}).then(x => x.data, () => null);
+            if (!now) continue;                                     // the Monitor itself is away for a moment
+            job = {...now, job_id: job.job_id || job.id};
+            if (job.status === 'done') return (job.result && job.result.data) || {};
+            if (['failed', 'cancelled', 'expired'].includes(job.status)) throw Error((job.result && job.result.error) || 'The update did not finish');
+        }
+    }
     async function update(server) {
         const question = server.local
             ? `Update ATS and this Monitor on ${server.name}? It pulls the latest ATS and the latest Monitor, checks they start, then restarts both (about 10 seconds; the page reconnects by itself). Nothing changes if the check fails.`
@@ -153,7 +165,9 @@
         if (!confirm(question)) return;
         say(`Updating ${server.name}…`);
         try {
-            const done = (await api.change(`/api/servers/${server.id}/update`, {targets: 'both'})).result;
+            const reply = await api.change(`/api/servers/${server.id}/update`, {targets: 'both'});
+            const done = reply.pending ? await followUpdate(server, reply.result) : reply.result;
+            if (!done) return;
             if (done.local) {
                 const ats = done.ats || {};
                 const own = done.monitor || {};
