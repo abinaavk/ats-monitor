@@ -93,8 +93,9 @@
             } });
     }
 
+    const SHORT = { read: 'see', control: 'start and stop', deploy: 'update', edit: 'change settings', create: 'make new', delete: 'delete', secrets: 'see passwords' };
     const may = modes => Object.entries(MODES.reduce((o, [m]) => ({ ...o, [m]: groups(data.groups).map(([g]) => g).filter(g => (modes[g] || 'off') === m) }), {}))
-        .filter(([m, list]) => m !== 'off' && list.length).map(([m, list]) => (m === 'ask' ? 'asks first: ' : 'may: ') + list.join(', ')).join(' · ') || 'may do nothing';
+        .filter(([m, list]) => m !== 'off' && list.length).map(([m, list]) => (m === 'ask' ? 'asks first: ' : 'may: ') + list.map(g => SHORT[g] || g).join(', ')).join(' · ') || 'may do nothing';
 
     function item(k) {
         const li = el('li', k.works ? '' : 'is-off'), info = el('div'), top = el('div', 'acc-key-top');

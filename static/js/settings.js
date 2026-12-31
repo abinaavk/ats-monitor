@@ -34,12 +34,20 @@ async function api(path, options={}) {
     if (!response.ok) throw new Error(result.error || 'Unable to save. Try again.');
     return result;
 }
+// Every part of Settings writes to this line (say() in each file). It goes away by itself, an error later, or when it is pressed.
+let clearing = null;
+new MutationObserver(() => {
+    clearTimeout(clearing);
+    if ($('stMessage').textContent) clearing = setTimeout(() => message(''), $('stMessage').classList.contains('error') ? 20000 : 8000);
+}).observe($('stMessage'), { childList: true, characterData: true, subtree: true });
+$('stMessage').addEventListener('click', () => message(''));
 function section(name) {
     document.querySelectorAll('[data-settings]').forEach(button=>{
         const on=button.dataset.settings===name;
         button.classList.toggle('active',on);
         if(on) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
         $('st-'+button.dataset.settings).hidden=!on;
+        if(on) { const nav=button.closest('.st-nav'), away=button.offsetTop+button.offsetHeight-nav.clientHeight; if(nav.scrollHeight>nav.clientHeight) nav.scrollTop=Math.max(0,away+12); }     // a list longer than the screen shows the one that is open
     });
     message('');
     try { history.replaceState(null,'','#settings/'+name); } catch(_) { /* a convenience only */ }

@@ -97,6 +97,8 @@
 .cn-card fieldset { border:1px solid var(--line); border-radius:var(--r); padding:8px 14px; margin:16px 0; }
 .cn-card legend { padding:0 6px; font-weight:600; }
 .cn-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:8px 0; font-size:.875rem; line-height:1.4; }
+.dk-form .cn-row { flex-direction:row; align-items:center; gap:16px; }
+.dk-form .cn-row select { width:auto; min-width:170px; }
 .cn-row select { flex:0 0 auto; width:auto; min-height:40px; }
 .cn-pw { display:block; margin:12px 0 6px; font-size:.875rem; }
 .cn-card input[type="password"] { width:100%; min-height:44px; }
@@ -107,6 +109,9 @@
   .acc-keys li { flex-direction:column; align-items:stretch; }
   .acc-place > * { flex-basis:100%; }
   .cn-row { flex-wrap:wrap; }
+  .dk-form .cn-row { gap:6px; }
+  .dk-form .cn-row select { width:100%; }
+  .acc-dialog label:has(> input:is([type=checkbox],[type=radio])) { min-height:44px; padding:10px 0; }
   .cn-row select { width:100%; }
   .fl-more > div { grid-template-columns:minmax(0,1fr); gap:2px; }
   .fl-admin { margin-left:0; }

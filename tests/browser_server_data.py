@@ -105,6 +105,33 @@ try:
             hidden = page.evaluate("[...document.querySelectorAll('[hidden]')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id || e.className)")
             check(not hidden, f'{width}: nothing hidden is shown  {hidden}')
             ctx.close()
+        # ── every page and every part of Settings within reach, and what an action came to in view ──
+        for width, height in ((360, 740), (1440, 900)):
+            ctx, page = new_page(); page.set_viewport_size({'width': width, 'height': height})
+            page.route('**/api/overview*', lambda r: r.fulfill(json=with_()))
+            page.goto(origin); page.wait_for_selector('#activeServer:not([disabled])')
+            bar = '.tabbar .tb-btn' if width < 900 else '.nav-links .nav-link'
+            shown = page.evaluate("s => [...document.querySelectorAll(s)].filter(b => b.offsetParent && b.getBoundingClientRect().right <= innerWidth + 1).map(b => b.dataset.tab)", bar)
+            pages = page.evaluate("[...document.querySelectorAll('.nav-links .nav-link')].map(b => b.dataset.tab)")
+            missing = [t for t in pages if t not in shown and not (t == 'settings' and page.locator('#hdrSettings').is_visible())]
+            check(not missing, f'{width}px: every page has a button of its own on the screen  {missing}')
+            page.evaluate("document.querySelector('.nav-link[data-tab=terminal]').click()"); page.wait_for_timeout(500)
+            on_top = "(() => { const s = document.querySelector('#activeServer'), r = s.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === s; })()"
+            check(page.evaluate(on_top), f'{width}px: the terminal leaves the server picker free, so another server can be chosen')
+            page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.wait_for_timeout(500)
+            empty = page.evaluate("[...document.querySelectorAll('#tab-settings select')].filter(s => s.closest('#st-balance, #st-move') && !s.options.length).map(s => s.id)")
+            check(not empty, f'{width}px: a list with nothing to choose yet says what to choose first  {empty}')
+            page.locator('#st-nav-app').click(); page.evaluate('scrollTo(0, 0)')
+            if width > 900:
+                cut = page.evaluate("[...document.querySelectorAll('.st-nav [data-settings]')].filter(b => b.getBoundingClientRect().bottom > innerHeight).map(b => b.dataset.settings)")
+                check(not cut, f'{width}px: the whole list of settings fits on the screen  {cut}')
+            page.locator('#st-nav-people').click(); page.locator('#st-people button', has_text='Add a person').click(); page.wait_for_selector('.acc-dialog')
+            beside = page.evaluate("[...document.querySelectorAll('.acc-dialog label > input:is([type=checkbox],[type=radio])')].filter(i => i.offsetParent).every(i => i.getBoundingClientRect().right <= i.nextElementSibling.getBoundingClientRect().left)")
+            check(beside, f'{width}px: a box to tick stands beside its words')
+            page.keyboard.press('Escape'); page.evaluate("scrollTo(0, document.body.scrollHeight); document.querySelector('#stMessage').textContent = 'Saved.'"); page.wait_for_timeout(100)
+            check(page.evaluate("(() => { const r = document.querySelector('#stMessage').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; })()"), f'{width}px: what an action in Settings came to is on the screen, wherever the page is scrolled to')
+            page.locator('#stMessage').click(); check(page.locator('#stMessage').is_hidden(), f'{width}px: and goes away when it is pressed')
+            ctx.close()
         # ── someone who may see and restart a service, and nothing more ──
         import security, accounts
         from werkzeug.security import generate_password_hash

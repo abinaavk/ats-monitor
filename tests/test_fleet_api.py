@@ -117,6 +117,16 @@ class OverviewTests(FleetBase):
                 self.assertEqual((server['outdated'], server['version_known'], server['updatable']), (outdated, known, True))
                 self.assertIsNone(data['current']['short'])
 
+    def test_connecting_and_disconnecting_show_at_once(self):
+        shown = lambda: {s['id']: s['status'] for s in self.client.get('/api/fleet').json['servers']}[self.sid]
+        self.primary.kv_set('fleet_state', {self.sid: {'status': 'up', 'metrics': None}})
+        self.primary.connection(self.sid, 'disconnect')
+        self.assertEqual(shown(), 'disabled')                         # the watcher's last look, up to a minute old, still says up
+        self.primary.connection(self.sid, 'reconnect')
+        self.assertEqual(shown(), 'up')
+        self.primary.kv_set('fleet_state', {self.sid: {'status': 'disabled', 'metrics': None}})
+        self.assertEqual(shown(), 'unknown')
+
     def test_without_watcher_data_the_overview_says_so(self):
         data = self.client.get('/api/fleet').json
         self.assertTrue(data['watcher']['stale'])

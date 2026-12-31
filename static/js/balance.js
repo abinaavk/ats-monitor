@@ -62,7 +62,8 @@
         head.append(name, facts);
         const more = el('dl', 'lb-more');
         const fact = (label, value, cls) => { const d = el('div'); d.append(el('dt', '', label), el('dd', cls, value)); more.append(d); };
-        if (s.setup === 'on') {
+        const asked = s.healthy != null;                       // until its first answer nothing is known, and nothing is wrong
+        if (s.setup === 'on' && asked) {
             fact('Health', s.healthy ? 'Healthy' : `Failing${s.checked ? ` (${s.checked})` : ''}`, s.healthy ? '' : 'lb-warn');
             fact('Version', s.commit ? s.commit + (s.main || s.same_version ? '' : ' (not the main server\'s)') : 'Unknown', s.same_version === false ? 'lb-warn' : '');
             fact('Visitors', s.in_rotation ? 'Takes visitors' : 'None sent here', s.in_rotation ? '' : 'lb-warn');
@@ -73,10 +74,10 @@
         if (!s.in_rotation && s.reason) lines.push(s.reason + '.');
         if (s.error) lines.push(s.error);
         if (s.setup === 'on' && !s.main && s.same_settings === false) lines.push('Its environment variables differ from the main server\'s. Update copies now brings them over.');
-        if (s.setup === 'on' && !s.watched) lines.push('ATS on this server is not checking the site, so a failing copy would not be taken out. Restart ATS there.');
+        if (s.setup === 'on' && asked && !s.watched) lines.push('ATS on this server is not checking the site, so a failing copy would not be taken out. Restart ATS there.');
         for (const text of lines) row.append(el('p', 'lb-problem', text));
         const actions = el('div', 'lb-actions');
-        if (s.setup === 'on') {
+        if (s.setup === 'on' && g.state !== 'stopping') {
             actions.append(s.paused ? button('Put back', async () => { await call(`/${g.id}/action`, 'POST', {action: 'resume', server: s.id}); say(`${s.name} is back once its checks pass.`); })
                 : button('Take out', async () => {
                     if (!confirm(`Stop sending visitors of ${g.service} to ${s.name}? The site keeps running there, and the other servers take its visitors until you put it back.`)) return;
@@ -100,7 +101,7 @@
         const head = el('div', 'lb-line');
         const title = el('h3', '', g.service);
         const working = g.servers.filter(s => s.setup !== 'failed').length;
-        const count = el('span', 'st-badge' + (g.serving === working ? ' trusted' : ''), g.state === 'stopping' ? 'Stopping' : `${g.serving} of ${plural(g.servers.length, 'server')} take visitors`);
+        const count = el('span', 'st-badge' + (g.serving === working ? ' trusted' : ''), g.state === 'stopping' ? 'Stopping' : g.servers.every(s => s.healthy == null) ? 'Being set up' : `${g.serving} of ${plural(g.servers.length, 'server')} take visitors`);
         head.append(title, count);
         box.append(head);
         if (g.domain) box.append(el('p', 'st-muted', g.domain));

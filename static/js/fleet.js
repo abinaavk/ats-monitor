@@ -281,7 +281,9 @@
     }
 
     // Issues muted from the Overview's ⋯ menu, on any device. While muted, the Overview leaves them out and no alert is sent.
+    let mutesTurn = 0;
     async function renderMutes(box) {
+        const mine = ++mutesTurn;
         let mutes;
         try { mutes = (await api.json('/api/mutes')).mutes || []; } catch { return; }      // an older ATS has no muted issues
         const section = el('fieldset', 'alert-channel fleet-mutes'); section.id = 'fleetMutes';
@@ -307,6 +309,7 @@
             }
             section.append(list);
         }
+        if (mine !== mutesTurn) return;                       // a later look has answered already
         (box.querySelector('#fleetMutes') || box.appendChild(el('span'))).replaceWith(section);
     }
 

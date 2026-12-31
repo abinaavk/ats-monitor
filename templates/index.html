@@ -76,6 +76,7 @@
 <nav class="tabbar" id="tabbar" aria-label="Primary">
   <button class="tb-btn active" data-tab="overview" aria-current="page"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/></svg><span>Overview</span></button>
   <button class="tb-btn" data-tab="manage"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h7M15 6h2M3 14h2M10 14h7"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="7.5" cy="14" r="2.5"/></svg><span>Services</span></button>
+  <button class="tb-btn" data-tab="databases" aria-label="Databases"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="10" cy="4.8" rx="6.5" ry="2.3"/><path d="M3.5 4.8v10.4c0 1.3 2.9 2.3 6.5 2.3s6.5-1 6.5-2.3V4.8M3.5 10c0 1.3 2.9 2.3 6.5 2.3s6.5-1 6.5-2.3"/></svg><span>Data</span></button>
   <button class="tb-btn" data-admin data-tab="docker"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2.5 17 6.2v7.6L10 17.5 3 13.8V6.2z"/><path d="M3 6.2 10 10l7-3.8M10 10v7.5"/></svg><span>Docker</span></button>
   <button class="tb-btn" data-admin data-tab="terminal"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="13"/><path d="m6 8 3 2-3 2M11 13h3"/></svg><span>Terminal</span></button>
   <button class="tb-btn" data-admin data-tab="ai" aria-label="AI Sessions"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5.5 3h9a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H9.5l-3.5 3v-3h-.5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/><path d="M10 5.6l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z"/></svg><span>AI</span></button>
@@ -150,7 +151,6 @@
 </section>
 
 <section class="tabcontent" id="tab-manage">
-  <div class="db-switch" role="group" aria-label="Services or databases"><button type="button" data-go="manage" aria-current="page">Services</button><button type="button" data-go="databases">Databases</button></div>
   <div class="mg-head">
     <dl class="mg-summary" id="svcSummary" aria-label="Services at a glance"></dl>
     <div class="mg-head-actions">
@@ -176,7 +176,6 @@
 
 <!-- TAB: DATABASES (the databases ATS manages on the target server, and where each service keeps its data; rendered by databases.js) -->
 <section class="tabcontent" id="tab-databases">
-  <div class="db-switch" role="group" aria-label="Services or databases"><button type="button" data-go="manage">Services</button><button type="button" data-go="databases" aria-current="page">Databases</button></div>
   <div class="mg-head">
     <dl class="mg-summary" id="dbSummary" aria-label="Databases at a glance"></dl>
     <div class="mg-head-actions" id="dbHeadActions" hidden>
@@ -614,8 +613,7 @@
         <p class="st-note">Only PostgreSQL databases made by ATS are copied as they change. SQLite and files follow about once a minute. Backups are made on the primary only.</p>
       </section>
       <section class="st-panel" id="st-move" aria-labelledby="st-nav-move" hidden>
-        <div class="st-heading"><div><h2>Move a site</h2><p>Bring a site to another server with its code, settings, files, databases, backups and address. It keeps running while it is copied, is away for a short time at the end, and the old copy stays as a way back until you delete it.</p></div>
-          <div class="st-actions"><button class="term-btn" id="mvRefresh" type="button">Refresh</button></div></div>
+        <div class="st-heading"><div><h2>Move a site</h2><p>Bring a site to another server with its code, settings, files, databases, backups and address. It keeps running while it is copied, is away for a short time at the end, and the old copy stays as a way back until you delete it.</p></div></div>
         <p class="st-message error" id="mvIdle" role="status" hidden>The Monitor's control service has not reported for a while, so nothing here is started or followed. A move that is going on finishes on its servers.</p>
         <div id="mvList" aria-live="polite"><p class="st-muted">Loading…</p></div>
         <article class="st-card lb-add" id="mvAdd" hidden><h3>Move a site</h3>
