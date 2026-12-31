@@ -54,6 +54,7 @@ function fill(name) {
     if(name==='account' || name==='security') refreshSession();
     if(name==='ai') { window.atsAiAccess?.load(); window.atsIntegrations?.loadAiRules(); }
     if(name==='people') window.atsPeople?.load();
+    if(name==='move') window.atsMoves?.load();
     if(name==='api') window.atsApi?.load();
     if(name==='integrations') window.atsIntegrations?.load();
     if(name==='balance') window.atsBalance?.load();
@@ -218,7 +219,7 @@ document.addEventListener('keydown', event => {
     event.preventDefault(); $('stSearch').focus();
 });
 function restoreSection() { // Deep links also work when only the URL fragment changes.
-    const match = /^#settings\/(general|account|security|appearance|devices|servers|balance|integrations|people|api|ai|app)$/.exec(location.hash);
+    const match = /^#settings\/(general|account|security|appearance|devices|servers|balance|move|integrations|people|api|ai|app)$/.exec(location.hash);
     if (match) { document.querySelector('.nav-link[data-tab="settings"]')?.click(); section(match[1]); }
 }
 window.addEventListener('hashchange', restoreSection);
