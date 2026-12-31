@@ -91,15 +91,19 @@
             '<button class="term-btn" type="submit">Add record</button>';
         add.addEventListener('submit', async event => {
             event.preventDefault();
-            const [type, name, content] = add.querySelectorAll('select, input');
+            const [type, name, content] = add.querySelectorAll('select, input'), go = add.querySelector('button');
+            go.disabled = true;
             try { await call('/api/cloudflare-dns/records', 'POST', {type: type.value, name: name.value, content: content.value}); say('Record added.'); add.reset(); }
             catch (e) { say(e.message, true); }
+            go.disabled = false;
             records();
         });
         async function records() {
+            const asked = zone.value;
             table.replaceChildren(el('p', 'st-muted', 'Loading records…'));
             try {
-                const data = await call(`/api/cloudflare-dns/zones/${zone.value}/records`);
+                const data = await call(`/api/cloudflare-dns/zones/${asked}/records`);
+                if (zone.value !== asked) return;                  // another domain was chosen meanwhile: these are not its records
                 const list = el('ul', 'st-list');
                 for (const r of data.records) {
                     const li = el('li', 'st-row');
@@ -193,17 +197,28 @@
         const add = el('form', 'int-bk-add');
         const server = el('select', 'filter-input'); server.setAttribute('aria-label', 'Server');
         for (const s of data.servers) { const o = el('option', '', s.name); o.value = s.id; server.append(o); }
-        const service = el('input', 'filter-input'); service.setAttribute('aria-label', 'Service'); service.placeholder = 'service, or * for all'; service.value = '*';
+        const service = el('select', 'filter-input');
+        const sites = async () => {                       // the services there are on the chosen server, so that none has to be spelled out
+            const at = server.value;
+            service.replaceChildren(new Option('All services', '*'));
+            try {
+                const found = await call('/api/balance/services?server=' + encodeURIComponent(at));
+                if (server.value === at) service.replaceChildren(new Option('All services', '*'), ...found.services.map(s => new Option(s.name, s.name)));
+            } catch { /* the server does not answer now: all of its services can still be chosen */ }
+        };
+        server.addEventListener('change', sites);
         const mode = el('select', 'filter-input'); mode.setAttribute('aria-label', 'Who uploads');
         mode.innerHTML = '<option value="monitor">Through the Monitor</option><option value="server">By the server</option>';
         const hours = el('input', 'filter-input'); hours.type = 'number'; hours.min = 1; hours.max = 720; hours.value = 24; hours.setAttribute('aria-label', 'Every how many hours');
         const keep = el('input', 'filter-input'); keep.type = 'number'; keep.min = 1; keep.max = 100; keep.value = 7; keep.setAttribute('aria-label', 'Copies to keep');
         const go = el('button', 'term-btn srv-primary', 'Add schedule'); go.type = 'submit';
-        add.append(server, service, mode, hours, keep, go);
+        const field = (text, input) => { const label = el('label', '', text); label.append(input); return label; };
+        add.append(field('Server', server), field('Service', service), field('Copied', mode), field('Every (hours)', hours), field('Copies kept', keep), go);
+        if (data.servers.length) sites();
         add.addEventListener('submit', async event => {
             event.preventDefault();
             try {
-                await call('/api/central-backups/plans', 'PUT', {server_id: server.value, service: service.value.trim() || '*', mode: mode.value,
+                await call('/api/central-backups/plans', 'PUT', {server_id: server.value, service: service.value, mode: mode.value,
                     interval_hours: +hours.value, retain: +keep.value});
                 say('Backup schedule saved.');
             } catch (e) { say(e.message, true); }
@@ -217,6 +232,5 @@
     }
 
     const load = () => { window.atsPushes?.load(); loadGit(); loadCf(); loadBackups(); };
-    $('intRefresh')?.addEventListener('click', load);
     window.atsIntegrations = {load, loadAiRules};
 })();

@@ -9,6 +9,10 @@
     ... monitor_cli.py control                                   the background work: fleet watcher, alerts and
                                                                  daily registry backups (run as its own service)
 
+    ... monitor_cli.py backups                                   the daily registry backups and the copies on other servers
+    ... monitor_cli.py restore --input FILE                      put one back (a safety copy is made first); then restart
+    ... monitor_cli.py backup-fetch --name SERVER --output FILE  bring an encrypted copy back from a server
+
 Every command uses the registry named by MONITOR_CONTROL_DB (or --db).
 """
 import argparse
@@ -120,9 +124,39 @@ async def control(store):
                          ats_catchup.worker(hooks_runtime), central_backups.worker(), balance.worker(), moves.worker())
 
 
+def registry_backups(store, args, parser):
+    import getpass
+    import ats_registry_backup as backups
+    if args.action == 'backups':
+        for item in backups.listing(store):
+            print(f"{backups.directory(store) / item['name']}  {time.strftime('%Y-%m-%d %H:%M', time.localtime(item['at']))}  {item['size']} bytes  {'encrypted' if item['encrypted'] else 'plain'}")
+        for copy in backups.offsite_status(store).values():
+            print(f"copy on {copy.get('server')}: " + (str(copy.get('name')) if copy.get('ok') else 'last attempt failed: ' + str(copy.get('error'))))
+    elif args.action == 'backup-fetch':
+        found = next((s for s in store.servers() if s['name'].lower() == (args.name or '').lower()), None)
+        if not found or not args.output:
+            parser.error('backup-fetch needs --name SERVER (see: servers) and --output FILE')
+        got = backups.fetch_offsite(store, store.server(found['id']), None, args.output)
+        print(f"Fetched {got['name']} to {got['path']}. It is still encrypted: put it back with  restore --input {got['path']}")
+    else:
+        if not args.input:
+            parser.error('restore needs --input FILE (see: backups)')
+        key = getpass.getpass('Passphrase of this backup: ') if Path(args.input).is_file() and backups.is_encrypted(args.input) else None
+        about = backups.describe(args.input, key)
+        print(f"Backup of {about['name']}, {len(about['servers'])} server(s), made {time.strftime('%Y-%m-%d %H:%M', time.localtime(about['at']))}.")
+        if not args.yes and (not sys.stdin.isatty() or input('Replace this Monitor\'s registry with it? A safety copy is made first. [yes/NO] ') != 'yes'):
+            raise ValueError('Nothing was changed. Run again with --yes to restore.')
+        done = backups.restore(store, args.input, key, force=args.force)
+        print(f"Restored. The registry from before is in {done['safety_copy']}. Restart the Monitor now.")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description='ATS Monitor control commands (global-only mode)')
-    parser.add_argument('action', choices=['init', 'join-code', 'servers', 'migrate', 'control'])
+    parser.add_argument('action', choices=['init', 'join-code', 'servers', 'migrate', 'backups', 'restore', 'backup-fetch', 'control'])
+    parser.add_argument('--input', help='restore: the backup file')
+    parser.add_argument('--output', help='backup-fetch: where to write the copy')
+    parser.add_argument('--yes', action='store_true', help='restore: do not ask')
+    parser.add_argument('--force', action='store_true', help='restore: also a backup of another Monitor')
     parser.add_argument('--db', default=os.environ.get('MONITOR_CONTROL_DB'))
     parser.add_argument('--name')
     parser.add_argument('--minutes', type=int, default=30)
@@ -154,6 +188,8 @@ def main(argv=None):
             result = migrate(store, args.source, args.merge)
             print(f"Copied {result['servers']} servers, {result['routes']} webhook mappings and {result['settings']} settings. "
                   f"{result['local']} waits to join: convert it with \"server convert-to-global\" and join it with a code.")
+        elif args.action in ('backups', 'restore', 'backup-fetch'):
+            registry_backups(store, args, parser)
         else:
             asyncio.run(control(store))
     except (ValueError, OSError, sqlite3.Error) as exc:

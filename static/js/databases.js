@@ -4,7 +4,7 @@
 // Talks to /api/manage/databases (databases_api.py). Requests, jobs, messages and formats come from manage.js (window.mgKit).
 (() => {
 
-const { GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob, openJob, jobLabel, errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg } = window.mgKit;
+const { GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob, openJob, jobLabel, errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg, phaseText, phaseButtons, answerJob, UNFINISHED } = window.mgKit;
 const $ = id => document.getElementById(id);
 const qs = (sel, root) => root.querySelector(sel);
 const qsa = (sel, root) => [...root.querySelectorAll(sel)];
@@ -24,7 +24,7 @@ function renderJobs() {
     const box = $('dbJobs');
     db.jobs.forEach(j => { if (j.status !== 'running') db.jobs.delete(j); });
     box.hidden = !db.jobs.size;
-    box.innerHTML = [...db.jobs].map(j => `<div class="mg-job-pill"><span class="mg-spin" aria-hidden="true"></span><span><b>${esc(jobLabel(j))}</b> ${esc(j.name)}</span>
+    box.innerHTML = [...db.jobs].map(j => `<div class="mg-job-pill"><span class="mg-spin" aria-hidden="true"></span><span><b>${esc(jobLabel(j))}</b> ${esc(j.name)}${phaseText(j) ? ' <span class="mg-muted">· ' + esc(phaseText(j)) + '</span>' : ''}</span>${phaseButtons(j)}
         <button class="term-btn" data-job="${esc(j.id)}">View</button></div>`).join('');
 }
 
@@ -34,9 +34,14 @@ async function settle(request) {
     if (!r.ok || !r.data || !r.data.job_id) { if (r.ok) refresh(); return r; }
     const j = trackJob(r.data.job_id, r.data.op, r.data.name);
     db.jobs.add(j); renderJobs();
+    let phase = j.phase;
     return new Promise(resolve => {
         const watch = () => {
-            if (j.status === 'running') return;
+            if (j.status === 'running') {
+                if (j.phase !== phase) { phase = j.phase; renderJobs(); }
+                if (['waiting', 'confirm'].includes(phase)) resolve({ ok: false, code: 'waiting', error: j.note || 'The server is not connected. This is done when it is back.' });
+                return;
+            }
             j.subs.delete(watch); renderJobs(); refresh();
             resolve(j.status === 'done' ? { ok: true, data: (j.result && j.result.data) || {} } : { ok: false, error: (j.result && j.result.error) || 'It failed; see the log.' });
         };
@@ -97,7 +102,7 @@ async function fetchDatabases(force) {
     if (!db.data) render();
     const [r, jobs] = await Promise.all([GET(BASE), db.data ? null : GET('/jobs')]);
     db.loading = false; db.last = Date.now();
-    if (jobs && jobs.ok) (jobs.data.jobs || []).filter(j => j.status === 'running' && j.op.startsWith('databases.')).forEach(j => settle(Promise.resolve({ ok: true, data: { job_id: j.id, op: j.op, name: j.name } })));
+    if (jobs && jobs.ok) (jobs.data.jobs || []).filter(j => UNFINISHED.includes(j.status) && j.op.startsWith('databases.')).forEach(j => settle(Promise.resolve({ ok: true, data: { job_id: j.id, op: j.op, name: j.name } })));
     if (r.ok) { db.data = r.data; db.err = null; stamp(); } else db.err = r;
     const sig = JSON.stringify([db.data, db.err && db.err.error]);
     if (sig === db.sig && !force) return;
@@ -133,7 +138,7 @@ function whereRow(s) {
         <p class="mg-muted">${s.kind === 'none' ? 'Nothing to back up.' : backed ? `Backed up by ATS${s.kind === 'managed' ? ' with the database' + (s.own_backup ? ', and its own files separately' : '') : s.last_backup ? ', last ' + esc(fmtAgo(s.last_backup)) : ', not run yet'}.` : '<span class="mg-warn">Not backed up by ATS.</span>'}${s.confirmed || !s.evidence ? '' : ' ' + esc(s.evidence) + '.'}</p>
         ${['folder', 'code'].includes(s.kind) && MOVE[s.move] ? `<p class="mg-muted">${MOVE[s.move]}</p>` : ''}${s.note ? `<p class="mg-warn">${esc(s.note)}</p>` : ''}
         ${s.found ? `<p class="mg-warn">ATS now sees something else: ${esc(KIND_LABEL[s.found.kind] || s.found.kind)}. ${esc(s.found.evidence || '')}</p>` : ''}</div>
-        <button class="term-btn" data-where="${esc(s.service)}" aria-label="Correct where ${esc(s.service)} keeps its data">${s.confirmed ? 'Change' : 'Confirm or correct'}</button></li>`;
+        ${!window.atsAccess || window.atsAccess.may('edit', 'service', s.service) ? `<button class="term-btn" data-where="${esc(s.service)}" aria-label="Correct where ${esc(s.service)} keeps its data">${s.confirmed ? 'Change' : 'Confirm or correct'}</button>` : ''}</li>`;
 }
 
 function summary() {
@@ -165,7 +170,7 @@ function engineHtml(e) {
 function render() {
     const body = $('dbBody');
     summary();
-    if (!db.data) { body.innerHTML = db.err ? (db.err.code === 'unsupported' || db.err.status === 404 ? '<div class="mg-state"><h3>This server\'s ATS is too old for this page</h3><p>Update ATS and the Monitor on the server, then open this page again.</p></div>' : errBlock(db.err, 'retry')) : `<div class="mg-skel-pad" aria-busy="true">${skelRows(6)}</div>`; return; }
+    if (!db.data) { body.innerHTML = db.err ? (db.err.code === 'unsupported' || db.err.status === 404 ? '<div class="mg-state"><h3>This server\'s ATS is too old for this page</h3><p>Update ATS on it in Settings → Servers, then open this page again.</p></div>' : errBlock(db.err, 'retry')) : `<div class="mg-skel-pad" aria-busy="true">${skelRows(6)}</div>`; return; }
     const { engine, databases, services } = db.data;
     const guessed = services.filter(s => !s.confirmed).length;
     body.innerHTML = (db.err ? `<div class="mg-note bad" role="alert">Last refresh failed: ${esc(db.err.error)}. Showing what was there before. <button class="mg-link" data-act="retry">Retry</button></div>` : '')
@@ -273,6 +278,7 @@ $('tab-databases').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.db) openPanel(b.dataset.db);
     else if (b.dataset.where) whereForm(b.dataset.where);
+    else if (b.dataset.act === 'job-cancel' || b.dataset.act === 'job-confirm') { b.disabled = true; answerJob(b.dataset.job, b.dataset.act); }
     else if (b.dataset.job) { const j = [...db.jobs].find(x => x.id === b.dataset.job); if (j) openJob(j); }
     else if (b.dataset.act === 'retry') { db.err = null; refresh(); }
     else if (b.dataset.act === 'setup') setupForm();

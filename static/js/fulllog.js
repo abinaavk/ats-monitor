@@ -5,7 +5,7 @@
     const $ = id => document.getElementById(id);
     if (!$('act-full')) return;
     const admin = !window.ATS_ME || window.ATS_ME.admin;
-    const S = { source: 'monitor', entries: [], more: false, next: null, busy: false, at: 0, settings: null, total: null, error: '' };
+    const S = { source: 'monitor', entries: [], more: false, next: null, asked: 0, busy: 0, at: 0, settings: null, total: null, error: '' };
     const KINDS = { person: 'People', key: 'Keys and apps', ai: 'AI sessions', webhook: 'Git pushes', schedule: 'Schedule', terminal: 'Command line', system: 'System' };
     const OUTCOMES = { ok: 'Done', failed: 'Failed', denied: 'Refused', waiting: 'Waiting for approval', running: 'Running', event: 'Noted' };
     const TONES = { ok: 'ok', failed: 'bad', denied: 'warn', waiting: 'warn' };
@@ -28,7 +28,7 @@
         const d = await r.json().catch(() => null);
         if (r.ok && d?.ok && Array.isArray(d.data?.entries)) return d.data;
         // An ATS from before it kept this log does not know the question.
-        throw new Error(S.source === 'server' && (r.status === 404 || r.status === 422 || /unsupported|unknown|not found/i.test(d?.error || '')) ? 'ATS on this server does not keep this log yet. Update ATS and its Monitor companion there (Settings → Servers), and it starts from then on.' : d?.error || 'The log could not be read.');
+        throw new Error(S.source === 'server' && (r.status === 404 || r.status === 422 || /unsupported|unknown|not found/i.test(d?.error || '')) ? 'ATS on this server does not keep this log yet. Update ATS there (Settings → Servers), and it starts from then on.' : d?.error || 'The log could not be read.');
     }
     // One shape for both logs.
     const row = e => S.source === 'monitor'
@@ -38,17 +38,17 @@
             more: [['Details', Object.entries(e.detail || {}).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${Array.isArray(v) ? v.join(', ') : v}`).join(' · ')], ['Repeated', e.repeats ? `${e.repeats} more times` : '']], steps: e.steps || [] };
 
     async function load(more = false) {
-        if (S.busy) return;
-        S.busy = true; $('act-full').setAttribute('aria-busy', 'true');
+        // The newest question wins: an answer that arrives after the source or a filter changed belongs to a list that is gone.
+        const mine = S.busy = ++S.asked; $('act-full').setAttribute('aria-busy', 'true'); $('flMore').disabled = true;
         try {
             const d = await ask(query(100, more ? S.next : null));
+            if (mine !== S.asked) return;
             const got = d.entries.map(row);
             S.entries = more ? S.entries.concat(got) : got;
             Object.assign(S, { more: !!d.more, next: d.next ?? d.entries[d.entries.length - 1]?.id, settings: d.settings, total: d.total, oldest: d.oldest, error: '', at: Date.now() });
-            if (typeof tabFailure === 'function') tabFailure('activity', false);
-            if (typeof stamp === 'function') stamp();
-        } catch (error) { S.error = error.message; if (!more) S.entries = []; }
-        S.busy = false; $('act-full').removeAttribute('aria-busy');
+            if (!$('act-full').hidden) { window.tabFailure?.('activity', false); window.stamp?.(); }       // another list's failure is not this one's to clear
+        } catch (error) { if (mine !== S.asked) return; S.error = error.message; if (!more) S.entries = []; }
+        S.busy = 0; $('act-full').removeAttribute('aria-busy'); $('flMore').disabled = false;
         render();
     }
 
@@ -58,7 +58,7 @@
         $('flMore').hidden = !S.more;
         $('flKeep').textContent = S.settings ? `Kept for ${S.settings.keep_days} days` : '';
         if (S.error) { list.innerHTML = `<div class="vw-events"><div class="vw-empty"><b>Nothing to show</b>${esc(S.error)}</div></div>`; return; }
-        if (!S.entries.length) { list.innerHTML = `<div class="vw-events"><div class="vw-empty"><b>Nothing here</b>${$('flSearch').value || $('flWho').value || $('flState').value ? 'Change the search or the filters.' : 'What happens from now on appears here.'}</div></div>`; return; }
+        if (!S.entries.length) { list.innerHTML = `<div class="vw-events"><div class="vw-empty"><b>Nothing here</b>${$('flSearch').value.trim() || $('flWho').value || $('flState').value || Number($('flSince').value) ? 'Change the search or the filters.' : 'What happens from now on appears here.'}</div></div>`; return; }
         let day = '';
         list.innerHTML = S.entries.map(e => {
             const at = new Date(e.at * 1000), name = at.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), head = name === day ? '' : `${day ? '</div>' : ''}<div class="vw-day">${esc(name)}</div><div class="vw-events">`;
@@ -126,7 +126,10 @@
         $('flWho').replaceChildren(new Option('Anyone', ''), ...kinds.map(k => new Option(KINDS[k], k))); $('flWho').value = kinds.includes(who) ? who : '';
         $('flNote').textContent = name === 'monitor' ? (admin ? 'Everything people, API keys and connected apps did or tried through this Monitor, on any server.' : 'What you, your keys and your apps did or tried.')
             : (admin ? 'Everything ATS did on the server you are viewing, whoever asked, and what it does by itself.' : 'What happened to your services on the server you are viewing, whoever did it.');
-        S.entries = []; load();
+        Object.assign(S, { entries: [], more: false, total: null, settings: null, error: '' });
+        $('flMore').hidden = true; $('flCount').textContent = $('flKeep').textContent = '';
+        $('flList').innerHTML = '<div class="vw-events"><div class="vw-empty">Loading…</div></div>';
+        load();
     }
 
     let timer = null;
@@ -139,5 +142,5 @@
     $('flClear').addEventListener('click', clear);
     let ready = false;
     // Refreshing would close what someone is reading, so an open entry or a longer list is left alone.
-    window.atsFullLog = force => { if (!ready) { ready = true; source('monitor'); return; } if (force || (!document.querySelector('#flList details[open]') && S.entries.length <= 100)) load(); };
+    window.atsFullLog = force => { if (!ready) { ready = true; source('monitor'); return; } if (force || (!S.busy && !document.querySelector('#flList details[open]') && S.entries.length <= 100)) load(); };
 })();

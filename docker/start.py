@@ -24,7 +24,7 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent
 HEARTBEAT = os.environ.setdefault('MONITOR_HEARTBEAT', '/tmp/control-alive')
-CLI = ('init', 'join-code', 'servers', 'migrate')
+CLI = ('init', 'join-code', 'servers', 'migrate', 'backups', 'restore', 'backup-fetch')
 
 
 def stop(message):

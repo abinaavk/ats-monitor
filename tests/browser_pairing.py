@@ -86,7 +86,7 @@ try:
         page.wait_for_function("(()=>{const r=document.querySelector('#pairCode input').getBoundingClientRect();return r.top>56 && r.bottom<innerHeight-60})()")
         # Verify copy still writes the exact command without invoking a terminal.
         page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copiedCommand=text}, configurable:true})")
-        page.locator('.srv-codebox [data-copy]').click()
+        page.locator('.srv-codebox:not(#joinBox) [data-copy]').click()
         page.wait_for_function("window.copiedCommand==='sudo python3 app.py server pair-code'")
         requests=[]
         def pair_code(route):
@@ -112,7 +112,7 @@ try:
         remote=next(s for s in servers['servers'] if not s['local'])
         remote.update(paired=False,connected=False)
         page.route('**/api/servers',lambda r:r.fulfill(json=servers))
-        page.locator('#refreshServers').click()
+        page.locator('#freshness').click()
         page.get_by_role('button',name='Pair again',exact=True).click()
         assert page.locator('#pairingFile').evaluate('(e)=>e.open')
         assert page.locator('#pairPaste').evaluate('(e)=>document.activeElement===e')

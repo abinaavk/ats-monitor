@@ -587,7 +587,7 @@ class TestJobs(Base):
         jid = self.j(self.post_job(mode='die'))['data']['job_id']
         d = self.wait_job(jid)
         self.assertEqual(d['status'], 'failed')
-        self.assertEqual(d['result']['code'], 'failed')
+        self.assertEqual(d['result']['code'], 'interrupted')
         self.assertIn('killed by oom', d['result']['error'])
         self.assertEqual(d['steps'], [{'id': 'clone', 'state': 'fail'}])
 
@@ -743,7 +743,7 @@ class TestJobs(Base):
         os.makedirs(old)
         with open(os.path.join(old, 'meta.json'), 'w') as f:
             json.dump({'id': 'deadbeefdeadbeef', 'op': 'x', 'name': 'old', 'status': 'done', 'started': 'x'}, f)
-        past = time.time() - 25 * 3600
+        past = time.time() - manage_api.JOB_TTL - 3600
         for p in (os.path.join(old, 'meta.json'), old):
             os.utime(p, (past, past))
         self.c.get('/api/manage/jobs')
