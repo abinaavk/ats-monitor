@@ -28,7 +28,7 @@
         const d = await r.json().catch(() => null);
         if (r.ok && d?.ok && Array.isArray(d.data?.entries)) return d.data;
         // An ATS from before it kept this log does not know the question.
-        throw new Error(S.source === 'server' && (r.status === 404 || r.status === 422 || /unsupported|unknown|not found/i.test(d?.error || '')) ? 'ATS on this server does not keep this log yet. Update ATS and its Monitor companion there (Settings → Servers), and it starts from then on.' : d?.error || 'The log could not be read.');
+        throw new Error(S.source === 'server' && (r.status === 404 || r.status === 422 || /unsupported|unknown|not found/i.test(d?.error || '')) ? 'ATS on this server does not keep this log yet. Update ATS there (Settings → Servers), and it starts from then on.' : d?.error || 'The log could not be read.');
     }
     // One shape for both logs.
     const row = e => S.source === 'monitor'

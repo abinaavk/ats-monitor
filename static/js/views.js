@@ -191,6 +191,7 @@ let vwMutes = [], vwMutesOk = false, vwMutesAt = 0, vwOwnKeys = [];
 const vwSeenAt = {};
 const VW_RANK = { warn: 1, bad: 2 };
 async function vwLoadMutes(force = false) {
+    if (window.ATS_ME && !window.ATS_ME.admin) return;             // muting is for administrators, and asking would only fill this person's own log
     if (!force && Date.now() - vwMutesAt < 30000) return;
     vwMutesAt = Date.now();
     try {

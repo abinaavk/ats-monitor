@@ -105,6 +105,38 @@ try:
             hidden = page.evaluate("[...document.querySelectorAll('[hidden]')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id || e.className)")
             check(not hidden, f'{width}: nothing hidden is shown  {hidden}')
             ctx.close()
+        # ── someone who may see and restart a service, and nothing more ──
+        import security, accounts
+        from werkzeug.security import generate_password_hash
+        ctx, page = new_page()
+        csrf = ctx.request.get(origin + '/api/settings').json()['csrf_token']
+        made = ctx.request.post(origin + '/api/accounts', headers={'X-CSRF-Token': csrf, 'Origin': origin}, data={'password': 'password', 'username': 'maya', 'role': 'user', 'new_password': 'maya-password',
+            'grants': [{'server': '*', 'kind': 'service', 'name': 'web', 'perms': ['read', 'control']}]})
+        assert made.ok, made.text()
+        ctx.close()
+        with host.app.app_context(), security.database() as db: db.execute('UPDATE accounts SET must_change=0')
+        ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
+        for pattern in ('https://fonts.googleapis.com/**', 'https://fonts.gstatic.com/**'): ctx.route(pattern, lambda r: r.abort())
+        csrf = re.search(r'name="csrf_token" value="([^"]+)"', ctx.request.get(origin + '/login').text())[1]
+        assert ctx.request.post(origin + '/login', form={'username': 'maya', 'password': 'maya-password', 'csrf_token': csrf}).ok
+        page = ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)[:160]))
+        refused = []; page.on('response', lambda r: refused.append(r.url.split(origin)[-1]) if r.status == 403 else None)
+        web = {'name': 'web', 'status': 'active', 'runtime': 'python', 'port': 8001, 'domain': 'web.example.com', 'repo_url': 'https://github.com/o/r.git', 'branch': 'main', 'workers': 2, 'max_memory_mb': 512, 'cpu_quota': 50,
+               'env': {}, 'git': {}, 'cloudflare': {}, 'backups': {'count': 0, 'last': None}, 'database': {}, 'defaults': {}, 'limits': {}}
+        page.route('**/api/manage/services', lambda r: r.fulfill(json={'ok': True, 'data': {'services': [dict(web, can=['read', 'control'])]}}))
+        page.route('**/api/manage/services/web', lambda r: r.fulfill(json={'ok': True, 'data': web}))
+        page.route('**/api/overview*', lambda r: r.fulfill(json=with_()))
+        page.goto(origin); page.wait_for_selector('#activeServer:not([disabled])'); page.wait_for_timeout(1500)
+        page.evaluate("document.querySelector('.nav-link[data-tab=manage]').click()"); page.wait_for_selector('.mg-row[data-name=web]')
+        page.evaluate("openPanel('web', 'config')"); page.wait_for_selector('#mgp-config .acc-readonly')
+        open_fields = page.locator('#mgp-config').locator('input:enabled, select:enabled, textarea:enabled').count()
+        check(open_fields == 0 and page.locator('#cf-save').is_hidden(), f'settings that cannot be saved cannot be typed into either ({open_fields} open)')
+        check(page.locator('#mgActs [data-pa=restart]').is_visible() and page.locator('#mgActs [data-pa=stop]').is_visible(), 'what is allowed is there')
+        page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.querySelector('.nav-link[data-tab=settings]').click()"); page.wait_for_timeout(800)
+        titles = page.locator('#stNavList .st-group-title:visible').all_inner_texts()
+        check('WORKSPACE' not in [t.upper() for t in titles], f'no heading over an empty group of settings  {titles}')
+        check(not refused, f'the page asks for nothing that it will be refused  {refused}')
+        ctx.close()
         check(not errors, f'no script errors  {errors}')
         browser.close()
 finally:

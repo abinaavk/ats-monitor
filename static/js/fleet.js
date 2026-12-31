@@ -427,6 +427,7 @@
 
     const start = () => {
         api = window.atsServers; if (!api) return;
+        if (window.ATS_ME && !window.ATS_ME.admin) return;         // this section is for administrators
         renderOverview(); renderAlerts(); renderBackup(); watchCards();
         document.addEventListener('ats-servers-refresh', () => {
             live = null; loadFleet(); renderBackup();

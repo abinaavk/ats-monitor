@@ -133,7 +133,7 @@ function whereRow(s) {
         <p class="mg-muted">${s.kind === 'none' ? 'Nothing to back up.' : backed ? `Backed up by ATS${s.kind === 'managed' ? ' with the database' + (s.own_backup ? ', and its own files separately' : '') : s.last_backup ? ', last ' + esc(fmtAgo(s.last_backup)) : ', not run yet'}.` : '<span class="mg-warn">Not backed up by ATS.</span>'}${s.confirmed || !s.evidence ? '' : ' ' + esc(s.evidence) + '.'}</p>
         ${['folder', 'code'].includes(s.kind) && MOVE[s.move] ? `<p class="mg-muted">${MOVE[s.move]}</p>` : ''}${s.note ? `<p class="mg-warn">${esc(s.note)}</p>` : ''}
         ${s.found ? `<p class="mg-warn">ATS now sees something else: ${esc(KIND_LABEL[s.found.kind] || s.found.kind)}. ${esc(s.found.evidence || '')}</p>` : ''}</div>
-        <button class="term-btn" data-where="${esc(s.service)}" aria-label="Correct where ${esc(s.service)} keeps its data">${s.confirmed ? 'Change' : 'Confirm or correct'}</button></li>`;
+        ${!window.atsAccess || window.atsAccess.may('edit', 'service', s.service) ? `<button class="term-btn" data-where="${esc(s.service)}" aria-label="Correct where ${esc(s.service)} keeps its data">${s.confirmed ? 'Change' : 'Confirm or correct'}</button>` : ''}</li>`;
 }
 
 function summary() {
@@ -165,7 +165,7 @@ function engineHtml(e) {
 function render() {
     const body = $('dbBody');
     summary();
-    if (!db.data) { body.innerHTML = db.err ? (db.err.code === 'unsupported' || db.err.status === 404 ? '<div class="mg-state"><h3>This server\'s ATS is too old for this page</h3><p>Update ATS and the Monitor on the server, then open this page again.</p></div>' : errBlock(db.err, 'retry')) : `<div class="mg-skel-pad" aria-busy="true">${skelRows(6)}</div>`; return; }
+    if (!db.data) { body.innerHTML = db.err ? (db.err.code === 'unsupported' || db.err.status === 404 ? '<div class="mg-state"><h3>This server\'s ATS is too old for this page</h3><p>Update ATS on it in Settings → Servers, then open this page again.</p></div>' : errBlock(db.err, 'retry')) : `<div class="mg-skel-pad" aria-busy="true">${skelRows(6)}</div>`; return; }
     const { engine, databases, services } = db.data;
     const guessed = services.filter(s => !s.confirmed).length;
     body.innerHTML = (db.err ? `<div class="mg-note bad" role="alert">Last refresh failed: ${esc(db.err.error)}. Showing what was there before. <button class="mg-link" data-act="retry">Retry</button></div>` : '')
