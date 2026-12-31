@@ -193,7 +193,6 @@
         } catch (e) { say(e.message, true); $('mvStart').disabled = false; }
         drawn = ''; refresh();
     });
-    $('mvRefresh')?.addEventListener('click', () => { drawn = ''; refresh(); });
 
     function load() {
         refresh();
@@ -203,6 +202,7 @@
             if (!document.hidden) refresh();
         }, 4000);
     }
+    if ($('mvForm')) { fillServers(); pickedServer(); }          // the lists say what to choose first, never nothing
     window.atsMoves = {load};
     if (!$('st-move').hidden && $('tab-settings').classList.contains('active')) load();
 })();

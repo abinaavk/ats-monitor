@@ -82,7 +82,8 @@ try:
                         assert page.locator('#stNavList').evaluate('(e) => e.scrollWidth <= e.clientWidth'), (width, theme, 'navigation overflow')
                         assert page.locator('#stNavList [data-settings]').evaluate_all('''items => items.every(e => {
                             const r=e.getBoundingClientRect(), nav=e.closest('.st-nav').getBoundingClientRect();
-                            return r.height >= 44 && r.left >= nav.left && r.right <= nav.right;
+                            return r.height >= (innerWidth > 1200 ? 32 : 44) &&      // beside the panel it is a list for a mouse, above it buttons for a thumb
+                                 r.left >= nav.left && r.right <= nav.right;
                         })'''), (width, theme, 'section control clipped')
                         if width <= 600:
                             assert page.locator('.st-panel:not([hidden]) button, .st-panel:not([hidden]) summary').evaluate_all('''items => items

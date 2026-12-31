@@ -53,7 +53,10 @@
 #pairServer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:720px}#pairServer label{display:flex;flex-direction:column;gap:6px;min-width:0}#pairServer input{width:100%;box-sizing:border-box;min-height:44px;padding:10px;color:var(--text-1);background:var(--bg);border:1px solid var(--line);border-radius:5px}#serversMessage{min-height:1.5em;overflow-wrap:anywhere}#serverList{margin-top:20px}#serverList button{margin:4px 8px 4px 0}.error{color:var(--bad)}
 @media(max-width:600px){#pairServer{grid-template-columns:1fr}}
 
-@media(min-width:901px){.server-control{margin-left:var(--side-w);position:sticky;top:0;z-index:20}}
+@media(min-width:901px){.server-control{margin-left:var(--side-w);position:sticky;top:0;z-index:20}
+    /* the terminal starts under the bar, so that it can be seen, and changed, which server it is on */
+    #tab-terminal:not(.full){top:var(--srv-bar-h)}}
+@media(max-width:900px){#tab-terminal:not(.full,.kb-open){top:calc(var(--head-h, 61px) + var(--srv-bar-h))}}      /* the keyboard needs the room, so then it is covered */
 
 .server-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0;max-width:720px}.server-edit label{display:flex;flex-direction:column;gap:6px;min-width:0}.server-edit input{width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:10px;color:var(--text-1);background:var(--bg);border:1px solid var(--line);border-radius:5px}.server-edit button{justify-self:start;min-height:44px}#serverList p{overflow-wrap:anywhere}@media(max-width:600px){.server-edit{grid-template-columns:1fr}#serverList button{min-height:44px}}
 
