@@ -843,6 +843,26 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 .pv-vars { list-style: none; display: flex; flex-direction: column; margin-top: 0.5rem; }
 .pv-vars li { padding: 0.45rem 0; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--text-2); overflow-wrap: anywhere; }
 .pv-vars code { color: var(--text-1); }
+#atsStore { height: min(720px, 92dvh); }
+#atsStore[open], #srForm { display: flex; flex-direction: column; min-height: 0; }
+#srForm { flex: 1; }
+.sr-body { display: flex; flex-direction: column; gap: 1.1rem; overflow: auto; flex: 1; }
+.sr-body h3 { font-size: 0.9375rem; margin: 0 0 0.5rem; }
+.sr-apps, .sr-have { list-style: none; margin: 0; padding: 0; }
+.sr-apps li, .sr-have li { display: flex; align-items: center; gap: 0.85rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }
+.sr-apps li > div, .sr-have li > div { flex: 1; min-width: 0; }
+.sr-apps h4 { font-size: 0.875rem; margin: 0; }
+.sr-apps p { margin: 0.1rem 0 0; font-size: 0.8125rem; color: var(--text-2); }
+.sr-have a { display: block; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.sr-mark { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 9px; background: var(--bg-2); border: 1px solid var(--line); font-weight: 600; }
+#srApps { display: flex; flex-direction: column; gap: 1.25rem; }
+.sr-person { grid-template-columns: 1fr 1fr; }
+.sr-person[hidden] { display: none; }
+.sr-then { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.875rem; }
+.sr-open { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.sr-open a { text-decoration: none; }
+@media (max-width: 900px) { #atsStore { height: var(--mg-vh, 100dvh); max-height: var(--mg-vh, 100dvh); } #atsStore .term-btn { min-height: 44px; } }
+@media (max-width: 620px) { .sr-have li { flex-wrap: wrap; } .sr-have li > div { flex-basis: 100%; } .sr-person { grid-template-columns: 1fr; } }
 .pr { display: flex; flex-direction: column; gap: 1.1rem; max-width: 46rem; }
 .pr > .mg-note, .pr > .mg-lead, .pr .bg-acts { margin: 0; }
 .pr .bg-top { margin: 0; }

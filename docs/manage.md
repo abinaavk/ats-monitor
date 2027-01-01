@@ -20,6 +20,12 @@ An ATS that does not know this yet shows no such box.
 Settings > This server. The Linux updates that wait on the server, security updates apart from the others, with two buttons to install them. What restarts meanwhile is said before you confirm, and what is left to do afterwards is
 said on the card. Administrators only (`GET /api/manage/linux/updates`, `POST /api/manage/linux/updates/check`, `/install` with `{"what": "security"}` or `"all"`, `/restart`). What is never done is in ATS's `docs/linux-updates.md`.
 
+## App store
+
+The App store button on the Services page. Known apps such as Jellyfin, Vaultwarden and Uptime Kuma, installed with a name, an address and, where an app needs it, a folder it may read. Each becomes an ordinary service with logs, limits and backups, and can be
+behind a sign-in from its first moment. Update makes a backup first. Administrators only (`GET`/`POST /api/manage/store/apps`, `POST /api/manage/store/installed/<name>/update`, `PUT .../folders`). The apps and how they are set up are in ATS's `store/` folder
+and `docs/app-store.md`.
+
 ## Private sites
 
 The Sign-in tab of a service. Add the people who may open the site, turn the sign-in on, and list the addresses that have to stay open for webhooks and apps. The site's code does not change. Seeing it needs "See it" on the service, changing it "Change
