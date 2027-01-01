@@ -670,6 +670,16 @@ class TestJobs(Base):
         self.assertEqual(d['result'], {'ok': False, 'code': 'failed', 'error': 'build failed'})
         self.assertEqual([(s['id'], s['state']) for s in d['steps']], [('clone', 'done'), ('build', 'fail')])
 
+    def test_a_job_nobody_watched_says_when_it_ended_not_when_somebody_looked(self):
+        jid = self.j(self.post_job(mode='jobfail'))['data']['job_id']
+        path = manage_api._job_path(jid, 'log.ndjson')
+        deadline = time.time() + 20
+        while time.time() < deadline and (not manage_api._final_result(manage_api._read_log(jid)) or manage_api._proc_state(manage_api._read_meta(jid)['pid'], manage_api._read_meta(jid)['ticks'])):
+            manage_api._reap_children()
+            time.sleep(0.05)
+        os.utime(path, (1767225600, 1767225600))                       # it ended on January 1, 2026 and is looked at now
+        self.assertEqual(self.wait_job(jid)['finished'], '2026-01-01T00:00:00+00:00')
+
     def test_process_dying_without_result_is_failed_with_stderr(self):
         jid = self.j(self.post_job(mode='die'))['data']['job_id']
         d = self.wait_job(jid)

@@ -394,11 +394,25 @@ def overview():
                                   'working': isinstance(beat, (int, float)) and time.time() - beat < 180})
 
 
+def no_line(store, server, purpose):
+    """Why this server cannot ask the other one anything, or None. Its questions go over the connection it opens to this Monitor; a
+    server added with an address and a pairing file answers this Monitor, but has no such connection until it joins."""
+    import ats_cluster
+    import public_url
+    if ats_cluster.connected_by_agent(server, store):
+        return None
+    if not store.agent_seen(server['id'])[0]:
+        return (f"{server['name']} was added by its address, and {purpose} also needs its own connection to this Monitor. In the ATS folder on {server['name']} run "
+                f"`sudo python3 app.py server join --monitor {public_url.base()}` and restart its ATS. It needs no code and changes nothing else.")
+    return f"{server['name']} is not connected to this Monitor right now. Check that its ATS is running."
+
+
 def _look(store, old, new, service):
     """What a move would do and what stands in its way, asked of both servers. Changes nothing."""
     about = _op(old, 'check', {'name': service})
     problems = [f"{old['name']}: {p}" for p in about.get('problems') or []]
     problems += [f"{new['name']}: {p}" for p in _op(new, 'room', {'about': about}).get('problems') or []]
+    problems += filter(None, [no_line(store, new, 'a move')])
     busy = {n for m in moves(store) if m['state'] not in ('moved',) for n in m['names'] if {m['from'], m['to']} & {old['id'], new['id']}}
     problems += [f'{n} is already being moved' for n in about['names'] if n in busy]
     return about, [str(p)[:500] for p in problems][:12]

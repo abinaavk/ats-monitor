@@ -30,6 +30,7 @@ class Server:
         code, _ = store.make_join_code(10, None)
         self.id, self.key = secrets.token_hex(16), secrets.token_hex(32)
         store.redeem_join(code, self.id, name, self.key, None)
+        store.agent_exchange(self.id, [], 1)                                                  # it has a connection of its own
         Server.all[self.id] = self
 
     def ats(self, op, args):
@@ -117,6 +118,19 @@ class Tests(unittest.TestCase):
         m = self.work(ident, 3)
         self.assertEqual((m['state'], m['lines'], [s['state'] for s in m['steps']]), ('moving', ['Copying'], ['done', 'done', 'now', 'later', 'later']))
         self.assertEqual(self.ops(self.new), ['take'])                                      # looked at, not started again
+
+    def test_a_server_without_a_connection_of_its_own_is_told_to_join_first(self):
+        # Added by address: it answers this Monitor, but what it asks the old server goes over a connection that only a joined one has.
+        with self.store.db() as db:
+            db.execute('DELETE FROM agent_seen WHERE server_id=?', (self.new.id,))
+        told = self.ask('GET', f'/check?service=demo&from={self.old.id}&to={self.new.id}')['data']['problems']
+        self.assertEqual(len(told), 1)
+        self.assertIn('sudo python3 app.py server join --monitor https://localhost', told[0])
+        self.assertIn('server join', self.ask('POST', '', {'service': 'demo', 'from': self.old.id, 'to': self.new.id}, 400)['error'])
+        with self.store.db() as db:
+            db.execute('INSERT INTO agent_seen VALUES(?,?,1)', (self.new.id, time.time() - 3600))
+        self.assertIn('not connected to this Monitor right now', self.ask('GET', f'/check?service=demo&from={self.old.id}&to={self.new.id}')['data']['problems'][0])
+        self.assertEqual(self.ask('GET', f'/check?service=demo&from={self.new.id}&to={self.old.id}')['data']['problems'], [])    # only the one that asks
 
     def test_what_the_monitor_keeps_for_a_site_goes_with_it(self):
         with self.store.db() as db:

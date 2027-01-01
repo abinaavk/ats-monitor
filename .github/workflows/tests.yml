@@ -99,18 +99,31 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: ats-monitor
+      # A real ATS beside it, for the last step of the move: the ATS on that machine joins.
+      - id: ats
+        run: |
+          git ls-remote --exit-code --heads https://github.com/abinaavk/ats "refs/heads/$GITHUB_HEAD_REF" > /dev/null && ref="$GITHUB_HEAD_REF" || ref=main
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: abinaavk/ats
+          ref: ${{ steps.ats.outputs.ref }}
+          path: ats
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
       - name: Build it here
-        run: docker build -t ats-monitor .
-      - name: Move a Monitor into containers and back
+        run: docker build -t ats-monitor ats-monitor
+      - name: Move a Monitor into containers and back, and join the ATS
+        working-directory: ats-monitor
         run: |
-          python -m pip install -r requirements.txt
-          sudo env "PATH=$PATH" python tests/docker_move.py
+          python -m pip install -r requirements.txt pyyaml prometheus_client requests
+          sudo env "PATH=$PATH" ATS_DIR="$GITHUB_WORKSPACE/ats" python tests/docker_move.py
       - uses: docker/setup-qemu-action@v3
         with:
           platforms: arm64
       - uses: docker/setup-buildx-action@v3
       - name: Build it for ARM (Raspberry Pi)
-        run: docker buildx build --platform linux/arm64 .
+        run: docker buildx build --platform linux/arm64 ats-monitor

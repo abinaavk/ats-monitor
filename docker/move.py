@@ -448,8 +448,13 @@ def back(args):
         with contextlib.suppress(Stop):
             ats(state['ats'], 'address', '--remove')                          # what joining gave it, in the tunnel too
         compose('down', check=False)                                          # its port for pushes goes back to ATS
+        try:
+            aside = put_registry_back(state['ats'], Path(state['registry']), Path(state['kept']))
+        except (Stop, OSError) as exc:                                        # the disk is full, for one: everything runs as it did
+            compose('up', '-d', check=False, timeout=300)
+            run('systemctl', 'start', state['ats']['unit'], check=False)
+            raise Stop(f'{exc}. Nothing was changed: the new Monitor and the ATS here run as before.') from None
         setting(MONITOR_HOOKS_PORT=0)
-        aside = put_registry_back(state['ats'], Path(state['registry']), Path(state['kept']))
         run('systemctl', 'start', state['ats']['unit'])
         remember(joined=None)
         say(f"The ATS here is the primary Local again. What it had as a joined server is kept in {aside}.")
@@ -499,11 +504,21 @@ def hooks_port(port):
 
 
 def put_registry_back(found, folder, kept):
-    """The ATS here is again what it was before it joined."""
+    """The ATS here is again what it was before it joined. What it is now is copied aside first; the folder itself stays, since it can
+    be a mount or a folder of an image's own layer, which cannot be renamed."""
     run('systemctl', 'stop', found['unit'], check=False)
     aside = folder.with_name(folder.name + '-joined-' + time.strftime('%Y%m%d-%H%M%S'))
-    os.rename(folder, aside)
-    run('cp', '-a', str(kept), str(folder))
+    run('cp', '-a', str(folder), str(aside))
+
+    def fill(source):
+        for entry in folder.iterdir():
+            shutil.rmtree(entry) if entry.is_dir() and not entry.is_symlink() else entry.unlink()
+        run('cp', '-a', f'{source}/.', str(folder))
+    try:
+        fill(kept)
+    except (Stop, OSError):
+        fill(aside)
+        raise
     return aside
 
 
@@ -556,7 +571,10 @@ def join(args):
     except (Stop, OSError, ValueError, KeyError, subprocess.SubprocessError, KeyboardInterrupt) as exc:
         say(f'{exc or type(exc).__name__}. Going back.')
         if changed:
-            put_registry_back(found, path.parent, kept)
+            try:
+                put_registry_back(found, path.parent, kept)
+            except (Stop, OSError) as worse:
+                raise Stop(f'{worse}. {path.parent} could not be put back by itself. Its copy is {kept}: put that in its place, then run sudo systemctl start {found["unit"]}') from None
         with contextlib.suppress(Stop):
             hooks_port(0)
         run('systemctl', 'start', found['unit'])

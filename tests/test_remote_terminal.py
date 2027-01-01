@@ -211,8 +211,8 @@ class AttachTests(unittest.TestCase):
         sio, sessions, relay, _ = self.attach(ValueError('Unknown server'))
         self.assertIn('Unknown server', self.said(sio))
         relay.assert_not_called()
-        for state, expected in (({'id': 'a' * 32, 'name': 'Build', 'local': 0, 'connected': 0, 'secret': 'k'}, 'disconnected or revoked'),
-                                ({'id': 'a' * 32, 'name': 'Build', 'local': 0, 'connected': 1, 'secret': None}, 'disconnected or revoked'),
+        for state, expected in (({'id': 'a' * 32, 'name': 'Build', 'local': 0, 'connected': 0, 'secret': 'k'}, 'is disconnected: reconnect it'),
+                                ({'id': 'a' * 32, 'name': 'Build', 'local': 0, 'connected': 1, 'secret': None}, 'has not joined this Monitor yet'),
                                 ({'id': 'a' * 32, 'name': 'Local', 'local': 1, 'connected': 1, 'secret': None}, 'Unknown server')):
             sio, sessions, relay, _ = self.attach(state)
             self.assertIn(expected, self.said(sio))
