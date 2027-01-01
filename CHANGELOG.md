@@ -16,5 +16,6 @@ The first numbered version. From here on the Monitor is updated to versions like
 - Docker > Images: how full the disk is, and clearing what old builds left.
 - "Look at its tables" on a database shows its rows, read-only. Administrators have it, and accounts get it with the permission "Look at the rows in its database". API keys, connected apps and AI sessions never do.
 - An alert when a site is up but its pages fail, with the pages that fail, and one when they work again. Settings > Servers > Alerts has a switch and how strict it is.
+- Settings > This server > Linux updates shows what waits on each server and installs it, security updates on their own, after saying what restarts. An alert comes when security updates have waited for three days.
 - Live copies take Docker Compose apps, and show from when the last whole copy is.
 - Settings > This server has the switch for the "Back soon" page that visitors see while a site is down.

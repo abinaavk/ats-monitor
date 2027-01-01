@@ -55,6 +55,14 @@
 .st-soon details p { margin:6px 0 0; color:var(--text-2); max-width:70ch; }
 .st-soon-now,.st-soon-bad { margin:0 0 4px; font-weight:600; }
 .st-soon-bad { color:var(--bad); }
+.st-linux > p { margin:0 0 8px; max-width:76ch; overflow-wrap:anywhere; }
+.st-linux .mg-btnrow { margin:12px 0 4px; }
+.st-linux-ok { font-weight:600; }
+.st-linux-list { list-style:none; margin:6px 0 0; padding:0; max-height:320px; overflow:auto; border:1px solid var(--line); border-radius:var(--r-sm); }
+.st-linux-list li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 16px; padding:7px 10px; border-top:1px solid var(--line); }
+.st-linux-list li:first-child { border-top:0; }
+.st-linux-list b { font-weight:500; overflow-wrap:anywhere; }
+.st-linux-list span { color:var(--text-3); font-size:.8125rem; overflow-wrap:anywhere; }
 .st-card form > button { margin-top:4px; }
 #stHostOverview > .st-card:first-child { grid-column:1/-1; }
 #stHostOverview > .st-card:first-child .st-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }

@@ -554,7 +554,7 @@
       <label class="st-search"><span class="sr-only">Search settings</span><input id="stSearch" type="search" placeholder="Search settings…" title="Press / to search settings" autocomplete="off" spellcheck="false" aria-controls="stNavList"></label>
       <div id="stNavList">
         <div class="st-group"><p class="st-group-title">Workspace</p>
-          <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-admin data-settings="general" aria-current="page" data-keywords="general this server back soon page down offline error host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small id="glanceHost">Storage, Cloudflare, tools</small></button>
+          <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-admin data-settings="general" aria-current="page" data-keywords="general this server linux updates security apt patches reboot back soon page down offline error host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small id="glanceHost">Storage, Cloudflare, tools</small></button>
           <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-admin data-settings="servers" data-keywords="servers join code pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small id="glanceServers">Join and manage servers</small></button>
           <button class="term-btn" id="st-nav-balance" aria-controls="st-balance" data-admin data-settings="balance" data-keywords="load balancing balancer copies replicas failover high availability health version several servers"><span>Load balancing</span><small>Sites on several servers</small></button>
           <button class="term-btn" id="st-nav-move" aria-controls="st-move" data-admin data-settings="move" data-keywords="move migrate migration transfer site service database to another server old copy way back"><span>Move a site</span><small>To another server, data included</small></button>
@@ -584,6 +584,7 @@
           <div class="st-actions"><button class="term-btn" id="stCloudflareSettings" type="button">Tunnels…</button><button class="term-btn srv-primary" id="stHostSettings" type="button">Edit host settings</button></div></div>
         <p class="st-target" id="stHostTarget"></p>
         <div id="stHostOverview" class="st-grid" data-pack aria-live="polite" aria-busy="true"><p class="st-muted">Loading host settings…</p></div>
+        <article class="st-card st-soon st-linux" id="stLinux" aria-labelledby="stLinuxTitle" aria-live="polite" hidden></article>
         <article class="st-card st-soon" id="stSoon" aria-labelledby="stSoonTitle" hidden></article>
         <article class="st-card st-tools" id="stHostTools"><h3>Host tools</h3><p class="st-muted">Programs ATS uses on this server. Optional ones can be installed from here.</p>
           <div class="mg-host-tools expanded" id="mgHostTools"><div class="mg-deps" id="mgDeps" role="list" aria-label="Host tools"><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span></div>
@@ -831,6 +832,7 @@
 <script src="/static/js/databases.js"></script>
 <script src="/static/js/docker_space.js"></script>
 <script src="/static/js/soon.js"></script>
+<script src="/static/js/linux.js"></script>
 <script src="/static/js/tables.js"></script>
 <script src="/static/js/github.js"></script>
 <script src="/static/js/settings.js"></script>
