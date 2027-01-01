@@ -126,6 +126,18 @@ class MonitorClient(
         return AppLock.from(field(reply, "app_lock"))
     }
 
+    /** Turn this phone's alerts on or off at the Monitor. On gives the key [AlertFeed] asks with; an earlier key stops working. */
+    fun setAlerts(mode: AlertMode): AlertKey {
+        val reply = try {
+            post("/api/app/alerts", "{\"mode\":${quote(mode.wire)}}")
+        } catch (e: MonitorError) {
+            throw if (e.status == 404 || e.status == 405) MonitorError("This Monitor is older than the app. Update the Monitor, then turn alerts on.", e.status) else e
+        }
+        val key = decode(AlertKey.serializer(), reply)
+        if (mode != AlertMode.OFF && key.key.isNullOrEmpty()) throw MonitorError("The Monitor didn't turn alerts on. Try again.")
+        return key
+    }
+
     fun servers(): ServerList = decode(ServerList.serializer(), get("/api/servers"))
 
     /** Change the Monitor password: the same check as the web (current password, CSRF token, same origin). */
@@ -181,7 +193,7 @@ class MonitorClient(
         val cookies = listOfNotNull(session?.let { "$COOKIE_SESSION=$it" }, credential?.let { "$COOKIE_DEVICE=$it" })
         return buildMap {
             put("Accept", "application/json")
-            put("User-Agent", "ATS-Monitor-Android/1 (Android; Mobile)")
+            put("User-Agent", USER_AGENT)
             if (cookies.isNotEmpty()) put("Cookie", cookies.joinToString("; "))
         }
     }
@@ -193,6 +205,7 @@ class MonitorClient(
     companion object {
         const val COOKIE_SESSION = "ats_session"
         const val COOKIE_DEVICE = "ats_device"
+        const val USER_AGENT = "ATS-Monitor-Android/1 (Android; Mobile)"
 
         fun quote(value: String): String = kotlinx.serialization.json.JsonPrimitive(value).toString()
     }

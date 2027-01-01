@@ -20,13 +20,13 @@ fun interface HttpTransport {
 }
 
 /** java.net only, so the core runs on a plain JVM in tests. Redirects are never followed; certificates always checked. */
-class UrlConnectionTransport(private val timeoutMillis: Int = 20_000) : HttpTransport {
+class UrlConnectionTransport(private val timeoutMillis: Int = 20_000, private val readMillis: Int = timeoutMillis) : HttpTransport {
     override fun send(request: HttpRequest): HttpReply {
         val connection = URL(request.url).openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = timeoutMillis
-            connection.readTimeout = timeoutMillis
+            connection.readTimeout = readMillis
             connection.requestMethod = request.method
             connection.useCaches = false
             request.headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }

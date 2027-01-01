@@ -13,6 +13,8 @@ hooks_bind = os.environ.get('MONITOR_HOOKS_BIND', '')
 
 
 def post_worker_init(worker):
+    import phone_alerts
+    phone_alerts.WORKER = worker           # a Monitor that stops answers the phones it holds a question for
     if os.environ.get('MONITOR_CONTROL_DB'):
         import gevent
         import app
