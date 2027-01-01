@@ -59,7 +59,8 @@ class Checks(move_rehearsal.WithMonitor):
         return sha
 
     def version(self):
-        return self.world.visit()[1]['version'] if self.world.visit()[0] == 200 else None
+        status, value = self.world.visit()
+        return value['version'] if status == 200 else None
 
     def waiting(self):
         return self.ask('GET', '/api/pushes/waiting')[1]['data']['waiting']
