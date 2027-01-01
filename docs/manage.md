@@ -108,6 +108,13 @@ The dialog also fills in the build command, the start command and the folder wit
 version stays. When an app needs a newer Node.js than the server has, the dialog says so and has a button that installs one beside it. ATS's
 `docs/app-types.md` describes all of it.
 
+## Jobs: workers and scheduled tasks
+
+The **Jobs** tab of a service holds what it does besides answering visitors: workers, which always run beside it, and scheduled tasks, which run at
+set times. Each has its state, its log and its buttons, and a task shows its next time and its last runs. The form takes a time zone and starts with
+the one of your browser. Who may *deploy* a service can add, change and delete its jobs; who may *start and stop* it can also start, stop, run and
+pause them. Jobs run only on the server that serves the site, and the tab says so on the others. ATS's `docs/background.md` has the rules.
+
 ## Backups of one service
 
 **Deploys & health → Scheduled backups** has one choice: the backup every night at midnight that every service starts with, or your own interval.

@@ -561,6 +561,7 @@ const OP_LABELS = {
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
     'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel',
     'tunnels.server': 'Moving the server link to', 'tunnels.routes.move': 'Moving routes from',
+    'background.save': 'Saving a job of', 'background.delete': 'Deleting a job of', 'background.action': 'Changing a job of',
     'services.config.set': 'Saving the settings of', 'webhook.set': 'Changing the webhook of', 'services.logs.clear': 'Clearing the logs of', 'operations.set': 'Saving the rules of', 'settings.set': 'Saving settings on',
     'ats.update.server': 'Updating', 'cloudflare.restart': 'Restarting', 'cloudflare.sync': 'Putting the routes in', 'tunnels.action': 'Changing tunnel', 'backups.delete': 'Deleting backup',
     'docker.pull': 'Pulling', 'docker.run': 'Creating container', 'docker.rm': 'Removing container', 'docker.rmi': 'Removing image', 'docker.volume': 'Removing volume', 'docker.network': 'Removing network',
@@ -569,7 +570,7 @@ const OP_LABELS = {
     'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
-const JOB_NOUN = { 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
+const JOB_NOUN = { 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
     'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
@@ -610,7 +611,7 @@ function onJobDone(j) {
     j.done = true;
     const ok = j.status === 'done';
     const noun = JOB_NOUN[j.op] || 'Operation';
-    if (!j.quiet) toast(ok ? `${noun} of ${j.op === 'system.install' && DEP_INFO[j.name] ? DEP_INFO[j.name][0] : j.name} finished` : j.end === 'cancelled' ? `${noun} of ${j.name} was cancelled` : `${noun} of ${j.name} failed: ${(j.result && j.result.error) || 'see the log'}`, !ok);
+    if (!j.quiet && !(ok && j.op.startsWith('background.'))) toast(ok ? `${noun} of ${j.op === 'system.install' && DEP_INFO[j.name] ? DEP_INFO[j.name][0] : j.name} finished` : j.end === 'cancelled' ? `${noun} of ${j.name} was cancelled` : `${noun} of ${j.name} failed: ${(j.result && j.result.error) || 'see the log'}`, !ok);
     renderJobStrip();
     fetchManage(true);
     afterJob(j);
@@ -992,7 +993,7 @@ function bindRes(root, ns, defs, lims, onChange) {
 // ═══════════════════════════════════════════════════════════
 //   SERVICE PANEL (drawer on desktop, full-screen sheet on phone)
 // ═══════════════════════════════════════════════════════════
-const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
+const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['jobs', 'Jobs'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
 const TAB_ALIAS = { resources: 'config' };      // Resources is a section of Configuration now
 const P = { name: null, gen: 0, tab: 'overview', d: null, busy: null, inited: new Set(), dirty: {}, timers: {}, logs: null, bk: null, hook: null, dp: null };
 let panelReturn = null;
@@ -1678,7 +1679,7 @@ PANES.logs = {
         const L = P.logs;
         $('mgp-logs').innerHTML = `<div class="mg-logs">
             <div class="mg-logtools">
-                <div class="mg-srcs" id="mgSrcs" role="group" aria-label="Log source">${LOG_SOURCES.map(s => `<button class="dk-chip${s === L.source ? ' active' : ''}" data-src="${s}" aria-pressed="${s === L.source}">${s}<b></b></button>`).join('')}</div>
+                <div class="mg-srcs" id="mgSrcs" role="group" aria-label="Log source">${(LOG_SOURCES.includes(L.source) ? LOG_SOURCES : [...LOG_SOURCES, L.source]).map(s => `<button class="dk-chip${s === L.source ? ' active' : ''}" data-src="${s}" aria-pressed="${s === L.source}">${esc(s.replace('job:', ''))}<b></b></button>`).join('')}</div>
                 <div class="mg-logrow">
                     <label class="mg-sel"><span class="sr-only">Lines</span><select class="filter-input" id="mgLogLines" aria-label="Number of lines">${[100, 300, 1000, 5000].map(n => `<option${n === L.lines ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
                     <input class="filter-input mg-logfilter" id="mgLogGrep" type="search" placeholder="Filter lines (case-insensitive)" aria-label="Filter log lines" autocomplete="off" value="${esc(L.grep)}">
@@ -1703,15 +1704,15 @@ PANES.logs = {
             const L2 = P.logs; if (!L2.data) return;
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([L2.data.lines.join('\n') + '\n'], { type: 'text/plain' }));
-            a.download = `${P.name}-${L2.source}.log`; document.body.appendChild(a); a.click(); a.remove();
+            a.download = `${P.name}-${L2.source.replace(':', '-')}.log`; document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         });
         $('mgLogClear').addEventListener('click', async () => {
             const src = P.logs.source;
-            const ok = await confirmDlg({ title: `Clear ${src} log?`, body: `<p>The file for <b>${esc(P.name)}</b> is truncated, not deleted. Lines already written are lost.</p>`, confirm: 'Clear log', danger: true });
+            const ok = await confirmDlg({ title: `Clear ${src.replace('job:', '')} log?`, body: `<p>The file for <b>${esc(P.name)}</b> is truncated, not deleted. Lines already written are lost.</p>`, confirm: 'Clear log', danger: true });
             if (!ok) return;
             const r = await POST(svcPath(P.name, '/logs/clear'), { source: src });
-            toast(r.ok ? `Cleared ${src} log` : r.error, !r.ok);
+            toast(r.ok ? `Cleared ${src.replace('job:', '')} log` : r.error, !r.ok);
             if (r.ok) loadLogs();
         });
         loadLogs();
@@ -1720,6 +1721,17 @@ PANES.logs = {
         stopFollow();
         if (P.logs.follow && P.tab === 'logs') P.timers.follow = setInterval(() => { if (!document.hidden) loadLogs(); }, 3000);
     }
+};
+
+// Workers and scheduled tasks (background.js)
+PANES.jobs = {
+    init() { window.atsBackground.open($('mgp-jobs'), P.name); },
+    show() { window.atsBackground.follow(() => panelOpen() && P.tab === 'jobs'); }
+};
+window.mgShowLog = source => {                              // the log of a job, in the Logs tab
+    Object.assign(P.logs, { source, first: true, chosen: true, grep: '' });
+    P.inited.delete('logs');
+    showTab('logs');
 };
 
 const LOG_LABEL = { stdout: 'stdout', stderr: 'stderr', access: 'access', error: 'error', journal: 'journal' };
@@ -1737,7 +1749,7 @@ async function loadLogs(manual) {
     const before = $('mgLogView'), foot = $('mgLogFoot'), refresh = $('mgLogRefresh');
     clearTimeout(L.slow);
     if (before && fresh) {
-        before.innerHTML = loadingBlock(`Loading the ${LOG_LABEL[L.source] || L.source} log${L.grep ? ' (filtered)' : ''}…`);
+        before.innerHTML = loadingBlock(`Loading the ${esc(LOG_LABEL[L.source] || L.source.replace('job:', ''))} log${L.grep ? ' (filtered)' : ''}…`);
         before.setAttribute('aria-busy', 'true');
         L.slow = loadingSlowLater(before);
         if (foot) foot.textContent = '';
@@ -1760,6 +1772,9 @@ async function loadLogs(manual) {
     L.shown = want;
     const view = view2;
     L.data = r.data;
+    for (const s of r.data.sources || []) if (s.id.startsWith('job:') && !qs(`[data-src="${s.id}"]`, $('mgSrcs'))) {      // a job's own log
+        $('mgSrcs').insertAdjacentHTML('beforeend', `<button class="dk-chip" data-src="${esc(s.id)}" aria-pressed="false">${esc(s.label)}<b></b></button>`);
+    }
     qsa('[data-src]', $('mgSrcs')).forEach(b => {
         const have = r.data.sources || [], s = have.find(x => x.id === b.dataset.src);
         const gone = have.length > 0 && (!s || !s.exists);
@@ -1770,7 +1785,7 @@ async function loadLogs(manual) {
     const lines = r.data.lines || [];
     // The tab opens on the log that has something in it: an app that logs through gunicorn leaves stdout empty, and that read as "no logs".
     if (!lines.length && !L.grep && !L.chosen) {
-        const other = (r.data.sources || []).find(x => x.exists && x.size_bytes > 0 && x.id !== 'access' && x.id !== L.source);
+        const other = (r.data.sources || []).find(x => x.exists && x.size_bytes > 0 && x.id !== 'access' && !x.id.startsWith('job:') && x.id !== L.source);
         L.chosen = true;
         const button = other && qs(`[data-src="${other.id}"]`, $('mgSrcs'));
         if (button) { button.click(); return; }
@@ -1783,6 +1798,7 @@ async function loadLogs(manual) {
     if (L.first || atEnd || L.follow) view.scrollTop = view.scrollHeight;
     L.first = false;
     $('mgLogFoot').textContent = `${lines.length} lines shown${L.grep ? ' (filtered)' : ''} · file size ${fmtBytes(r.data.size_bytes)} · updated ${new Date().toLocaleTimeString('en-GB')}`;
+    if (before && fresh) qs('.dk-chip.active', $('mgSrcs'))?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('mgLogClear').disabled = L.source === 'journal';
     $('mgLogClear').title = L.source === 'journal' ? 'The journal is managed by systemd and cannot be cleared here' : '';
 }

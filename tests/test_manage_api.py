@@ -150,7 +150,10 @@ class TestRouting(Base):
         ('GET', '/api/manage/settings'), ('PUT', '/api/manage/settings'), ('GET', '/api/manage/dependencies'),
         ('GET', '/api/manage/domains/check'), ('GET', '/api/manage/ports/suggest'),
         ('GET', '/api/manage/services'), ('GET', '/api/manage/services/<name>'), ('POST', '/api/manage/services'),
-        ('POST', '/api/manage/services/<name>/redeploy'), ('POST', '/api/manage/services/<name>/build'), ('PATCH', '/api/manage/services/<name>'),
+        ('POST', '/api/manage/services/<name>/redeploy'), ('POST', '/api/manage/services/<name>/build'),
+        ('GET', '/api/manage/services/<name>/background'), ('POST', '/api/manage/services/<name>/background'), ('PATCH', '/api/manage/services/<name>/background/<job>'),
+        ('DELETE', '/api/manage/services/<name>/background/<job>'), ('POST', '/api/manage/services/<name>/background/<job>/action'), ('GET', '/api/manage/services/<name>/background-times'),
+        ('PATCH', '/api/manage/services/<name>'),
         ('DELETE', '/api/manage/services/<name>'), ('POST', '/api/manage/services/<name>/action'),
         ('GET', '/api/manage/services/<name>/logs'), ('POST', '/api/manage/services/<name>/logs/clear'),
         ('GET', '/api/manage/services/<name>/status'), ('GET', '/api/manage/services/<name>/resources'),
@@ -296,6 +299,30 @@ class TestValidation(Base):
             self.assertEqual(r.status_code, 400, q)
         self.reject('post', u + '/logs/clear', {'source': 'journal'})
         self.reject('post', u + '/logs/clear', {'source': '../x'})
+        self.assertEqual(self.calls(), [])
+
+    def test_workers_and_scheduled_tasks_reach_ats(self):
+        u = '/api/manage/services/alpha/background'
+        self.c.get(u)
+        self.c.get(u + '-times?schedule=0+3+*+*+*&timezone=Asia/Kolkata')
+        self.c.post(u, json={'job': 'queue', 'kind': 'worker', 'command': ' python worker.py '}, headers=H)
+        self.c.patch(u + '/clean', json={'schedule': '0 3 * * *', 'timezone': 'Asia/Kolkata', 'timeout_minutes': 5, 'catch_up': True}, headers=H)
+        self.c.post(u + '/clean/action', json={'action': 'run'}, headers=H)
+        self.c.delete(u + '/clean', headers=H)
+        self.c.get('/api/manage/services/alpha/logs?source=job:clean')
+        self.assertEqual([(c['argv'][1], {k: v for k, v in json.loads(c['stdin']).items() if k != 'name'}) for c in self.calls()], [
+            ('background.list', {}), ('background.preview', {'schedule': '0 3 * * *', 'timezone': 'Asia/Kolkata'}), ('background.save', {'job': 'queue', 'kind': 'worker', 'command': 'python worker.py', 'new': True}),
+            ('background.save', {'job': 'clean', 'schedule': '0 3 * * *', 'timezone': 'Asia/Kolkata', 'timeout_minutes': 5, 'catch_up': True}), ('background.action', {'job': 'clean', 'action': 'run'}),
+            ('background.delete', {'job': 'clean'}), ('services.logs', {'source': 'job:clean', 'lines': 300})])
+
+    def test_bad_jobs_are_refused_here(self):
+        u = '/api/manage/services/alpha/background'
+        for body in ({'kind': 'worker', 'command': 'x'}, {'job': 'Bad Name', 'kind': 'worker'}, {'job': 'a', 'kind': 'cron'}, {'job': 'a', 'kind': 'worker', 'command': 'a\nb'}, {'job': 'a', 'kind': 'task', 'timeout_minutes': 0},
+                     {'job': 'a', 'kind': 'task', 'catch_up': 'yes'}, {'job': 'a', 'kind': 'worker', 'user': 'root'}):
+            self.reject('post', u, body)
+        self.reject('post', u + '/a/action', {'action': 'update'})
+        self.reject('patch', u + '/..a', {'command': 'x'})
+        self.assertEqual(self.c.get('/api/manage/services/alpha/logs?source=job:../x').status_code, 400)
         self.assertEqual(self.calls(), [])
 
     def test_how_a_service_is_built_reaches_ats(self):

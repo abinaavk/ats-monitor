@@ -798,3 +798,38 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 .mg-hook-connect{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .mg-hook-connect code{flex:none}
 .mg-radio { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; cursor: pointer; }
+
+/* ---------- the Jobs tab: workers and scheduled tasks (background.js) ---------- */
+.bg-part + .bg-part { margin-top: 1.75rem; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+.bg-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.bg-top h3 { font-size: 1rem; font-weight: 600; }
+.bg-part > .mg-lead { margin: 0.35rem 0 0.85rem; }
+.bg-job { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 0.85rem; min-width: 0; }
+.bg-job + .bg-job { margin-top: 0.6rem; }
+.bg-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.bg-head h4 { font-size: 0.9375rem; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.bg-head .mg-st { flex-shrink: 0; }
+.bg-cmd { display: block; margin: 0.35rem 0; font-size: 0.8125rem; color: var(--text-2); overflow-wrap: anywhere; }
+.bg-fact { font-size: 0.8125rem; color: var(--text-2); overflow-wrap: anywhere; }
+.bg-fact.bad { color: var(--bad); }
+.bg-acts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.7rem; }
+.bg-acts .danger { color: var(--bad); }
+.bg-runs { margin-top: 0.7rem; }
+.bg-runs ul { list-style: none; display: flex; flex-direction: column; }
+.bg-runs li { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.6rem; padding: 0.4rem 0; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--text-2); overflow-wrap: anywhere; }
+.bg-form .mg-cbody { display: flex; flex-direction: column; gap: 1rem; }
+.bg-form [hidden] { display: none; }
+.bg-when { display: flex; flex-direction: column; gap: 1rem; }
+.bg-days > div { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.bg-days label { position: relative; cursor: pointer; }
+.bg-days input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.bg-days span { display: flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 36px; border: 1px solid var(--line-2); border-radius: var(--r); font-size: 0.8125rem; color: var(--text-2); }
+.bg-days input:checked + span { background: var(--text-1); border-color: var(--text-1); color: var(--bg); }
+.bg-days input:focus-visible + span { outline: 2px solid var(--hl); outline-offset: 1px; }
+.bg-next { font-size: 0.8125rem; color: var(--text-2); min-height: 1.2em; }
+@media (min-width: 901px) { .bg-form { width: min(540px, calc(100vw - 2rem)); } }
+@media (max-width: 900px) {
+    .bg-form .filter-input { font-size: 16px; min-height: 44px; }
+    .bg-form .toggle-label, .bg-days span, .bg-acts .term-btn, .bg-top .term-btn { min-height: 44px; }
+    .bg-runs li { grid-template-columns: 6.5rem minmax(0, 1fr); }
+}

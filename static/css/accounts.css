@@ -8,6 +8,7 @@
 .no-deploy [data-pa="update"], .no-deploy [data-pa="redeploy"], .no-deploy [data-op-rollback], .no-deploy [data-hk="test"], .no-deploy [data-hk="pull"],
 .no-edit #cf-save, .no-edit #cf-discard, .no-edit #rs-save, .no-edit #mgOperationsForm [type="submit"], .no-edit [data-hk="connect"], .no-edit [data-hk="add-hook"], .no-edit [data-hk="rotate"], .no-edit [data-hk="rotate-central"], .no-edit [data-env-add],
 .no-edit [data-do="link"], .no-edit [data-do="other"], .no-edit [data-do="public"], .no-edit [data-do="limits"], .no-edit [data-do="rename"], .no-edit [data-other-off],
+.no-control [data-need="control"], .no-deploy [data-need="deploy"],
 .no-delete .mg-more, .no-delete [data-bk], .no-delete #mgLogClear, .no-delete [data-do="delete"], .no-delete [data-restore], .no-delete [data-bdel],
 .no-secrets [data-hk="reveal"], .no-secrets [data-hk="copy-central-secret"], .no-secrets [data-hk="rotate-central"], .no-secrets [data-hk="copy-secret"], .no-secrets [data-hk="rotate"], .no-secrets [data-secret], .no-secrets [data-secret-off] { display:none; }
 

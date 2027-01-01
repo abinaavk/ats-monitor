@@ -144,6 +144,7 @@ class Limits(ApiCase):
         self.settle()
         before = len(self.calls('services.list', 'services.get', 'backups.list', 'databases.backups'))
         for op, body in (('services.restart', {'name': 'shop'}), ('services.update', {'name': 'shop'}), ('services.delete', {'name': 'shop', 'confirm': 'shop'}),
+                         ('background.action', {'name': 'shop', 'job': 'queue', 'action': 'run'}), ('background.add', {'name': 'shop', 'job': 'queue', 'kind': 'worker', 'command': 'python worker.py'}), ('background.delete', {'name': 'shop', 'job': 'queue'}),
                          ('services.env.set', {'name': 'shop', 'set': {'A': '1'}}), ('databases.create', {'name': 'x'}), ('databases.password.reset', {'name': 'main', 'access': 'write'}),
                          ('services.deploy', {'name': 'x', 'domain': 'x.example.com', 'repo_url': 'https://github.com/a/b'}), ('backups.delete', {'filename': 'shop-1.zip', 'source': 'local'})):
             r = self.api(key, op, body)
@@ -207,7 +208,7 @@ class Limits(ApiCase):
 
     def test_every_operation_reaches_a_route_that_is_declared(self):
         example = {'name': 'shop', 'service': 'shop', 'repo_url': 'https://github.com/a/b', 'domain': 'x.example.com', 'deployment_id': 1, 'set': {'A': '1'}, 'seconds': 5, 'rows': 5, 'source': 'local',
-                   'filename': 'shop-1.zip', 'backup_id': 1, 'access': 'write', 'id': '0' * 12, 'action': 'pause', 'job_id': '0' * 16, 'confirm': 'shop'}
+                   'filename': 'shop-1.zip', 'backup_id': 1, 'access': 'write', 'id': '0' * 12, 'action': 'pause', 'job_id': '0' * 16, 'confirm': 'shop', 'job': 'queue', 'kind': 'worker', 'command': 'python worker.py'}
         key = self.key()
         with patch.object(api_keys, 'CHANGES_PER_MINUTE', 1000):
             for op in operations.OPS:

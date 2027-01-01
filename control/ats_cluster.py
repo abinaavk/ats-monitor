@@ -37,11 +37,11 @@ WINDOW = 120
 AI_GROUPS = {
     'read': ('services.list', 'services.get', 'services.status_text', 'services.logs', 'operations.get', 'ports.suggest',
              'domains.check', 'webhook.get', 'system.dependencies', 'docker.info', 'cloudflare.status', 'cloudflare.dns.get',
-             'cloudflare.dns.check', 'backups.list'),
+             'cloudflare.dns.check', 'backups.list', 'background.list', 'background.preview'),
     'create': ('services.deploy',),
     'edit': ('services.config.set', 'services.env.set', 'services.resources', 'webhook.set', 'cloudflare.dns.set'),
-    'deploy': ('services.redeploy', 'services.build', 'deployments.rollback'),
-    'control': ('services.action', 'backups.create'),
+    'deploy': ('services.redeploy', 'services.build', 'deployments.rollback', 'background.save', 'background.delete'),
+    'control': ('services.action', 'backups.create', 'background.action'),
     'delete': ('services.delete', 'services.logs.clear'),
 }
 AI_RUN_SECONDS = 50 * 60          # the target's own "Ask" can wait 15 minutes, and a deploy may run 30
