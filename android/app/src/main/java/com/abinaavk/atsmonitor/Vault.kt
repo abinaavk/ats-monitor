@@ -5,6 +5,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.abinaavk.atsmonitor.core.AlertMode
+import com.abinaavk.atsmonitor.core.AlertState
 import com.abinaavk.atsmonitor.core.AppLock
 import com.abinaavk.atsmonitor.core.MonitorAddress
 import java.security.KeyStore
@@ -21,6 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
  *    until the person unlocks; a newly enrolled fingerprint invalidates the key, and the app asks for the password;
  *  - lock "password" or "off": a key without that requirement. With "password" the Monitor itself refuses the credential
  *    on its own, so the password is still needed; with "off" the app unlocks straight away.
+ * The key for alerts is another one: it reads alerts and nothing else, so it can be used while the app is locked.
  * Nothing here is backed up or copied to another phone (see data_extraction_rules.xml).
  */
 class Vault(context: Context) {
@@ -38,6 +41,30 @@ class Vault(context: Context) {
     var backgroundedAt: Long?
         get() = prefs.getLong("backgrounded_at", 0L).takeIf { it > 0 }
         set(value) = prefs.edit().putLong("backgrounded_at", value ?: 0L).apply()
+
+    /** When this phone gets alerts. Chosen by the person, so it outlives a key the Monitor ended. */
+    var alertMode: AlertMode
+        get() = AlertMode.from(prefs.getString("alert_mode", null))
+        set(value) = prefs.edit().putString("alert_mode", value.wire).apply()
+
+    var alertState: AlertState
+        get() = AlertState(prefs.getLong("alert_last", 0), prefs.getLong("alert_failing", 0), prefs.getBoolean("alert_told", false))
+        set(value) = prefs.edit().putLong("alert_last", value.last).putLong("alert_failing", value.failingSince).putBoolean("alert_told", value.told).apply()
+
+    fun storeAlertKey(value: String, last: Long) {
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key(ALERT_KEY, biometric = false)) }
+        val sealed = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        prefs.edit().putString("alert_key", Base64.encodeToString(sealed, Base64.NO_WRAP)).putString("alert_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP)).apply()
+        alertState = AlertState(last)
+    }
+
+    fun readAlertKey(): String? = runCatching {
+        val iv = Base64.decode(prefs.getString("alert_iv", null) ?: return null, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, key(ALERT_KEY, biometric = false), GCMParameterSpec(128, iv)) }
+        String(cipher.doFinal(Base64.decode(prefs.getString("alert_key", null), Base64.NO_WRAP)), Charsets.UTF_8)
+    }.getOrNull()
+
+    fun forgetAlertKey() = prefs.edit().remove("alert_key").remove("alert_iv").apply()
 
     val registered: Boolean get() = prefs.contains("credential")
 
@@ -76,9 +103,11 @@ class Vault(context: Context) {
 
     /** Forget the Monitor and this phone's registration (sign out, or a new Monitor address). */
     fun forget() {
-        prefs.edit().remove("credential").remove("credential_iv").remove("credential_biometric").remove("lock").apply()
+        prefs.edit().remove("credential").remove("credential_iv").remove("credential_biometric").remove("lock").remove("alert_mode").apply()
+        forgetAlertKey()
         keystore.deleteEntry(BIOMETRIC_KEY)
         keystore.deleteEntry(PLAIN_KEY)
+        keystore.deleteEntry(ALERT_KEY)
     }
 
     private fun save(cipher: Cipher, credential: String, biometric: Boolean) {
@@ -114,6 +143,7 @@ class Vault(context: Context) {
         private const val KEYSTORE = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val PLAIN_KEY = "ats_credential"
+        private const val ALERT_KEY = "ats_alerts"
         private const val BIOMETRIC_KEY = "ats_credential_fingerprint"
     }
 }

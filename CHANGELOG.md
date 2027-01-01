@@ -10,3 +10,4 @@ The first numbered version. From here on the Monitor is updated to versions like
 - Settings > Servers shows the version of the Monitor and of every server, what is out, and what changed in it.
 - A server can go back to the version it ran before, with one button.
 - `sudo python3 docker/update.py` updates the Monitor itself, and puts the old version back when the new one does not work.
+- The Android app shows alerts: Settings > Alerts on this phone, right away or every 15 minutes. It needs no other app or account.
