@@ -4,7 +4,7 @@ on:
   push:
     branches: [claude/monitor-layout-run]
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: layout-run
   cancel-in-progress: true
@@ -17,6 +17,7 @@ jobs:
       matrix:
         ref: [main, claude/monitor-layout]
         shard: [0, 1, 2]
+        exclude: [{ref: main, shard: 1}, {ref: main, shard: 2}]
     steps:
       - uses: actions/checkout@v4
         with: {path: ats-monitor, ref: "${{ matrix.ref }}", fetch-depth: 0}
@@ -24,6 +25,8 @@ jobs:
         with: {repository: abinaavk/ats, path: ats}
       - uses: actions/checkout@v4
         with: {path: layout, ref: claude/monitor-layout}
+      - uses: actions/checkout@v4
+        with: {path: run}
       - uses: actions/setup-python@v5
         with: {python-version: '3.13'}
       - run: |
@@ -38,15 +41,30 @@ jobs:
           mkdir -p "$OUT"
           one() { n=$(basename "$1" .py); mkdir -p "$OUT/$n"; s=$(date +%s); SHOTS="$OUT/$n" timeout 400 python "$1" > "$OUT/$n.log" 2>&1; echo "$? $n $(( $(date +%s) - s ))s" | tee -a "$OUT/results.txt"; }
           export -f one
-          ls tests/browser_*.py | grep -v browser_kit | awk -v s="$SHARD" 'NR % 3 == s' | xargs -P 3 -I{} bash -c 'one {}'
+          [ "$REF" = main ] && touch "$OUT/results.txt" || ls tests/browser_*.py | grep -E "$(cat $GITHUB_WORKSPACE/run/only.txt)" | awk -v s="$SHARD" 'NR % 3 == s' | xargs -P 3 -I{} bash -c 'one {}'
           if [ "$SHARD" = 0 ]; then
             mkdir -p "$OUT/pictures"; cp "$GITHUB_WORKSPACE/layout/tests/browser_layout.py" tests/browser_layout.py
             LAYOUT_PICTURES=1 SHOTS="$OUT/pictures" timeout 300 python tests/browser_layout.py > "$OUT/pictures.log" 2>&1 || tail -20 "$OUT/pictures.log"
           fi
-          echo "== failed"; grep -v '^0 ' "$OUT/results.txt" | while read -r code n t; do echo "#### $n ($code, $t)"; grep -E '^FAIL|Error|error:|FAILED' "$OUT/$n.log" | tail -12; done
+          echo "== failed"; grep -v '^0 ' "$OUT/results.txt" | while read -r code n t; do echo "#### $n ($code, $t)"; grep -vE '^PASS|^ *at |gevent|REQUEST FAILED|Error on request' "$OUT/$n.log" | tail -45 | cut -c1-900; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: out-${{ matrix.ref == 'main' && 'main' || 'layout' }}-${{ matrix.shard }}
           path: ${{ runner.temp }}/out
           retention-days: 3
+
+  # The pictures, on a branch of their own that is thrown away afterwards.
+  keep:
+    needs: pages
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: out}
+      - run: |
+          git checkout -q --orphan pictures; git rm -rqf --cached . ; find . -mindepth 1 -maxdepth 1 ! -name out ! -name .git -exec rm -rf {} +
+          git -c user.name=Claude -c user.email=noreply@anthropic.com add -A
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Pictures of the browser run"
+          git push -qf origin HEAD:refs/heads/claude/monitor-layout-pictures
