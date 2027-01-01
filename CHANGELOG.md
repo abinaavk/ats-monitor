@@ -15,5 +15,6 @@ The first numbered version. From here on the Monitor is updated to versions like
 - Databases > Rewind: a database goes back to any minute of the last days.
 - Docker > Images: how full the disk is, and clearing what old builds left.
 - "Look at its tables" on a database shows its rows, read-only. Administrators have it, and accounts get it with the permission "Look at the rows in its database". API keys, connected apps and AI sessions never do.
+- An alert when a site is up but its pages fail, with the pages that fail, and one when they work again. Settings > Servers > Alerts has a switch and how strict it is.
 - Live copies take Docker Compose apps, and show from when the last whole copy is.
 - Settings > This server has the switch for the "Back soon" page that visitors see while a site is down.
