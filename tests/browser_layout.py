@@ -82,7 +82,7 @@ def signed_in(browser, width, height, username='', password='password'):
     csrf = re.search(r'name="csrf_token" value="([^"]+)"', ctx.request.get(origin + '/login').text())[1]
     assert ctx.request.post(origin + '/login', form={'username': username, 'password': password, 'csrf_token': csrf}).ok
     page = ctx.new_page(); page.set_default_timeout(10000); errors = []; page.on('pageerror', lambda e: errors.append(str(e)[:200])); answers(page)
-    page.add_init_script(f"localStorage.setItem('ats.activeServer', '{PRIMARY}')")
+    page.add_init_script(f"if (location.protocol === 'http:') localStorage.setItem('ats.activeServer', '{PRIMARY}')")
     return ctx, page, errors
 
 
@@ -175,7 +175,7 @@ def everything(browser, width, height):
     say(page.locator('#stMessage').is_visible(), 'what an action on Alerts came to is seen there')
 
     # find anything
-    start(page)
+    start(page); page.evaluate("document.querySelector('.nav-link[data-tab=overview]').click()")          # on Settings, / is for its own list
     if phone: page.locator('#tbMore').click()
     else: page.keyboard.press('/')
     say(page.locator('#finder').is_visible() and (page.evaluate("document.activeElement.id") == 'fdInput') == (not phone), 'the list opens, and on a phone without the keyboard')

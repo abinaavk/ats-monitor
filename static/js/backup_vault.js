@@ -130,7 +130,7 @@
             return line;
         }));
         clearTimeout(polling);
-        if (rows.some(r => r.state === 'running') && !$('st-integrations').hidden) polling = setTimeout(async () => { try { drawReturns((await call('')).returns); } catch { /* asked again when the page is opened */ } }, 2500);
+        if (rows.some(r => r.state === 'running') && !$('st-backups').hidden) polling = setTimeout(async () => { try { drawReturns((await call('')).returns); } catch { /* asked again when the page is opened */ } }, 2500);
     }
     async function loadUploads() {
         const box = $('bvUploads');
