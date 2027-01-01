@@ -614,7 +614,7 @@
             <div class="lc-auto" id="lcAutoRow" hidden><label class="lb-choice"><input type="checkbox" id="lcAuto"> <span><strong>Switch by itself</strong> <small id="lcAutoText"></small></span></label></div>
             <button class="term-btn srv-primary" id="lcStart" type="submit" disabled>Start the live copy</button>
           </form></article>
-        <p class="st-note">Only PostgreSQL databases made by ATS are copied as they change. SQLite and files follow about once a minute. Backups are made on the primary only.</p>
+        <p class="st-note">Only PostgreSQL databases made by ATS are copied as they change. SQLite, files and everything a Docker Compose app keeps follow about once a minute. Backups are made on the primary only.</p>
       </section>
       <section class="st-panel" id="st-move" aria-labelledby="st-nav-move" hidden>
         <div class="st-heading"><div><h2>Move a site</h2><p>Bring a site to another server with its code, settings, files, databases, backups and address. It keeps running while it is copied, is away for a short time at the end, and the old copy stays as a way back until you delete it.</p></div></div>

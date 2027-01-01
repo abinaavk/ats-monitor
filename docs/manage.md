@@ -122,7 +122,8 @@ has a button that installs it. Only the website can be reached from outside.
 
 The **Overview** lists the containers with their state, where the app's data is, and what ATS runs differently from the file. **Configuration → Build and
 start** changes the part, its port and the name of the file. Backups hold all volumes and data folders; the app pauses for a few seconds while one is
-made. Load balancing and live copies are refused for these apps, with the reason. ATS's `docs/compose.md` has the rules.
+made. Live copies work and are about a minute behind: see [live-copies.md](live-copies.md). Load balancing is refused, with the reason. ATS's
+`docs/compose.md` has the rules.
 
 ## Jobs: workers and scheduled tasks
 
