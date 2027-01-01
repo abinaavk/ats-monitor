@@ -572,7 +572,7 @@ const OP_LABELS = {
     'docker.pull': 'Pulling', 'docker.run': 'Creating container', 'docker.rm': 'Removing container', 'docker.rmi': 'Removing image', 'docker.volume': 'Removing volume', 'docker.network': 'Removing network',
     'docker.start': 'Starting container', 'docker.stop': 'Stopping container', 'docker.restart': 'Restarting container',
     'databases.setup': 'Setting up', 'databases.engine': 'Starting', 'databases.host': 'Changing the databases\' address to', 'databases.public': 'Changing outside access for',
-    'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back',
+    'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back', 'databases.rewind': 'Rewinding', 'databases.rewind.set': 'Setting the rewind history of the',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
 const JOB_NOUN = { 'preview.create': 'Test copy', 'preview.update': 'Update of a test copy', 'preview.delete': 'Delete of a test copy', 'preview.extend': 'Change of a test copy', 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
@@ -580,7 +580,7 @@ const JOB_NOUN = { 'preview.create': 'Test copy', 'preview.update': 'Update of a
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
     'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
     'databases.setup': 'Setup', 'databases.engine': 'Start', 'databases.host': 'Change of address', 'databases.public': 'Change of outside access', 'databases.link': 'Link', 'databases.unlink': 'Unlink',
-    'databases.backup': 'Backup', 'databases.restore': 'Restore', 'databases.revive': 'Restore', 'databases.delete': 'Delete', 'databases.where.set': 'Change of data location' };
+    'databases.backup': 'Backup', 'databases.restore': 'Restore', 'databases.revive': 'Restore', 'databases.rewind': 'Rewind', 'databases.rewind.set': 'Change of the rewind history', 'databases.delete': 'Delete', 'databases.where.set': 'Change of data location' };
 const jobLabel = j => j.label || OP_LABELS[j.op] || j.op;
 
 function trackJob(id, op, name, label) {
