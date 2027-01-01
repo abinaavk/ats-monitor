@@ -229,7 +229,7 @@ function vwWatcherIssues(d, add) {
         .forEach(unit => add('warn', `System service ${unit} has failed: run systemctl status ${unit} to see why`, { tab: 'terminal', label: 'Terminal' }, 'unit:' + unit));
     (m.alerts || []).filter(a => a && !(a.kind === 'service' && managed.has(a.name)) && !(a.kind === 'disk' && vwDisks(d).some(x => x.pct >= 75)))
         .forEach(a => add('bad', `${a.name === 'SYSTEM' ? 'This server' : a.name}: ${a.message || a.kind + ' problem'}`, { tab: 'activity', pane: 'alerts', label: 'Alerts' }, `alert:${a.kind}:${a.name}`));
-    if (m.linux && m.linux.security) add('warn', `${m.linux.security} Linux security update${m.linux.security === 1 ? ' waits' : 's wait'} on this server`, { tab: 'settings', label: 'Look' }, 'linux:security');
+    if (m.linux && m.linux.security) add('warn', `${m.linux.security} Linux security update${m.linux.security === 1 ? ' waits' : 's wait'} on this server`, { tab: 'settings', section: 'general', label: 'Look' }, 'linux:security');
     if (m.linux && m.linux.restart) add('warn', 'This server has to restart before its newest Linux updates are in use. Run sudo reboot when it suits you', { tab: 'terminal', label: 'Terminal' }, 'linux:restart');
     if (!Array.isArray(d.mounts)) (m.missing || []).forEach(path => add('bad', `Disk ${path} is not mounted`, null, 'mount:' + path));
     if (d.smart === undefined) (m.disk_health || []).forEach(text => add('bad', `Disk ${text}`, null, 'smart:' + String(text).split(':')[0]));
@@ -273,7 +273,7 @@ function vwIssues(d, h) {
     if (d.internet === false) add('bad', 'This server cannot reach the internet', null, 'net:internet');
     if (d.dns === false) add('bad', 'DNS lookups are failing on this server', null, 'net:dns');
     const tunnels = vwTunnels(d), named = tunnels.down.filter(name => name && name !== 'default');
-    if (!tunnels.ok) add('warn', named.length ? `Cloudflare tunnel${named.length > 1 ? 's' : ''} ${named.join(', ')} ${named.length > 1 ? 'are' : 'is'} not running: sites routed through ${named.length > 1 ? 'them' : 'it'} are unreachable` : 'The Cloudflare tunnel is not running: sites routed through it are unreachable', { tab: 'settings', label: 'Settings' }, 'cloudflare');
+    if (!tunnels.ok) add('warn', named.length ? `Cloudflare tunnel${named.length > 1 ? 's' : ''} ${named.join(', ')} ${named.length > 1 ? 'are' : 'is'} not running: sites routed through ${named.length > 1 ? 'them' : 'it'} are unreachable` : 'The Cloudflare tunnel is not running: sites routed through it are unreachable', { tab: 'settings', section: 'general', label: 'Settings' }, 'cloudflare');
     if (d.db_exists && !d.db_integrity) add('bad', 'The ATS database failed its integrity check: ' + (d.db_status || 'unknown problem'), null, 'db');
     vwWatcherIssues(d, add);
     vwHeld.filter(w => w.server_id === current).forEach(w => add('warn', `${w.service}: the newest push is not live. ${w.text}`, { svc: w.service, label: 'Open' }, 'push:' + w.service));
