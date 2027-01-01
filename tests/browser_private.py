@@ -35,6 +35,10 @@ def test(t):
     def service():
         t.open('manage'); page.wait_for_function('window.mgReady && window.mgReady()'); page.evaluate("openPanel('shop', 'private')"); tab.locator('.pr, .mg-note').first.wait_for()
 
+    def saved():
+        page.wait_for_function("!document.querySelector('#mgp-private .bg-acts .dk-primary[disabled]') && !/Saving/.test(document.querySelector('#mgp-private').textContent)")
+        page.wait_for_timeout(200)
+
     def close():
         for _ in range(3):
             page.keyboard.press('Escape'); page.wait_for_timeout(150)
@@ -50,20 +54,20 @@ def test(t):
     tab.get_by_label('Name').nth(1).fill('Ben'); tab.get_by_label('Password', exact=True).nth(1).fill('another word')
     tab.get_by_label('Addresses that stay open').fill('/api/webhook\n\n')
     t.shot('new', '#mgPanel')
-    tab.get_by_role('button', name='Turn on the sign-in').click(); page.wait_for_timeout(1500)
+    tab.get_by_role('button', name='Turn on the sign-in').click(); saved()
     t.check(t.sent == [('PUT', '/manage/services/shop/private', {'on': True, 'people': [{'name': 'Asha', 'password': word}, {'name': 'Ben', 'password': 'another word'}], 'open': ['/api/webhook']})], f'what was typed is sent {[x[1] for x in t.sent]}')
     close(); service()
     text = tab.inner_text()
     t.check('This site is private' in text and word not in page.content() and 'shop.example.com/.ats-gate/out' in text, 'it is private, and no password is shown again')
     t.shot('on', '#mgPanel')
-    tab.get_by_label('New password').nth(1).fill('a third word'); tab.get_by_role('button', name='Save').click(); page.wait_for_timeout(1500)
+    tab.get_by_label('New password').nth(1).fill('a third word'); tab.get_by_role('button', name='Save').click(); saved()
     t.check(t.sent[-1][2]['people'] == [{'name': 'Asha'}, {'name': 'Ben', 'password': 'a third word'}], 'only the changed password is sent')
     close(); state['fail'] = True; service()
-    tab.get_by_role('button', name='Remove Ben').click(); tab.get_by_role('button', name='Save').click(); page.wait_for_timeout(1500)
+    tab.get_by_role('button', name='Remove Ben').click(); tab.get_by_role('button', name='Save').click(); saved()
     t.check(t.sent[-1][2]['people'] == [{'name': 'Asha'}] and tab.get_by_role('button', name='Save').is_enabled() and tab.get_by_label('Name').count() == 1, 'when it fails, what was changed is still there')
     close(); state.update(fail=False, data=dict(ON, problem='A tunnel leads past it.', other_ways=['old.example.com'])); service()
     t.check('leads past it' in tab.inner_text() and 'old.example.com leads to this site too' in tab.inner_text(), 'a way around the sign-in is said')
-    tab.get_by_role('button', name='Turn off the sign-in').click(); page.locator('#mgConfirm').get_by_role('button', name='Turn off', exact=True).click(); page.wait_for_timeout(1500)
+    tab.get_by_role('button', name='Turn off the sign-in').click(); page.locator('#mgConfirm').get_by_role('button', name='Turn off', exact=True).click(); saved()
     t.check(t.sent[-1][2] == {'on': False}, 'turning it off asks first')
     close(); state['known'] = False; service()
     t.check('too old' in tab.inner_text(), 'an older ATS is named as the reason')
