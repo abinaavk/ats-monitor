@@ -181,6 +181,29 @@
 @media (max-width: 640px) { .int-add { grid-template-columns: 1fr; } }
 .int-bk-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 4px 12px; margin-top: 16px; align-items: end; }
 .int-bk-add > .term-btn { grid-column: 1 / -1; justify-self: start; }
+/* Backups that are tested, uploaded and given back (backup_vault.js) */
+.bv-server + .bv-server { margin-top:20px; padding-top:16px; border-top:1px solid var(--line); }
+.bv-server h4 { margin:0; font:600 .9375rem/1.4 var(--sans); overflow-wrap:anywhere; }
+.bv-head { display:flex; gap:8px 12px; align-items:center; justify-content:space-between; flex-wrap:wrap; min-width:0; }
+.bv-head > b { min-width:0; overflow-wrap:anywhere; font-weight:600; }
+.bv-head > select { width:auto; min-height:44px; }
+.st-panel .bv-sum { margin:8px 0; }
+.st-panel .bv-sum.bad { color:var(--bad); }
+.bv-list { list-style:none; margin:8px 0; padding:0; }
+.bv-row { padding:10px 0; border-top:1px solid var(--line); font:.9375rem/1.5 var(--sans); }
+.st-panel .bv-row p { margin:4px 0 0!important; }
+.bv-give { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+.bv-give > span { margin:0!important; flex:1 0 auto; }
+.bv-give > select { flex:1 1 90px; width:auto; min-width:0; min-height:44px; }
+#bvUploads > select, #bvKeyPlace { width:100%; min-height:44px; margin-bottom:12px; }
+#bvUploads > .bv-list { max-height:420px; overflow:auto; }
+.bv-return { padding:10px 12px; margin-bottom:10px; border:1px solid var(--line); border-radius:var(--r); font:.9375rem/1.5 var(--sans); }
+.bv-return.done { border-color:var(--ok); } .bv-return.failed { border-color:var(--bad); }
+.st-panel .bv-return p { margin:2px 0 0!important; }
+#bvKeysBox > .mg-note { margin-top:12px; }
+.bv-keys { max-height:320px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; margin:12px 0; }
+.st-card details { margin-top:12px; }
+.st-card details > summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font:500 .9375rem/1.5 var(--sans); color:var(--text-2); }
 /* Load balancing: one card per site, one row per server. */
 .lb-card,.lb-add { margin-top:16px; }
 .lb-line { display:flex; gap:8px 16px; align-items:center; justify-content:space-between; flex-wrap:wrap; min-width:0; }

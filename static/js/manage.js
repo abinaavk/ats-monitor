@@ -535,7 +535,7 @@ async function fetchManage(force) {
 }
 window.fetchManage = fetchManage;
 // What databases.js builds on: the same requests, jobs, messages and formats as this page.
-window.mgKit = { pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg };
+window.mgKit = { testWords: t => testWords(t), pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg };
 window.openPanel = (name, tab) => openPanel(name, tab);           // Overview, Activity and the fleet open a service directly
 window.mgReady = () => mg.loaded && !mg.err;                        // Settings asks before opening the host settings dialog
 window.mgLoadDeps = () => loadDeps();                               // Settings → This server shows the host tools
@@ -549,7 +549,7 @@ const STEP_LABELS = {
     archive: 'Archive files', checksum: 'Checksum', upload: 'Upload to Google Drive', verify: 'Verify', extract: 'Extract archive',
     backup: 'Backup', remove: 'Remove', deliver: 'Deliver test push', update: 'Run update',
     disable: 'Disable at boot', container: 'Remove container and image', files: 'Delete service files', backups: 'Delete backups', checkout: 'Check out the commit', recover: 'Put the previous version back', dns: 'DNS records',
-    record: 'Remove from ATS', reload: 'Reload systemd', validate: 'Validate config', write: 'Write config file',
+    restore_test: 'Restore it in a place of its own and open it', fetch_backup: 'Get it from the Monitor', record: 'Remove from ATS', reload: 'Reload systemd', validate: 'Validate config', write: 'Write config file',
     prepare: 'Update package lists', install: 'Install packages', enable: 'Start the service', access: 'Grant the service user access'
 };
 const DEPLOY_STEPS = ['clone', 'build', 'unit', 'cloudflare', 'start', 'health'];
@@ -557,7 +557,7 @@ const DEPLOY_STEPS = ['clone', 'build', 'unit', 'cloudflare', 'start', 'health']
 const stepLabel = (id, op) => (id === 'files' && /^tunnels\./.test(op || '') && (op === 'tunnels.delete' ? 'Delete tunnel files' : 'Write tunnel files')) || (id === 'files' && op === 'databases.setup' && 'Create the data folder') || (id === 'start' && op === 'databases.setup' && 'Start PostgreSQL') || (id === 'swap' && 'Put it in place') || STEP_LABELS[id] || id.charAt(0).toUpperCase() + id.slice(1).replace(/[_-]/g, ' ');
 const OP_LABELS = {
     'services.deploy': 'Deploying', 'services.redeploy': 'Redeploying', 'services.delete': 'Deleting', 'services.action': 'Updating',
-    'backups.create': 'Backing up', 'backups.restore': 'Restoring', 'webhook.test': 'Testing webhook', 'webhook.deliver': 'Deploying a push', 'deployments.rollback': 'Rolling back', 'backups.verify': 'Verifying backup',
+    'backups.create': 'Backing up', 'backups.restore': 'Restoring', 'webhook.test': 'Testing webhook', 'webhook.deliver': 'Deploying a push', 'deployments.rollback': 'Rolling back', 'backups.verify': 'Testing a backup of', 'backups.fetch': 'Getting a backup of', 'databases.backup.test': 'Testing a backup', 'databases.backup.fetch': 'Getting a backup of',
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
     'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel',
     'tunnels.server': 'Moving the server link to', 'tunnels.routes.move': 'Moving routes from',
@@ -569,7 +569,7 @@ const OP_LABELS = {
     'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
-const JOB_NOUN = { 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Backup verification',
+const JOB_NOUN = { 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
     'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
@@ -653,11 +653,15 @@ function jobBoxHtml(j) {
     </div>`;
 }
 
+// What a test restore came to, in one sentence. Older ATS only checked the archive and says restore_tested: false.
+const TEST_WORDS = { passed: 'It came back', incomplete: 'It came back, but something is missing', failed: 'It did not come back', untested: 'It could not be tested' };
+const testWords = t => `${TEST_WORDS[t.state] || t.state}: ${t.message}${/[.!]$/.test(t.message) ? '' : '.'}`;
 function resultSummary(j) {
     const d = (j.result && j.result.data) || {};
     switch (j.op) {
         case 'services.action': return d.message || 'Completed';
         case 'backups.create': return `${d.filename || 'Backup'} (${fmtBytes(d.size_bytes)}, ${d.location || 'local'})`;
+        case 'backups.verify': case 'databases.backup.test': return d.message ? testWords(d) : 'The backup passed.';
         case 'backups.restore': return 'Backup restored and the service started again.';
         case 'webhook.test': return `${d.message || (d.ok ? 'Accepted' : 'Rejected')}${d.status ? ' (HTTP ' + d.status + ')' : ''}`;
         case 'services.delete': return 'Service deleted.';
@@ -1079,7 +1083,7 @@ function afterJob(j) {
     if (panelOpen() && P.name === j.name) {
         if (j.op === 'services.delete' && j.status === 'done') { closeDlg($('mgPanel')); return; }
         loadDetail();
-        if (['backups.create', 'backups.restore'].includes(j.op)) loadBackups();
+        if (['backups.create', 'backups.restore', 'backups.verify', 'backups.fetch'].includes(j.op)) loadBackups();
         if (j.op === 'webhook.test') loadHook();
         if (P.tab === 'logs') loadLogs();
         if (P.tab === 'operations' && !P.dirty.operations) loadOperations();
@@ -1729,6 +1733,7 @@ PANES.backups = {
                 <button class="term-btn mg-lg" id="bkDrive"${rcloneOk() ? '' : ' disabled'} title="${rcloneOk() ? '' : esc((mg.deps && mg.deps.rclone && mg.deps.rclone.hint) || 'rclone is not available')}">Create and upload to Google Drive</button>
                 <span class="mg-muted mg-bkhint">${rcloneOk() ? '' : 'Drive uploads need rclone, install it under Settings, This server.'}</span>
             </div>
+            <div id="mgBkTest" class="mg-muted" aria-live="polite"></div>
             <div id="mgBkJob"></div>
             <div id="mgBkList" aria-live="polite"><div class="mg-pane-skel">${skelRows(4)}</div></div>`;
         const start = async gd => {
@@ -1748,8 +1753,8 @@ PANES.backups = {
     },
     show() { PANES.backups.job(); },
     job() {
-        const j = [...mg.jobs.values()].reverse().find(x => x.name === P.name && ['backups.create', 'backups.restore'].includes(x.op));
-        paintInlineJob('mgBkJob', j, jobBoxHtml);
+        const j = [...mg.jobs.values()].reverse().find(x => x.name === P.name && ['backups.create', 'backups.restore', 'backups.verify'].includes(x.op));
+        paintInlineJob('mgBkJob', j, x => jobBoxHtml(x) + (x.op === 'backups.verify' && x.status === 'done' ? `<p class="mg-note ${x.result?.data?.state && x.result.data.state !== 'passed' ? 'bad' : 'ok'}" role="status">${esc(resultSummary(x))}</p>` : ''));
     },
     async act(kind, i) {
         const b = P.bk && P.bk[i]; if (!b) return;
@@ -1758,6 +1763,9 @@ PANES.backups = {
                 body: `<p>This stops <b>${esc(P.name)}</b>, replaces its files with the contents of <code>${esc(b.filename)}</code> (${esc(fmtDate(b.timestamp))}, ${fmtBytes(b.size_bytes)}) and starts it again. Files changed since then are lost.</p>` });
             if (!ok) return;
             adoptJob(await POST('/backups/restore', { name: P.name, filename: b.filename, source: b.location }), 'Restoring', false);
+            PANES.backups.job();
+        } else if (kind === 'test') {
+            adoptJob(await POST('/backups/verify', { name: P.name, id: b.id }), 'Testing a backup of', false);
             PANES.backups.job();
         } else if (kind === 'delete') {
             const ok = await confirmDlg({ title: 'Delete this backup?', danger: true, confirm: 'Delete backup',
@@ -1780,8 +1788,13 @@ async function loadBackups() {
         ? `<div class="mg-tablewrap"><table class="mg-mini mg-bktable"><thead><tr><th scope="col">Backup</th><th scope="col">Where</th><th scope="col">Size</th><th scope="col">Created</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows.map((b, i) =>
             `<tr><td data-label="Backup"><code>${esc(b.filename)}</code>${b.encrypted ? ' ' + flag('ok', 'encrypted') : ''}</td><td data-label="Where">${locBadge(b.location)}</td><td data-label="Size">${fmtBytes(b.size_bytes)}</td>
              <td data-label="Created" title="${esc(fmtDate(b.timestamp))}">${esc(fmtAgo(b.timestamp))}</td>
-             <td class="mg-bkact"><button class="term-btn" data-bk="restore" data-i="${i}" aria-label="Restore ${esc(b.filename)}">Restore</button><button class="term-btn mg-del" data-bk="delete" data-i="${i}" aria-label="Delete ${esc(b.filename)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
+             <td class="mg-bkact">${b.id != null ? `<button class="term-btn" data-bk="test" data-i="${i}" aria-label="Test ${esc(b.filename)}">Test</button>` : ''}<button class="term-btn" data-bk="restore" data-i="${i}" aria-label="Restore ${esc(b.filename)}">Restore</button><button class="term-btn mg-del" data-bk="delete" data-i="${i}" aria-label="Delete ${esc(b.filename)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
         : emptyBlock('No backups yet', 'Create a local backup, or upload one to Google Drive when rclone is set up.');
+    const t = await GET('/backups/tests?name=' + encodeURIComponent(name));       // an older ATS does not know this
+    if (gen !== P.gen || !$('mgBkTest')) return;
+    const last = t.ok && t.data.tests[0], lines = last ? [last.local, last.gdrive].filter(Boolean) : [];
+    $('mgBkTest').innerHTML = !t.ok ? '' : lines.length ? lines.map(x => `<p class="mg-note ${x.state === 'passed' ? 'ok' : 'bad'}"><b>${x.location === 'gdrive' ? 'Last test of the Google Drive copy' : 'Last test restore'}</b>, ${esc(fmtAgo(x.at))}. ${esc(testWords(x))}</p>`).join('')
+        : rows.length ? '<p class="mg-hint">No backup of this service has been test-restored yet. ATS does it by itself, or press Test.</p>' : '';
 }
 
 // ── Git & Webhook ──────────────────────────────────────────
@@ -3122,7 +3135,7 @@ async function loadOperationsView() {
       ${d.deployments.length ? d.deployments.map(x => `<article class="mg-op-row"><div><b>${esc(x.action)} · <code>${esc((x.commit_sha || x.before_sha || 'unknown').slice(0, 12))}</code></b><span class="mg-st ${x.status === 'success' ? 'ok' : x.status === 'failed' ? 'bad' : 'warn'}">${esc(x.status)}</span><p>${esc(opTime(x.started))} · ${esc(x.branch)}</p>${x.error ? `<p class="mg-bad">${esc(x.error)}</p>` : ''}</div>${x.rollback_available ? `<button class="term-btn" data-op-rollback="${x.id}">Roll back</button>` : ''}</article>`).join('') : opEmpty('No deployments recorded yet.')}</section>
       <section class="mg-op-section"><h3>Health checks</h3><div class="mg-op-stats"><div><span>Latest HTTP check</span><b>${latest ? latest.health_ok ? 'Passed' : 'Failed' : 'Not sampled'}</b></div><div><span>Response time</span><b>${Number.isFinite(latest?.latency_ms) ? latest.latency_ms + ' ms' : '—'}</b></div><div><span>Observed availability</span><b>${d.health.observed_availability_pct == null ? '—' : d.health.observed_availability_pct + '%'}</b></div><div><span>Consecutive failures</span><b>${d.health.failure_streak}</b></div></div><p class="mg-muted">Availability covers ${d.health.observations} retained observations, rather than continuous uptime. Checks request this service's local port without following redirects.</p>${latest?.error ? `<p class="mg-bad">${esc(latest.error)}</p>` : ''}</section>
       <form id="mgOperationsForm"><section class="mg-op-section"><h3>Health configuration</h3><label class="toggle-label"><input name="health_enabled" type="checkbox" ${c.health_enabled ? 'checked' : ''}> Enable HTTP checks</label><div class="mg-op-fields"><label>Local path<input class="filter-input" name="health_path" value="${esc(c.health_path)}" maxlength="512" required></label>${cfgNumber('expected_status','Expected HTTP status',100,599)}${cfgNumber('timeout_seconds','Timeout (seconds)',1,10)}${cfgNumber('failure_threshold','Failures before alert',1,20)}</div></section>
-      <section class="mg-op-section"><h3>Scheduled backups</h3><p class="mg-muted">Backups of databases kept on this server. Retention applies only to backups made by this schedule after a new backup passes archive verification.</p>${c.nightly !== undefined ? `<label class="toggle-label"><input name="nightly" type="checkbox" ${c.nightly ? 'checked' : ''}> Backup every night at midnight</label><p class="mg-muted">On for every service until you turn it off or use the schedule below instead.</p>` : d.schedule.legacy_midnight ? '<p class="mg-note">The legacy midnight backup is still active. Saving these settings replaces it for this service, including when the schedule is disabled.</p>' : ''}<div class="mg-op-stats"><div><span>Next run</span><b>${esc(opTime(d.schedule.next_backup))}</b></div><div><span>Last backup</span><b>${esc(opTime(d.schedule.last_backup))}</b></div><div><span>Last archive verification</span><b>${esc(opTime(d.schedule.verified_at))}</b></div></div>${d.schedule.last_error ? `<p class="mg-bad">${esc(d.schedule.last_error)}</p>` : ''}<p class="mg-muted">Archive verification checks checksum and ZIP integrity. An application restore test is still needed to prove recovery.</p><label class="toggle-label"><input name="backup_enabled" type="checkbox" ${c.backup_enabled ? 'checked' : ''}> ${c.nightly !== undefined ? 'Use my own schedule instead' : 'Enable scheduled backups'}</label><div class="mg-op-fields">${cfgNumber('interval_hours','Interval (hours)',1,720)}${cfgNumber('retain_count','Scheduled backups to retain',1,100)}</div></section><div class="mg-op-save"><span id="mgOpSaveStatus" role="status"></span><button class="term-btn" type="submit">Save settings</button></div></form>
+      <section class="mg-op-section"><h3>Scheduled backups</h3><p class="mg-muted">Backups of databases kept on this server. Retention applies only to backups made by this schedule after a new backup passes its check.</p>${c.nightly !== undefined ? `<label class="toggle-label"><input name="nightly" type="checkbox" ${c.nightly ? 'checked' : ''}> Backup every night at midnight</label><p class="mg-muted">On for every service until you turn it off or use the schedule below instead.</p>` : d.schedule.legacy_midnight ? '<p class="mg-note">The legacy midnight backup is still active. Saving these settings replaces it for this service, including when the schedule is disabled.</p>' : ''}<div class="mg-op-stats"><div><span>Next run</span><b>${esc(opTime(d.schedule.next_backup))}</b></div><div><span>Last backup</span><b>${esc(opTime(d.schedule.last_backup))}</b></div><div><span>Last check</span><b>${esc(opTime(d.schedule.verified_at))}</b></div></div>${d.schedule.last_error ? `<p class="mg-bad">${esc(d.schedule.last_error)}</p>` : ''}<p class="mg-muted">The newest backup is also restored in a place of its own, to see that it comes back. The results are on the Backups tab.</p><label class="toggle-label"><input name="backup_enabled" type="checkbox" ${c.backup_enabled ? 'checked' : ''}> ${c.nightly !== undefined ? 'Use my own schedule instead' : 'Enable scheduled backups'}</label><div class="mg-op-fields">${cfgNumber('interval_hours','Interval (hours)',1,720)}${cfgNumber('retain_count','Scheduled backups to retain',1,100)}</div></section><div class="mg-op-save"><span id="mgOpSaveStatus" role="status"></span><button class="term-btn" type="submit">Save settings</button></div></form>
       <section class="mg-op-section"><h3>Resource history</h3><p class="mg-muted">CPU uses one core = 100%. Missing systemd measurements remain unavailable.</p>${resourceChart(d.samples,'cpu_percent','CPU','%')}${resourceChart(d.samples,'memory_mb','Memory','MB')}
       <details><summary>Recent samples</summary><div class="mg-op-table"><table><thead><tr><th>Time</th><th>CPU</th><th>Memory</th><th>State</th></tr></thead><tbody>${d.samples.slice(-20).reverse().map(x => `<tr><td>${esc(opTime(x.at))}</td><td>${x.cpu_percent == null ? '—' : x.cpu_percent.toFixed(1) + '%'}</td><td>${x.memory_mb == null ? '—' : x.memory_mb.toFixed(1) + ' MB'}</td><td>${esc(x.status)}</td></tr>`).join('')}</tbody></table></div></details></section>
       <section class="mg-op-section"><h3>Webhook activity</h3><p class="mg-muted">Signed deliveries, branch decisions and deployment outcomes. Manual tests do not check a GitHub signature.</p>${d.webhook_events.length ? d.webhook_events.map(x => `<article class="mg-op-row"><div><b>${esc(x.event || 'unknown')} · ${esc(x.result)}</b><p>Signature: ${esc(x.signature || 'unknown')} · ${esc(x.ref || '—')}</p><p>${esc(x.message)}</p><small>${esc(fmtDate(x.timestamp))} (${esc(fmtAgo(x.timestamp))})${x.delivery ? ' · ' + esc(x.delivery) : ''}</small></div></article>`).join('') : opEmpty('No deliveries recorded.')}</section>

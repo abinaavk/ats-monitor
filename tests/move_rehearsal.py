@@ -39,12 +39,15 @@ asyncio.run(moves.worker(store))
 '''
 
 
-class Rehearsal(unittest.TestCase):
+class WithMonitor(unittest.TestCase):
+    more = {}                                                 # further settings of the Monitor
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         env = dict(os.environ, PYTHONPATH=str(ROOT), ATS_MODULE_DIR=str(ATS_DIR), MONITOR_CONTROL_DB=folder.name + '/registry.sqlite3', ATS_SECURITY_DB=folder.name + '/security.sqlite3',
-                   ATS_ACCESS_PASSWORD='password', ATS_MONITOR_JOBS_DIR=folder.name + '/jobs', NO_PROXY='*', no_proxy='*', MONITOR_AGENT_HOLD='5')
+                   ATS_ACCESS_PASSWORD='password', ATS_MONITOR_JOBS_DIR=folder.name + '/jobs', NO_PROXY='*', no_proxy='*', MONITOR_AGENT_HOLD='5',
+                   **{k: v.replace('FOLDER', folder.name) for k, v in getattr(self, 'more', {}).items()})
         self.folder = Path(folder.name)
         self.monitor = subprocess.Popen([sys.executable, '-c', MONITOR], env=env, cwd=ROOT, stdout=subprocess.PIPE, stderr=open(folder.name + '/monitor.log', 'w'), text=True)
         self.addCleanup(self.monitor.kill)
@@ -77,6 +80,12 @@ class Rehearsal(unittest.TestCase):
             time.sleep(.5)
         self.fail(f"{what} did not happen in {seconds} seconds\n{json.dumps(self.state())[:3000]}\n" + (self.folder / 'monitor.log').read_text()[-3000:])
 
+
+    def state(self):
+        return None
+
+
+class Rehearsal(WithMonitor):
     def state(self):
         listed = self.ask('GET', '/api/moves')[1]['data']['moves']
         return listed[0] if listed else None
