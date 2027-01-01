@@ -30,6 +30,10 @@
 .vs-about p { margin: 0 0 6px; max-width: 72ch; font-size: 0.8125rem; color: var(--text-3); }
 .vs-missing { padding: 14px 16px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-lg); display: grid; gap: 8px; justify-items: start; font-size: 0.875rem; }
 .vs-missing p { margin: 0; }
+.vs-failing { padding: 14px 16px; background: var(--surface); border: 1px solid var(--bad); border-radius: var(--r-lg); display: grid; gap: 6px; font-size: 0.875rem; }
+.vs-failing b { color: var(--bad); }
+.vs-failing p { margin: 0; overflow-wrap: anywhere; }
+.vs-failing small { color: var(--text-3); }
 .vs-missing ol { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; }
 
 .vs-list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
