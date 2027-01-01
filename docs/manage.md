@@ -20,6 +20,11 @@ An ATS that does not know this yet shows no such box.
 Settings > This server. The Linux updates that wait on the server, security updates apart from the others, with two buttons to install them. What restarts meanwhile is said before you confirm, and what is left to do afterwards is
 said on the card. Administrators only (`GET /api/manage/linux/updates`, `POST /api/manage/linux/updates/check`, `/install` with `{"what": "security"}` or `"all"`, `/restart`). What is never done is in ATS's `docs/linux-updates.md`.
 
+## Private sites
+
+The Sign-in tab of a service. Add the people who may open the site, turn the sign-in on, and list the addresses that have to stay open for webhooks and apps. The site's code does not change. Seeing it needs "See it" on the service, changing it "Change
+settings" (`GET`/`PUT /api/manage/services/<name>/private` with `{"on": true, "people": [{"name": "Asha", "password": "..."}], "open": ["/api/webhook"]}`; a person without a password keeps the one they have). How it works is in ATS's `docs/private-sites.md`.
+
 ## The "Back soon" page
 
 Settings > This server. While a site restarts or is down, its visitors see a short page that opens the site as soon as it is back, in place of Cloudflare's error. It is on by default and has a switch for each server. The

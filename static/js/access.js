@@ -15,7 +15,7 @@
 
     // Settings they may see but not change: the fields cannot be edited, and the page says so. Without this the form took changes that had no way
     // to be saved. The panes are drawn later and again, so they are looked at whenever something in the panel changes.
-    const FORMS = '#mgp-config, #mgp-resources, #mgOperationsForm';
+    const FORMS = '#mgp-config, #mgp-resources, #mgp-private, #mgOperationsForm';
     let watching = null;
     function readOnly(panel) {
         if (me.admin) return;

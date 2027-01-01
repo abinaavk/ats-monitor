@@ -554,7 +554,7 @@ const STEP_LABELS = {
     backup: 'Backup', remove: 'Remove', deliver: 'Deliver test push', update: 'Run update',
     disable: 'Disable at boot', container: 'Remove container and image', files: 'Delete service files', backups: 'Delete backups', checkout: 'Check out the commit', recover: 'Put the previous version back', dns: 'DNS records',
     restore_test: 'Restore it in a place of its own and open it', fetch_backup: 'Get it from the Monitor', record: 'Remove from ATS', reload: 'Reload systemd', validate: 'Validate config', write: 'Write config file',
-    prepare: 'Update package lists', install: 'Install packages', enable: 'Start the service', access: 'Grant the service user access'
+    sign_in: 'Start the sign-in', prepare: 'Update package lists', install: 'Install packages', enable: 'Start the service', access: 'Grant the service user access'
 };
 const DEPLOY_STEPS = ['clone', 'deps', 'compile', 'build', 'unit', 'cloudflare', 'start', 'health'];
 // `files` is a step of deleting a service and of creating a tunnel: the job decides what it means.
@@ -565,7 +565,7 @@ const OP_LABELS = {
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
     'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel',
     'tunnels.server': 'Moving the server link to', 'tunnels.routes.move': 'Moving routes from',
-    'preview.create': 'Making a test copy of', 'preview.update': 'Updating a test copy of', 'preview.delete': 'Deleting a test copy of', 'preview.extend': 'Keeping a test copy of',
+    'private.set': 'Changing the sign-in of', 'preview.create': 'Making a test copy of', 'preview.update': 'Updating a test copy of', 'preview.delete': 'Deleting a test copy of', 'preview.extend': 'Keeping a test copy of',
     'background.save': 'Saving a job of', 'background.delete': 'Deleting a job of', 'background.action': 'Changing a job of',
     'services.config.set': 'Saving the settings of', 'webhook.set': 'Changing the webhook of', 'services.logs.clear': 'Clearing the logs of', 'operations.set': 'Saving the rules of', 'settings.set': 'Saving settings on',
     'ats.update.server': 'Updating', 'cloudflare.restart': 'Restarting', 'cloudflare.sync': 'Putting the routes in', 'tunnels.action': 'Changing tunnel', 'backups.delete': 'Deleting backup',
@@ -575,7 +575,7 @@ const OP_LABELS = {
     'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back', 'databases.rewind': 'Rewinding', 'databases.rewind.set': 'Setting the rewind history of the', 'linux.updates.check': 'Looking for', 'linux.updates.install': 'Installing', 'linux.updates.restart': 'Restarting sites after', 'docker.tidy': 'Clearing', 'docker.tidy.set': 'Setting when to clear old data of', 'soon.set': 'Setting the "Back soon" page of',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
-const JOB_NOUN = { 'preview.create': 'Test copy', 'preview.update': 'Update of a test copy', 'preview.delete': 'Delete of a test copy', 'preview.extend': 'Change of a test copy', 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
+const JOB_NOUN = { 'private.set': 'Change of the sign-in', 'preview.create': 'Test copy', 'preview.update': 'Update of a test copy', 'preview.delete': 'Delete of a test copy', 'preview.extend': 'Change of a test copy', 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
     'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
@@ -1006,7 +1006,7 @@ function bindRes(root, ns, defs, lims, onChange) {
 // ═══════════════════════════════════════════════════════════
 //   SERVICE PANEL (drawer on desktop, full-screen sheet on phone)
 // ═══════════════════════════════════════════════════════════
-const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['visits', 'Visits'], ['jobs', 'Jobs'], ['tests', 'Test copies'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
+const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['visits', 'Visits'], ['jobs', 'Jobs'], ['tests', 'Test copies'], ['private', 'Sign-in'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
 const TAB_ALIAS = { resources: 'config' };      // Resources is a section of Configuration now
 const P = { name: null, gen: 0, tab: 'overview', d: null, busy: null, inited: new Set(), dirty: {}, timers: {}, logs: null, bk: null, hook: null, dp: null };
 let panelReturn = null;
@@ -1777,6 +1777,11 @@ PANES.visits = {
 PANES.tests = {
     init() { window.atsPreviews.open($('mgp-tests'), P.name); },
     show() { window.atsPreviews.follow(() => panelOpen() && P.tab === 'tests'); }
+};
+// Who may open the site (private.js)
+PANES.private = {
+    init() { window.atsPrivate.open($('mgp-private'), P.name); },
+    show() {}
 };
 window.mgShowLog = source => {                              // the log of a job, in the Logs tab
     Object.assign(P.logs, { source, first: true, chosen: true, grep: '' });
