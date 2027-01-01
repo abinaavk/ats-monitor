@@ -1,0 +1,52 @@
+# Helper branch of the layout change: runs the browser tests of main and of the change, and takes the pictures. Not meant to be merged.
+name: layout-run
+on:
+  push:
+    branches: [claude/monitor-layout-run]
+permissions:
+  contents: read
+concurrency:
+  group: layout-run
+  cancel-in-progress: true
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [main, claude/monitor-layout]
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: ats-monitor, ref: "${{ matrix.ref }}", fetch-depth: 0}
+      - uses: actions/checkout@v4
+        with: {repository: abinaavk/ats, path: ats}
+      - uses: actions/checkout@v4
+        with: {path: layout, ref: claude/monitor-layout}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: |
+          python -m pip install -q -r requirements.txt pyyaml prometheus_client requests websocket-client playwright
+          python -m playwright install --with-deps chromium
+        working-directory: ats-monitor
+      - name: Browser tests
+        working-directory: ats-monitor
+        env: {SHARD: "${{ matrix.shard }}", REF: "${{ matrix.ref }}"}
+        run: |
+          export ATS_MODULE_DIR="$GITHUB_WORKSPACE/ats" PYTHONPATH=".:$GITHUB_WORKSPACE/ats:tests" OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          one() { n=$(basename "$1" .py); mkdir -p "$OUT/$n"; s=$(date +%s); SHOTS="$OUT/$n" timeout 400 python "$1" > "$OUT/$n.log" 2>&1; echo "$? $n $(( $(date +%s) - s ))s" | tee -a "$OUT/results.txt"; }
+          export -f one
+          ls tests/browser_*.py | grep -v browser_kit | awk -v s="$SHARD" 'NR % 3 == s' | xargs -P 3 -I{} bash -c 'one {}'
+          if [ "$SHARD" = 0 ]; then
+            mkdir -p "$OUT/pictures"; cp "$GITHUB_WORKSPACE/layout/tests/browser_layout.py" tests/browser_layout.py
+            LAYOUT_PICTURES=1 SHOTS="$OUT/pictures" timeout 300 python tests/browser_layout.py > "$OUT/pictures.log" 2>&1 || tail -20 "$OUT/pictures.log"
+          fi
+          echo "== failed"; grep -v '^0 ' "$OUT/results.txt" | while read -r code n t; do echo "#### $n ($code, $t)"; grep -E '^FAIL|Error|error:|FAILED' "$OUT/$n.log" | tail -12; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ matrix.ref == 'main' && 'main' || 'layout' }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/out
+          retention-days: 3
