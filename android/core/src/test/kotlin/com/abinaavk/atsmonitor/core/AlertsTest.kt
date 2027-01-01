@@ -1,6 +1,9 @@
 package com.abinaavk.atsmonitor.core
 
+import java.time.Instant
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -46,7 +49,7 @@ class AlertFeedTest {
 }
 
 class AlertRoundsTest {
-    private val rounds = AlertRounds("monitor.example.com", ZoneOffset.UTC)
+    private val rounds = AlertRounds("monitor.example.com") { DateTimeFormatter.ofPattern("h:mm a", Locale.US).format(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC)) }
     private val now = 1_800_000_000_000L
     private val minute = 60_000L
     private fun news(vararg ids: Long, last: Long = ids.lastOrNull() ?: 0, more: Int = 0) =
@@ -76,7 +79,7 @@ class AlertRoundsTest {
         step(AlertAnswer.Failed, now + 10 * minute)
         assertTrue(shown.isEmpty())
         val told = step(AlertAnswer.Failed, now + 15 * minute)
-        assertTrue(told.notices.single().text.contains("since 08:00"), told.notices.single().text)
+        assertTrue(told.notices.single().text.contains("since 8:00 AM"), told.notices.single().text)
         step(AlertAnswer.Failed, now + 60 * minute)
         step(news(8), now + 61 * minute)
         step(news(8), now + 62 * minute)

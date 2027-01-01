@@ -38,6 +38,11 @@ class Vault(context: Context) {
         get() = AppLock.from(prefs.getString("lock", null))
         set(value) = prefs.edit().putString("lock", value.wire).apply()
 
+    /** This phone's entry in the Monitor's Devices. Not a secret: it only says which entry a new registration replaces. */
+    var deviceId: String
+        get() = prefs.getString("device_id", null) ?: ""
+        set(value) = prefs.edit().putString("device_id", value).apply()
+
     var backgroundedAt: Long?
         get() = prefs.getLong("backgrounded_at", 0L).takeIf { it > 0 }
         set(value) = prefs.edit().putLong("backgrounded_at", value ?: 0L).apply()
@@ -103,7 +108,7 @@ class Vault(context: Context) {
 
     /** Forget the Monitor and this phone's registration (sign out, or a new Monitor address). */
     fun forget() {
-        prefs.edit().remove("credential").remove("credential_iv").remove("credential_biometric").remove("lock").remove("alert_mode").apply()
+        prefs.edit().remove("credential").remove("credential_iv").remove("credential_biometric").remove("lock").remove("alert_mode").remove("device_id").apply()
         forgetAlertKey()
         keystore.deleteEntry(BIOMETRIC_KEY)
         keystore.deleteEntry(PLAIN_KEY)

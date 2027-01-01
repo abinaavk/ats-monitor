@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -15,14 +17,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.abinaavk.atsmonitor.core.MonitorClient
 import com.abinaavk.atsmonitor.core.Navigation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The full Monitor, exactly as on the web: every page, the terminal, Docker, logs, AI sessions and settings. The app signs
@@ -31,7 +39,7 @@ import com.abinaavk.atsmonitor.core.Navigation
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSignInNeeded: () -> Unit, onLeave: () -> Unit, modifier: Modifier = Modifier) {
+fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSignInNeeded: () -> Unit, onLeave: () -> Unit, say: (String) -> Unit, modifier: Modifier = Modifier) {
     val address = client.address
     val webHolder = remember { mutableStateOf<WebView?>(null) }
     val pendingUpload = remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -40,7 +48,24 @@ fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSign
         pendingUpload.value = null
     }
 
-    AndroidView(modifier = modifier, factory = { context ->
+    // The page saves logs and recovery keys as files. A web view cannot download what a page made itself, so the page hands it over (atsSaveFile).
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pendingSave = remember { mutableStateOf<String?>(null) }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val text = pendingSave.value
+        pendingSave.value = null
+        if (uri != null && text != null) scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) } }.isSuccess
+            }
+            say(if (saved) "Saved." else "The file could not be saved. Try another folder.")
+        }
+    }
+    // Android may end the web view's own process when memory is short. Without an answer to that it ends the whole app.
+    val restarts = remember { mutableIntStateOf(0) }
+
+    key(restarts.intValue) { AndroidView(modifier = modifier, onRelease = { it.destroy() }, factory = { context ->
         WebView(context).apply {
             settings.javaScriptEnabled = true                 // the Monitor is a JavaScript app
             settings.domStorageEnabled = true                 // themes, selected server and tab are kept in localStorage
@@ -63,6 +88,12 @@ fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSign
                     if (request.isForMainFrame && errorResponse.statusCode == 401) onSignInNeeded()
                 }
 
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    webHolder.value = null
+                    restarts.intValue += 1                     // a new web view, which loads the Monitor again
+                    return true
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     if (Navigation.isSignInPage(address, url)) onSignInNeeded()
                 }
@@ -75,9 +106,12 @@ fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSign
                     return true
                 }
             }
+            addJavascriptInterface(PageFiles { name, text ->
+                post { pendingSave.value = text; runCatching { saver.launch(name) }.onFailure { say("This phone has no app to save files with.") } }
+            }, "ATSApp")
             webHolder.value = this
         }
-    })
+    }) }
 
     // A new session (unlock, sign-in): put its cookies in the web view and load the Monitor.
     LaunchedEffect(sessionId, webHolder.value) {
@@ -93,8 +127,10 @@ fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSign
         val web = webHolder.value
         if (web != null && web.canGoBack()) web.goBack() else onLeave()
     }
+}
 
-    DisposableEffect(Unit) {
-        onDispose { webHolder.value?.destroy() }
-    }
+/** What the Monitor's pages may ask of the app: to save a text as a file, where the person then chooses the place. Nothing else. */
+private class PageFiles(private val save: (String, String) -> Unit) {
+    @JavascriptInterface
+    fun saveFile(name: String, type: String, text: String) = save(name.replace(Regex("[^A-Za-z0-9._ -]"), "-").takeLast(120), text)
 }

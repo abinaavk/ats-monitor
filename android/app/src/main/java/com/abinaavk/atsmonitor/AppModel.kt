@@ -55,6 +55,7 @@ class AppModel(private val vault: Vault, private val alertsChanged: () -> Unit) 
 
     val address: MonitorAddress? get() = vault.address
     val lock: AppLock get() = vault.lock
+    val registered: Boolean get() = vault.registered
 
     private fun initialScreen(): Screen = when {
         vault.address == null -> Screen.Setup
@@ -74,6 +75,9 @@ class AppModel(private val vault: Vault, private val alertsChanged: () -> Unit) 
             throw MonitorError("${address.host} didn't answer like an ATS Monitor. Check the address.")
         }
         if (vault.address != address) {
+            // Best effort and without waiting: the old Monitor may be gone, which can be why the address changes.
+            client?.takeIf { it.session != null }?.let { old -> scope.launch(Dispatchers.IO) { old.signOut() } }
+            CookieManager.getInstance().removeAllCookies(null)
             vault.forget()
             alertsStopped()
         }
@@ -90,8 +94,12 @@ class AppModel(private val vault: Vault, private val alertsChanged: () -> Unit) 
     fun signIn(password: String, wantLock: AppLock, username: String = "") = work {
         val c = client ?: throw MonitorError("Enter the Monitor's address first")
         c.credential = currentCredentialWithoutPrompt()
-        val result = withContext(Dispatchers.IO) { c.signIn(password, Build.MODEL ?: "", wantLock, username) }
-        val lock = AppLock.from(result.appLock)
+        val result = withContext(Dispatchers.IO) { c.signIn(password, Build.MODEL ?: "", wantLock, username, vault.deviceId) }
+        vault.deviceId = result.deviceId
+        // The Monitor may still say "fingerprint" when setting it up failed here: this phone then asks for the password, and Settings says so.
+        val lock = AppLock.from(result.appLock).let {
+            if (it == AppLock.FINGERPRINT && result.credential == null && !vault.credentialNeedsFingerprint) AppLock.PASSWORD else it
+        }
         vault.lock = lock
         result.credential?.let { fresh ->
             if (lock != AppLock.FINGERPRINT) vault.storePlain(fresh)

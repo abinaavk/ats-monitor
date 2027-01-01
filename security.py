@@ -706,6 +706,13 @@ def init_app(app, legacy_password):
             fresh = None
             if not device:
                 fresh = new_credential(account['id'])
+                # The same phone without its key (the person chose the password over the fingerprint) takes the place of its earlier entry,
+                # so Devices does not fill up with one phone. Only the account's own phones, and only with its password.
+                old = data.get('device_id') if isinstance(data.get('device_id'), str) else ''
+                db.execute("UPDATE auth_sessions SET revoked=1 WHERE device_id IN (SELECT id FROM devices WHERE id=? AND kind='app' AND COALESCE(account_id,?)=?)",
+                           (old, accounts.OWNER, account['id']))
+                db.execute("UPDATE devices SET revoked_at=?,alert_hash=NULL WHERE id=? AND revoked_at IS NULL AND kind='app' AND COALESCE(account_id,?)=?",
+                           (time.time(), old, accounts.OWNER, account['id']))
                 device = register_device(db, account, fresh, app_lock=lock, name=app_device_name(data))
                 audit(db, 'app_registered', device['id'], account=account)
             db.execute('UPDATE auth_sessions SET revoked=1 WHERE device_id=?', (device['id'],))

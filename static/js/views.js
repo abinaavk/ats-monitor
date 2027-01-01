@@ -23,7 +23,7 @@ function vwAgo(value) {
 }
 function vwStamp(value) {
     const d = vwDate(value);
-    return d ? d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : String(value ?? '');
+    return d ? d.toLocaleString([], { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : String(value ?? '');
 }
 function vwBytes(n) {
     if (n == null || n === '' || isNaN(n)) return '—';
@@ -31,6 +31,14 @@ function vwBytes(n) {
     while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
     return (i === 0 || v >= 100 ? Math.round(v) : v.toFixed(1)) + ' ' + units[i];
 }
+// Save text as a file. The Android app's web view cannot download, so there the app itself asks where to put it.
+window.atsSaveFile = (name, type, text) => {
+    if (window.ATSApp && typeof window.ATSApp.saveFile === 'function') { window.ATSApp.saveFile(name, type, text); return; }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text], { type }));
+    link.download = name; document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
 const vwNum = v => (v == null || isNaN(v) ? '—' : Number(v).toLocaleString('en-GB'));
 const vwPct = v => (v == null || isNaN(v) ? '—' : (Math.round(Number(v) * 10) / 10) + '%');
 const vwLevel = (pct, warn, bad) => (pct == null ? '' : pct >= bad ? 'bad' : pct >= warn ? 'warn' : 'ok');
@@ -542,8 +550,8 @@ function vwParseLog(line, type, zonedStamp) {
         const lvl = m[3] === 'ERROR' || m[3] === 'CRITICAL' ? 'error' : m[3].startsWith('WARN') ? 'warn' : 'info';
         // The server writes its own local time; with the zoned time it also sends, show the reader's local time instead.
         const at = zonedStamp ? new Date(zonedStamp) : null, ok = at && !isNaN(at);
-        return { stamp: ok ? at.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' (server: ' + m[1] + ')' : m[1],
-                 time: ok ? at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : m[2],
+        return { stamp: ok ? at.toLocaleString([], { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' (server: ' + m[1] + ')' : m[1],
+                 time: ok ? at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : m[2],
                  label: m[3] === 'WARNING' ? 'WARN' : m[3], level: lvl, text: m[4] };
     }
     const lvl = /\b(error|failed|traceback|exception|critical)\b/i.test(line) ? 'error' : /\bwarn(ing)?\b/i.test(line) ? 'warn' : 'info';
@@ -639,11 +647,7 @@ document.getElementById('logCopy')?.addEventListener('click', async e => {
     setTimeout(() => { button.textContent = 'Copy'; }, 1500);
 });
 document.getElementById('logDownload')?.addEventListener('click', () => {
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([vwLogText() + '\n'], { type: 'text/plain' }));
-    link.download = `${(window.atsTarget && window.atsTarget.name) || 'server'}-${vwLog.type}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log`;
-    document.body.append(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    atsSaveFile(`${(window.atsTarget && window.atsTarget.name) || 'server'}-${vwLog.type}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log`, 'text/plain', vwLogText() + '\n');
 });
 
 // ═══════════════════════════════════════════════════════════
@@ -726,7 +730,7 @@ function renderAudit() {
     list.innerHTML = groups.map(([name, items]) => `<div class="vw-day">${esc(name)}</div><div class="vw-events">${items.map(([e, when]) => {
         const tone = e.kinds.fail ? 'bad' : e.kinds.delete ? 'warn' : /SUCCESS|^UPDATE$|^DEPLOYED|RESTORE_SUCCESS|VERIFIED|CREATED/.test(String(e.action)) ? 'ok' : '';
         const detail = vwAuditDetail(e);
-        return `<div class="vw-ev"><span class="vw-ev-t" title="${esc(e.timestamp || '')}">${when ? esc(when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })) : '—'}</span>
+        return `<div class="vw-ev"><span class="vw-ev-t" title="${esc(e.timestamp || '')}">${when ? esc(when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : '—'}</span>
             <span class="vw-dot ${tone}" aria-hidden="true"></span><span class="vw-ev-a ${tone === 'bad' ? 'bad' : ''}" title="${esc(e.action)}">${vwHighlight(vwActionLabel(e.action), needle)}</span>
             <span class="vw-ev-s">${vwKnownServices.has(e.target) ? `<button type="button" class="vw-namebtn vw-inline vw-mono" data-svc="${esc(e.target)}" title="Open ${esc(e.target)}">${vwHighlight(e.target, needle)}</button>` : vwHighlight(e.target || 'system', needle)}${e.user ? ` <span class="vw-muted">· ${vwHighlight(e.user, needle)}</span>` : ''}</span>
             <span class="vw-ev-d" title="${esc(detail)}">${vwHighlight(detail, needle)}</span></div>`;
