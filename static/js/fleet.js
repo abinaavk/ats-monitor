@@ -1,6 +1,6 @@
 'use strict';
-// Fleet panel on Settings → Servers: one view of every server's health, version updates, alerts, registry
-// backups, and the per-server key rotation and webhook mapping tools. All text is set with textContent.
+// Settings → Servers: one view of every server's health, version updates, and the per-server key rotation and webhook mapping
+// tools. Also Settings → Alerts, and the registry backup in Settings → Backups. All text is set with textContent.
 (() => {
     let api = null;
     const $ = id => document.getElementById(id);
@@ -202,26 +202,29 @@
     const poll = () => {
         clearTimeout(timer);
         const panel = $('st-servers');
-        if (panel && !panel.hidden && document.visibilityState === 'visible') {
+        const open = $('tab-settings').classList.contains('active');
+        if (open && panel && !panel.hidden && document.visibilityState === 'visible') {
             if (!live) loadFleet();
-            if ($('fleetMutes')) renderMutes($('fleetAlerts'));       // muted from the Overview, maybe on another device
         }
+        if (open && !$('st-alerts').hidden && document.visibilityState === 'visible' && $('fleetMutes')) renderMutes($('fleetAlerts'));       // muted from the Overview, maybe on another device
         timer = setTimeout(poll, 30000);
     };
-    // Opening Settings → Servers shows what is muted now, not what was muted when the page loaded.
-    document.addEventListener('click', event => { if (event.target.closest('[data-settings="servers"]') && $('fleetMutes')) renderMutes($('fleetAlerts')); });
+    // Opening Settings → Alerts shows what is muted now, not what was muted when the page loaded.
+    document.addEventListener('click', event => { if (event.target.closest('[data-settings="alerts"]') && $('fleetMutes')) renderMutes($('fleetAlerts')); });
 
     // ── alerts ───────────────────────────────────────────────────────────────
     async function renderAlerts() {
-        const box = $('fleetAlerts'), title = heading('alertsTitle', 'Alerts', 'Get a message when a server goes down, comes back, or its disk or memory runs out. Tokens stay on this Monitor and are never shown again.');
+        const box = $('fleetAlerts'), title = heading('alertsTitle', 'Where alerts go', 'Get a message when a server goes down, comes back, or its disk or memory runs out. Tokens stay on this Monitor and are never shown again.');
         if (!box.childElementCount) box.append(title);
         let data;
         // Emptied only once the answer is here: two of these at once each added a whole form, and every button was there twice.
         try { data = await api.json('/api/alerts'); } catch (error) { box.replaceChildren(title, el('p', 'fleet-note', error.message)); return; }
         const pages = await api.json('/api/error-alerts').then(r => r.data, () => null);          // only a Monitor in control mode reads Cloudflare's counts
+        if (box.querySelector('.alert-form[data-edited]')) return;          // somebody is filling it in: what they typed stays
         box.replaceChildren(title);
         const config = data.config;
         const form = el('form', 'alert-form'); form.autocomplete = 'off';
+        form.addEventListener('input', () => { form.dataset.edited = '1'; });
         const field = (label, name, value, type = 'text', extra = {}) => {
             const wrap = el('label', '', label); const input = el('input'); input.name = name; input.type = type; input.value = value || ''; input.autocomplete = 'off'; input.spellcheck = false;
             Object.assign(input, extra); wrap.append(input); return wrap;
@@ -321,7 +324,7 @@
             try {
                 await api.change('/api/alerts', read(), 'PUT');
                 if (pagesBox) await api.json('/api/error-alerts', {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-Requested-With': 'ats-monitor'}, body: JSON.stringify({on: pagesBox.checked, level: pagesLevel.value})});
-                return true;
+                delete form.dataset.edited; return true;
             } catch (error) { say(error.message, true); return false; }
         }
         const submit = el('button', 'term-btn srv-primary', 'Save alert settings'); submit.type = 'submit';

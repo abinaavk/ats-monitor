@@ -52,9 +52,9 @@ Git hosts send pushes to `https://YOUR-MONITOR/webhook`. The Monitor checks the 
 writes the delivery down, answers, and hands it to the server that runs the site. ATS on the servers receives nothing from outside.
 
 - **New site:** when a deploy from the Monitor is done, the Monitor connects the repository and adds the webhook, with the GitHub,
-  Forgejo or Gitea account connected in Settings → Git, DNS & backups. Where it has no access to the repository, the service's
+  Forgejo or Gitea account connected in Settings → Git & DNS. Where it has no access to the repository, the service's
   **Git & Webhook** tab shows the address and the secret, to add there by hand.
-- **All of them at once:** Settings → Git, DNS & backups → Pushes lists every connected repository with its last push, checks the
+- **All of them at once:** Settings → Git & DNS → Pushes lists every connected repository with its last push, checks the
   webhooks, and sets the missing and outdated ones when you press the button.
 - **Checks first:** a push goes live when its checks at GitHub have passed, and is held, with an alert and a **Deploy anyway** button, when one
   fails or GitHub does not run it: [deploy-checks.md](deploy-checks.md).
@@ -115,7 +115,7 @@ webhooks on your repositories and their secrets stay as they are. Your sites kee
 everything back by itself. A push that arrives in the seconds between is found afterwards.
 
 **5. Check.** Settings → Servers shows the server as connected. Open its services, and push a small change to one site: it shows in
-Activity → Full log within seconds. In Settings → Git, DNS & backups → Pushes, **Check webhooks** looks at every repository.
+Activity → Full log within seconds. In Settings → Git & DNS → Pushes, **Check webhooks** looks at every repository.
 
 Until now everything can be undone with one command: `sudo python3 docker/move.py back`. The ATS here is then the primary Local
 again and receives the pushes, and the old Monitor runs. Servers that joined the new Monitor with a code are not in the old one.

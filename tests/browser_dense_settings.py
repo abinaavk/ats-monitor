@@ -58,8 +58,9 @@ try:
                 page.route('**/static/' + path, lambda r: r.fulfill(path=str(Path(baseline_assets) / r.request.url.split('/static/', 1)[1])))
         page.goto(origin + '/#settings/servers')
         page.wait_for_selector('#serverList .srv-card:nth-child(3)')
-        page.wait_for_selector('#fleetAlerts .alert-check')
-        page.wait_for_selector('#fleetBackup .backup-form')
+        page.wait_for_selector('#fleetAlerts .alert-check', state='attached')
+        page.wait_for_selector('#fleetBackup .backup-form', state='attached')
+        page.evaluate("document.getElementById('st-alerts').hidden = false")          # measured here together with the server cards
         for width in (320, 390, 600, 768, 820, 1024, 1280, 1440, 1920):
             page.set_viewport_size({'width': width, 'height': 1000 if width > 600 else 844})
             for theme in ('jetblack', 'light', 'midnight', 'rose'):

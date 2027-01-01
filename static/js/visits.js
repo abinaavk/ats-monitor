@@ -94,7 +94,7 @@
             return b;
         };
         if (!source.connected) {
-            box.append(el('p', '', admin ? `Cloudflare counts the visits. Connect it under Settings, Git, DNS & backups, with a token that also has the permission ${source.permission}.` : 'This Monitor is not connected to Cloudflare, which counts the visits.'));
+            box.append(el('p', '', admin ? `Cloudflare counts the visits. Connect it under Settings, Git & DNS, with a token that also has the permission ${source.permission}.` : 'This Monitor is not connected to Cloudflare, which counts the visits.'));
             return box;
         }
         if (host && source.outside.includes(host)) { box.append(el('p', '', `${host} is in no domain that this Monitor's Cloudflare token covers, so its visits are not known here.`)); return box; }

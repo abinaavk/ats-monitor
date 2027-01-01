@@ -46,7 +46,7 @@ try:
         browser = p.chromium.launch(**options)
         for width in (360, 390):
             for target, screens in ((fixture.node['id'], ['overview', 'manage', 'docker', 'activity', 'panel']),
-                                    (fixture.primary.node()['id'], ['settings:general', 'settings:servers', 'settings:account', 'settings:security',
+                                    (fixture.primary.node()['id'], ['settings', 'settings:general', 'settings:servers', 'settings:alerts', 'settings:backups', 'settings:account', 'settings:security',
                                                                      'settings:devices', 'settings:appearance', 'settings:app'])):
                 ctx = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=True, has_touch=True, service_workers='block')
                 for pattern in ('https://fonts.googleapis.com/**', 'https://fonts.gstatic.com/**'): ctx.route(pattern, lambda r: r.abort())
@@ -62,7 +62,7 @@ try:
                         page.evaluate("window.openPanel('global-service', 'overview')"); page.wait_for_selector('[data-pa="update"]')
                     else:
                         page.evaluate(f"document.querySelector('.nav-link[data-tab={tab}]').click()"); page.wait_for_timeout(1200)
-                        if section: page.locator(f'[data-settings={section}]').first.click(); page.wait_for_timeout(1500 if section == 'servers' else 500)
+                        if section: page.locator(f'[data-settings={section}]').first.evaluate('e => e.click()'); page.wait_for_timeout(1500 if section == 'servers' else 500)
                     for issue in page.evaluate(MEASURE):
                         problems.append(f'{screen}@{width}: {issue}')
                 problems.extend(f'page error @{width}: {e}' for e in errors)

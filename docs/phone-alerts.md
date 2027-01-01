@@ -14,7 +14,7 @@ In the app: **Settings > Alerts on this phone**.
 | **Every 15 minutes** | Android asks the Monitor about four times an hour, also while the app is closed. Very little battery. While the phone sleeps, Android may ask less often. |
 | **Right away** | The app keeps one question open at the Monitor, and it is answered the moment something happens. Android shows a small "Listening" notice for that, which you can hide. The phone asks once whether the app may keep running with the screen off: say yes, or alerts can come late. |
 
-Android asks once whether the app may show notifications. Then **Send test** in the Monitor, under Settings > Servers > Alerts, sends one. The
+Android asks once whether the app may show notifications. Then **Send test** in the Monitor, under Settings > Alerts, sends one. The
 same place lists the phones and when each last asked.
 
 Which problems count is chosen there too ("When to alert", "What to tell me about"). Muted issues send nothing.

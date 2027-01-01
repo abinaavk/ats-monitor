@@ -1,5 +1,5 @@
 'use strict';
-// Settings → Git & Cloudflare (Forgejo/Gitea hosts, the Monitor's Cloudflare DNS token and records) and
+// Settings → Git & DNS (Forgejo/Gitea hosts, the Monitor's Cloudflare DNS token and records) and
 // Settings → AI access → Between servers (the Monitor's AI rules for each pair of servers).
 (() => {
     const $ = id => document.getElementById(id);
@@ -231,6 +231,6 @@
             ...(data.runs.length ? [el('h4', '', 'Recent backups'), recent] : []));
     }
 
-    const load = () => { window.atsPushes?.load(); loadGit(); loadCf(); loadBackups(); window.atsBackupVault?.load(); };
-    window.atsIntegrations = {load, loadAiRules};
+    const load = () => { window.atsPushes?.load(); loadGit(); loadCf(); };
+    window.atsIntegrations = {load, loadAiRules, loadBackups: () => { loadBackups(); window.atsBackupVault?.load(); }};
 })();

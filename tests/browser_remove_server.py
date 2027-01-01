@@ -50,7 +50,7 @@ try:
         def open_dialog(width, height):
             page.set_viewport_size({'width': width, 'height': height})
             page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
-            page.locator('[data-settings=servers]').click()
+            page.locator('[data-settings=servers]').evaluate('e => e.click()')
             card = page.locator('#serverList .srv-card[data-local="0"]')
             card.wait_for()
             card.locator('details.srv-more').evaluate('d => d.open = true'); card.locator('details.srv-danger').evaluate('d => d.open = true')

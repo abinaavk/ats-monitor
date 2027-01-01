@@ -21,7 +21,7 @@ Only answers of 500 and up count. A page that does not exist, or a sign-in that 
 | A site with visitors | at least 5 errors in the last 15 minutes, in 3 different minutes, and at least 1 in 5 requests |
 | A site with few visitors | at least 3 errors in the last hour, in 3 different minutes, and at least half of the requests |
 
-Settings > Servers > Alerts has the switch **A site is up but its pages fail**, and how large the share must be: 1 in 20, 1 in 5 or half.
+Settings > Alerts has the switch **A site is up but its pages fail**, and how large the share must be: 1 in 20, 1 in 5 or half.
 
 It stays silent for
 

@@ -21,7 +21,11 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
     };
     const message = document.getElementById('serversMessage');
     const hostRoutes = path => ['/api/overview','/api/host','/api/logs','/api/database','/api/stats','/api/audit'].includes(path) || path.startsWith('/api/manage/') || path.startsWith('/api/docker/');
-    const show = (text, bad=false) => { message.textContent=text; message.classList.toggle('error',bad); };
+    // Said where it is seen: on the Servers page, or over the page for what moved to Alerts and Backups.
+    const show = (text, bad=false) => {
+        const line = document.getElementById('st-servers')?.hidden ? document.getElementById('stMessage') : message;
+        line.textContent=text; line.classList.toggle('error',bad);
+    };
     const json = async (path, options={}) => {
         const response = await originalFetch(path, {credentials:'same-origin',...options});
         if (response.status===401) {window.atsToLogin();throw Error('Sign in again');}
@@ -503,7 +507,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
             // Wait until every script has run; "ready" therefore also means "the page has been restored".
             await new Promise(resolve=>document.readyState==='loading'?document.addEventListener('DOMContentLoaded',resolve,{once:true}):resolve());
             // A #settings/... link in the address bar is restored by settings.js itself and must not be overridden here.
-            if(!/^#settings\//.test(location.hash)){
+            if(!/^#settings\//.test(location.hash)){     // '#settings' alone is the list, which the saved tab opens
                 let tab=null,section=null;
                 try{tab=sessionStorage.getItem('ats.activeTab');section=sessionStorage.getItem('ats.settingsSection');}catch(error){/* a convenience only */}
                 // Pages merged into others (Metrics, Stats, Logs, Audit, Database) restore to where their content lives now.

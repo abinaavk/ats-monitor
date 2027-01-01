@@ -7,6 +7,7 @@ The Monitor shows these lines in Settings > Servers > Versions.
 
 The first numbered version. From here on the Monitor is updated to versions like this one, and no longer to whatever was merged last.
 
+- The menus go from what is used every day to what is set up once, on a phone and a computer. Settings has pages of its own for alerts and for backups, and **More** (or / on a computer) finds any page, setting or service.
 - Settings > Servers shows the version of the Monitor and of every server, what is out, and what changed in it.
 - A server can go back to the version it ran before, with one button.
 - `sudo python3 docker/update.py` updates the Monitor itself, and puts the old version back when the new one does not work.
@@ -15,7 +16,7 @@ The first numbered version. From here on the Monitor is updated to versions like
 - Databases > Rewind: a database goes back to any minute of the last days.
 - Docker > Images: how full the disk is, and clearing what old builds left.
 - "Look at its tables" on a database shows its rows, read-only. Administrators have it, and accounts get it with the permission "Look at the rows in its database". API keys, connected apps and AI sessions never do.
-- An alert when a site is up but its pages fail, with the pages that fail, and one when they work again. Settings > Servers > Alerts has a switch and how strict it is.
+- An alert when a site is up but its pages fail, with the pages that fail, and one when they work again. Settings > Alerts has a switch and how strict it is.
 - Settings > This server > Linux updates shows what waits on each server and installs it, security updates on their own, after saying what restarts. An alert comes when security updates have waited for three days.
 - Live copies take Docker Compose apps, and show from when the last whole copy is.
 - Services > App store installs ready-made apps such as Jellyfin, Navidrome, Vaultwarden and Uptime Kuma: a name, an address, and it runs.

@@ -717,7 +717,7 @@ function aiAlertPaint() {
     btn.disabled = !supported || denied;
     btn.textContent = aiAlert.on ? 'Turn off' : 'Turn on';
     btn.setAttribute('aria-pressed', String(aiAlert.on));
-    if (state) state.textContent = !supported ? 'This browser cannot show notifications. On an iPhone, install the app first (above), then turn this on there.'
+    if (state) state.textContent = !supported ? 'This browser cannot show notifications. On an iPhone, install the app first (Settings, App), then turn this on there.'
         : denied ? 'Notifications are blocked for this site in the browser settings. Allow them there, then come back.'
         : aiAlert.on ? 'On for this device: you get a notification when an AI session finishes its work or waits for your reply, while the Monitor is open here (also in the background).'
         : 'Get a notification on this device when an AI session finishes its work or waits for your reply, while the Monitor is open here (also in the background).';
@@ -1182,7 +1182,7 @@ function aiSetRange(range) {
     tab?.addEventListener('submit', e => { const form = e.target.closest('.ai-reply'); if (form) { e.preventDefault(); aiSend(form); } });
     tab?.addEventListener('focusout', e => { if (e.target.closest('.ai-reply')) setTimeout(() => { if (!aiTyping() && ai.data) renderAiSessions(); }, 200); });
     document.getElementById('aiBulk')?.addEventListener('click', e => e.stopPropagation());
-    // alerts (Settings → App)
+    // alerts (Settings → Alerts)
     document.getElementById('aiNotifyBtn')?.addEventListener('click', aiAlertToggle);
     aiAlertPaint();
     aiAlertLoop();

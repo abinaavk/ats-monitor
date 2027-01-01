@@ -85,7 +85,7 @@ try:
         page.route(f'**/api/servers/{local_id}/update', update)
         page.goto(origin); page.wait_for_selector('#activeServer:not([disabled])')
         page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
-        page.locator('[data-settings=servers]').click()
+        page.locator('[data-settings=servers]').evaluate('e => e.click()')
         page.wait_for_selector('text=Restart needed', timeout=15000)
         row = page.locator('tr', has=page.locator('text=Restart needed'))
         check(row.locator('button', has_text='Update').count() == 1, 'this server\'s row has Update next to "Restart needed"')

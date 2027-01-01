@@ -251,7 +251,7 @@ try:
                 for (const k in aiAlert.pending) aiAlert.pending[k].at -= 5000; aiWatch(d);
             }""")
             check(page.evaluate('window.__notes') == ['Cadence APK build is waiting for you'], f'{w} an alert says a session is waiting for you')
-            check(page.locator('#aiNotifyBtn').count() == 1, f'{w} alerts are turned on in Settings → App')
+            check(page.locator('#aiNotifyBtn').count() == 1, f'{w} alerts are turned on in Settings → Alerts')
 
             overflow = page.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth')
             check(not overflow, f'{w} nothing overflows the page width')

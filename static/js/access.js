@@ -62,7 +62,7 @@
         try {
             if (hidden(sessionStorage.getItem('ats.activeTab'))) sessionStorage.setItem('ats.activeTab', 'overview');
             sessionStorage.setItem('ats.activityPane', 'full');
-            if (document.querySelector(`[data-settings="${CSS.escape(sessionStorage.getItem('ats.settingsSection') || 'general')}"][data-admin]`)) sessionStorage.setItem('ats.settingsSection', 'account');
+            if (document.querySelector(`[data-settings="${CSS.escape(sessionStorage.getItem('ats.settingsSection') || 'servers')}"][data-admin]`)) sessionStorage.setItem('ats.settingsSection', 'account');
         } catch (_) { /* a convenience only */ }
         const link = /^#settings\/([a-z]+)$/.exec(location.hash);
         if (link && document.querySelector(`[data-settings="${link[1]}"][data-admin]`)) history.replaceState(null, '', '#settings/account');

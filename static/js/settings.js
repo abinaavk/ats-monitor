@@ -41,7 +41,18 @@ new MutationObserver(() => {
     if ($('stMessage').textContent) clearing = setTimeout(() => message(''), $('stMessage').classList.contains('error') ? 20000 : 8000);
 }).observe($('stMessage'), { childList: true, characterData: true, subtree: true });
 $('stMessage').addEventListener('click', () => message(''));
-function section(name) {
+// Up to 1200px wide (phones, tablets, small windows) Settings is a list first, and a section opens over it with a way back. Wider, both are side by side.
+const small = matchMedia('(max-width:1200px)'), layout = $('stLayout'), LIST = '#settings';
+function remember(name) { try { name ? sessionStorage.setItem('ats.settingsSection', name) : sessionStorage.removeItem('ats.settingsSection'); } catch(_) { /* a convenience only */ } }
+function showList() {
+    layout.dataset.view = 'list';
+    if (!small.matches) return;
+    message(''); remember(null);
+    try { history.replaceState(null, '', LIST); } catch(_) { /* a convenience only */ }
+}
+function section(name, again = false) {          // again: the page was loaded anew at this section, which its history has already
+    const fromList = !again && small.matches && layout.dataset.view === 'list' && location.hash === LIST, overList = fromList || again || !!history.state?.list;
+    layout.dataset.view = 'section';
     document.querySelectorAll('[data-settings]').forEach(button=>{
         const on=button.dataset.settings===name;
         button.classList.toggle('active',on);
@@ -50,15 +61,16 @@ function section(name) {
         if(on) { const nav=button.closest('.st-nav'), away=button.offsetTop+button.offsetHeight-nav.clientHeight; if(nav.scrollHeight>nav.clientHeight) nav.scrollTop=Math.max(0,away+12); }     // a list longer than the screen shows the one that is open
     });
     message('');
-    try { history.replaceState(null,'','#settings/'+name); } catch(_) { /* a convenience only */ }
-    try { sessionStorage.setItem('ats.settingsSection',name); } catch(_) { /* a convenience only */ }     // every way of reaching a section passes through here
+    try { history[fromList ? 'pushState' : 'replaceState'](overList ? { list: true } : null, '', '#settings/'+name); } catch(_) { /* a convenience only */ }     // the phone's Back goes back to the list
+    remember(name);     // every way of reaching a section passes through here
     fill(name);
 }
 // What a section shows, read again: when it is opened, and by the one refresh button at the top of the page.
 function fill(name) {
     if(name==='devices' || name==='security') loadDevices();
     if(name==='general') loadHost();
-    if(name==='servers') window.atsServers?.refresh();
+    if(name==='servers' || name==='alerts') window.atsServers?.refresh?.();
+    if(name==='backups') { window.atsIntegrations?.loadBackups(); window.atsServers?.refresh?.(); }
     if(name==='account' || name==='security') refreshSession();
     if(name==='ai') { window.atsAiAccess?.load(); window.atsIntegrations?.loadAiRules(); }
     if(name==='people') window.atsPeople?.load();
@@ -67,10 +79,10 @@ function fill(name) {
     if(name==='integrations') window.atsIntegrations?.load();
     if(name==='balance') { window.atsBalance?.load(); window.atsCopies?.load(); }
 }
-const current = () => document.querySelector('#stNavList [data-settings].active')?.dataset.settings || 'general';
+const current = () => document.querySelector('#stNavList [data-settings].active')?.dataset.settings || 'servers';
 let hostLoadedAt = 0;
 window.fetchSettings = async function(force=false) {
-    // Opening Settings shows General first: load its host overview then, not at page load.
+    // This server's figures are read when they are first shown, not at page load.
     if(force) fill(current());
     else if(!$('st-general').hidden && Date.now()-hostLoadedAt>60000) loadHost();
     refreshSession();
@@ -134,6 +146,13 @@ $('stCancel').addEventListener('click',closeConfirm);
 $('stDetailsClose').addEventListener('click',()=>$('stDetails').close());
 document.querySelectorAll('[data-settings]').forEach(button=>button.addEventListener('click',()=>section(button.dataset.settings)));
 $('stOpenDevices').addEventListener('click',()=>section('devices'));
+document.addEventListener('click',event=>{ const to=event.target.closest('[data-goto]'); if(to) { section(to.dataset.goto); window.scrollTo(0,0); } });      // what moved says where to
+$('stBack').addEventListener('click',()=>{ if(history.state?.list) history.back(); else { showList(); window.scrollTo(0,0); } });
+document.querySelector('.nav-link[data-tab="settings"]').addEventListener('click',()=>{
+    // An account that is not an administrator's starts at its own page: the first of the list is not for it.
+    if(document.body.classList.contains('limited') && document.querySelector('#stNavList .active[data-admin]')) section('account');
+    showList();
+});
 $('stLogoutOthers').addEventListener('click',()=>confirmChange('Log out all other devices','All other devices will need to enter the password again. Their trusted access will be removed. This device stays signed in.','/api/settings/logout-others'));
 $('stProfile').addEventListener('submit',event=>{event.preventDefault();confirmChange('Save your name','It is shown in the log and to administrators.','/api/settings',{display_name:$('stDisplayName').value});});
 $('stDevices').addEventListener('click',event=>{
@@ -228,13 +247,15 @@ document.addEventListener('keydown', event => {
     event.preventDefault(); $('stSearch').focus();
 });
 function restoreSection() { // Deep links also work when only the URL fragment changes.
-    const match = /^#settings\/(general|account|security|appearance|devices|servers|balance|move|integrations|people|api|ai|app)$/.exec(location.hash);
-    if (match) { document.querySelector('.nav-link[data-tab="settings"]')?.click(); section(match[1]); }
+    const match = /^#settings\/([a-z]+)$/.exec(location.hash);
+    if (location.hash === LIST) { document.querySelector('.nav-link[data-tab="settings"]')?.click(); return; }
+    if (match && !document.querySelector(`[data-settings="${match[1]}"]`)) return;
+    if (match) { const again = !!history.state?.list; document.querySelector('.nav-link[data-tab="settings"]')?.click(); section(match[1], again); }
 }
 window.addEventListener('hashchange', restoreSection);
 restoreSection();
 // Opened straight at a section: the scripts after this one fill some of them, so fill it once they are there.
-if (location.hash.startsWith('#settings/')) document.addEventListener('DOMContentLoaded', () => fill(current()));
+if (location.hash.startsWith(LIST + '/')) document.addEventListener('DOMContentLoaded', () => fill(current()));
 // Display expiry according to server policy. Never extend Standard sessions here.
 async function checkAuthentication() {
     try {const response=await fetch('/api/auth/status',{credentials:'same-origin'});if(response.status===401)window.atsToLogin();}

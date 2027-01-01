@@ -51,7 +51,7 @@ try:
             assert ctx.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
             page.goto(origin); page.wait_for_timeout(800)
             page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
-            page.locator('[data-settings=servers]').click(); page.wait_for_selector('.fleet-table tbody tr'); page.wait_for_timeout(400)
+            page.locator('[data-settings=servers]').evaluate('e => e.click()'); page.wait_for_selector('.fleet-table tbody tr'); page.wait_for_timeout(400)
             glob = page.locator('.fleet-table tbody tr').filter(has_not_text='This server').last
             version = glob.locator('td[data-label=Version]')
             text = version.inner_text()
@@ -78,7 +78,7 @@ try:
         assert ctx.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
         page.goto(origin); page.wait_for_timeout(800)
         page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
-        page.locator('[data-settings=servers]').click(); page.wait_for_selector('.fleet-table tbody tr'); page.wait_for_timeout(400)
+        page.locator('[data-settings=servers]').evaluate('e => e.click()'); page.wait_for_selector('.fleet-table tbody tr'); page.wait_for_timeout(400)
         check(page.locator('.srv-badge', has_text='Update blocked').count() == 0 and page.locator('.fleet-blocked').count() == 0, 'fixed access: no badge, no note')
         browser.close()
 finally:

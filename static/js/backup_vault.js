@@ -1,5 +1,5 @@
 'use strict';
-// Settings → Git, DNS & backups: whether the backups come back (test restores on every server), what the Monitor uploaded and the way
+// Settings → Backups: whether the backups come back (test restores on every server), what the Monitor uploaded and the way
 // back to a server, and the recovery keys. The server side is backup_vault.py here and ats_restore_test.py in ATS.
 (() => {
     const $ = id => document.getElementById(id);
@@ -130,7 +130,7 @@
             return line;
         }));
         clearTimeout(polling);
-        if (rows.some(r => r.state === 'running') && !$('st-integrations').hidden) polling = setTimeout(async () => { try { drawReturns((await call('')).returns); } catch { /* asked again when the page is opened */ } }, 2500);
+        if (rows.some(r => r.state === 'running') && !$('st-backups').hidden) polling = setTimeout(async () => { try { drawReturns((await call('')).returns); } catch { /* asked again when the page is opened */ } }, 2500);
     }
     async function loadUploads() {
         const box = $('bvUploads');
