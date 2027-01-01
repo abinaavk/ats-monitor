@@ -3,7 +3,7 @@
     --sans: 'Hanken Grotesk', system-ui, sans-serif; --head: var(--sans); --fs: 14px; --fs-s: 12.5px; --ctl: 34px; --r: 7px; --brand: #e2571e;
     --bg: #fff; --nav: #f3f4f6; --surface: #fff; --raise: #fff; --field: #fff; --hover: #f0f1f4; --pick: #e6e8ed; --line: #e7e9ed; --line2: #ced2da; --track: #eceef2;
     --ink: #14171d; --ink2: #5a6170; --ink3: #8b92a0; --primary: #14171d; --primary2: #2d323c; --on-primary: #fff; --link: #2352c8; --focus: #2352c8; --tab: #14171d; --load: #7d8799; --on: #14171d; --off: #b3b9c4;
-    --ok: #1f8a54; --warn: #94600a; --bad: #c22f2a; --on-bad: #fff; --bad-soft: #fdf0ef; --warn-soft: #fcf5e6; --toast: #14171d; --on-toast: #fff; --shade: rgba(20,23,29,.14); --shade2: rgba(20,23,29,.16); --veil: rgba(20,23,29,.35);
+    --ok: #1f8a54; --warn: #855400; --bad: #c22f2a; --on-bad: #fff; --bad-soft: #fdf0ef; --warn-soft: #fcf5e6; --toast: #14171d; --on-toast: #fff; --shade: rgba(20,23,29,.14); --shade2: rgba(20,23,29,.16); --veil: rgba(20,23,29,.35);
 }
 :root[data-look=bench][data-theme=dark] {
     color-scheme: dark; --bg: #15171c; --nav: #0f1115; --surface: #1c1f26; --raise: #21252d; --field: #111318; --hover: #23272f; --pick: #2a2f39; --line: #272b34; --line2: #3a404c; --track: #2a2e37;

@@ -194,7 +194,7 @@ function openFinder() {
 function listFinder() {
     const q = document.getElementById('fq').value.trim().toLowerCase(), has = t => t.toLowerCase().includes(q);
     const part = (title, list) => list.length ? `<section><h3>${title}</h3>${list.join('')}</section>` : '';
-    const html = part('Sites', SITES.filter(s => q ? has(s.name) : broken(s)).slice(0, 6).map(s => go('service/' + s.name, `<span>${s.name}</span><small>${s.server}</small>${state(...word(s))}`))) + part('Pages', PAGES.filter(p => has(p[1])).map(p => go(p[0], icon(p[2], 16) + `<span>${p[1]}</span>`))) + part('Settings', SETTINGS.flatMap(g => g[1]).filter(n => q && has(n)).map(n => go('settings/' + encodeURIComponent(n), icon('gear', 16) + `<span>${esc(n)}</span>`)));
+    const html = part('Sites', SITES.filter(s => q ? has(s.name) : broken(s)).slice(0, 6).map(s => go('service/' + s.name, `<span>${s.name}</span><small>${s.server}</small>${s.status === 'running' && !s.deployOk ? state('warn', 'Update failed') : state(...word(s))}`))) + part('Pages', PAGES.filter(p => has(p[1])).map(p => go(p[0], icon(p[2], 16) + `<span>${p[1]}</span>`))) + part('Settings', SETTINGS.flatMap(g => g[1]).filter(n => q && has(n)).map(n => go('settings/' + encodeURIComponent(n), icon('gear', 16) + `<span>${esc(n)}</span>`)));
     document.getElementById('fl').innerHTML = html || `<p class="quiet">Nothing is called “${esc(q)}”. Try another word.</p>`;
 }
 
