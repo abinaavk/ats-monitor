@@ -45,7 +45,7 @@ allows server changes and must be restricted to trusted administrators.
 
 Select a service to view its status, resources, configuration, logs, backups,
 git details and webhook settings. Start, stop, restart, update, redeploy and delete
-are available there. Deploy offers Python, Node, static sites or optional Docker. CPU, memory,
+are available there. Deploy offers Python, Node, static sites, or Docker and Docker Compose where the server has them. CPU, memory,
 workers, ports, branches, environment variables and domains can be edited with
 server validation. Saved domains and resource defaults are in Settings, along
 with Cloudflare status, route synchronization and restart controls.
@@ -92,7 +92,7 @@ These work on whichever server is selected (Local or a Global); the work runs on
   (`config.yml.bak-YYYYmmdd-HHMMSS`, newest 10 kept), writes atomically keeping owner and mode, then restarts cloudflared. If cloudflared will not start
   with the change, the previous file is restored. An edit made on a stale copy is refused. `tunnel` and `credentials-file` cannot be removed, and
   only the file named in ATS settings is ever written.
-* **Install** appears next to Docker, Node.js, git, rclone or cloudflared when it is missing and the server has apt or dnf. It asks for confirmation,
+* **Install** appears next to Docker, Docker Compose, Node.js, git, rclone or cloudflared when it is missing and the server has apt or dnf. It asks for confirmation,
   then installs the distribution package (starting Docker and adding the ATS service user to the `docker` group for Docker). cloudflared is not in
   the distributions: ATS adds Cloudflare's own signed package repository (`pkg.cloudflare.com`) and installs it from there. rclone still needs its
   Google Drive remote configured with `rclone config`.
@@ -107,6 +107,16 @@ The dialog also fills in the build command, the start command and the folder wit
 **Configuration → Build and start** changes them later. Its button, *Save and build*, builds while the site runs; if the build fails, the running
 version stays. When an app needs a newer Node.js than the server has, the dialog says so and has a button that installs one beside it. ATS's
 `docs/app-types.md` describes all of it.
+
+## Docker Compose apps
+
+A repository with a Compose file deploys as one service: the website with its workers and its own database. The dialog finds the file and the part
+that answers visitors, and shows the variables the file asks for as empty rows to fill in. When Docker Compose is missing on the server, the dialog
+has a button that installs it. Only the website can be reached from outside.
+
+The **Overview** lists the containers with their state, where the app's data is, and what ATS runs differently from the file. **Configuration → Build and
+start** changes the part, its port and the name of the file. Backups hold all volumes and data folders; the app pauses for a few seconds while one is
+made. Load balancing and live copies are refused for these apps, with the reason. ATS's `docs/compose.md` has the rules.
 
 ## Jobs: workers and scheduled tasks
 
