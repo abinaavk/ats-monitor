@@ -291,8 +291,9 @@ ExecStart={sys.executable} {ATS}/app.py --daemon
                 return reply.status
         except urllib.error.HTTPError as error:
             return error.code
-        except OSError:
-            return None
+        except OSError as error:                          # what it was, and what the ATS said, or a failure here tells nothing
+            log = self.root / 'state' / 'ats.service.log'
+            return f'{error!r}\n{log.read_text()[-3000:] if log.exists() else ""}'
 
     def events(self):
         return dict(json.loads(self.inside("import json,sqlite3; print(json.dumps(sqlite3.connect('/data/control.sqlite3').execute('SELECT delivery,message FROM webhook_events').fetchall()))")))
