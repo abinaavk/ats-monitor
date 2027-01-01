@@ -45,7 +45,7 @@ allows server changes and must be restricted to trusted administrators.
 
 Select a service to view its status, resources, configuration, logs, backups,
 git details and webhook settings. Start, stop, restart, update, redeploy and delete
-are available there. Deploy offers Python, Node or optional Docker. CPU, memory,
+are available there. Deploy offers Python, Node, static sites or optional Docker. CPU, memory,
 workers, ports, branches, environment variables and domains can be edited with
 server validation. Saved domains and resource defaults are in Settings, along
 with Cloudflare status, route synchronization and restart controls.
@@ -101,7 +101,12 @@ These work on whichever server is selected (Local or a Global); the work runs on
 
 ATS starts Python apps with gunicorn from an *entry point*, `file:object`. It is `app:app` unless you say otherwise. The deploy dialog looks at the
 code and fills in what it finds (`wsgi:application`, `server.main:create_app()`), and **Configuration → App entry point** changes it later. ASGI
-apps (FastAPI, Starlette, Quart) are pointed out before you deploy, because gunicorn's normal workers cannot run them.
+apps (FastAPI, Starlette, Quart) get the server they need.
+
+The dialog also fills in the build command, the start command and the folder with the finished files for Next.js, Vite and other frameworks.
+**Configuration → Build and start** changes them later. Its button, *Save and build*, builds while the site runs; if the build fails, the running
+version stays. When an app needs a newer Node.js than the server has, the dialog says so and has a button that installs one beside it. ATS's
+`docs/app-types.md` describes all of it.
 
 ## Backups of one service
 

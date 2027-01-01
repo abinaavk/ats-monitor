@@ -150,7 +150,7 @@ class TestRouting(Base):
         ('GET', '/api/manage/settings'), ('PUT', '/api/manage/settings'), ('GET', '/api/manage/dependencies'),
         ('GET', '/api/manage/domains/check'), ('GET', '/api/manage/ports/suggest'),
         ('GET', '/api/manage/services'), ('GET', '/api/manage/services/<name>'), ('POST', '/api/manage/services'),
-        ('POST', '/api/manage/services/<name>/redeploy'), ('PATCH', '/api/manage/services/<name>'),
+        ('POST', '/api/manage/services/<name>/redeploy'), ('POST', '/api/manage/services/<name>/build'), ('PATCH', '/api/manage/services/<name>'),
         ('DELETE', '/api/manage/services/<name>'), ('POST', '/api/manage/services/<name>/action'),
         ('GET', '/api/manage/services/<name>/logs'), ('POST', '/api/manage/services/<name>/logs/clear'),
         ('GET', '/api/manage/services/<name>/status'), ('GET', '/api/manage/services/<name>/resources'),
@@ -269,6 +269,7 @@ class TestValidation(Base):
                       {'branch': 'a..b'}, {'storage_root': 'relative/path'}, {'storage_root': '/opt/../etc'},
                       {'env': {'1BAD': 'x'}}, {'env': {'A-B': 'x'}}, {'env': {'OK': 'multi\nline'}},
                       {'env': {'OK': 'nul\x00'}}, {'env': {'OK': 5}}, {'env': ['A=B']}, {'auto_update': 'yes'},
+                      {'build_command': 'a\nb'}, {'build_command': 5}, {'static_dir': 'x' * 201}, {'app_server': 'cgi'},
                       {'shell': 'rm -rf /'}]:
             self.reject('post', base, self.good_deploy(**patch))
         self.reject('post', base, [1, 2])
@@ -296,6 +297,20 @@ class TestValidation(Base):
         self.reject('post', u + '/logs/clear', {'source': 'journal'})
         self.reject('post', u + '/logs/clear', {'source': '../x'})
         self.assertEqual(self.calls(), [])
+
+    def test_how_a_service_is_built_reaches_ats(self):
+        r = self.c.post('/api/manage/services', json=self.good_deploy(runtime='auto', build_command=' npm run build ', start_command='', static_dir=None), headers=H)
+        self.assertEqual(r.status_code, 202)
+        r = self.c.post('/api/manage/services/alpha/build', json={'app_server': 'asgi', 'build_command': ''}, headers=H)
+        self.assertEqual((r.status_code, self.j(r)['data']['op']), (202, 'services.build'))
+        self.reject('post', '/api/manage/services/alpha/build', {'port': 80})
+        for _ in range(100):
+            if len(self.calls()) == 2: break
+            time.sleep(.05)
+        sent = {c['argv'][1]: json.loads(c['stdin']) for c in self.calls()}
+        deploy = sent['services.deploy']
+        self.assertEqual((deploy['runtime'], deploy['build_command'], deploy['start_command'], deploy['static_dir']), ('auto', 'npm run build', None, None))     # an empty one says: none
+        self.assertEqual({k: v for k, v in sent['services.build'].items() if k[0] != '_'}, {'app_server': 'asgi', 'build_command': None, 'name': 'alpha'})
 
     def test_delete_requires_typed_name(self):
         u = '/api/manage/services/alpha'
