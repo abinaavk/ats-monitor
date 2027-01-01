@@ -41,6 +41,7 @@
 @media (min-width: 901px) { .db-form { width: min(540px, calc(100vw - 2rem)); } }
 .db-form [hidden] { display: none !important; }
 .db-form .mg-warn { font-size: 0.8125rem; }
+.db-form [data-for] > .mg-warn + .mg-f { margin-top: 0.8rem; }
 .db-form select.filter-input { width: 100%; }
 .db-self { align-self: flex-start; }
 .db-copy { display: flex; gap: 0.5rem; align-items: stretch; }

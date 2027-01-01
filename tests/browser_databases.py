@@ -42,7 +42,8 @@ def service(name, kind, move=None, **more):
 def fresh(ready=True):
     state.clear()
     state.update(engine={'ready': ready, 'running': ready, 'version': '16.4' if ready else None, 'error': None, 'installed': False, 'can_install': True, 'port': 5433 if ready else None, 'data': '/srv/ats-postgres/16',
-                         'host': 'database.example.com' if ready else None, 'tunnel': None, 'suggested_host': 'database.example.com', 'gateway': True, 'drive': False},
+                         'host': 'database.example.com' if ready else None, 'tunnel': None, 'suggested_host': 'database.example.com', 'gateway': True, 'drive': False,
+                         'rewind': {'on': False, 'days': 7, 'gigabytes': 10, 'limits': {'days': [1, 30], 'gigabytes': [1, 1000]}, 'used': 0, 'free': 92 * 1024 ** 3, 'windows': [], 'problem': None}},
                  databases=[database('club', True, ['forum'], [{'server': 'Second server', 'service': 'stats'}], 52_000_000, True), database('notes', services=['blog'])] if ready else [],
                  services=[service('forum', 'managed', database='club', confirmed=True, engine='postgres'), service('blog', 'managed', database='notes', confirmed=True, engine='postgres'),
                            service('gallery', 'code', 'code', files=['instance/gallery.db'], evidence='gallery.db is in the app folder and changes'),
@@ -77,6 +78,12 @@ def answer(route):
     if path == '/setup': return job('databases.setup', 'databases', then=lambda: fresh() or state.update(databases=[]))
     if path == '/engine': return job('databases.engine', 'databases', then=lambda: state['engine'].update(running=True, error=None))
     if path == '/address': return job('databases.host', body['domain'], {'warnings': []}, then=lambda: state['engine'].update(host=body['domain']))
+    if path == '/rewind':
+        def rewind():
+            windows = [{'from': NOW - 86400 * 3, 'until': NOW - 86400 * 2, 'live': False}, {'from': NOW - 3600 * 20, 'until': NOW, 'live': True}] if body['on'] else []
+            state['engine']['rewind'].update(body, used=int(1.3 * 1024 ** 3) if body['on'] else 0, windows=windows)
+            for d in state['databases']: d['rewind'] = windows
+        return job('databases.rewind.set', 'databases', then=rewind)
     if path == '/backups' and method == 'GET':
         name = re.search(r'name=([a-z0-9_-]+)', request.url)
         return ok({'backups': [b for b in state['backups'] if not name or b['database_id'] == name[1]]})
@@ -100,6 +107,7 @@ def answer(route):
     if rest == 'public': return job('databases.public', name, {'warnings': []}, then=lambda: found(name).update(public=body['on']))
     if rest == 'limits': found(name)['limits'] = body; return ok({})
     if rest == 'used-by': found(name)['used_by'] = body['others']; return ok({})
+    if rest == 'rewind': return job('databases.rewind', name, then=lambda: body.get('into') and state['databases'].append(database(body['into'], write=False, last=None)))
     if rest in ('backup', 'restore'): return job('databases.' + rest, name)
     if method == 'DELETE' and not rest: return job('databases.delete', name, then=lambda: state['databases'].remove(found(name)))
     return ok({})
@@ -188,6 +196,22 @@ try:
             check(page.locator('#dbForm [type=submit]').is_disabled(), f'{width}px: a restore waits for the typed name')
             page.fill('#dbType', 'notes'); shot('12-restore'); submit(); closed()
             check(last() == ('POST', '/databases/db/notes/restore', {'backup_id': 3, 'confirm': 'notes'}), f'{width}px: the restore is sent')
+
+            # Rewind: off until it is turned on, then to any moment there is a history of, beside the current database or in its place.
+            page.click('#dbPanel [data-close]'); page.wait_for_timeout(200); page.click('[data-act=rewind]'); shot('12a-rewind-on')
+            page.fill('#dbf-days', '40'); submit(); page.wait_for_timeout(150); check('from 1 to 30' in text('#dbForm .mg-form-err'), f'{width}px: too many days are refused')
+            page.fill('#dbf-days', '5'); submit(); closed(); check(last() == ('PUT', '/databases/rewind', {'on': True, 'days': 5, 'gigabytes': 10}), f'{width}px: turning rewind on is sent')
+            page.wait_for_function("document.querySelector('#dbBody').innerText.includes('1.3 GB of 10 GB used')"); shot('12b-page-with-rewind')
+            page.click('[data-db=notes]'); page.wait_for_selector('#dbBackups li'); page.locator('[data-do=rewind]').scroll_into_view_if_needed(); page.click('[data-do=rewind]'); shot('12c-rewind')
+            at = page.input_value('#dbf-at'); page.fill('#dbf-at', page.evaluate("s => { const t = new Date((s - 36 * 3600) * 1000); return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 19); }", NOW))
+            submit(); page.wait_for_timeout(150); check('no history of that moment' in text('#dbForm .mg-form-err'), f'{width}px: a moment in the hole is refused')
+            page.fill('#dbf-at', at); submit(); closed()
+            check(last()[1] == '/databases/db/notes/rewind' and last()[2]['into'] == 'notes-before' and abs(last()[2]['at'] - (time.time() - 600)) < 120, f'{width}px: it goes to a new database, at the moment in the field')
+            page.wait_for_function("document.querySelector('#dbPanelTitle').textContent === 'notes-before'")
+            page.click('#dbPanel [data-close]'); page.wait_for_timeout(200); page.click('[data-db=notes]'); page.wait_for_selector('#dbBackups li'); page.click('[data-do=rewind]'); page.select_option('#dbf-how', 'place'); shot('12d-rewind-in-place')
+            submit(); page.wait_for_timeout(150); check('Type notes' in text('#dbForm .mg-form-err'), f'{width}px: in place wants the name typed')
+            page.fill('#dbf-confirm', 'notes'); submit(); closed(); check(last()[2].get('confirm') == 'notes' and 'into' not in last()[2], f'{width}px: in place is sent')
+            page.wait_for_timeout(300)
 
             # A database in use, or open, cannot be deleted from here; a free one can, by typing its name.
             count = len(sent); page.click('[data-do=delete]'); page.wait_for_timeout(200)

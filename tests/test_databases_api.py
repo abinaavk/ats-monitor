@@ -55,6 +55,10 @@ class DatabaseRoutes(Base):
                 ('post', '/db/notes/restore', {'backup_id': 7, 'confirm': 'notes'}, 202, 'restore', {'name': 'notes', 'backup_id': 7, 'confirm': 'notes'}),
                 ('post', '/revive', {'name': 'old', 'backup_id': 7}, 202, 'revive', {'name': 'old', 'backup_id': 7}),
                 ('post', '/revive', {'name': 'old', 'file': '/home/me/x.dump'}, 202, 'revive', {'name': 'old', 'file': '/home/me/x.dump'}),
+                ('put', '/rewind', {'on': True, 'days': 3, 'gigabytes': 20}, 202, 'rewind.set', {'on': True, 'days': 3, 'gigabytes': 20}),
+                ('put', '/rewind', {'on': False}, 202, 'rewind.set', {'on': False}),
+                ('post', '/db/notes/rewind', {'at': 1798790400.5, 'into': 'notes-before'}, 202, 'rewind', {'name': 'notes', 'at': 1798790400.5, 'into': 'notes-before'}),
+                ('post', '/db/notes/rewind', {'at': 1798790400, 'confirm': 'notes'}, 202, 'rewind', {'name': 'notes', 'at': 1798790400, 'confirm': 'notes'}),
                 ('delete', '/backups', {'id': 7}, 200, 'backup.delete', {'id': 7}),
                 ('delete', '/db/notes', {'confirm': 'notes'}, 202, 'delete', {'name': 'notes', 'confirm': 'notes'}),
                 ('put', '/where/shop', {'kind': 'external', 'server': 'home', 'engine': 'postgres'}, 200, 'where.set', {'service': 'shop', 'kind': 'external', 'engine': 'postgres', 'server': 'home'})):
@@ -78,6 +82,9 @@ class DatabaseRoutes(Base):
                 ('put', '/db/notes/public', {'on': 'yes'}), ('post', '/db/notes/links', {'service': '../x'}), ('post', '/db/notes/links', {'service': 'shop', 'variable': 'A B'}),
                 ('put', '/db/notes/used-by', {'others': 'shop'}), ('put', '/db/notes/used-by', {'others': [{'server': 'a'}]}), ('post', '/db/notes/backup', {'gdrive': 1}),
                 ('post', '/db/notes/restore', {'backup_id': 7}), ('post', '/revive', {'name': 'old'}), ('post', '/revive', {'name': 'old', 'backup_id': 1, 'file': '/x'}),
+                ('put', '/rewind', {}), ('put', '/rewind', {'on': True, 'days': 31}), ('put', '/rewind', {'on': True, 'gigabytes': 'x'}), ('put', '/rewind', {'on': 1}),
+                ('post', '/db/notes/rewind', {'at': 1e9}), ('post', '/db/notes/rewind', {'at': '14:30', 'into': 'x'}), ('post', '/db/notes/rewind', {'at': True, 'into': 'x'}),
+                ('post', '/db/notes/rewind', {'at': 1e9, 'into': 'x', 'confirm': 'notes'}), ('post', '/db/notes/rewind', {'at': 1e9, 'into': 'X Y'}),
                 ('delete', '/backups', {'id': 'x'}), ('delete', '/db/notes', {}), ('put', '/where/shop', {'kind': 'managed'}), ('put', '/where/shop', {'kind': 'external', 'url': 'not an address'}),
                 ('put', '/where/shop', {'kind': 'external', 'server': '<b>'})):
             with self.subTest(path=path, body=body):
@@ -107,6 +114,7 @@ class DatabaseRoutes(Base):
         self.assertEqual(activity.classify('POST', U + '/db', {'name': 'notes'}), ('database_created', 'notes'))
         self.assertEqual(activity.classify('DELETE', U + '/db/notes', {'confirm': 'notes'}), ('database_deleted', 'notes'))
         self.assertEqual(activity.classify('POST', U + '/db/notes/secret', {'access': 'write', 'action': 'reset'}), ('database_secret_changed', 'notes'))
+        self.assertEqual(activity.classify('POST', U + '/db/notes/rewind', {'at': 1e9, 'confirm': 'notes'}), ('database_rewound', 'notes'))
         self.assertEqual(activity.classify('PUT', U + '/where/shop', {'kind': 'external', 'url': ADDRESS}), ('service_data_location_set', 'shop'))
 
 

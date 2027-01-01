@@ -173,7 +173,8 @@ class Limits(Case):
                 ('POST', M + '/databases/db', {'name': 'mine'}), ('PATCH', M + '/databases/db/main', {'name': 'other'}), ('DELETE', M + '/databases/db/main', {'confirm': 'main'}),
                 ('POST', M + '/databases/db/main/secret', {'access': 'write', 'action': 'reset'}), ('POST', M + '/databases/db/main/backup', {}),
                 ('POST', M + '/databases/db/main/links', {'service': 'shop'}), ('PUT', M + '/databases/db/main/public', {'on': True}),
-                ('POST', M + '/databases/revive', {'name': 'copy', 'backup_id': 1}), ('DELETE', M + '/databases/backups', {'id': 1}),
+                ('POST', M + '/databases/revive', {'name': 'copy', 'backup_id': 1}), ('PUT', M + '/databases/rewind', {'on': True}),
+                ('POST', M + '/databases/db/main/rewind', {'at': 1e9, 'confirm': 'main'}), ('POST', M + '/databases/db/main/rewind', {'at': 1e9, 'into': 'copy'}), ('DELETE', M + '/databases/backups', {'id': 1}),
                 ('PUT', M + '/databases/where/shop', {'kind': 'none'}), ('GET', M + '/ports/suggest', None), ('GET', M + '/domains/check?domain=a.example.com', None),
                 ('POST', M + '/repo/inspect', {'repo_url': 'https://github.com/a/b'})):
             self.refused(self.maya, method, path, body)
@@ -269,11 +270,16 @@ class Limits(Case):
         self.refused(dan, 'POST', M + '/databases/db/main/links', {'service': 'shop'})          # the app would get the password
         self.refused(dan, 'POST', M + '/databases/revive', {'name': 'copy', 'backup_id': 1})      # a copy shows all that is in it
         self.refused(dan, 'POST', M + '/databases/revive', {'name': 'copy', 'file': '/etc/passwd'})
+        self.refused(dan, 'POST', M + '/databases/db/main/rewind', {'at': 1e9, 'into': 'mine'})      # so does this one
         self.refused(dan, 'PUT', M + '/databases/db/main/public', {'on': True})
         self.refused(dan, 'DELETE', M + '/databases/db/main', {'confirm': 'main'})
         one = self.person('one', (A, 'database', 'main', 'edit'))
         self.refused(one, 'PATCH', M + '/databases/db/main', {'name': 'notes2'})                 # to a name that is not theirs
         full = self.person('full', (A, 'database', 'main', 'edit secrets'), (A, 'service', 'shop', 'edit'))
+        self.refused(full, 'POST', M + '/databases/db/main/rewind', {'at': 1e9, 'confirm': 'main'})     # it replaces what is there
+        back = self.person('back', (A, 'database', 'main', 'delete'))
+        self.assertEqual(self.ask(back, 'POST', M + '/databases/db/main/rewind', {'at': 1e9, 'confirm': 'main'}).status_code, 202)
+        self.refused(back, 'PUT', M + '/databases/rewind', {'on': False})
         self.assertEqual(self.ask(full, 'POST', M + '/databases/db/main/links', {'service': 'shop'}).status_code, 202)
         self.refused(full, 'POST', M + '/databases/db/main/links', {'service': 'blog'})
 

@@ -162,9 +162,11 @@ function engineHtml(e) {
     const open = db.data.databases.some(d => d.public);
     return (e.running ? '' : `<div class="mg-note bad" role="alert"><b>PostgreSQL is not running.</b> ${esc(e.error || '')} <button class="mg-link" data-act="start">Start it</button></div>`)
         + (open && !e.gateway ? '<div class="mg-note bad" role="alert">The part that answers from outside is not running, so apps elsewhere cannot reach the open databases. <button class="mg-link" data-act="restart">Restart</button></div>' : '')
+        + (e.rewind && e.rewind.problem ? `<div class="mg-note bad" role="alert"><b>The rewind history has stopped growing:</b> ${esc(e.rewind.problem)}. <button class="mg-link" data-act="rewind">Change</button></div>` : '')
         + `<dl class="db-engine"><div><dt>Server</dt><dd>${e.running ? `PostgreSQL ${esc(e.version || '')}, port ${esc(e.port)}, for this server only` : 'Stopped'}</dd></div>
         <div><dt>Address from outside</dt><dd>${e.host ? `<span class="mg-mono">${esc(e.host)}</span>${open ? '' : ' <span class="mg-muted">(off, no database is open)</span>'}` : '<span class="mg-muted">Not chosen</span>'} <button class="mg-link" data-act="address">${e.host ? 'Change' : 'Choose'}</button></dd></div>
-        <div><dt>Copy off this server</dt><dd>${e.drive ? 'Every night to Google Drive, encrypted' : '<span class="mg-warn">None. Backups are on this server\'s own disk only.</span>'}</dd></div></dl>`;
+        <div><dt>Copy off this server</dt><dd>${e.drive ? 'Every night to Google Drive, encrypted' : '<span class="mg-warn">None. Backups are on this server\'s own disk only.</span>'}</dd></div>
+        ${e.rewind && e.rewind.used != null ? `<div><dt>Rewind to any minute</dt><dd>${e.rewind.on ? `${e.rewind.windows.length ? 'Back to ' + esc(fmtDate(e.rewind.windows[0].from)) : 'On'}, ${fmtBytes(e.rewind.used)} of ${e.rewind.gigabytes} GB used` : '<span class="mg-muted">Off</span>'} <button class="mg-link" data-act="rewind"${e.running ? '' : ' disabled'}>${e.rewind.on ? 'Change' : 'Turn on'}</button></dd></div>` : ''}</dl>`;
 }
 
 function render() {
@@ -211,6 +213,53 @@ async function addressForm() {
         const r = await settle(PUT(BASE + '/address', v.tunnel ? { domain: v.domain, tunnel: v.tunnel } : { domain: v.domain }));
         if (!r.ok) return r.error;
         toast((r.data.warnings || []).length ? r.data.warnings.join(' ') : 'Address saved', !!(r.data.warnings || []).length);
+    } });
+}
+
+function rewindSetForm() {
+    const r = db.data.engine.rewind;
+    form({ title: 'Rewind to any minute', go: r.on ? 'Save' : 'Turn on', body: say(r.on ? `<p>ATS keeps every change of the databases on this server. It uses ${fmtBytes(r.used)} now, and ${fmtBytes(r.free)} is free on that disk.</p>`
+            : `<p>ATS keeps every change of the databases on this server, so that you can put one back to how it was at any minute, such as just before a mistake. Nothing restarts.</p><p>It works from the moment you turn it on. ${fmtBytes(r.free)} is free on that disk.</p>`)
+        + field('days', 'Go back up to this many days', `type="number" inputmode="numeric" min="${r.limits.days[0]}" max="${r.limits.days[1]}" value="${r.days}"`)
+        + field('gigabytes', 'Use at most this many GB', `type="number" inputmode="numeric" min="${r.limits.gigabytes[0]}" max="${r.limits.gigabytes[1]}" value="${r.gigabytes}"`, 'When it is full, the oldest days go first. When the disk itself gets full, the history gives way to the databases.')
+        + '<p class="mg-hint">The history is on the same disk as the databases. It does not replace a copy somewhere else.</p>'
+        + (r.on ? check('off', 'Turn it off and delete the history') : ''),
+    run: async v => {
+        const n = { days: +v.days, gigabytes: +v.gigabytes };
+        if (!v.off) for (const [key, label] of [['days', 'Days'], ['gigabytes', 'GB']]) if (!Number.isInteger(n[key]) || n[key] < r.limits[key][0] || n[key] > r.limits[key][1]) return `${label} must be a whole number from ${r.limits[key][0]} to ${r.limits[key][1]}.`;
+        const done = await settle(PUT(BASE + '/rewind', v.off ? { on: false } : { on: true, ...n }));
+        if (!done.ok) return done.error;
+        toast(v.off ? 'Rewind is off' : r.on ? 'Saved' : 'Rewind is on. From now on you can go back to any minute.');
+    } });
+}
+
+// The browser's own date and time fields, in the time of whoever looks at them.
+const localTime = s => { const t = new Date(s * 1000); return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 19); };
+const inParts = w => w.map(x => `from <b>${esc(fmtDate(x.from))}</b> to <b>${x.live ? 'now' : esc(fmtDate(x.until))}</b>`).join(', and ');
+function rewindForm(d) {
+    const w = d.rewind || [], now = Date.now() / 1000;
+    if (!db.data.engine.rewind.on) { if (!document.body.classList.contains('limited')) rewindSetForm(); else toast('Rewind is off on this server. An administrator can turn it on.', true); return; }
+    if (!w.length) { toast('There is no history of this database yet. Try again in a minute.', true); return; }
+    const last = w[w.length - 1], start = Math.max(last.from, (last.live ? now : last.until) - 600);
+    form({ title: `Rewind ${d.name}`, go: 'Rewind', body: say(`<p>Choose a moment ${inParts(w)}. Everything that was saved by then comes back, and nothing after it.</p>`)
+        + field('at', 'Back to', `type="datetime-local" step="1" value="${localTime(Math.ceil(start))}" min="${localTime(Math.ceil(w[0].from))}" max="${localTime(Math.floor(last.live ? now : last.until))}"`, `In your own time zone (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone || 'this device')}).`)
+        + select('how', 'Bring it back', [['new', 'As a new database'], ['place', 'In place of this one']], 'new')
+        + `<div data-for="new">${field('into', 'Name for the new database', `maxlength="40" value="${esc(d.name.slice(0, 33) + '-before')}"`, `${esc(d.name)} stays exactly as it is, so you can look first.`)}</div>`
+        + `<div data-for="place"><p class="mg-warn">Everything written to ${esc(d.name)} since that moment is replaced. ATS backs up the present state first, so you can undo this. Services that use it lose their connection for a moment.</p>${field('confirm', `Type <b class="mg-mono">${esc(d.name)}</b> to confirm`)}</div>`,
+    ready: x => {
+        const paint = () => qsa('[data-for]', x).forEach(y => { y.hidden = y.dataset.for !== $('dbf-how').value; });
+        $('dbf-how').addEventListener('change', paint); paint();
+    },
+    run: async v => {
+        const at = new Date(v.at).getTime() / 1000;
+        if (!v.at || isNaN(at)) return 'Choose the day and the time.';
+        if (!w.some(x => at >= x.from && at <= (x.live ? Date.now() / 1000 : x.until))) return 'There is no history of that moment. Choose one in the time shown above.';
+        if (v.how === 'new' && !NAME_RE.test(v.into)) return NAME_HELP;
+        if (v.how === 'place' && v.confirm !== d.name) return `Type ${d.name} to confirm.`;
+        const r = await settle(POST(dbPath(d.name, '/rewind'), v.how === 'new' ? { at, into: v.into } : { at, confirm: d.name }));
+        if (!r.ok) return r.error;
+        if (v.how === 'new') { toast(`${v.into} is ${d.name} as it was then. Make a secret for it, or link a service.`); setTimeout(() => openPanel(v.into), 0); }
+        else { toast(`${d.name} is as it was then`); loadBackups(); }
     } });
 }
 
@@ -284,6 +333,7 @@ $('tab-databases').addEventListener('click', e => {
     else if (b.dataset.act === 'setup') setupForm();
     else if (b.dataset.act === 'new') newForm();
     else if (b.dataset.act === 'address') addressForm();
+    else if (b.dataset.act === 'rewind') rewindSetForm();
     else if (b.dataset.act === 'start' || b.dataset.act === 'restart') { b.disabled = true; settle(POST(BASE + '/engine', { action: b.dataset.act })).then(r => { if (!r.ok) toast(r.error, true); }); }
 });
 $('dbNewBtn').addEventListener('click', newForm);
@@ -313,7 +363,7 @@ function backupsHtml() {
     if (db.backupsErr) return `<p class="mg-form-err" role="alert">${esc(db.backupsErr)}</p>`;
     if (!db.backups) return skelRows(3);
     if (!db.backups.length) return '<p class="mg-muted">None yet. ATS makes one every night, and one before each restore and delete.</p>';
-    const WHY = { manual: 'made by hand', nightly: 'nightly', scheduled: "on the Monitor's schedule", 'before restore': 'before a restore', 'before delete': 'before a delete', 'from the Monitor': 'from the Monitor' };
+    const WHY = { manual: 'made by hand', nightly: 'nightly', scheduled: "on the Monitor's schedule", 'before restore': 'before a restore', 'before rewind': 'before a rewind', 'before delete': 'before a delete', 'from the Monitor': 'from the Monitor' };
     const tested = db.tests ? [db.tests.local, db.tests.gdrive].filter(Boolean).map(x => `<p class="mg-note ${x.state === 'passed' ? 'ok' : 'bad'}"><b>${x.location === 'gdrive' ? 'Last test of the Google Drive copy' : 'Last test restore'}</b>, ${esc(fmtAgo(x.at))}. ${esc(testWords(x))}</p>`).join('') : '';
     return tested + `<ul class="mg-domlist db-backups">${db.backups.map(b => `<li><span><b>${esc(fmtDate(b.created))}</b> <span class="mg-muted">${fmtBytes(b.size)}, ${esc(WHY[b.reason] || b.reason)}, ${LOCATION[b.location]}</span></span>
         <span class="mg-btnrow"><button class="term-btn" data-btest="${b.id}">Test</button><button class="term-btn" data-restore="${b.id}">Restore</button><button class="term-btn mg-del" data-bdel="${b.id}">Delete</button></span></li>`).join('')}</ul>`;
@@ -353,7 +403,8 @@ function renderPanel() {
         <p class="mg-hint">A secret is shown once, when it is made. Replacing one stops the old one at once. Linked services have their own and are not affected.</p>
         <div class="sec-label">Backups</div>
         <div id="dbBackups">${backupsHtml()}</div>
-        <div class="mg-btnrow"><button class="term-btn mg-lg" data-do="backup">Back up now</button></div>
+        <div class="mg-btnrow"><button class="term-btn mg-lg" data-do="backup">Back up now</button>${db.data.engine.rewind ? '<button class="term-btn mg-lg" data-do="rewind">Rewind to a minute</button>' : ''}</div>
+        ${d.rewind && d.rewind.length ? `<p class="mg-hint">You can rewind it to any moment ${inParts(d.rewind)}.</p>` : ''}
         <div class="sec-label">Name and delete</div>
         <div class="mg-btnrow"><button class="term-btn mg-lg" data-do="rename">Rename</button><button class="term-btn mg-lg mg-del" data-do="delete">Delete database</button></div>`;
     qsa('details', body).forEach((x, i) => { x.open = !!opened[i]; });
@@ -361,6 +412,7 @@ function renderPanel() {
 }
 
 const DO = {
+    rewind: rewindForm,
     link: d => {
         const linked = new Set(d.services.map(s => s.name)), free = db.data.services.filter(s => !linked.has(s.service));
         if (!free.length) { toast('Every service on this server is linked already'); return; }

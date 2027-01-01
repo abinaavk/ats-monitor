@@ -18,6 +18,14 @@ and recovery keys".
 
 **Test** beside a backup loads it into a PostgreSQL of its own on the server and says how many tables and rows came back.
 
+## Rewind
+
+**Turn on** beside "Rewind to any minute" makes ATS keep every change of the databases on that server, for as many days and in as much space as you choose. Then **Rewind to a minute** in a database's panel
+brings it back as it was at a moment: as a new database beside the current one, or in its place after a backup. The moment is in the time zone of whoever looks at the page. How it works is in ATS's docs/rewind.md.
+
+Turning it on, changing it or off is for administrators. Putting a database back in place needs "Delete", like a restore; making a new one from it needs "See passwords" for that database and "Make new ones". No API
+key, connected app or AI session can rewind a database.
+
 ## Tests
 
 `tests/test_databases_api.py`, the database cases in `tests/test_central_backups.py`, and `tests/browser_databases.py` (needs
