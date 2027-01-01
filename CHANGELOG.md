@@ -11,3 +11,4 @@ The first numbered version. From here on the Monitor is updated to versions like
 - A server can go back to the version it ran before, with one button.
 - `sudo python3 docker/update.py` updates the Monitor itself, and puts the old version back when the new one does not work.
 - The Android app shows alerts: Settings > Alerts on this phone, right away or every 15 minutes. It needs no other app or account.
+- Visits and errors of every site over time, on the Overview and in a service's Visits tab, as Cloudflare counted them. The token needs one more permission: Zone > Analytics > Read.
