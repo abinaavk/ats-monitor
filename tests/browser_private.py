@@ -10,14 +10,15 @@ SERVICE = {'name': 'shop', 'domain': 'shop.example.com', 'port': 8001, 'runtime'
 
 
 def test(t):
-    state = {'data': OFF, 'known': True, 'fail': False}
+    state = {'data': OFF, 'known': True, 'fail': False, 'jobs': 0}
 
     def reply(method, path, body):
         path = path.removeprefix('/manage').split('?')[0]
         if path == '/services/shop/private' and method == 'PUT':
             if not state['fail']:
                 state['data'] = dict(ON, people=[p['name'] for p in body['people']], open=body['open']) if body['on'] else dict(state['data'], on=False)
-            return 202, {'ok': True, 'data': {'job_id': 'a' * 16, 'op': 'private.set', 'name': 'shop'}}
+            state['jobs'] += 1
+            return 202, {'ok': True, 'data': {'job_id': f"{state['jobs']:016x}", 'op': 'private.set', 'name': 'shop'}}
         if path == '/services/shop/private':
             return {'ok': True, 'data': state['data']} if state['known'] else (422, {'ok': False, 'code': 'unsupported', 'error': 'Unsupported operation'})
         if path == '/services':
