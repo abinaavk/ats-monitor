@@ -254,3 +254,14 @@
 .st-panel .mv-typed label { margin:0; }
 .mv-typed input { min-height:44px; width:220px; max-width:100%; }
 @media(max-width:600px) { .lb-more { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+
+/* A push that waits for its checks, or is held (pushes.js). Also on a service's page. */
+.push-wait { flex:1 1 100%; display:flex; gap:8px 12px; align-items:center; flex-wrap:wrap; margin:8px 0 4px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r); font:.9375rem/1.5 var(--sans); min-width:0; }
+.push-wait.held { border-color:var(--warn); }
+.push-wait p { flex:1 1 220px; min-width:0; margin:0!important; color:var(--text-1); overflow-wrap:anywhere; }
+.push-wait a { text-decoration:underline; }
+.push-wait .term-btn { min-height:44px; }
+#intPushes .st-list > li { flex-wrap:wrap; }
+.push-own { flex:1 1 100%; width:100%; min-height:44px; }
+.push-all { display:grid; gap:6px; margin:12px 0; }
+.push-all select { width:100%; min-height:44px; }

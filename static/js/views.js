@@ -187,6 +187,7 @@ const vwRecent = (values, n = 3) => { const v = values.filter(x => x != null).sl
 // Muted issues: one list on the primary Local (ATS's ats_mutes), so a warning muted on the phone is muted on the laptop too,
 // and the fleet watcher does not send its alert. Each issue has a stable key ("unit:coturn.service", "disk:/", "load"); a
 // mute holds the tone it was muted at, so a muted warning that turns into an error is shown again.
+let vwHeld = [];                                                 // pushes whose checks at GitHub failed or never ran
 let vwMutes = [], vwMutesOk = false, vwMutesAt = 0, vwOwnKeys = [];
 const vwSeenAt = {};
 const VW_RANK = { warn: 1, bad: 2 };
@@ -194,6 +195,7 @@ async function vwLoadMutes(force = false) {
     if (window.ATS_ME && !window.ATS_ME.admin) return;             // muting is for administrators, and asking would only fill this person's own log
     if (!force && Date.now() - vwMutesAt < 30000) return;
     vwMutesAt = Date.now();
+    try { const v = await (await fetch('/api/pushes/waiting')).json(); vwHeld = v.ok ? v.data.waiting.filter(w => w.held) : []; } catch { /* the last answer stays */ }
     try {
         const r = await fetch('/api/mutes');
         vwMutesOk = r.ok;
@@ -269,9 +271,11 @@ function vwIssues(d, h) {
     if (!tunnels.ok) add('warn', named.length ? `Cloudflare tunnel${named.length > 1 ? 's' : ''} ${named.join(', ')} ${named.length > 1 ? 'are' : 'is'} not running: sites routed through ${named.length > 1 ? 'them' : 'it'} are unreachable` : 'The Cloudflare tunnel is not running: sites routed through it are unreachable', { tab: 'settings', label: 'Settings' }, 'cloudflare');
     if (d.db_exists && !d.db_integrity) add('bad', 'The ATS database failed its integrity check: ' + (d.db_status || 'unknown problem'), null, 'db');
     vwWatcherIssues(d, add);
+    vwHeld.filter(w => w.server_id === current).forEach(w => add('warn', `${w.service}: the newest push is not live. ${w.text}`, { svc: w.service, label: 'Open' }, 'push:' + w.service));
     vwOwn = issues.filter(i => !i.muted);                // up to here: this server, less what is muted. Below: the others
     vwOwnKeys = issues.map(i => i.key).filter(Boolean);
     (vwFleetData || []).filter(x => !x.local && x.id !== current).forEach(x => {
+        vwHeld.filter(w => w.server_id === x.id).forEach(w => add('warn', `${w.service} on ${x.name}: the newest push is not live. ${w.text}`, { server: x.id, label: 'Switch' }, 'push:' + w.service, x.id));
         if (x.status === 'down') add('bad', `Server ${x.name} is unreachable`, { server: x.id, label: 'Details', tab: 'settings' }, 'reachable', x.id);
         else if (x.status === 'up') {
             const n = vwReported(x.metrics, x.id);

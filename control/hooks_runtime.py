@@ -49,8 +49,15 @@ def update_webhook_event(event_id, result, message=''):
         db.execute('UPDATE webhook_events SET result=?,message=? WHERE id=?', (result, str(message)[:500], event_id))
 
 
+def event_of(delivery):
+    """The entry of a delivery that waits for its checks or is held, so that it goes on in the same one."""
+    with ats_cluster.Store().db() as db:
+        row = db.execute("SELECT id FROM webhook_events WHERE delivery=? AND result IN ('waiting','held') ORDER BY id DESC LIMIT 1", (delivery,)).fetchone()
+    return row['id'] if row else None
+
+
 # ── the Monitor's log (Activity → Full log), which push_api.py writes a delivery to when it arrives ──
-FAILED = {'failed', 'busy'}
+FAILED = {'failed', 'busy', 'held'}
 
 
 def _log(work):
@@ -71,7 +78,7 @@ def _log(work):
 
 def finished(delivery, result, message):
     """How a delivery ended, on the entry of its arrival."""
-    if result in ('accepted', 'dispatched'):
+    if result in ('accepted', 'dispatched', 'waiting'):
         return
     failed = result in FAILED
     _log(lambda db: db.execute("UPDATE security_audit SET outcome=?,error=? WHERE job_id=? AND actor_kind='webhook'",
