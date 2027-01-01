@@ -155,10 +155,13 @@ class Limits(Case):
         ok('POST', M + '/services/shop/action', {'action': 'restart'})
         ok('POST', M + '/backups', {'name': 'shop'})
         ok('GET', M + '/services/shop/background')
+        ok('GET', M + '/services/shop/tests')
         ok('POST', M + '/services/shop/background/queue/action', {'action': 'run'})
         for method, path, body in (
                 ('GET', M + '/services/blog', None), ('GET', M + '/services/blog/logs', None), ('POST', M + '/services/blog/action', {'action': 'restart'}),
                 ('POST', M + '/services/shop/action', {'action': 'update'}), ('POST', M + '/services/shop/redeploy', {'repo_url': 'https://github.com/a/b'}),
+                ('GET', M + '/services/blog/tests', None), ('GET', M + '/services/blog/tests-plan', None), ('GET', M + '/services/blog/tests/x/logs', None), ('POST', M + '/services/shop/tests', {'branch': 'x'}),
+                ('PATCH', M + '/services/shop/tests/x', {'days': 3}), ('POST', M + '/services/shop/tests/x/update', {}), ('DELETE', M + '/services/shop/tests/x', None),
                 ('GET', M + '/services/blog/background', None), ('POST', M + '/services/blog/background/queue/action', {'action': 'run'}), ('DELETE', M + '/services/shop/background/queue', None),
                 ('POST', M + '/services/shop/background', {'job': 'x', 'kind': 'worker', 'command': 'id'}), ('PATCH', M + '/services/shop/background/queue', {'command': 'id'}),
                 ('POST', M + '/services/shop/rollback', {'confirm': 'shop', 'deployment_id': 1}), ('PATCH', M + '/services/shop', {'port': 9000}),

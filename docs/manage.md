@@ -125,6 +125,17 @@ set times. Each has its state, its log and its buttons, and a task shows its nex
 the one of your browser. Who may *deploy* a service can add, change and delete its jobs; who may *start and stop* it can also start, stop, run and
 pause them. Jobs run only on the server that serves the site, and the tab says so on the others. ATS's `docs/background.md` has the rules.
 
+## Test copies
+
+The **Test copies** tab runs a branch or a pull request of a service at an address of its own, so that a change can be tried before it goes live.
+Choose what to try, whether it gets a copy of the live data or starts empty, and when it deletes itself (7 days unless you say otherwise). The
+form lists the variables it takes over from the live site. The ones that lead to a live database are left out or point at a database of the
+copy's own. Untick the keys it should not have, or give test keys: with the live keys, an email it sends is a real email.
+
+A copy follows its branch by itself. **Update now** does it at once, and a version that does not start leaves the earlier one running and says why.
+Copies are not counted among the services, raise no alerts, run no jobs and are not backed up. Who may deploy the service may make and delete them.
+ATS's `docs/test-copies.md` has the rules.
+
 ## Backups of one service
 
 **Deploys & health → Scheduled backups** has one choice: the backup every night at midnight that every service starts with, or your own interval.
