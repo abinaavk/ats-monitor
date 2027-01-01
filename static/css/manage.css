@@ -833,3 +833,15 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
     .bg-form .toggle-label, .bg-days span, .bg-acts .term-btn, .bg-top .term-btn { min-height: 44px; }
     .bg-runs li { grid-template-columns: 6.5rem minmax(0, 1fr); }
 }
+
+/* A Compose app in the Overview: one line for each container */
+.cmp-list { list-style: none; margin: 0 0 0.8rem; padding: 0; border: 1px solid var(--line); border-radius: var(--r); }
+.cmp-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; padding: 0.55rem 0.75rem; font-size: 0.85rem; }
+.cmp-list li + li { border-top: 1px solid var(--line); }
+.cmp-list b { overflow-wrap: anywhere; }
+.cmp-web { font-size: var(--fs-micro); color: var(--text-2); }
+.cmp-state { margin-left: auto; }
+.cmp-img { flex-basis: 100%; overflow-wrap: anywhere; font-size: var(--fs-micro); }
+.cmp-notes { margin: 0.4rem 0 0.5rem; padding: 0 0.75rem 0 1.8rem; font-size: 0.85rem; color: var(--text-2); }
+.cmp-notes li + li { margin-top: 0.3rem; }
+.mg-dl + .mg-details { margin-top: 0.6rem; }

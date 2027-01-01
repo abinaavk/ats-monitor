@@ -120,7 +120,7 @@ function fmtDur(s) { return s == null ? '' : s >= 60 ? Math.floor(s / 60) + 'm '
 function repoShort(url) {
     return String(url || '').replace(/^https?:\/\/(?:[^@/]*@)?/, '').replace(/^git@([^:]+):/, '$1/').replace(/\.git$/, '');
 }
-const RT = { python: 'Python', node: 'Node', static: 'Static site', docker: 'Docker' };
+const RT = { python: 'Python', node: 'Node', static: 'Static site', docker: 'Docker', compose: 'Docker Compose' };
 const rtBadge = r => `<span class="mg-rt">${esc(RT[r] || r || '—')}</span>`;
 
 function stInfo(s) {
@@ -286,10 +286,10 @@ function renderDeps() {
     const items = [
         ['git', d.git, true], ['docker', dk ? { ok: dk.usable, version: dk.version, hint: dk.hint || (dk.installed ? 'The service user cannot reach the Docker socket.' : 'Docker is not installed.'),
             label: dk.installed && !dk.access ? 'no access' : '', installable: !dk.installed && dk.installable } : null, false],
-        ['cloudflared', d.cloudflared, true], ['node', d.node, false], ['rclone', d.rclone, false]
+        ['cloudflared', d.cloudflared, true], ['node', d.node, false], ['rclone', d.rclone, false], ['docker-compose', d['docker-compose'], false]
     ];
     // Node.js is only worth a reminder where a service needs it.
-    const missing = items.filter(([n, x]) => x && !x.ok && (n !== 'node' || mg.services.some(x => x.runtime === 'node')));
+    const missing = items.filter(([n, x]) => x && !x.ok && (!{ node: 1, 'docker-compose': 1 }[n] || mg.services.some(s => s.runtime === (n === 'node' ? n : 'compose'))));
     const required = missing.some(([, , req]) => req);
     $('mgToolsToggle').hidden = !missing.length || !!(window.ATS_ME && !window.ATS_ME.admin);          // whoever cannot install them need not read about them
     $('mgToolsToggle').innerHTML = `<span class="mg-dotx ${required ? 'bad' : 'warn'}" aria-hidden="true"></span>${missing.length} host tool${missing.length === 1 ? ' is' : 's are'} ${required ? 'missing' : 'not ready'}: ${missing.map(([n]) => esc(n)).join(', ')}<span class="mg-muted">${required ? ' · deployments may fail' : ' · optional'}</span><span class="mg-toolsline-go">Set up in Settings →</span>`;
@@ -1070,7 +1070,7 @@ function onListRefreshed() { if (panelOpen() && !$('mgPanel').querySelector('.mg
 document.addEventListener('click', e => { document.querySelectorAll('.mg-more[open]').forEach(m => { if (!m.contains(e.target)) m.removeAttribute('open'); }); });
 
 function afterJob(j) {
-    if (j.op === 'system.install') { if (D.insp) { D.insp = null; if ($('dd-insp')) inspectRepo(); } mg.depsAt = 0; mg.tunnels = null; loadDeps().then(() => { if ($('mgSettings').open && S.tab === 'cf') loadCloudflare(); }); }
+    if (j.op === 'system.install') { mg.depsAt = 0; mg.tunnels = null; loadDeps().then(() => { if (D.insp) { D.insp = null; if ($('dd-insp')) inspectRepo(); } if ($('mgSettings').open && S.tab === 'cf') loadCloudflare(); }); }
     if (j.op.startsWith('tunnels.') && $('mgSettings').open && S.tab === 'cf') {
         if (['tunnels.server', 'tunnels.routes.move'].includes(j.op) && j.result && j.result.ok && j.result.data.undo) S.undo = { op: j.op, args: j.result.data.undo };
         loadCloudflare();
@@ -1159,11 +1159,11 @@ async function panelAction(act) {
             if (await confirmDlg({ title: 'Restart ' + name + '?', body: `<p>Restarting drops in-flight requests on <b>${esc(name)}</b> for a few seconds.</p>`, confirm: 'Restart service', danger: true })) runSync('restart', 'Restarted');
             return;
         case 'update': {
-            const docker = s.runtime === 'docker';
-            const how = docker ? 'pull the latest code, rebuild the Docker image and restart the container' : s.build_command && s.runtime !== 'python' ? 'get the latest code and build it while the current version keeps running, then switch to the new one' : 'pull the latest code, reinstall dependencies if they changed and restart the service';
+            const docker = ['docker', 'compose'].includes(s.runtime);
+            const how = s.runtime === 'compose' ? 'pull the latest code, build the images while the app keeps running, and restart its containers' : docker ? 'pull the latest code, rebuild the Docker image and restart the container' : s.build_command && s.runtime !== 'python' ? 'get the latest code and build it while the current version keeps running, then switch to the new one' : 'pull the latest code, reinstall dependencies if they changed and restart the service';
             // confirmDlg escapes its labels itself: plain text here ('&amp;' showed up literally on the button).
             const answer = await confirmDlg({ title: 'Pull and restart ' + name + '?', body: `<p>This will ${how}. The service is briefly unavailable while it restarts.</p>`, confirm: 'Pull & restart',
-                checks: [{ id: 'fresh', label: docker ? 'Also rebuild the image from scratch (no build cache)' : s.build_command ? 'Also build again when there is no new code' : 'Also reinstall dependencies, even if they did not change' }] });
+                checks: [{ id: 'fresh', label: s.runtime === 'compose' ? 'Also build and fetch every image anew (no build cache)' : docker ? 'Also rebuild the image from scratch (no build cache)' : s.build_command ? 'Also build again when there is no new code' : 'Also reinstall dependencies, even if they did not change' }] });
             if (!answer) return;
             const fresh = !!answer.checks.fresh;
             adoptJob(await POST(svcPath(name, '/action'), { action: fresh ? 'reinstall_deps' : 'update' }), fresh ? 'Reinstalling' : 'Updating', true);
@@ -1216,7 +1216,7 @@ async function openDelete() {
     const name = P.name, s = curSvc();
     const res = await confirmDlg({
         title: 'Delete ' + name, confirm: 'Delete service', danger: true, type: name,
-        body: `<p>This stops <b>${esc(name)}</b>, removes its systemd unit, Cloudflare route${s.runtime === 'docker' ? ', container and image' : ''}. It cannot be undone.</p>`,
+        body: `<p>This stops <b>${esc(name)}</b>, removes its systemd unit, Cloudflare route${s.runtime === 'docker' ? ', container and image' : s.runtime === 'compose' ? ', containers and images' : ''}. It cannot be undone.</p>`,
         checks: [{ id: 'delete_files', label: 'Delete the service files' + (s.path ? ' in ' + s.path : ''), checked: true },
                  { id: 'delete_backups', label: 'Also delete its backups', checked: false },
                  { id: 'backup_first', label: 'Create a backup before deleting', checked: false }]
@@ -1240,6 +1240,19 @@ const ENTRY_ERR = 'Use file:object, like app:app, wsgi:application or main:creat
 const ENTRY_HINT = 'The file and object gunicorn loads: <code>app:app</code> is <code>app</code> in <code>app.py</code>. A factory is written <code>main:create_app()</code>.';
 const ESTIMATE_RESTART = new Set(['domain', 'port', 'workers', 'max_memory_mb', 'cpu_quota', 'container_port', 'env', 'entrypoint']);
 
+// What a Compose app is made of, and what ATS changed in it.
+function composeHtml(d) {
+    const c = d.compose;
+    if (d.runtime !== 'compose') return '';
+    if (!c) return '<div class="sec-label">Containers</div><p class="mg-muted">Nothing was built yet.</p>';
+    const word = s => s.health === 'unhealthy' ? ['bad', 'unhealthy'] : s.state === 'running' ? ['ok', s.health === 'starting' ? 'starting' : 'running'] : s.state === 'paused' ? ['warn', 'paused for a backup']
+        : s.state === 'exited' && s.once && /\(0\)/.test(s.status) ? ['ok', 'finished'] : s.state === 'restarting' ? ['bad', 'starts again and again'] : s.state === 'missing' ? ['warn', 'not running'] : [isRunning(curSvc()) ? 'bad' : 'warn', s.state];
+    const data = c.volumes.map(v => `<code>${esc(v)}</code>`).concat(c.folders.map(f => `<code>${esc(f.replace(/^folders\//, './'))}</code>`));
+    return `<div class="sec-label">Containers</div>
+        <ul class="cmp-list">${c.services.map(s => `<li><b>${esc(s.name)}</b>${s.web ? ' <span class="cmp-web">answers visitors</span>' : ''}<span class="cmp-state">${flag(...word(s))}</span><span class="mg-muted cmp-img">${s.built ? 'built from the repository' : esc(s.image)}</span></li>`).join('')}</ul>
+        ${dl([['Compose file', `<code>${esc(c.file || d.compose_file || '—')}</code>`], ['Its data', data.length ? data.join(' ') + ' <span class="mg-muted">in every backup</span>' : '<span class="mg-muted">none: the Compose file has no volumes</span>']])}
+        ${c.notes.length ? `<details class="mg-details"><summary>What ATS runs differently (${c.notes.length})</summary><ul class="cmp-notes">${c.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}`;
+}
 const dl = rows => `<dl class="mg-dl">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 const flag = (cls, text) => `<span class="mg-flag ${cls}">${text}</span>`;
 
@@ -1274,10 +1287,10 @@ PANES.overview = {
                 <section>
                     <div class="sec-label">Service</div>
                     ${dl([['Runtime', esc(RT[d.runtime] || d.runtime)], ['Domain', d.domain ? `<a href="https://${esc(d.domain)}" target="_blank" rel="noopener noreferrer">${esc(d.domain)}</a>` : '—'],
-                        ['Port', num(d.port) + (d.docker ? ' &rarr; container ' + num(d.docker.container_port) : '')], ['Path', `<code>${esc(d.path)}</code>`],
+                        ['Port', num(d.port) + (d.docker ? ' &rarr; container ' + num(d.docker.container_port) : d.compose ? ` &rarr; <code>${esc(d.compose.web)}</code> ` + num(d.compose.port) : '')], ['Path', `<code>${esc(d.path)}</code>`],
                         d.build_command ? ['Build', `<code>${esc(d.build_command)}</code>`] : null, d.start_command ? ['Start', `<code>${esc(d.start_command)}</code>`] : null,
                         d.runtime === 'static' ? ['Serves', d.static_dir && d.static_dir !== '.' ? `the folder <code>${esc(d.static_dir)}</code>` : 'the repository as it is'] : null, d.app_server === 'asgi' ? ['Server', 'ASGI (uvicorn workers)'] : null,
-                        ['Resources', [d.workers != null ? `${d.workers} workers` : '', d.max_memory_mb != null ? fmtMem(d.max_memory_mb) : '', d.cpu_quota != null ? `${d.cpu_quota}% CPU` : ''].filter(Boolean).join(', ') || '—'], ['Updates', d.auto_update ? 'automatic on push' : 'manual only'],
+                        ['Resources', [d.workers != null && d.runtime !== 'compose' ? `${d.workers} workers` : '', d.max_memory_mb != null ? fmtMem(d.max_memory_mb) : '', d.cpu_quota != null ? `${d.cpu_quota}% CPU` : ''].filter(Boolean).join(', ') + (d.runtime === 'compose' ? ' for each container' : '') || '—'], ['Updates', d.auto_update ? 'automatic on push' : 'manual only'],
                         d.docker ? ['Container', `<code>${esc(d.docker.container)}</code> from <code>${esc(d.docker.image)}</code>`] : null,
                         ['Created', esc(fmtDate(d.created_at))]])}
                 </section>
@@ -1289,12 +1302,13 @@ PANES.overview = {
                     ${dl([['Hostname', esc(d.domain || '—')], ['Route', cfHtml]])}
                 </section>
             </div>
+            ${composeHtml(d)}
             <div class="sec-label">Last deploy</div>
             <div id="mgLastDeploy">${ld ? dl([['Result', flag(ld.status === 'success' ? 'ok' : ld.status === 'failed' ? 'bad' : 'warn', esc(ld.status))], ['When', esc(fmtDate(ld.timestamp)) + ' <span class="mg-muted">' + esc(fmtAgo(ld.timestamp)) + '</span>'], ['Duration', esc(fmtDur(ld.duration_seconds) || '—')]]) : '<p class="mg-muted">This service has not been deployed through ats yet.</p>'}</div>
             <div class="sec-label">Recent operations</div>
             <div id="mgOps"></div>
             <div class="sec-label">Systemd unit</div>
-            <details class="mg-details"><summary>${d.runtime === 'docker' ? 'Show unit file (wraps the container)' : 'Show unit file'}</summary><pre class="mg-pre" tabindex="0">${esc(d.unit_file || 'No unit file reported.')}</pre></details>
+            <details class="mg-details"><summary>${['docker', 'compose'].includes(d.runtime) ? `Show unit file (wraps the container${d.runtime === 'compose' ? 's' : ''})` : 'Show unit file'}</summary><pre class="mg-pre" tabindex="0">${esc(d.unit_file || 'No unit file reported.')}</pre></details>
             <div class="sec-label">${d.runtime === 'docker' ? 'Container status' : 'Service status'}<button class="mg-link mg-sl-btn" data-act="ov-status">Refresh</button></div>
             <pre class="mg-pre" id="mgStatusText" tabindex="0">Loading...</pre>`;
         PANES.overview.ops();
@@ -1523,9 +1537,20 @@ PANES.config = {
 
 // ── How it is built and started ────────────────────────────
 // The same fields in the deploy dialog and in Configuration. An ATS that does not know them says so by leaving them out of its answers.
-const BUILD_FIELDS = { python: ['app_server', 'build_command'], node: ['build_command', 'start_command'], static: ['build_command', 'static_dir'] };
-function buildFieldsHtml(prefix, runtime, v) {
+// Compose has no worker processes of ATS: its containers start what the file says.
+const limitKeys = runtime => runtime === 'compose' ? ['max_memory_mb', 'cpu_quota'] : ['workers', 'max_memory_mb', 'cpu_quota'];
+const BUILD_FIELDS = { python: ['app_server', 'build_command'], node: ['build_command', 'start_command'], static: ['build_command', 'static_dir'], compose: ['compose_service', 'container_port', 'compose_file'] };
+// `found`: what ATS read in the Compose file, {file, files, web, port, services}.
+function buildFieldsHtml(prefix, runtime, v, found) {
+    const c = found || {}, names = (c.services || []).map(s => s.name);
     const field = {
+        compose_service: () => `<div class="mg-f"><label for="${prefix}-compose_service">Part that answers visitors <span class="mg-opt">optional</span></label><input class="filter-input" id="${prefix}-compose_service" value="${esc(v.compose_service || '')}" placeholder="${esc(c.web || 'web')}" maxlength="63" spellcheck="false" autocapitalize="off" autocomplete="off"${names.length ? ` list="${prefix}-parts"` : ''}>
+            ${names.length ? `<datalist id="${prefix}-parts">${names.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>` : ''}
+            <p class="mg-hint">${names.length ? `The Compose file has ${names.map(n => `<code>${esc(n)}</code>`).join(', ')}. ` : 'A service of the Compose file. '}${c.web ? `Left empty, it is <code>${esc(c.web)}</code>.` : 'Left empty, ATS takes the one that publishes a port.'} Only this part can be reached from outside.</p></div>`,
+        container_port: () => `<div class="mg-f"><label for="${prefix}-container_port">Port inside its container <span class="mg-opt">optional</span></label><input class="filter-input" id="${prefix}-container_port" type="number" inputmode="numeric" min="1" max="65535" value="${esc(v.container_port || '')}" placeholder="${esc(c.port || '')}">
+            <p class="mg-hint">Left empty, ATS reads it from the Compose file.</p></div>`,
+        compose_file: () => `<div class="mg-f"><label for="${prefix}-compose_file">Compose file <span class="mg-opt">optional</span></label><input class="filter-input" id="${prefix}-compose_file" value="${esc(v.compose_file || '')}" placeholder="${esc(c.file || 'compose.yaml')}" maxlength="200" spellcheck="false" autocapitalize="off">
+            <p class="mg-hint">Only when it has another name than usual, such as <code>deploy/compose.prod.yml</code>.</p></div>`,
         app_server: () => `<div class="mg-f"><label for="${prefix}-app_server">Kind of app</label><select class="filter-input" id="${prefix}-app_server"><option value="">WSGI: Flask, Django, Bottle</option><option value="asgi"${v.app_server === 'asgi' ? ' selected' : ''}>ASGI: FastAPI, Starlette, Quart</option></select>
             <p class="mg-hint">ATS installs the server this kind needs. An app that uses WebSockets and keeps people in memory should have one worker.</p></div>`,
         build_command: () => `<div class="mg-f"><label for="${prefix}-build_command">Build command <span class="mg-opt">optional</span></label><input class="filter-input" id="${prefix}-build_command" value="${esc(v.build_command || '')}" placeholder="${runtime === 'python' ? 'python manage.py collectstatic --noinput' : 'npm run build'}" maxlength="500" spellcheck="false" autocapitalize="off">
@@ -1543,8 +1568,10 @@ function readBuildFields(prefix, runtime, root) {
     (BUILD_FIELDS[runtime] || []).forEach(k => {
         const el = qs(`#${prefix}-${k}`, root); if (!el) return;
         const v = el.value.trim();
-        values[k] = v || null;
-        const err = k.endsWith('_command') && /&&|\|\||[;|<>]/.test(v.replace(/"[^"]*"|'[^']*'/g, '')) ? 'One command only. Put several steps in a script in the repository, or in package.json, and name that.'
+        values[k] = k === 'container_port' && /^\d+$/.test(v) ? +v : v || null;
+        const err = k === 'container_port' ? (v && (!/^\d+$/.test(v) || +v < 1 || +v > 65535) ? 'The port must be between 1 and 65535' : '')
+            : k === 'compose_file' ? (v && (!/\.ya?ml$/.test(v) || /^\//.test(v) || v.split('/').includes('..')) ? 'A .yml or .yaml file inside the repository' : '')
+            : k.endsWith('_command') && /&&|\|\||[;|<>]/.test(v.replace(/"[^"]*"|'[^']*'/g, '')) ? 'One command only. Put several steps in a script in the repository, or in package.json, and name that.'
             : k === 'static_dir' && (/^\//.test(v) || v.split('/').includes('..')) ? 'A folder inside the repository, such as dist' : '';
         if (el.tagName === 'INPUT') fieldErr(el, err);
         if (err) ok = false;
@@ -1563,7 +1590,7 @@ function initBuildForm() {
     if (!BUILD_FIELDS[d.runtime] || !('build_command' in d)) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
     box.innerHTML = `<h3 class="mg-config-res-h" id="mgBuildTitle">Build and start</h3><form class="mg-form" id="mgBuild" novalidate autocomplete="off">
-        ${buildFieldsHtml('cb', d.runtime, d)}
+        ${buildFieldsHtml('cb', d.runtime, d, d.compose)}
         ${nodeLine(d)}
         <p class="mg-hint">${d.runtime === 'python' ? 'Saving installs what is needed and restarts the service.' : 'The new build is made while the site keeps running. If it fails, the running version stays.'}</p>
         <div class="mg-formbar"><span class="mg-fstate" id="cb-state" aria-live="polite"></span><button type="submit" class="dk-primary mg-lg" id="cb-save">Build now</button></div></form>`;
@@ -1580,7 +1607,7 @@ function initBuildForm() {
     form.addEventListener('submit', async e => {
         e.preventDefault();
         const r = readBuildFields('cb', d.runtime, form); if (!r.ok) return;
-        const names = { build_command: 'Build command', start_command: 'Start command', static_dir: 'Folder with the finished files', app_server: 'Kind of app' };
+        const names = { build_command: 'Build command', start_command: 'Start command', static_dir: 'Folder with the finished files', app_server: 'Kind of app', compose_file: 'Compose file', compose_service: 'Part that answers visitors', container_port: 'Port inside its container' };
         const rows = changed(r.values).map(k => ({ key: k, label: names[k], from: d[k] || '—', to: r.values[k] || '—' }));
         const run = isRunning(curSvc());
         if (!await confirmDlg({ title: (rows.length ? 'Save and build ' : 'Build ') + P.name + '?', confirm: rows.length ? 'Save and build' : 'Build now',
@@ -1597,20 +1624,20 @@ PANES.resources = {
         P.lim = lim; P.def = def;
         const hint = {
             workers: d.runtime === 'python' ? 'Gunicorn worker processes. More workers use more memory.' : 'Used by the Python runtime. Stored for other runtimes but not applied.',
-            max_memory_mb: d.runtime === 'docker' ? 'Passed to the container as --memory. Over the limit the container is killed.' : 'Systemd MemoryMax for the service. Over the limit the process is killed.',
-            cpu_quota: d.runtime === 'docker' ? '100% is one core. Passed to the container as --cpus.' : '100% is one core. Systemd CPUQuota for the service.'
+            max_memory_mb: d.runtime === 'compose' ? 'For each container of the app. Over the limit that container is killed and started again.' : d.runtime === 'docker' ? 'Passed to the container as --memory. Over the limit the container is killed.' : 'Systemd MemoryMax for the service. Over the limit the process is killed.',
+            cpu_quota: d.runtime === 'compose' ? '100% is one core. For each container of the app.' : d.runtime === 'docker' ? '100% is one core. Passed to the container as --cpus.' : '100% is one core. Systemd CPUQuota for the service.'
         };
         $('mgp-resources').innerHTML = `<form class="mg-form" id="mgRes" novalidate autocomplete="off">
             <div id="mgResErr"></div>
             <p class="mg-lead">Limits for <b>${esc(d.name)}</b>. The default beside each field is what new deployments start with; change the defaults in Settings.</p>
-            <div class="mg-resbox">${['workers', 'max_memory_mb', 'cpu_quota'].map(k => resFieldHtml('rs', k, d[k], def[k], lim[k], hint[k] + ' ')).join('')}</div>
+            <div class="mg-resbox">${limitKeys(d.runtime).map(k => resFieldHtml('rs', k, d[k], def[k], lim[k], hint[k] + ' ')).join('')}</div>
             <div class="mg-formbar"><span class="mg-fstate" id="rs-state" aria-live="polite">No changes</span>
                 <button type="button" class="term-btn mg-lg" id="rs-all">Reset all to defaults</button>
                 <button type="submit" class="dk-primary mg-lg" id="rs-save" disabled>Review and save</button></div></form>`;
         const f = $('mgRes');
         bindRes(f, 'rs', def, lim, () => PANES.resources.update());
         $('rs-all').addEventListener('click', () => {
-            ['workers', 'max_memory_mb', 'cpu_quota'].forEach(k => { const b = qs(`[data-reset="${k}"]`, f); if (!b.disabled) b.click(); });
+            limitKeys(P.d.runtime).forEach(k => { const b = qs(`[data-reset="${k}"]`, f); if (!b.disabled) b.click(); });
             $('rs-all').focus();
         });
         f.addEventListener('submit', e => { e.preventDefault(); PANES.resources.save(); });
@@ -1618,7 +1645,7 @@ PANES.resources = {
     },
     collect() {
         const d = P.d, f = $('mgRes'), patch = {}, changes = [], errors = [];
-        ['workers', 'max_memory_mb', 'cpu_quota'].forEach(k => {
+        limitKeys(P.d.runtime).forEach(k => {
             const r = readRes(f, 'rs', k, P.lim[k]);
             if (r.err) errors.push(r.err);
             else if (r.value !== d[k]) {
@@ -1636,7 +1663,7 @@ PANES.resources = {
         $('rs-state').textContent = c.errors.length ? c.errors.length + (c.errors.length === 1 ? ' problem to fix' : ' problems to fix') : n ? n + (n === 1 ? ' unsaved change' : ' unsaved changes') : 'No changes';
         $('rs-state').classList.toggle('bad', c.errors.length > 0);
         $('rs-save').disabled = !n || c.errors.length > 0;
-        const allDef = ['workers', 'max_memory_mb', 'cpu_quota'].every(k => parseInt($('rs-' + k).value, 10) === P.def[k]);
+        const allDef = limitKeys(P.d.runtime).every(k => parseInt($('rs-' + k).value, 10) === P.def[k]);
         $('rs-all').disabled = allDef;
     },
     async save() {
@@ -2206,21 +2233,38 @@ function dockerReason() {
 // Offered once this server's ATS says what it found in the code: an older ATS does not know the setting.
 const entryOffered = () => D.v.runtime === 'python' && !!(D.insp && D.insp.data && 'entrypoint' in D.insp.data);
 function dRuntime() {
+    return `<div class="mg-form"><fieldset class="mg-fs"><legend>Runtime</legend><div class="mg-rtcards" role="radiogroup" aria-label="Runtime">${runtimeCards()}</div></fieldset>
+        <div class="mg-f" id="dd-entry-box"${entryOffered() ? '' : ' hidden'}><label for="dd-entry">App entry point</label><input class="filter-input" id="dd-entry" value="${esc(D.v.entrypoint || '')}" placeholder="app:app" spellcheck="false" autocapitalize="off">
+            <p class="mg-hint">${ENTRY_HINT}</p></div>
+        <div id="dd-build-box">${buildBox()}</div>
+        <p class="mg-hint">The runtime cannot be changed after deploy. Python, Node and static sites never need Docker.</p>
+        <p class="mg-hint" id="dd-insp" aria-live="polite">${inspectNote()}</p></div>`;
+}
+function runtimeCards() {
     const v = D.v, ok = dockerUsable(), oldAts = !!(D.insp && D.insp.data && !('app' in D.insp.data));
     const card = (id, title, desc, dis, why) => `<label class="mg-rtcard${dis ? ' off' : ''}"><input type="radio" name="dd-rt" value="${id}"${v.runtime === id ? ' checked' : ''}${dis ? ' disabled' : ''}${why ? ` aria-describedby="dd-rt-${id}-why"` : ''}>
         <span class="mg-rtc-t">${title}</span><span class="mg-rtc-d">${desc}</span>${why ? `<span class="mg-rtc-why" id="dd-rt-${id}-why">Unavailable: ${esc(why)}</span>` : ''}</label>`;
-    return `<div class="mg-form"><fieldset class="mg-fs"><legend>Runtime</legend><div class="mg-rtcards" role="radiogroup" aria-label="Runtime">
-        ${card('python', 'Python', 'Flask, Django, FastAPI and the like, in a virtualenv. Needs a requirements.txt.')}
+    return `${card('python', 'Python', 'Flask, Django, FastAPI and the like, in a virtualenv. Needs a requirements.txt.')}
         ${card('node', 'Node', 'A Node.js app, also one that is built first, such as Next.js, Nuxt or NestJS.')}
         ${card('static', 'Static site', 'Plain HTML, or a site that builds to files, such as Vite, Astro or React.', oldAts, oldAts ? 'the ATS on this server is too old. Update it first.' : '')}
         ${card('docker', 'Docker <span class="mg-opt">optional</span>', 'Builds the repository Dockerfile and runs it as a container, wrapped by systemd so start, stop and logs work the same.', !ok, ok ? '' : dockerReason())}
-        </div></fieldset>
-        <div class="mg-f" id="dd-entry-box"${entryOffered() ? '' : ' hidden'}><label for="dd-entry">App entry point</label><input class="filter-input" id="dd-entry" value="${esc(v.entrypoint || '')}" placeholder="app:app" spellcheck="false" autocapitalize="off">
-            <p class="mg-hint">${ENTRY_HINT}</p></div>
-        <div id="dd-build-box">${buildBox()}</div>
-        <p class="mg-hint">The runtime cannot be changed after deploy. Python and Node never need Docker.</p>
-        <p class="mg-hint" id="dd-insp" aria-live="polite">${inspectNote()}</p></div>`;
+        ${card('compose', 'Docker Compose', 'Several containers from a Compose file, run as one service: the website with its workers and a database of its own.', !!composeReason(), composeReason())}`;
 }
+// Docker Compose: what this server lacks for it, or nothing. Known once ATS has looked at the code.
+function composeReason() {
+    const tool = (mg.deps || {})['docker-compose'], d = D.insp && D.insp.data;
+    return d && !('compose' in d) ? 'the ATS on this server is too old. Update it first.' : !dockerUsable() ? dockerReason() : tool && !tool.ok ? 'Docker Compose is not installed on this server.' : '';
+}
+const composeFound = () => (D.insp && D.insp.data && D.insp.data.compose) || null;
+function composeBox() {
+    const c = composeFound(), tool = (mg.deps || {})['docker-compose'];
+    const install = dockerUsable() && tool && !tool.ok && tool.installable ? `<div class="mg-btnrow"><button type="button" class="term-btn" data-act="dep-install" data-dep="docker-compose">Install Docker Compose</button></div>` : '';
+    if (D.v.runtime !== 'compose') return c && c.web && composeReason() ? `<div class="mg-note warn" role="status"><b>This repository has a Compose file with its website in it.</b> To run it as it is meant, this server needs Docker Compose. Now: ${esc(composeReason())}${install}</div>` : '';
+    return !D.insp || !D.insp.data ? '' : !c ? '<div class="mg-note warn" role="status">There is no Compose file in the repository\'s main folder. Give its name below.</div>' : c.problem ? `<div class="mg-note warn" role="status">${esc(c.problem)}.</div>` : '';
+}
+// The variables that the Compose file asks for come as empty rows, so that nobody has to look them up.
+const deployEnv = () => { const c = composeFound(); return D.v.runtime === 'compose' && c ? Object.assign(Object.fromEntries((c.variables || []).map(k => [k, ''])), D.v.env) : D.v.env; };
+const unsetEnv = () => { const c = composeFound(); return D.v.runtime === 'compose' && c ? (c.variables || []).filter(k => !D.v.env[k]) : []; };
 // Filled in from what ATS found in the code; what is typed here wins.
 const buildOffered = () => !!(BUILD_FIELDS[D.v.runtime] && D.insp && D.insp.data && 'app' in D.insp.data);
 function buildFor(runtime) {
@@ -2235,18 +2279,20 @@ function nodeMissing() {
     return `<div class="mg-note warn" role="status"><b>${esc(why || 'This server needs a newer Node.js for this app.')}</b> Install one for the apps that need it; services that run now keep theirs.
         <div class="mg-btnrow">${nodeInstallHtml()}</div></div>`;
 }
-const buildBox = () => buildOffered() ? nodeMissing() + buildFieldsHtml('dd', D.v.runtime, D.v.build && D.v.build_for === D.v.runtime ? D.v.build : buildFor(D.v.runtime)) : '';
+const buildBox = () => composeBox() + (buildOffered() ? nodeMissing() + buildFieldsHtml('dd', D.v.runtime, D.v.build && D.v.build_for === D.v.runtime ? D.v.build : buildFor(D.v.runtime), composeFound()) : '');
 function paintBuild() { const box = $('dd-build-box'); if (box) box.innerHTML = buildBox(); }
 // Look at the repository once per repository and branch: runtime, ports and database, read on the server from a shallow clone.
 function inspectRepo() {
     const v = D.v, key = v.repo_url + '#' + v.branch;
     if (!v.repo_url || (D.insp && D.insp.key === key)) return D.insp && D.insp.promise;
     const insp = D.insp = { key, data: null, error: '' };
-    insp.promise = POST('/repo/inspect', { repo_url: v.repo_url, branch: v.branch, name: v.name }).then(r => {
+    insp.promise = POST('/repo/inspect', { repo_url: v.repo_url, branch: v.branch, name: v.name }).then(async r => {
+        if (!mg.deps) await loadDeps();                     // whether Docker works decides what can be chosen
         if (D.insp !== insp) return;
         if (r.ok) {
             insp.data = r.data;
-            if (r.data.runtime && !v.runtime_picked && (r.data.runtime !== 'docker' || dockerUsable())) v.runtime = r.data.runtime;
+            if (r.data.runtime && !v.runtime_picked && (r.data.runtime !== 'docker' || dockerUsable()) && (r.data.runtime !== 'compose' || !composeReason())) v.runtime = r.data.runtime;
+            const cards = qs('.mg-rtcards', $('mgDStep') || document); if (cards) cards.innerHTML = runtimeCards();
             if (r.data.container_port && !v.container_port_picked) v.container_port = r.data.container_port;
             if (r.data.database_mode && !v.database_picked) v.database_mode = r.data.database_mode;
             v.build = null; paintBuild();
@@ -2289,15 +2335,18 @@ function dAddress() {
             <p class="mg-hint">Local port on 127.0.0.1 that the Cloudflare route points to. Leave blank and ats picks the first free one from 8000.</p></div>
         ${dock ? `<div class="mg-f"><div class="mg-lbl-row"><label for="dd-cport">Container port</label>${defTag(df.container_port)}</div><input class="filter-input" id="dd-cport" type="number" inputmode="numeric" min="1" max="65535" value="${esc(v.container_port)}">
             <p class="mg-hint">The port your app listens on inside the container.</p></div>` : ''}
-        <fieldset class="mg-fs"><legend>Database</legend>
+        ${v.runtime === 'compose' ? `<div class="mg-note"><b>Database and files</b> The volumes and data folders of the Compose file are kept in ${dataFolder()}, and ATS backs them up. While a backup is made, the app pauses for a few seconds.</div>` : `<fieldset class="mg-fs"><legend>Database</legend>
             <label class="mg-radio"><input type="radio" name="dd-db" value="local"${(v.database_mode || 'local') === 'local' ? ' checked' : ''}> On this server <span class="mg-muted">(files such as SQLite; backed up by ATS)</span></label>
             <label class="mg-radio"><input type="radio" name="dd-db" value="remote"${v.database_mode === 'remote' ? ' checked' : ''}> On another host <span class="mg-muted">(a database URL; not backed up by ATS)</span></label>
-            <p class="mg-hint" id="dd-db-hint">${dbHint()}</p></fieldset>
+            <p class="mg-hint" id="dd-db-hint">${dbHint()}</p></fieldset>`}
     </div>`;
 }
+function dataFolder() {
+    const folder = D.insp && D.insp.data && D.insp.data.database_dir;
+    return folder ? `<code>${esc(folder)}</code>` : `<code>&lt;storage&gt;/database/${esc(D.v.name || '&lt;name&gt;')}</code>`;
+}
 function dbHint() {
-    const v = D.v, d = D.insp && D.insp.data, folder = d && d.database_dir;
-    const where = folder ? `<code>${esc(folder)}</code>` : `<code>&lt;storage&gt;/database/${esc(v.name || '&lt;name&gt;')}</code>`;
+    const v = D.v, d = D.insp && D.insp.data, where = dataFolder();
     const fixed = d && d.fixed_port_warning ? ' ' + esc(d.fixed_port_warning) : '';
     return ((v.database_mode || 'local') === 'local'
         ? `Keep the database files in ${where}. The app finds it in the <code>ATS_DATABASE_DIR</code> variable. It is the folder ATS backs up.`
@@ -2318,10 +2367,10 @@ function bAddress(b) {
 
 function dResources() {
     const v = D.v, df = defaultsOf(), lim = limitsOf();
-    const hint = { workers: 'Gunicorn workers (Python runtime). ', max_memory_mb: 'Process or container is killed above this. ', cpu_quota: '100% is one core. ' };
-    return `<div class="mg-form"><p class="mg-lead">Each field starts at the default from Settings. Change only what this service needs.</p>
-        <div class="mg-resbox">${['workers', 'max_memory_mb', 'cpu_quota'].map(k => resFieldHtml('dd', k, +v[k], df[k], lim[k], hint[k])).join('')}</div>
-        <div class="mg-f"><span class="mg-lbl">Environment variables <span class="mg-opt">optional</span></span>${envEditorHtml('dd', v.env)}</div>
+    const hint = { workers: 'Gunicorn workers (Python runtime). ', max_memory_mb: 'Process or container is killed above this. ', cpu_quota: '100% is one core. ' }, many = v.runtime === 'compose', unset = unsetEnv();
+    return `<div class="mg-form"><p class="mg-lead">Each field starts at the default from Settings. Change only what this service needs.${many ? ' The limits count for each container of the app.' : ''}</p>
+        <div class="mg-resbox">${limitKeys(v.runtime).map(k => resFieldHtml('dd', k, +v[k], df[k], lim[k], hint[k])).join('')}</div>
+        <div class="mg-f"><span class="mg-lbl">Environment variables ${unset.length ? '' : '<span class="mg-opt">optional</span>'}</span>${unset.length ? `<p class="mg-hint">The Compose file asks for ${unset.map(k => `<code>${esc(k)}</code>`).join(', ')}. Fill in what it needs, such as a password that you make up now.</p>` : ''}${envEditorHtml('dd', deployEnv())}</div>
         <label class="mg-switch"><input type="checkbox" id="dd-auto" role="switch"${v.auto_update ? ' checked' : ''}><span class="mg-track" aria-hidden="true"></span><span>Update automatically on every push to the branch</span></label>
     </div>`;
 }
@@ -2338,10 +2387,11 @@ function deployPayload() {
     if (v.runtime === 'docker') p.container_port = +v.container_port;
     if (entryOffered() && v.entrypoint) p.entrypoint = v.entrypoint;
     if (v.build && v.build_for === v.runtime && buildOffered()) Object.assign(p, v.build);        // empty ones too: they say that there is none
-    p.database_mode = v.database_mode || 'local';
+    p.database_mode = v.runtime === 'compose' ? 'local' : v.database_mode || 'local';
     if (v.tunnel === NEW_TUNNEL) p.new_tunnel = v.new_tunnel;
     else if (v.tunnel) p.tunnel = v.tunnel;
-    if (Object.keys(v.env).length) p.env = v.env;
+    const asked = new Set((composeFound() || {}).variables), env = Object.fromEntries(Object.entries(v.env).filter(([k, x]) => x || !asked.has(k)));      // an empty row that we put there is no answer
+    if (Object.keys(env).length) p.env = env;
     if (v.github_repo && v.repo_url === v.github_url) p.github_repo = v.github_repo;      // the Monitor checks the account can see it
     return p;
 }
@@ -2351,12 +2401,15 @@ function dReview() {
     return `<div class="mg-form"><div id="dd-err" class="mg-form-err" role="alert" ${D.err ? '' : 'hidden'}>${esc(D.err)}</div>
         ${dl([['Name', `<b>${esc(v.name)}</b>`], ['Repository', `<code>${esc(repoShort(v.repo_url))}</code>${v.github_repo ? ' <span class="mg-muted">private, cloned through gh on the server</span>' : /@/.test(v.repo_url.replace(/^git@/, '')) ? ' <span class="mg-muted">token hidden</span>' : ''}`], ['Branch', `<code>${esc(v.branch)}</code>`],
             ['Runtime', esc(RT[v.runtime])], ...(v.build && buildOffered() ? [v.build.build_command ? ['Build', `<code>${esc(v.build.build_command)}</code>`] : null, v.build.start_command ? ['Start', `<code>${esc(v.build.start_command)}</code>`] : null,
-                v.runtime === 'static' ? ['Serves', v.build.static_dir && v.build.static_dir !== '.' ? `<code>${esc(v.build.static_dir)}</code>` : 'the repository as it is'] : null, v.build.app_server === 'asgi' ? ['Kind of app', 'ASGI'] : null] : []), entryOffered() ? ['Entry point', `<code>${esc(v.entrypoint || 'app:app')}</code>`] : null, ['Address', `<a href="https://${esc(v.domain)}" target="_blank" rel="noopener noreferrer">https://${esc(v.domain)}</a>`],
+                v.runtime === 'static' ? ['Serves', v.build.static_dir && v.build.static_dir !== '.' ? `<code>${esc(v.build.static_dir)}</code>` : 'the repository as it is'] : null, v.build.app_server === 'asgi' ? ['Kind of app', 'ASGI'] : null,
+                v.runtime === 'compose' ? ['Visitors reach', (w => w ? `<code>${esc(w)}</code>` : 'the part that publishes a port')(v.build.compose_service || (composeFound() || {}).web) + (v.build.container_port ? ' on port ' + esc(v.build.container_port) : '')] : null,
+                v.build.compose_file ? ['Compose file', `<code>${esc(v.build.compose_file)}</code>`] : null] : []), entryOffered() ? ['Entry point', `<code>${esc(v.entrypoint || 'app:app')}</code>`] : null, ['Address', `<a href="https://${esc(v.domain)}" target="_blank" rel="noopener noreferrer">https://${esc(v.domain)}</a>`],
             mg.tunnels && mg.tunnels.tunnels.length ? ['Tunnel', v.tunnel === NEW_TUNNEL ? `new tunnel <b>${esc(v.new_tunnel.name)}</b> <span class="mg-muted">made while deploying</span>` : esc(tunnelName(v.tunnel || mg.tunnels.default))] : null,
             ['Port', v.port ? esc(v.port) : '<span class="mg-muted">first free from 8000</span>'], v.runtime === 'docker' ? ['Container port', esc(v.container_port)] : null,
-            ['Workers', esc(v.workers) + tag('workers')], ['Max memory', fmtMem(+v.max_memory_mb) + tag('max_memory_mb')], ['CPU quota', esc(v.cpu_quota) + '%' + tag('cpu_quota')],
+            v.runtime === 'compose' ? null : ['Workers', esc(v.workers) + tag('workers')], ['Max memory', fmtMem(+v.max_memory_mb) + tag('max_memory_mb')], ['CPU quota', esc(v.cpu_quota) + '%' + tag('cpu_quota')],
             ['Environment', Object.keys(v.env).length ? Object.keys(v.env).map(k => `<code>${esc(k)}</code>`).join(' ') + ' <span class="mg-muted">values hidden</span>' : '<span class="mg-muted">none</span>'],
-            ['Database', (v.database_mode || 'local') === 'local' ? 'on this server, backed up' : 'on another host, not backed up by ATS'],
+            unsetEnv().length ? ['Still empty', `<span class="mg-bad">${unsetEnv().map(k => `<code>${esc(k)}</code>`).join(' ')}</span> <span class="mg-muted">the Compose file asks for it</span>`] : null,
+            ['Database', v.runtime === 'compose' ? 'volumes on this server, backed up' : (v.database_mode || 'local') === 'local' ? 'on this server, backed up' : 'on another host, not backed up by ATS'],
             ['Auto-update', v.auto_update ? 'on' : 'off']])}
         <p class="mg-note">Deploy runs on the server and keeps going if you close this window. If a step fails, nothing half-deployed is left behind.</p></div>`;
 }
@@ -2389,7 +2442,7 @@ function deployValidate(i) {
         }
     } else if (i === 3) {
         const lim = limitsOf();
-        ['workers', 'max_memory_mb', 'cpu_quota'].forEach(k => { if (readRes(b, 'dd', k, lim[k]).err) ok = false; });
+        limitKeys(v.runtime).forEach(k => { if (readRes(b, 'dd', k, lim[k]).err) ok = false; });
         if (readEnv(b, 'dd').errors.length) ok = false;
     }
     if (!ok) { const first = qs('.invalid', b); if (first) first.focus(); }
@@ -3055,6 +3108,7 @@ const DEP_INFO = {
     rclone: ['rclone', 'This installs the <code>rclone</code> package from your distribution. You still configure the Google Drive remote on that server with <code>rclone config</code>.'],
     git: ['git', 'This installs the <code>git</code> package from your distribution.'],
     node: ['Node.js', 'This installs the <code>nodejs</code> and <code>npm</code> packages from your distribution, for services with the Node runtime.'],
+    'docker-compose': ['Docker Compose', 'This installs the package with Docker Compose that belongs to the Docker on that server. It runs apps that are made of several containers.'],
     'nodejs-lts': ['Node.js for newer apps', 'This downloads the current long-term version of Node.js from <code>nodejs.org</code>, checks it, and keeps it in a folder of ATS\'s own. Only services that need a newer Node.js than the server\'s own use it, from their next build.'],
     npm: ['npm', 'This installs the <code>nodejs</code> and <code>npm</code> packages from your distribution, for services with the Node runtime.'],
     cloudflared: ['cloudflared', 'This adds Cloudflare\'s own signed package repository (<code>pkg.cloudflare.com</code>) to the server and installs <code>cloudflared</code> from it, the program that runs your tunnels.']

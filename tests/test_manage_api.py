@@ -339,6 +339,22 @@ class TestValidation(Base):
         self.assertEqual((deploy['runtime'], deploy['build_command'], deploy['start_command'], deploy['static_dir']), ('auto', 'npm run build', None, None))     # an empty one says: none
         self.assertEqual({k: v for k, v in sent['services.build'].items() if k[0] != '_'}, {'app_server': 'asgi', 'build_command': None, 'name': 'alpha'})
 
+    def test_a_compose_app_reaches_ats(self):
+        r = self.c.post('/api/manage/services', json=self.good_deploy(runtime='compose', compose_service='web', compose_file='', container_port=None), headers=H)
+        self.assertEqual(r.status_code, 202)
+        self.assertEqual(self.c.post('/api/manage/services/alpha/build', json={'compose_service': 'site', 'container_port': 3000}, headers=H).status_code, 202)
+        for _ in range(100):
+            if len(self.calls()) == 2: break
+            time.sleep(.05)
+        sent = {c['argv'][1]: json.loads(c['stdin']) for c in self.calls()}
+        deploy = sent['services.deploy']
+        self.assertEqual((deploy['runtime'], deploy['compose_service'], deploy['compose_file']), ('compose', 'web', None))
+        self.assertNotIn('container_port', deploy)                       # the Compose file says it
+        self.assertEqual({k: v for k, v in sent['services.build'].items() if k[0] != '_'}, {'compose_service': 'site', 'container_port': 3000, 'name': 'alpha'})
+        self.reject('post', '/api/manage/services/alpha/build', {'container_port': 70000})
+        self.reject('post', '/api/manage/services/alpha/build', {'container_port': '80; x'})
+        self.reject('post', '/api/manage/services/alpha/build', {'compose_file': 'a\nb.yml'})
+
     def test_delete_requires_typed_name(self):
         u = '/api/manage/services/alpha'
         self.reject('delete', u, {})
