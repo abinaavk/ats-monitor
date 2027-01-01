@@ -83,7 +83,8 @@ const params = new URLSearchParams(location.search);
 const S = { look: params.get('look') || store.get('look', 'bench'), theme: params.get('theme') || store.get('theme', ''), page: 'overview', site: '', tab: 'overview', section: 'Alerts', server: 'all', filter: 'all', query: '', sort: 'problem', busy: {}, dirty: false, open: '', range: '24h', peek: '', hour: null, fresh: true };
 const LOOKS = {};
 const phone = () => innerWidth <= 760;
-const dark = () => S.theme ? S.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+const GIVEN = document.documentElement.dataset.theme || '';        // the page around this one may have chosen
+const dark = () => S.theme || GIVEN ? (S.theme || GIVEN) === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 const shown = () => SITES.filter(s => S.server === 'all' || s.server === S.server);
 const broken = s => s.status !== 'running' || !s.deployOk;
 const word = s => S.busy[s.name] ? ['wait', S.busy[s.name]] : s.status === 'stopped' ? ['bad', 'Stopped'] : ['ok', 'Running'];
@@ -159,7 +160,7 @@ const ACTS = {
     stop: n => ask(`Stop ${n}?`, 'Visitors see the “Back soon” page until you start it again.', 'Stop ' + n, () => work(site(n), 'Stopping', n + ' is stopped', () => { Object.assign(site(n), { status: 'stopped', stoppedAt: 0.01 }); }, 900), true),
     redeploy: n => work(site(n), 'Updating', n + ' is up to date', () => { site(n).deployOk = true; site(n).deployed = 0.01; }, 2200),
     delete: n => ask(`Delete ${n}?`, 'Its code, settings and address go away. Its backups stay for 30 days.', 'Delete ' + n, () => toast('This is a preview: nothing is deleted'), true),
-    logs: n => { location.hash = '#/service/' + n + '/logs'; }, space: () => toast('Docker, Free up space opens here'), say: t => toast(t), deploy: () => toast('The form for a new site opens here'),
+    logs: n => goTo('#/service/' + n + '/logs'), space: () => toast('Docker, Free up space opens here'), say: t => toast(t), deploy: () => toast('The form for a new site opens here'),
     filter: k => { S.filter = k; }, sort: k => { S.sort = k; }, clear: () => { S.filter = 'all'; S.query = ''; }, server: k => { S.server = k; S.open = ''; }, open: k => { S.open = S.open === k ? '' : k; }, range: k => { S.range = k; }, peek: n => { S.peek = S.peek === n ? '' : n; S.fresh = true; },
     toggle: id => { const [a, b] = id.split('.'), all = a === 'to' ? ALERTS.to : ALERTS.when.flatMap(x => x[1]), r = all.find(x => x.id === b); r.on = !r.on; S.dirty = true; },
     test: n => toast('Test sent to ' + n), save: () => { S.dirty = false; CLEAN = JSON.stringify(ALERTS); toast('Alert settings saved'); }, undo: () => { S.dirty = false; Object.assign(ALERTS, JSON.parse(CLEAN)); toast('Changes undone'); },
@@ -199,8 +200,10 @@ function listFinder() {
 }
 
 // ── drawing ─────────────────────────────────────────────────
+let here = location.hash;            // kept here: the address bar of a shared page does not carry it
+function goTo(to) { here = to; read(); draw(); scrollTo(0, 0); }
 function read() {
-    const [page = 'overview', a = '', b = ''] = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent);
+    const [page = 'overview', a = '', b = ''] = here.replace(/^#\//, '').split('/').map(decodeURIComponent);
     S.page = page || 'overview'; S.open = ''; S.peek = ''; S.hour = null; S.fresh = true;
     if (page === 'service') { S.site = site(a) ? a : 'shop'; S.tab = TABS.some(t => t[0] === b) ? b : 'overview'; }
     if (page === 'settings') S.section = a || (phone() ? '' : 'Alerts');
@@ -221,7 +224,7 @@ function draw() {
     const bar = document.getElementById('pick');
     if (bar) bar.innerHTML = `<b>Look</b>${Object.entries(LOOKS).map(([k, l], i) => act('look:' + k, `<span>${i + 1}</span> ${l.name}`, '', `aria-pressed="${S.look === k}"`)).join('')}<span class="push"></span>${act('theme:' + (dark() ? 'light' : 'dark'), dark() ? 'Light' : 'Dark')}`;
 }
-addEventListener('hashchange', () => { read(); draw(); scrollTo(0, 0); });
+document.addEventListener('click', e => { const a = e.target.closest('a[href^="#/"]'); if (a) { e.preventDefault(); goTo(a.getAttribute('href')); } });
 let wide = innerWidth > 760; addEventListener('resize', () => { if (wide !== innerWidth > 760) { wide = !wide; read(); draw(); } });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
 function begin() { if (!LOOKS[S.look]) S.look = 'bench'; if (params.has('shot')) document.documentElement.classList.add('shot'); wear(); read(); draw(); }

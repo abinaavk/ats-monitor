@@ -42,5 +42,17 @@ with sync_playwright() as p:
                     g.keyboard.press('/'); g.wait_for_timeout(300); g.screenshot(path=str(out / f'{look}-9-find-{kind}-{theme}.png')); g.keyboard.press('Escape')
                     g.evaluate("document.querySelector('[data-act=\"start:radio\"]').click()"); g.wait_for_timeout(1900); ok = g.evaluate("document.querySelector('h1').textContent"); print(look, kind, 'after Start:', ok) if 'up' not in ok else None
                 c.close()
+        # Every link and button of the preview, with the strip on, as a person would press them.
+        for w, hh in ((1440, 900), (390, 844)):
+            c = b.new_context(viewport={'width': w, 'height': hh}, device_scale_factor=2 if w < 500 else 1, is_mobile=w < 500, has_touch=w < 500); g = c.new_page(); g.on('pageerror', lambda e: print('ERROR', look, str(e)[:300])); g.goto(f'{base}?look={look}&theme=light'); g.wait_for_timeout(300)
+            g.screenshot(path=str(out / f'{look}-strip-{w}.png')); h1 = lambda: g.evaluate("(document.querySelector('main h1') || document.querySelector('header h1, .l-phead span, .r-ptop > span')).textContent.trim()"); way = []
+            g.locator('a[href="#/services"]:visible').first.click(); g.wait_for_timeout(120); way.append(h1())
+            g.fill('#q', 'sho'); g.wait_for_timeout(120); way.append(g.locator('a[data-row]').count()); g.locator('a[href="#/service/shop"]:visible').first.click(); g.wait_for_timeout(120); way.append(h1())
+            g.locator('a[role=tab]', has_text='Logs').click(); g.wait_for_timeout(120); way.append(g.locator('.log li').count())
+            g.locator('[data-act="open:m:shop"]').first.click(); g.wait_for_timeout(120); g.locator('.menu [data-act="stop:shop"]').click(); g.wait_for_timeout(200); g.locator('#ask button[value=yes]').click(); g.wait_for_timeout(1400); way.append(g.locator('.state.bad').count() > 0)
+            g.locator('a[href="#/settings"]:visible').first.click(); g.wait_for_timeout(120); g.locator('a[href="#/settings/Alerts"]:visible').first.click(); g.wait_for_timeout(120); g.locator('[data-act="toggle:to.ntfy"]').click(); g.wait_for_timeout(120); way.append(g.locator('.savebar').count()); g.locator('[data-act=save]').click(); g.wait_for_timeout(150); way.append(g.locator('.savebar').count())
+            g.locator('[data-act^="theme:"]').click(); g.locator('[data-act="look:rack"]').click(); g.wait_for_timeout(200); way.append(g.evaluate("document.documentElement.dataset.look + ' ' + document.documentElement.dataset.theme"))
+            if look == 'line' and w > 500: g.locator('[data-act="look:line"]').click(); g.locator('a[href="#/overview"]:visible').first.click(); g.wait_for_timeout(200); g.mouse.move(700, 500); g.wait_for_timeout(100); way.append(g.evaluate("document.querySelector('.cursor b').textContent")); g.screenshot(path=str(out / 'line-cursor.png'))
+            print('WAY', look, w, way); c.close()
     b.close()
 print('done')
