@@ -11,7 +11,8 @@ class AtsApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        model = AppModel(Vault(this))
+        model = AppModel(Vault(this)) { Alerts.apply(this) }
+        Alerts.apply(this)
         // Lock again after the whole app has been in the background for a while (see LockPolicy).
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = model.onResume(System.currentTimeMillis())

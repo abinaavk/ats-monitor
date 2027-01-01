@@ -1,7 +1,15 @@
 package com.abinaavk.atsmonitor
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
@@ -63,8 +71,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.abinaavk.atsmonitor.core.AlertMode
 import com.abinaavk.atsmonitor.core.AppLock
 import com.abinaavk.atsmonitor.core.MonitorError
 import com.abinaavk.atsmonitor.core.ServerSummary
@@ -79,6 +89,40 @@ private val Bad = Color(0xFFF87171)
 
 class MainActivity : FragmentActivity() {
     private val model get() = (application as AtsApp).model
+
+    /** The pace chosen in Settings while Android asks whether this app may show notifications. */
+    private var wantedAlerts: AlertMode? = null
+    private val askForNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        val mode = wantedAlerts
+        wantedAlerts = null
+        if (allowed && mode != null) turnAlertsOn(mode)
+        else if (!allowed) model.say("Android doesn't let this app show notifications. Allow them in the phone's settings, then choose again.")
+    }
+
+    private fun chooseAlerts(mode: AlertMode) {
+        when {
+            mode == AlertMode.OFF -> model.setAlerts(mode)
+            Alerts.allowed(this) -> turnAlertsOn(mode)
+            Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED -> {
+                wantedAlerts = mode
+                askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            else -> model.say("Notifications from this app are switched off in the phone's settings. Allow them there, then choose again.")
+        }
+    }
+
+    private fun turnAlertsOn(mode: AlertMode) = model.setAlerts(mode) { if (mode == AlertMode.NOW && !Alerts.unrestricted(this)) askToStayAwake() }
+
+    /** Android's own question whether the app may keep running with the screen off. */
+    @SuppressLint("BatteryLife")          // the app holds one quiet connection, which is what this setting is for
+    private fun askToStayAwake() {
+        runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+            .onFailure { model.say("Open the phone's settings for this app and turn battery saving off for it.") }
+    }
+
+    private fun openNotificationSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -306,6 +350,9 @@ class MainActivity : FragmentActivity() {
             TextButton({ model.changeAddress() }) { Text("Change Monitor address") }
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
+            AlertsChoice(busy)
+            HorizontalDivider()
+            Spacer(Modifier.height(12.dp))
             Text("Unlock this phone with", color = Muted, style = MaterialTheme.typography.labelLarge)
             val current = model.lock
             listOf(
@@ -353,6 +400,44 @@ class MainActivity : FragmentActivity() {
             confirmButton = { TextButton({ confirmSignOut = false; model.signOut() }) { Text("Sign out") } },
             dismissButton = { TextButton({ confirmSignOut = false }) { Text("Cancel") } },
         )
+    }
+
+    @Composable
+    private fun AlertsChoice(busy: Boolean) {
+        val mode by model.alertMode.collectAsState()
+        // Both are changed outside the app, so they are read again each time it comes back to the front.
+        var allowed by remember { mutableStateOf(true) }
+        var awake by remember { mutableStateOf(true) }
+        LifecycleResumeEffect(mode) {
+            allowed = Alerts.allowed(this@MainActivity)
+            awake = Alerts.unrestricted(this@MainActivity)
+            onPauseOrDispose { }
+        }
+        Text("Alerts on this phone", color = Muted, style = MaterialTheme.typography.labelLarge)
+        listOf(
+            AlertMode.OFF to "Off",
+            AlertMode.QUARTER to "Every 15 minutes",
+            AlertMode.NOW to "Right away",
+        ).forEach { (value, label) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(mode == value, { if (mode != value) chooseAlerts(value) }, enabled = !busy)
+                Text(label, color = Ink)
+            }
+        }
+        Text(when (mode) {
+            AlertMode.OFF -> "Get a notification when a server goes down, a site fails or a backup goes wrong. Your Monitor sends it itself: no other app or account is needed."
+            AlertMode.QUARTER -> "Uses very little battery. While the phone sleeps, Android may look less often."
+            AlertMode.NOW -> "Keeps one quiet connection to your Monitor, and Android shows a small notice while it does. You can hide that notice: hold it and turn \"Listening\" off."
+        }, color = Muted, style = MaterialTheme.typography.bodySmall)
+        if (mode != AlertMode.OFF && !allowed) {
+            Text("Android hides this app's notifications, so you would not see any alert.", color = Bad, style = MaterialTheme.typography.bodySmall)
+            TextButton({ openNotificationSettings() }) { Text("Allow notifications") }
+        }
+        if (mode == AlertMode.NOW && allowed && !awake) {
+            Text("Android may put this app to sleep to save battery. Alerts could then come late.", color = Bad, style = MaterialTheme.typography.bodySmall)
+            TextButton({ askToStayAwake() }) { Text("Let it keep running") }
+        }
+        Spacer(Modifier.height(12.dp))
     }
 
     @Composable

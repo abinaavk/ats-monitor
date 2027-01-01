@@ -2,6 +2,7 @@ package com.abinaavk.atsmonitor
 
 import android.os.Build
 import android.webkit.CookieManager
+import com.abinaavk.atsmonitor.core.AlertMode
 import com.abinaavk.atsmonitor.core.AppLock
 import com.abinaavk.atsmonitor.core.LockPolicy
 import com.abinaavk.atsmonitor.core.MonitorAddress
@@ -28,7 +29,8 @@ sealed interface Screen {
     data object Home : Screen
 }
 
-class AppModel(private val vault: Vault) {
+/** [alertsChanged] starts or stops what the phone's alerts need, after they were turned on, off or to another pace. */
+class AppModel(private val vault: Vault, private val alertsChanged: () -> Unit) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val policy = LockPolicy()
 
@@ -44,6 +46,9 @@ class AppModel(private val vault: Vault) {
     /** Bumped on every new session, so the web view reloads with fresh cookies. */
     private val _sessionId = MutableStateFlow(0)
     val sessionId: StateFlow<Int> = _sessionId
+
+    private val _alertMode = MutableStateFlow(vault.alertMode)
+    val alertMode: StateFlow<AlertMode> = _alertMode
 
     var client: MonitorClient? = vault.address?.let { MonitorClient(it) }
         private set
@@ -68,7 +73,10 @@ class AppModel(private val vault: Vault) {
         if (!withContext(Dispatchers.IO) { candidate.probe() }) {
             throw MonitorError("${address.host} didn't answer like an ATS Monitor. Check the address.")
         }
-        if (vault.address != address) vault.forget()
+        if (vault.address != address) {
+            vault.forget()
+            alertsStopped()
+        }
         vault.address = address
         client = candidate
         _screen.value = Screen.SignIn
@@ -94,6 +102,7 @@ class AppModel(private val vault: Vault) {
         }
         _sessionId.value += 1
         _screen.value = Screen.Home
+        renewAlerts()
     }
 
     /** A credential waiting for the fingerprint prompt to protect it (first sign-in with lock "fingerprint"). */
@@ -122,6 +131,7 @@ class AppModel(private val vault: Vault) {
         withContext(Dispatchers.IO) { c.unlock() }
         _sessionId.value += 1
         _screen.value = Screen.Home
+        renewAlerts()
     }
 
     fun fingerprintUnavailable() {
@@ -136,6 +146,7 @@ class AppModel(private val vault: Vault) {
         try {
             withContext(Dispatchers.IO) { c.unlock() }
             _sessionId.value += 1
+            renewAlerts()
         } catch (e: MonitorError) {
             _message.value = e.message
             _screen.value = Screen.SignIn
@@ -198,6 +209,39 @@ class AppModel(private val vault: Vault) {
         }
     }
 
+    /** When this phone gets alerts. The Monitor makes a new key each time, and an earlier one stops working. */
+    fun setAlerts(mode: AlertMode, done: () -> Unit = {}) = work {
+        turnAlerts(mode)
+        done()
+        _message.value = when (mode) {
+            AlertMode.OFF -> "This phone gets no alerts."
+            AlertMode.QUARTER -> "This phone looks for alerts every 15 minutes."
+            AlertMode.NOW -> "Alerts come to this phone right away."
+        }
+    }
+
+    private suspend fun turnAlerts(mode: AlertMode) {
+        val c = client ?: throw MonitorError("Not signed in", 401)
+        val key = withContext(Dispatchers.IO) { c.setAlerts(mode) }
+        if (mode == AlertMode.OFF) vault.forgetAlertKey() else key.key?.let { vault.storeAlertKey(it, key.last) }
+        vault.alertMode = mode
+        _alertMode.value = mode
+        alertsChanged()
+    }
+
+    /** The Monitor ended this phone's key (signed out from Devices, password changed): signing in again brings the alerts back as they were. */
+    private fun renewAlerts() {
+        if (vault.alertMode == AlertMode.OFF || vault.readAlertKey() != null) return
+        scope.launch { try { turnAlerts(vault.alertMode) } catch (e: MonitorError) { _message.value = "Alerts: ${e.message}" } }
+    }
+
+    private fun alertsStopped() {
+        _alertMode.value = AlertMode.OFF
+        alertsChanged()
+    }
+
+    fun say(text: String) { _message.value = text }
+
     fun changePassword(current: String, new: String) = work {
         val c = client ?: throw MonitorError("Not signed in", 401)
         withContext(Dispatchers.IO) { c.changePassword(current, new) }
@@ -208,6 +252,7 @@ class AppModel(private val vault: Vault) {
         client?.let { withContext(Dispatchers.IO) { it.signOut() } }
         CookieManager.getInstance().removeAllCookies(null)
         vault.forget()
+        alertsStopped()
         _screen.value = Screen.SignIn
     }
 

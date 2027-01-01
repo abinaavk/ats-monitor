@@ -1006,7 +1006,7 @@ function bindRes(root, ns, defs, lims, onChange) {
 // ═══════════════════════════════════════════════════════════
 //   SERVICE PANEL (drawer on desktop, full-screen sheet on phone)
 // ═══════════════════════════════════════════════════════════
-const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['jobs', 'Jobs'], ['tests', 'Test copies'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
+const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['visits', 'Visits'], ['jobs', 'Jobs'], ['tests', 'Test copies'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
 const TAB_ALIAS = { resources: 'config' };      // Resources is a section of Configuration now
 const P = { name: null, gen: 0, tab: 'overview', d: null, busy: null, inited: new Set(), dirty: {}, timers: {}, logs: null, bk: null, hook: null, dp: null };
 let panelReturn = null;
@@ -1767,6 +1767,11 @@ PANES.logs = {
 PANES.jobs = {
     init() { window.atsBackground.open($('mgp-jobs'), P.name); },
     show() { window.atsBackground.follow(() => panelOpen() && P.tab === 'jobs'); }
+};
+// Visits and errors over time, as Cloudflare counted them (visits.js)
+PANES.visits = {
+    init() { window.atsVisits.open($('mgp-visits'), P.name); },
+    show() {}
 };
 // Test copies of a branch or pull request (previews.js)
 PANES.tests = {

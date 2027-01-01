@@ -1,10 +1,11 @@
-# Only what the Monitor runs. .git is left out except for the three places that say which version this is.
+# Only what the Monitor runs. .git is left out except for the places that say which version this is.
 .git/*
 !.git/HEAD
 !.git/packed-refs
 !.git/refs
 .git/refs/*
 !.git/refs/heads
+!.git/refs/tags
 .github
 .env
 .env.*
