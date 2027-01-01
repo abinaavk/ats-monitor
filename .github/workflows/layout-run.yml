@@ -16,11 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ref: main, shard: 0, name: main, ats: main, only: 'browser_servers'}
-          - {ref: claude/monitor-layout, shard: 0, name: layout, ats: main, only: 'browser_servers'}
-          - {ref: claude/layout-merged, shard: 0, name: merged, ats: claude/app-store, only: .}
-          - {ref: claude/layout-merged, shard: 1, name: merged, ats: claude/app-store, only: .}
-          - {ref: claude/layout-merged, shard: 2, name: merged, ats: claude/app-store, only: .}
+          - {ref: main, shard: 0, name: main, ats: main, only: none}
+          - {ref: claude/monitor-layout, shard: 0, name: layout, ats: main, only: 'browser_(servers|pairing|accessibility)'}
+          - {ref: claude/layout-merged, shard: 0, name: merged, ats: claude/app-store, only: 'browser_(servers|pairing|layout)'}
     steps:
       - uses: actions/checkout@v4
         with: {path: ats-monitor, ref: "${{ matrix.ref }}", fetch-depth: 0}
@@ -44,7 +42,7 @@ jobs:
           mkdir -p "$OUT"
           one() { n=$(basename "$1" .py); mkdir -p "$OUT/$n"; s=$(date +%s); SHOTS="$OUT/$n" timeout 400 python "$1" > "$OUT/$n.log" 2>&1; echo "$? $n $(( $(date +%s) - s ))s" | tee -a "$OUT/results.txt"; }
           export -f one
-          if [ "$ONLY" = browser_servers ]; then for i in 1 2 3; do cp tests/browser_servers.py tests/browser_servers$i.py; done; ls tests/browser_servers[123].py; else ls tests/browser_*.py | grep -v browser_kit | awk -v s="$SHARD" 'NR % 3 == s'; fi | xargs -P 3 -I{} bash -c 'one {}'
+          touch "$OUT/results.txt"; { ls tests/browser_*.py | grep -E "$ONLY" || true; } | xargs -r -P 3 -I{} bash -c 'one {}'
           if [ "$SHARD" = 0 ]; then
             mkdir -p "$OUT/pictures"; [ "$REF" = claude/layout-merged ] || cp "$GITHUB_WORKSPACE/layout/tests/browser_layout.py" tests/browser_layout.py
             LAYOUT_PICTURES=1 SHOTS="$OUT/pictures" timeout 300 python tests/browser_layout.py > "$OUT/pictures.log" 2>&1 || tail -20 "$OUT/pictures.log"
