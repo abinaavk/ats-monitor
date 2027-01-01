@@ -1,5 +1,5 @@
 'use strict';
-// Settings → Git, DNS & backups → Pushes: where Git hosts send pushes, each connected repository with its last push, the webhooks on
+// Settings → Git & DNS → Pushes: where Git hosts send pushes, each connected repository with its last push, the webhooks on
 // the repositories (looked at, or put right, when asked) and the search for pushes that never arrived. Only in control mode.
 (() => {
     const $ = id => document.getElementById(id);

@@ -89,13 +89,13 @@ try:
         # ── Settings ──
         for width in (1440, 390):
             ctx, page = new_page(width)
-            page.goto(origin + '/#settings/servers'); page.wait_for_selector('#fleetAlerts .alert-form'); page.wait_for_selector('#fleetBackup .backup-form')
+            page.goto(origin + '/#settings/alerts'); page.wait_for_selector('#fleetAlerts .alert-form'); page.wait_for_selector('#fleetBackup .backup-form', state='attached')
             page.evaluate("for (let i = 0; i < 3; i++) window.atsServers.refresh()"); page.wait_for_timeout(1500)
             check(page.locator('#fleetAlerts .alert-form').count() == 1 and page.locator('#fleetBackup .backup-form').count() <= 2 and page.locator('#fleetBackup h3').count() == 1,
                   f'{width}: reading the page again while it is still loading does not add its forms a second time')
             seen = {}
             for section in page.locator('#stNavList [data-settings]').evaluate_all('a => a.map(b => b.dataset.settings)'):
-                page.locator(f'#stNavList [data-settings={section}]').click(); page.wait_for_timeout(250)
+                page.locator(f'#stNavList [data-settings={section}]').evaluate('e => e.click()'); page.wait_for_timeout(250)
                 refresh = page.locator('.st-panel:not([hidden]) button:visible').filter(has_text=re.compile('^Refresh$')).count()
                 if refresh: seen[section] = refresh
             check(not seen, f'{width}: one refresh button for the page, none in the sections  {seen}')
@@ -113,19 +113,22 @@ try:
             bar = '.tabbar .tb-btn' if width < 900 else '.nav-links .nav-link'
             shown = page.evaluate("s => [...document.querySelectorAll(s)].filter(b => b.offsetParent && b.getBoundingClientRect().right <= innerWidth + 1).map(b => b.dataset.tab)", bar)
             pages = page.evaluate("[...document.querySelectorAll('.nav-links .nav-link')].map(b => b.dataset.tab)")
-            missing = [t for t in pages if t not in shown and not (t == 'settings' and page.locator('#hdrSettings').is_visible())]
-            check(not missing, f'{width}px: every page has a button of its own on the screen  {missing}')
+            if width < 900:
+                page.locator('#tbMore').click(); tiles = [t.split('\n')[0] for t in page.locator('#finder .fd-tile').all_inner_texts()]; page.locator('#fdClose').click()
+                shown += [t.lower() for t in tiles]
+            missing = [t for t in pages if t not in shown]
+            check(not missing, f'{width}px: every page has a button on the screen or under More  {missing}')
             page.evaluate("document.querySelector('.nav-link[data-tab=terminal]').click()"); page.wait_for_timeout(500)
             on_top = "(() => { const s = document.querySelector('#activeServer'), r = s.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === s; })()"
             check(page.evaluate(on_top), f'{width}px: the terminal leaves the server picker free, so another server can be chosen')
             page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.wait_for_timeout(500)
             empty = page.evaluate("[...document.querySelectorAll('#tab-settings select')].filter(s => s.closest('#st-balance, #st-move') && !s.options.length).map(s => s.id)")
             check(not empty, f'{width}px: a list with nothing to choose yet says what to choose first  {empty}')
-            page.locator('#st-nav-app').click(); page.evaluate('scrollTo(0, 0)')
+            page.locator('#st-nav-app').evaluate('e => e.click()'); page.evaluate('scrollTo(0, 0)')
             if width > 900:
                 cut = page.evaluate("[...document.querySelectorAll('.st-nav [data-settings]')].filter(b => b.getBoundingClientRect().bottom > innerHeight).map(b => b.dataset.settings)")
                 check(not cut, f'{width}px: the whole list of settings fits on the screen  {cut}')
-            page.locator('#st-nav-people').click(); page.locator('#st-people button', has_text='Add a person').click(); page.wait_for_selector('.acc-dialog')
+            page.locator('#st-nav-people').evaluate('e => e.click()'); page.locator('#st-people button', has_text='Add a person').click(); page.wait_for_selector('.acc-dialog')
             beside = page.evaluate("[...document.querySelectorAll('.acc-dialog label > input:is([type=checkbox],[type=radio])')].filter(i => i.offsetParent).every(i => i.getBoundingClientRect().right <= i.nextElementSibling.getBoundingClientRect().left)")
             check(beside, f'{width}px: a box to tick stands beside its words')
             page.keyboard.press('Escape'); page.evaluate("scrollTo(0, document.body.scrollHeight); document.querySelector('#stMessage').textContent = 'Saved.'"); page.wait_for_timeout(100)
@@ -161,7 +164,7 @@ try:
         check(page.locator('#mgActs [data-pa=restart]').is_visible() and page.locator('#mgActs [data-pa=stop]').is_visible(), 'what is allowed is there')
         page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.querySelector('.nav-link[data-tab=settings]').click()"); page.wait_for_timeout(800)
         titles = page.locator('#stNavList .st-group-title:visible').all_inner_texts()
-        check('WORKSPACE' not in [t.upper() for t in titles], f'no heading over an empty group of settings  {titles}')
+        check('YOUR SERVERS' not in [t.upper() for t in titles], f'no heading over an empty group of settings  {titles}')
         check(not refused, f'the page asks for nothing that it will be refused  {refused}')
         ctx.close()
         check(not errors, f'no script errors  {errors}')

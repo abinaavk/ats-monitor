@@ -1,9 +1,7 @@
 # Services page (formerly the Manage tab)
 
-The Monitor has six pages: **Overview** (server health, health checks and the fleet strip), **Services**,
-**Docker**, **Terminal**, **Activity** (audit trail, alerts, ATS and security logs, raw tables) and
-**Settings** (This server, account, devices, preferences). Services appears immediately after Overview on
-desktop and in the phone tab bar. Server settings and host tools are edited in Settings → This server.
+Which page holds what, and how the menus are ordered: [where-things-are.md](where-things-are.md). Server settings and host tools are
+edited in Settings → This server.
 Each service's CPU and memory trends are on the Overview tab of its panel; deploy history, rollback,
 health checks and backup schedules are on its "Deploys & health" tab.
 It calls the ATS CLI through `manage_api.py`; deployment and server operations
@@ -89,7 +87,7 @@ image before restarting the service.
 ## Updated by pushes
 
 The Monitor receives the pushes. A site deployed from it is connected to its repository by itself; for any other, open
-**Git & Webhook** and press **Connect webhook**. The Monitor adds the webhook with the Git account connected in Settings → Git, DNS &
+**Git & Webhook** and press **Connect webhook**. The Monitor adds the webhook with the Git account connected in Settings → Git &
 backups. Where that account cannot reach the repository, the tab shows the address and the secret to add there by hand
 (`application/json`, push events only). Only pushes to the configured branch update the service. **Rotate secret** changes the
 secret on both sides. How pushes travel, and what happens to one that never arrives: [docker.md](docker.md#pushes).

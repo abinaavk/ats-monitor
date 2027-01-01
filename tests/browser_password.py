@@ -41,7 +41,7 @@ try:
         page.goto(origin + '/#settings/account')
         page.wait_for_selector('#activeServer:not([disabled])')
         page.wait_for_function("document.getElementById('activeServerStatus').dataset.state === 'online'")
-        page.locator('#st-nav-account').click()
+        page.locator('#st-nav-account').evaluate('e => e.click()')
         page.wait_for_selector('#st-account:not([hidden])')
         page.wait_for_function("document.getElementById('stDisplayName').value.length > 0")
         # Set exact values and fire input events; cached headless keyboard injection

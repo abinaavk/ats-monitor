@@ -26,7 +26,7 @@ def test(t):
     page.evaluate("window.openPanel('shop', 'visits')"); page.wait_for_selector('.vs-failing')
     t.check('Pages of this site are failing' in page.locator('.vs-failing').inner_text() and '12 minutes' in page.locator('.vs-failing').inner_text(), 'the Visits tab says so and since when')
     t.shot('visits', '.vs-failing')
-    t.open('settings/servers'); box = page.locator('.alert-watch'); box.wait_for(); page.wait_for_timeout(500)
+    t.open('settings/alerts'); box = page.locator('.alert-watch'); box.wait_for(); page.wait_for_timeout(500)
     switch, level = box.get_by_label('A site is up but its pages fail'), box.get_by_label('Pages fail when')
     t.check(switch.is_checked() and level.input_value() == 'some', 'the switch and how strict it is are in the alert settings')
     level.select_option('few'); t.shot('settings', '.alert-watch')

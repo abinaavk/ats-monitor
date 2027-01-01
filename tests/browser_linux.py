@@ -56,7 +56,7 @@ def test(t):
     t.check('as a whole' in card.inner_text() and not card.locator('button').count(), 'a server that is not for it says why')
     state['known'] = False; settings()
     t.check(not card.is_visible(), 'with an older ATS the card is not there')
-    t.open('settings/servers'); box = page.locator('.alert-watch'); box.wait_for(); page.wait_for_timeout(500)
+    t.open('settings/alerts'); box = page.locator('.alert-watch'); box.wait_for(); page.wait_for_timeout(500)
     if 'linux' in ats_notify.DEFAULT['watch']:                     # the ATS beside this Monitor knows the alert
         t.check(box.get_by_label('Linux security updates have waited').is_checked(), 'its alert has a switch')
 

@@ -60,8 +60,8 @@ try:
                     || [...d.querySelectorAll('button, select')].some(n => n.getBoundingClientRect().height < 40) || /\\b(undefined|NaN|null)\\b/.test(d.innerText); }""")
                 check(not wrong, f'{width}px {name}: fits the screen and is big enough to press')
 
-            page.goto(origin + '/#settings/servers'); page.wait_for_selector('#outsideCheck .outside-steps'); shot('1-missing')
-            check('Save an alert channel' in text() and 'Connect Cloudflare' in text() and page.get_by_role('button', name='Turn on').is_disabled(), f'{width}px: says what is missing, and waits for it')
+            page.goto(origin + '/#settings/alerts'); page.wait_for_selector('#outsideCheck .outside-steps'); shot('1-missing')
+            check('Save an alert channel' in text() and 'Connect Cloudflare' in text() and page.locator('#outsideCheck').get_by_role('button', name='Turn on').is_disabled(), f'{width}px: says what is missing, and waits for it')
             state.pop('off'); state['deny'] = True; page.evaluate('atsOutside.load()'); page.wait_for_function("!document.querySelector('#outsideCheck .srv-primary').disabled")
             check(all(n in text() for n in NEED), f'{width}px: both permissions are named')
             page.select_option('#outsideCheck select', '15'); page.click('#outsideCheck .srv-primary'); page.wait_for_selector('.outside-error:visible'); shot('2-refused')
@@ -73,7 +73,7 @@ try:
             page.get_by_role('button', name='Send a test').click(); page.wait_for_selector('text=Test is on its way'); check(sent[-1][:2] == ('POST', '/test'), f'{width}px: the test is asked for')
             state.update(state='problem', error='Cloudflare refused the token', testing=False); page.evaluate('document.activeElement.blur(); atsOutside.load()'); page.wait_for_selector('.outside-state.problem'); shot('5-problem')
             page.select_option('#outsideCheck select', '30'); page.wait_for_timeout(200); check(sent[-1] == ('PUT', '', {'after': 30}), f'{width}px: the time is changed')
-            page.get_by_role('button', name='Turn off').click(); page.wait_for_selector('#outsideCheck .outside-steps'); check(sent[-1][0] == 'DELETE', f'{width}px: it is turned off')
+            page.locator('#outsideCheck').get_by_role('button', name='Turn off').click(); page.wait_for_selector('#outsideCheck .outside-steps'); check(sent[-1][0] == 'DELETE', f'{width}px: it is turned off')
             check(not errors, f'{width}px: no page errors {errors}'); ctx.close()
         browser.close()
 finally:

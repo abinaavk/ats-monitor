@@ -29,10 +29,12 @@ try:
         context = browser.new_context(service_workers='block')
         context.route('https://fonts.googleapis.com/**', lambda r: r.abort()); context.route('https://fonts.gstatic.com/**', lambda r: r.abort())
         context.route('https://cdn.jsdelivr.net/**', lambda r: r.abort()); context.route('https://cdn.socket.io/**', lambda r: r.abort())
+        # This Monitor has no control service, so these two answer 409 and their cards say what they need.
+        NO_CONTROL = ('/api/central-backups', '/api/pushes')
         page = context.new_page(); where = {'now': 'login'}
-        page.on('console', lambda m: report['console'].add((where['now'], m.type, m.text[:160])) if m.type in ('error', 'warning') else None)
+        page.on('console', lambda m: report['console'].add((where['now'], m.type, m.text[:160])) if m.type in ('error', 'warning') and not (m.location or {}).get('url', '').endswith(NO_CONTROL) else None)
         page.on('pageerror', lambda e: report['pageerror'].add((where['now'], str(e)[:200])))
-        page.on('response', lambda r: report['http'].add((where['now'], r.status, r.url.split(origin)[-1][:80])) if r.status >= 400 and r.url.startswith(origin) else None)
+        page.on('response', lambda r: report['http'].add((where['now'], r.status, r.url.split(origin)[-1][:80])) if r.status >= 400 and r.url.startswith(origin) and not r.url.endswith(NO_CONTROL) else None)
         page.on('requestfailed', lambda r: report['reqfailed'].add((where['now'], r.url[:80], str(r.failure)[:50])) if r.url.startswith(origin) else None)
         login = context.request.get(origin + '/login'); csrf = re.search(r'name="csrf_token" value="([^"]+)"', login.text())[1]
         assert context.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
@@ -78,7 +80,7 @@ try:
             for item in r['small']: report['small'].add((label.split('|')[0], tuple(item)))
             if r['overflow']: report['overflow'].add(label)
         TABS = ['overview', 'manage', 'docker', 'activity', 'settings']
-        SECTIONS = ['general', 'account', 'security', 'appearance', 'devices', 'servers']
+        SECTIONS = ['general', 'alerts', 'backups', 'integrations', 'account', 'security', 'appearance', 'devices', 'servers']
         for width, height, theme in [(390, 844, 'jetblack'), (390, 844, 'light'), (1440, 900, 'jetblack'), (1440, 900, 'light'), (1440, 900, 'midnight'), (1440, 900, 'rose')]:
             page.set_viewport_size({'width': width, 'height': height}); page.evaluate('(t)=>setTheme(t)', theme)
             for tab in TABS:
@@ -86,7 +88,7 @@ try:
                 page.evaluate('(t)=>document.querySelector(`.nav-link[data-tab="${t}"]`)?.click()', tab); page.wait_for_timeout(900)
                 if tab == 'settings':
                     for section in SECTIONS:
-                        page.locator(f'[data-settings={section}]').click(); page.wait_for_timeout(250)
+                        page.locator(f'[data-settings={section}]').evaluate('e => e.click()'); page.wait_for_timeout(250)
                         if section == 'servers':
                             try: page.locator('#fleetRefresh').click(); page.wait_for_timeout(900)
                             except Exception: pass

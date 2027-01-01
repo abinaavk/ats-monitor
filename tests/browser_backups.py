@@ -101,7 +101,7 @@ try:
                 small = page.evaluate("s => [...document.querySelectorAll(s + ' button, ' + s + ' select, ' + s + ' summary, ' + s + ' a')].filter(n => n.offsetParent && n.getBoundingClientRect().height < 40).map(n => n.textContent.slice(0, 20))", sel)
                 check(width > 500 or not small, f'{width}px {name}: everything to press is big enough {small}')
 
-            page.goto(origin + '/#settings/integrations'); page.wait_for_selector('#bvTests .bv-list'); page.wait_for_selector('#bvWhat')
+            page.goto(origin + '/#settings/backups'); page.wait_for_selector('#bvTests .bv-list'); page.wait_for_selector('#bvWhat')
             tests = text('#bvTests'); shot('1-tests', '#bvTestsCard')
             check('2 of 5 came back' in tests, f'{width}px: says how many came back')
             check(tests.index('forum') < tests.index('status') and 'does not open' in tests and 'photos/new.jpg' in tests, f'{width}px: what failed comes first, with the reason')

@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/static/css/ai.css">
 <link rel="stylesheet" href="/static/css/databases.css">
 <link rel="stylesheet" href="/static/css/visits.css">
+<link rel="stylesheet" href="/static/css/layout.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/static/vendor/xterm.css">
@@ -41,14 +42,18 @@
         <div class="brand-host">{{ server_name }}</div>
       </div>
     </div>
+    <button class="nav-find" type="button" data-find aria-haspopup="dialog" aria-keyshortcuts="/ Control+K">
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.8" cy="8.8" r="5.3"/><path d="m12.8 12.8 4 4"/></svg><span>Find anything</span><kbd aria-hidden="true">/</kbd></button>
     <nav class="nav-links" aria-label="Sections">
+      <p class="nav-group" aria-hidden="true">Every day</p>
       <button class="nav-link active" data-tab="overview" aria-current="page">Overview</button>
       <button class="nav-link" data-tab="manage">Services</button>
+      <button class="nav-link" data-admin data-tab="ai">AI Sessions</button>
+      <button class="nav-link" data-admin data-tab="terminal">Terminal</button>
+      <button class="nav-link" data-tab="activity">Activity<span class="nav-badge" id="activityBadge" hidden></span></button>
+      <p class="nav-group" aria-hidden="true">Now and then</p>
       <button class="nav-link" data-tab="databases">Databases</button>
       <button class="nav-link" data-admin data-tab="docker">Docker</button>
-      <button class="nav-link" data-admin data-tab="terminal">Terminal</button>
-      <button class="nav-link" data-admin data-tab="ai">AI Sessions</button>
-      <button class="nav-link" data-tab="activity">Activity<span class="nav-badge" id="activityBadge" hidden></span></button>
       <button class="nav-link" data-tab="settings">Settings</button>
     </nav>
     <div class="nav-controls">
@@ -77,11 +82,12 @@
 <nav class="tabbar" id="tabbar" aria-label="Primary">
   <button class="tb-btn active" data-tab="overview" aria-current="page"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/></svg><span>Overview</span></button>
   <button class="tb-btn" data-tab="manage"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h7M15 6h2M3 14h2M10 14h7"/><circle cx="12.5" cy="6" r="2.5"/><circle cx="7.5" cy="14" r="2.5"/></svg><span>Services</span></button>
+  <button class="tb-btn" data-admin data-tab="ai" aria-label="AI Sessions"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5.5 3h9a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H9.5l-3.5 3v-3h-.5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/><path d="M10 5.6l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z"/></svg><span>AI</span></button>
+  <button class="tb-btn" data-admin data-tab="terminal"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="13"/><path d="m6 8 3 2-3 2M11 13h3"/></svg><span>Terminal</span></button>
+  <button class="tb-btn" data-tab="activity"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 10h3l2-5 4 10 2-5h4"/></svg><span>Activity</span><span class="nav-badge" id="activityBadgeTb" hidden></span></button>
   <button class="tb-btn" data-tab="databases" aria-label="Databases"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="10" cy="4.8" rx="6.5" ry="2.3"/><path d="M3.5 4.8v10.4c0 1.3 2.9 2.3 6.5 2.3s6.5-1 6.5-2.3V4.8M3.5 10c0 1.3 2.9 2.3 6.5 2.3s6.5-1 6.5-2.3"/></svg><span>Data</span></button>
   <button class="tb-btn" data-admin data-tab="docker"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2.5 17 6.2v7.6L10 17.5 3 13.8V6.2z"/><path d="M3 6.2 10 10l7-3.8M10 10v7.5"/></svg><span>Docker</span></button>
-  <button class="tb-btn" data-admin data-tab="terminal"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="3.5" width="15" height="13"/><path d="m6 8 3 2-3 2M11 13h3"/></svg><span>Terminal</span></button>
-  <button class="tb-btn" data-admin data-tab="ai" aria-label="AI Sessions"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5.5 3h9a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H9.5l-3.5 3v-3h-.5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/><path d="M10 5.6l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z"/></svg><span>AI</span></button>
-  <button class="tb-btn" data-tab="activity"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 10h3l2-5 4 10 2-5h4"/></svg><span>Activity</span><span class="nav-badge" id="activityBadgeTb" hidden></span></button>
+  <button class="tb-btn tb-more" id="tbMore" type="button" data-find aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg><span>More</span><span class="nav-badge" id="moreBadge" hidden></span></button>
 </nav>
 
 <main class="main" id="main" tabindex="-1">
@@ -156,7 +162,7 @@
   <div class="mg-head">
     <dl class="mg-summary" id="svcSummary" aria-label="Services at a glance"></dl>
     <div class="mg-head-actions">
-      <button class="term-btn mg-lg" data-admin data-open-store>App store</button>
+      <button class="term-btn mg-lg" id="mgStoreBtn" data-admin data-open-store>App store</button>
       <button class="dk-primary mg-lg" id="mgDeployBtn">Deploy service</button>
     </div>
   </div>
@@ -317,8 +323,8 @@
 <section class="tabcontent vw" id="tab-activity">
   <div class="vw-seg vw-subtabs" role="tablist" aria-label="Activity" id="actTabs">
     <button class="vw-seg-b active" role="tab" aria-selected="true" aria-controls="act-full" data-act-pane="full">Full log</button>
-    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-audit" data-act-pane="audit" data-admin>Audit trail</button>
     <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-alerts" data-act-pane="alerts">Alerts <b id="alertCount"></b></button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-audit" data-act-pane="audit" data-admin>Audit trail</button>
     <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-logs" data-act-pane="atslog" data-admin>ATS log</button>
     <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-logs" data-act-pane="seclog" data-admin>Security log</button>
     <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-tables" data-act-pane="tables" data-admin>Raw tables</button>
@@ -551,28 +557,30 @@
 
 
 <section class="tabcontent" id="tab-settings">
-  <div class="st-layout">
+  <div class="st-layout" id="stLayout">
     <nav class="st-nav" aria-label="Settings sections">
       <label class="st-search"><span class="sr-only">Search settings</span><input id="stSearch" type="search" placeholder="Search settings…" title="Press / to search settings" autocomplete="off" spellcheck="false" aria-controls="stNavList"></label>
       <div id="stNavList">
-        <div class="st-group"><p class="st-group-title">Workspace</p>
-          <button class="term-btn active" id="st-nav-general" aria-controls="st-general" data-admin data-settings="general" aria-current="page" data-keywords="general this server linux updates security apt patches reboot back soon page down offline error host storage domain cloudflare tunnel defaults backups google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small id="glanceHost">Storage, Cloudflare, tools</small></button>
-          <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-admin data-settings="servers" data-keywords="servers join code pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small id="glanceServers">Join and manage servers</small></button>
-          <button class="term-btn" id="st-nav-balance" aria-controls="st-balance" data-admin data-settings="balance" data-keywords="load balancing balancer copies replicas failover high availability health version several servers"><span>Load balancing</span><small>Sites on several servers</small></button>
+        <div class="st-group"><p class="st-group-title">Your servers</p>
+          <button class="term-btn active" id="st-nav-servers" aria-controls="st-servers" data-admin data-settings="servers" aria-current="page" data-keywords="servers update version join code pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small id="glanceServers">Join and manage servers</small></button>
+          <button class="term-btn" id="st-nav-general" aria-controls="st-general" data-admin data-settings="general" data-keywords="general this server linux updates security apt patches reboot back soon page down offline error host storage domain cloudflare tunnel defaults google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small id="glanceHost">Storage, Cloudflare, tools</small></button>
+          <button class="term-btn" id="st-nav-alerts" aria-controls="st-alerts" data-admin data-settings="alerts" data-keywords="alerts pages failing errors notifications phone ntfy telegram webhook outside check power internet muted issues thresholds disk memory temperature ai session"><span>Alerts</span><small>Where they go, and what about</small></button>
+          <button class="term-btn" id="st-nav-backups" aria-controls="st-backups" data-admin data-settings="backups" data-keywords="backups rclone google drive schedule restore test recovery key encrypted uploads registry monitor copy"><span>Backups</span><small>Schedules, tests, recovery keys</small></button>
+          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-admin data-settings="integrations" data-keywords="integrations pushes push missed catch up git github forgejo gitea repository webhook deploy key cloudflare dns record zone token"><span>Git &amp; DNS</span><small>Pushes, Git hosts, Cloudflare</small></button>
+        </div>
+        <div class="st-group"><p class="st-group-title">Several servers</p>
           <button class="term-btn" id="st-nav-move" aria-controls="st-move" data-admin data-settings="move" data-keywords="move migrate migration transfer site service database to another server old copy way back"><span>Move a site</span><small>To another server, data included</small></button>
-          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-admin data-settings="integrations" data-keywords="integrations pushes push missed catch up git github forgejo gitea repository webhook deploy key cloudflare dns record zone token backups rclone schedule restore test recovery key encrypted uploads"><span>Git, DNS &amp; backups</span><small>For all servers</small></button>
+          <button class="term-btn" id="st-nav-balance" aria-controls="st-balance" data-admin data-settings="balance" data-keywords="load balancing balancer copies replicas failover high availability health version several servers"><span>Load balancing</span><small>Sites on several servers</small></button>
         </div>
-        <div class="st-group"><p class="st-group-title">Security</p>
-          <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in sign out log out"><span>Account</span><small>Profile &amp; password</small></button>
-          <button class="term-btn" id="st-nav-security" aria-controls="st-security" data-settings="security" data-keywords="security authentication policy trusted standard session expire"><span>Security</span><small id="glanceSecurity">Authentication policies</small></button>
-          <button class="term-btn" id="st-nav-devices" aria-controls="st-devices" data-settings="devices" data-keywords="devices browsers trusted revoke log out sessions activity audit"><span>Devices</span><small id="glanceDevices">Sessions &amp; trusted access</small></button>
+        <div class="st-group"><p class="st-group-title">People and AI</p>
           <button class="term-btn" id="st-nav-ai" aria-controls="st-ai" data-admin data-settings="ai" data-keywords="ai access claude codex agent manage create edit deploy delete services approve deny requests ats-ai permissions"><span>AI access</span><small id="stAiNavState">What AI sessions may do</small></button>
-        </div>
-        <div class="st-group"><p class="st-group-title">People and apps</p>
-          <button class="term-btn" id="st-nav-people" aria-controls="st-people" data-admin data-settings="people" data-keywords="people accounts users permissions access admin invite servers services limited role"><span>People</span><small id="stPeopleNav">Who may use what</small></button>
           <button class="term-btn" id="st-nav-api" aria-controls="st-api" data-settings="api" data-keywords="api mcp key token claude connector connect app rest approve approvals requests"><span>API and MCP</span><small id="stApiNav">Keys and connected apps</small></button>
+          <button class="term-btn" id="st-nav-people" aria-controls="st-people" data-admin data-settings="people" data-keywords="people accounts users permissions access admin invite servers services limited role"><span>People</span><small id="stPeopleNav">Who may use what</small></button>
         </div>
-        <div class="st-group"><p class="st-group-title">Preferences</p>
+        <div class="st-group"><p class="st-group-title">You and this device</p>
+          <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in sign out log out"><span>Account</span><small>Profile &amp; password</small></button>
+          <button class="term-btn" id="st-nav-devices" aria-controls="st-devices" data-settings="devices" data-keywords="devices browsers trusted revoke log out sessions activity audit"><span>Devices</span><small id="glanceDevices">Who is signed in where</small></button>
+          <button class="term-btn" id="st-nav-security" aria-controls="st-security" data-settings="security" data-keywords="security authentication policy trusted standard session expire"><span>Security</span><small id="glanceSecurity">Authentication policies</small></button>
           <button class="term-btn" id="st-nav-appearance" aria-controls="st-appearance" data-settings="appearance" data-keywords="appearance theme dark light colour color graphite paper ink clay"><span>Appearance</span><small>Themes for this browser</small></button>
           <button class="term-btn" id="st-nav-app" aria-controls="st-app" data-settings="app" data-keywords="app install pwa home screen desktop installed shortcut offline"><span>App</span><small id="stAppNavState">Install on this device</small></button>
         </div>
@@ -580,17 +588,18 @@
       <p class="st-nomatch" id="stNoMatch" hidden>No settings match your search.</p>
     </nav>
     <div class="st-content">
+      <button type="button" class="st-back" id="stBack"><svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4 6.5 10l6 6"/></svg>All settings</button>
       <p id="stMessage" class="st-message" role="status" aria-live="polite"></p>
-      <section class="st-panel" id="st-general" aria-labelledby="st-nav-general">
+      <section class="st-panel" id="st-general" aria-labelledby="st-nav-general" hidden>
         <div class="st-heading"><div><h2>This server</h2><p>Storage, domains, deployment defaults, Cloudflare and host tools for the server you are managing. This is the one place to change them.</p></div>
           <div class="st-actions"><button class="term-btn" id="stCloudflareSettings" type="button">Tunnels…</button><button class="term-btn srv-primary" id="stHostSettings" type="button">Edit host settings</button></div></div>
         <p class="st-target" id="stHostTarget"></p>
-        <div id="stHostOverview" class="st-grid" data-pack aria-live="polite" aria-busy="true"><p class="st-muted">Loading host settings…</p></div>
         <article class="st-card st-soon st-linux" id="stLinux" aria-labelledby="stLinuxTitle" aria-live="polite" hidden></article>
         <article class="st-card st-soon" id="stSoon" aria-labelledby="stSoonTitle" hidden></article>
         <article class="st-card st-tools" id="stHostTools"><h3>Host tools</h3><p class="st-muted">Programs ATS uses on this server. Optional ones can be installed from here.</p>
           <div class="mg-host-tools expanded" id="mgHostTools"><div class="mg-deps" id="mgDeps" role="list" aria-label="Host tools"><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span></div>
           <div class="mg-hints" id="mgHints" hidden></div></div></article>
+        <div id="stHostOverview" class="st-grid" data-pack aria-live="polite" aria-busy="true"><p class="st-muted">Loading host settings…</p></div>
         <p class="st-note">Host settings apply to the selected server. Appearance preferences are saved in this browser only.</p>
       </section>
       <section class="st-panel" id="st-balance" aria-labelledby="st-nav-balance" hidden>
@@ -637,7 +646,8 @@
         <p class="st-note">If a server or the connection fails half way, the site ends up on exactly one of the two servers: on the old one until the new one has everything and works.</p>
       </section>
       <section class="st-panel" id="st-integrations" aria-labelledby="st-nav-integrations" hidden>
-        <div class="st-heading"><div><h2>Git, DNS &amp; backups</h2><p>Connections this Monitor uses for every server: Git hosts beside GitHub, so repositories can be picked and their push webhooks added for you, and a Cloudflare token for DNS records. Tokens stay on this Monitor and are never shown again or sent to servers.</p></div></div>
+        <div class="st-heading"><div><h2>Git &amp; DNS</h2><p>Connections this Monitor uses for every server: Git hosts beside GitHub, so repositories can be picked and their push webhooks added for you, and a Cloudflare token for DNS records. Tokens stay on this Monitor and are never shown again or sent to servers.</p></div></div>
+        <p class="st-moved">Backups and the recovery keys are in <button type="button" class="mg-link" data-goto="backups">Backups</button>.</p>
         <div class="st-grid" data-pack>
           <article class="st-card" id="intPushCard" hidden><h3>Pushes</h3><p class="st-muted">This Monitor receives every push, checks its signature and hands it to the server that runs the site.</p>
             <div id="intPushes" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
@@ -649,6 +659,11 @@
               <button class="term-btn srv-primary" type="submit">Connect</button></form></article>
           <article class="st-card"><h3>Cloudflare DNS</h3><p class="st-muted">A token limited to Zone · DNS · Edit and Zone · Zone · Read. The Monitor then adds, changes and removes DNS records for services on any server. With Zone · Analytics · Read as well, it shows the visits and errors of every site.</p>
             <div id="intCf" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+        </div>
+      </section>
+      <section class="st-panel" id="st-backups" aria-labelledby="st-nav-backups" hidden>
+        <div class="st-heading"><div><h2>Backups</h2><p>Schedules for every server, whether the backups come back, what was uploaded, and the keys to open it. A single service's backups are on its own page, under Backups.</p></div></div>
+        <div class="st-grid" data-pack>
           <article class="st-card"><h3>Backups for all servers</h3><p class="st-muted">Back up one service or every service on a server on a schedule. Either the server uploads with its own rclone remote, or the Monitor copies the backup off the server, encrypts it and uploads it with one remote set up here, so servers need no storage keys. Services whose database is on another host are skipped.</p>
             <div id="intBk" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
           <article class="st-card" id="bvTestsCard"><h3>Do the backups come back?</h3><p class="st-muted">Each server restores its newest backups in a place of their own, opens the databases in them and counts what is there. Your sites and their data are not touched. You get an alert when one fails.</p>
@@ -658,6 +673,16 @@
           <article class="st-card" id="bvKeysCard"><h3>Recovery keys</h3><p class="st-muted">Uploaded backups are encrypted: the Monitor's with its key, each server's own Google Drive copies with that server's key.</p>
             <div id="bvKeys"><p class="st-muted">Loading…</p></div></article>
         </div>
+        <section id="fleetBackup" class="fleet" aria-labelledby="backupTitle"></section>
+      </section>
+      <section class="st-panel" id="st-alerts" aria-labelledby="st-nav-alerts" hidden>
+        <div class="st-heading"><div><h2>Alerts</h2><p>Where messages go when something is wrong, what they are about, and what is muted.</p></div></div>
+        <section id="fleetAlerts" class="fleet" aria-labelledby="alertsTitle"></section>
+        <section id="outsideCheck" class="fleet" aria-labelledby="outsideTitle" hidden></section>
+        <article class="st-card ai-notify-card" id="aiNotifyCard">
+          <div class="ai-notify-row"><div><h3>AI session alerts</h3><p class="st-muted" id="aiNotifyState">Get a notification on this device when an AI session finishes its work or waits for your reply, while the Monitor is open here (also in the background).</p></div>
+            <button type="button" class="term-btn" id="aiNotifyBtn" aria-pressed="false">Turn on</button></div>
+        </article>
       </section>
       <section class="st-panel" id="st-ai" aria-labelledby="st-nav-ai" hidden>
         <div class="st-heading"><div><h2>AI access</h2><p>Let AI sessions on this server (Claude Code, Codex and others, running as the AI sessions account) create, change and run your services for you, with the <code>ats-ai</code> command. Choose what each kind of action needs.</p></div></div>
@@ -703,10 +728,6 @@
           <button type="button" class="term-btn srv-primary" id="pwaInstallButton" hidden>Install app</button>
           <ol class="pwa-steps" id="pwaSteps" hidden></ol>
         </article>
-        <article class="st-card ai-notify-card" id="aiNotifyCard">
-          <div class="ai-notify-row"><div><h3>AI session alerts</h3><p class="st-muted" id="aiNotifyState">Get a notification on this device when an AI session finishes its work or waits for your reply, while the Monitor is open here (also in the background).</p></div>
-            <button type="button" class="term-btn" id="aiNotifyBtn" aria-pressed="false">Turn on</button></div>
-        </article>
       </section>
       <section class="st-panel" id="st-appearance" aria-labelledby="st-nav-appearance" hidden><h2>Appearance</h2><p>Pick the theme for this browser. It applies immediately and is remembered on this device only.</p>        <div class="theme-picker">
           <button id="theme-btn" class="theme-btn" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="themeDropdown">
@@ -722,17 +743,15 @@
           </div>
         </div>
 </section>
-      <section class="st-panel" id="st-servers" aria-labelledby="st-nav-servers" hidden>
+      <section class="st-panel" id="st-servers" aria-labelledby="st-nav-servers">
         <div class="st-heading"><div><h2>Servers</h2><p>Every server joins with a one-time code and connects out to this Monitor over signed HTTPS. Keys stay on this Monitor and are never saved in the browser.</p></div>
           <div class="st-actions"><button class="term-btn srv-primary" id="addServerJump" type="button">Add a server</button></div></div>
+        <p class="st-moved">Alerts and the outside check are in <button type="button" class="mg-link" data-goto="alerts">Alerts</button>, the registry backup in <button type="button" class="mg-link" data-goto="backups">Backups</button>.</p>
         <p id="serversSummary" class="srv-summary" aria-live="polite"></p>
         <p id="serversMessage" role="status" aria-live="polite"></p>
         <section id="fleetOverview" class="fleet" aria-labelledby="fleetTitle"></section>
         <div id="serverList" class="srv-list"></div>
         <section id="versionsBox" class="fleet" aria-labelledby="versionsTitle" hidden></section>
-        <section id="fleetAlerts" class="fleet" aria-labelledby="alertsTitle"></section>
-        <section id="outsideCheck" class="fleet" aria-labelledby="outsideTitle" hidden></section>
-        <section id="fleetBackup" class="fleet" aria-labelledby="backupTitle"></section>
         <div class="srv-lower">
         <section id="addServer" class="srv-add" aria-labelledby="addServerTitle">
           <h3 id="addServerTitle">Add a server</h3>
@@ -815,6 +834,13 @@
 
 </main>
 
+<!-- Every page, setting and service in one list: More on a phone, / or Ctrl+K on a computer (layout.js) -->
+<dialog class="fd" id="finder" aria-label="Find a page, a setting or a service">
+  <div class="fd-top"><input class="filter-input" type="search" id="fdInput" placeholder="Find a page, setting or service…" aria-label="Find a page, setting or service" aria-controls="fdList" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="button" class="term-btn" id="fdClose">Close</button></div>
+  <div class="fd-list" id="fdList"></div>
+  <p class="fd-none" id="fdNone" role="status"></p>
+</dialog>
+
 <script src="/static/vendor/xterm.js"></script>
 <script src="/static/vendor/xterm-addon-fit.js"></script>
 <script src="/static/vendor/socket.io.min.js"></script>
@@ -851,6 +877,7 @@
 <script src="/static/js/balance.js"></script>
 <script src="/static/js/moves.js"></script>
 <script src="/static/js/copies.js"></script>
+<script src="/static/js/layout.js"></script>
 
 </body>
 </html>

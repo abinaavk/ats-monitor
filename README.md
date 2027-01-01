@@ -40,6 +40,8 @@ that runs the site, and finds the ones that never arrived: see [docs/docker.md](
 
 ## Fleet panel
 
+Which page holds what: [docs/where-things-are.md](docs/where-things-are.md).
+
 What is started in the Monitor finishes on the server, also when the connection is lost: see [docs/jobs.md](docs/jobs.md).
 
 Overview, updates, key rotation, pairing codes, webhook mappings, alerts, registry backups and the audit trail: see [docs/fleet.md](docs/fleet.md).

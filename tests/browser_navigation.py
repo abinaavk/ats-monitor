@@ -20,7 +20,7 @@ server = make_server('127.0.0.1', 0, host.app, threaded=True); threading.Thread(
 origin = 'http://127.0.0.1:' + str(server.server_port)
 STATE = "({tab: document.querySelector('.tabcontent.active')?.id, section: [...document.querySelectorAll('.st-panel')].find(p=>!p.hidden)?.id})"
 TABS = ['overview', 'manage', 'docker', 'activity']
-SECTIONS = ['general', 'account', 'security', 'appearance', 'devices', 'servers']
+SECTIONS = ['general', 'alerts', 'backups', 'integrations', 'account', 'security', 'appearance', 'devices', 'servers']
 results = []
 try:
     with sync_playwright() as p:
@@ -66,7 +66,7 @@ try:
             # the ways of reaching a section that are not a click on its sidebar button
             open_tab('settings'); click('[data-settings=security]'); click('#stOpenDevices')
             expect('Devices reached through the link in Security is kept', 'tab-settings', 'st-devices', switch())
-            click('[data-settings=general]'); page.locator('#stSearch').fill('device'); page.locator('#stSearch').press('Enter'); page.wait_for_timeout(300)
+            click('[data-settings=general]'); open_tab('settings'); page.locator('#stSearch').fill('device'); page.locator('#stSearch').press('Enter'); page.wait_for_timeout(300)
             expect('Settings reached through search is kept', 'tab-settings', 'st-devices', switch())
             page.goto(origin + '/#settings/security'); page.wait_for_selector('#activeServer:not([disabled])'); page.wait_for_timeout(1000)
             expect('a #settings/security link opens that section', 'tab-settings', 'st-security', page.evaluate(STATE))
