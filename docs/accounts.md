@@ -24,6 +24,7 @@ Each line of a limited account says **where** (one server or every server; servi
 | create | Make new ones |
 | delete | Delete, restore a backup over it, clear logs |
 | secrets | See passwords, tokens and the values of environment variables |
+| data | Look at the rows in its database, without changing them. Never for an API key or a connected app |
 
 > **Deploy, edit and create mean running code.** A service is a program on that server, and ATS runs them all under the same Linux
 > account. Someone who may deploy or edit one service can therefore write a program that reads the files of the others. Give those

@@ -138,7 +138,8 @@ function whereRow(s) {
         <p class="mg-muted">${s.kind === 'none' ? 'Nothing to back up.' : backed ? `Backed up by ATS${s.kind === 'managed' ? ' with the database' + (s.own_backup ? ', and its own files separately' : '') : s.last_backup ? ', last ' + esc(fmtAgo(s.last_backup)) : ', not run yet'}.` : '<span class="mg-warn">Not backed up by ATS.</span>'}${s.confirmed || !s.evidence ? '' : ' ' + esc(s.evidence) + '.'}</p>
         ${['folder', 'code'].includes(s.kind) && MOVE[s.move] ? `<p class="mg-muted">${MOVE[s.move]}</p>` : ''}${s.note ? `<p class="mg-warn">${esc(s.note)}</p>` : ''}
         ${s.found ? `<p class="mg-warn">ATS now sees something else: ${esc(KIND_LABEL[s.found.kind] || s.found.kind)}. ${esc(s.found.evidence || '')}</p>` : ''}</div>
-        ${!window.atsAccess || window.atsAccess.may('edit', 'service', s.service) ? `<button class="term-btn" data-where="${esc(s.service)}" aria-label="Correct where ${esc(s.service)} keeps its data">${s.confirmed ? 'Change' : 'Confirm or correct'}</button>` : ''}</li>`;
+        <div class="db-where-do">${(s.kind === 'folder' || s.kind === 'code') && (s.files.length || s.engine === 'other') && (!window.atsAccess || window.atsAccess.may('data', 'service', s.service)) ? `<button class="term-btn" data-look="${esc(s.service)}" aria-label="Look at the tables of ${esc(s.service)}">Look at its tables</button>` : ''}
+        ${!window.atsAccess || window.atsAccess.may('edit', 'service', s.service) ? `<button class="term-btn" data-where="${esc(s.service)}" aria-label="Correct where ${esc(s.service)} keeps its data">${s.confirmed ? 'Change' : 'Confirm or correct'}</button>` : ''}</div></li>`;
 }
 
 function summary() {
@@ -327,6 +328,7 @@ $('tab-databases').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.db) openPanel(b.dataset.db);
     else if (b.dataset.where) whereForm(b.dataset.where);
+    else if (b.dataset.look) window.openTables({ service: b.dataset.look });
     else if (b.dataset.act === 'job-cancel' || b.dataset.act === 'job-confirm') { b.disabled = true; answerJob(b.dataset.job, b.dataset.act); }
     else if (b.dataset.job) { const j = [...db.jobs].find(x => x.id === b.dataset.job); if (j) openJob(j); }
     else if (b.dataset.act === 'retry') { db.err = null; refresh(); }
@@ -389,7 +391,8 @@ function renderPanel() {
     $('dbPanelSub').innerHTML = `${d.public ? flag('warn', 'open to the internet') : flag('', 'this server only')}<span class="mg-sep">·</span><span>${d.size == null ? 'size unknown' : fmtBytes(d.size)}</span><span class="mg-sep">·</span><span>made ${esc(fmtAgo(d.created))}</span>`;
     const secret = (access, label, what) => { const s = d.secrets[access]; return `<li><span><b>${label}</b> <span class="mg-muted">${s ? `ends in ${esc(s.hint)}, made ${esc(fmtAgo(s.created))}` : what}</span></span>
         <span class="mg-btnrow"><button class="term-btn" data-secret="${access}">${s ? 'Replace' : 'Make one'}</button>${s && access === 'read' ? '<button class="term-btn mg-del" data-secret-off="read">Remove</button>' : ''}</span></li>`; };
-    body.innerHTML = `<div class="sec-label">Services that use it</div>
+    body.innerHTML = `<div class="db-look"><button class="term-btn mg-lg" data-do="tables"${db.data.engine.running === false ? ' disabled' : ''}>Look at its tables</button></div>
+        <div class="sec-label">Services that use it</div>
         ${d.services.length || d.used_by.length ? `<ul class="mg-domlist">${d.services.map(s => `<li><span><b>${esc(s.name)}</b> <span class="mg-muted">${s.access === 'read' ? 'can only read' : 'can read and write'}, address in ${esc(s.variable)}${s.web ? ', over the web address' : ''}</span></span><button class="term-btn" data-unlink="${esc(s.name)}">Unlink</button></li>`).join('')}
             ${d.used_by.map((o, i) => `<li><span><b>${esc(o.service)}</b> <span class="mg-muted">on ${esc(o.server)}, added by you</span></span><button class="term-btn" data-other-off="${i}">Remove</button></li>`).join('')}</ul>` : '<p class="mg-muted">None yet.</p>'}
         <div class="mg-btnrow"><button class="dk-primary mg-lg" data-do="link">Link a service</button><button class="term-btn mg-lg" data-do="other">Add one on another server</button></div>
@@ -412,6 +415,7 @@ function renderPanel() {
 }
 
 const DO = {
+    tables: d => window.openTables({ database: d.name }),
     rewind: rewindForm,
     link: d => {
         const linked = new Set(d.services.map(s => s.name)), free = db.data.services.filter(s => !linked.has(s.service));

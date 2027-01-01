@@ -26,7 +26,13 @@ brings it back as it was at a moment: as a new database beside the current one, 
 Turning it on, changing it or off is for administrators. Putting a database back in place needs "Delete", like a restore; making a new one from it needs "See passwords" for that database and "Make new ones". No API
 key, connected app or AI session can rewind a database.
 
+## Looking at the rows
+
+**Look at its tables** (on a database, and on a service with SQLite files) shows the tables, a page of 50 rows at a time, with sorting, one search, and a whole row when you press it. Nothing can be changed there.
+It is for administrators, and for accounts that were given "Look at the rows in its database" (`data`) for that database or service. No API key, connected app or AI session has it, whoever it belongs to.
+The log on the server and the Monitor's activity say who looked at what. The routes are `POST /api/manage/tables/list` and `/rows` (`tables_api.py`); how ATS reads is in its docs/tables.md.
+
 ## Tests
 
-`tests/test_databases_api.py`, the database cases in `tests/test_central_backups.py`, and `tests/browser_databases.py` (needs
+`tests/test_databases_api.py`, the database cases in `tests/test_central_backups.py`, and `tests/browser_databases.py` and `tests/browser_tables.py` (need
 Playwright; not run by CI).

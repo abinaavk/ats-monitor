@@ -10,7 +10,7 @@
 .no-edit [data-do="link"], .no-edit [data-do="other"], .no-edit [data-do="public"], .no-edit [data-do="limits"], .no-edit [data-do="rename"], .no-edit [data-other-off],
 .no-control [data-need="control"], .no-deploy [data-need="deploy"],
 .no-delete .mg-more, .no-delete [data-bk], .no-delete #mgLogClear, .no-delete [data-do="delete"], .no-delete.no-secrets [data-do="rewind"], .no-delete [data-restore], .no-delete [data-bdel],
-.no-secrets [data-hk="reveal"], .no-secrets [data-hk="copy-central-secret"], .no-secrets [data-hk="rotate-central"], .no-secrets [data-hk="copy-secret"], .no-secrets [data-hk="rotate"], .no-secrets [data-secret], .no-secrets [data-secret-off] { display:none; }
+.no-data [data-do="tables"], .no-secrets [data-hk="reveal"], .no-secrets [data-hk="copy-central-secret"], .no-secrets [data-hk="rotate-central"], .no-secrets [data-hk="copy-secret"], .no-secrets [data-hk="rotate"], .no-secrets [data-secret], .no-secrets [data-secret-off] { display:none; }
 
 /* ── people and keys ── */
 .acc-list { display:grid; gap:14px; }

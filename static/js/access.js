@@ -3,7 +3,7 @@
 // (access.py), so a button that shows by mistake is refused, not dangerous.
 (() => {
     const me = window.ATS_ME || { admin: true, grants: [] };
-    const GROUPS = ['read', 'control', 'deploy', 'edit', 'create', 'delete', 'secrets'];
+    const GROUPS = ['read', 'control', 'deploy', 'edit', 'create', 'delete', 'secrets', 'data'];
     document.body.classList.toggle('limited', !me.admin);
 
     // In a service's or database's panel: a class "no-..." for each thing this person may not do with it (access.css hides the buttons).

@@ -285,6 +285,24 @@ class Limits(Case):
         self.assertEqual(self.ask(full, 'POST', M + '/databases/db/main/links', {'service': 'shop'}).status_code, 202)
         self.refused(full, 'POST', M + '/databases/db/main/links', {'service': 'blog'})
 
+    def test_only_who_was_allowed_to_sees_rows(self):
+        everything_else = 'read control deploy edit create delete secrets'
+        ed = self.person('ed', (A, 'database', '*', everything_else), (A, 'service', '*', everything_else))
+        for body in ({'database': 'main'}, {'service': 'shop'}):
+            self.refused(ed, 'POST', M + '/tables/list', body)
+            self.refused(ed, 'POST', M + '/tables/rows', dict(body, table='people'))
+        vi = self.person('vi', (A, 'database', 'main', 'data'), (A, 'service', 'shop', 'data'))
+        for body in ({'database': 'main'}, {'service': 'shop'}):
+            self.assertEqual(self.ask(vi, 'POST', M + '/tables/rows', dict(body, table='people')).status_code, 200)
+        self.refused(vi, 'POST', M + '/tables/list', {'database': 'notes'})
+        self.refused(vi, 'POST', M + '/tables/list', {'service': 'blog'})
+        self.refused(vi, 'POST', M + '/tables/list', {'service': 'blog', 'database': 'main'})            # both: goes by the one they may not see
+        self.refused(vi, 'POST', M + '/tables/list', {})
+        self.assertEqual(self.ask(self.owner, 'POST', M + '/tables/list', {'database': 'main'}).status_code, 200)
+        with host.app.app_context(), security.database() as db:
+            seen = [(r['target'], r['outcome']) for r in db.execute("SELECT target, outcome FROM security_audit WHERE action='database_viewed' AND account_id=(SELECT id FROM accounts WHERE username='vi')")]
+        self.assertEqual(sorted(x for x in seen if x[1] == 'ok'), [('main', 'ok'), ('shop', 'ok')])
+
     def test_making_a_service(self):
         new = {'name': 'new', 'domain': 'new.example.com', 'repo_url': 'https://github.com/a/b'}
         cy = self.person('cy', (A, 'service', 'new', 'create'))
