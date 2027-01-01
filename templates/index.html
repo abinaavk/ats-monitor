@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="/static/css/system.css">
 <link rel="stylesheet" href="/static/css/ai.css">
 <link rel="stylesheet" href="/static/css/databases.css">
+<link rel="stylesheet" href="/static/css/visits.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/static/vendor/xterm.css">
@@ -144,6 +145,7 @@
       </div>
     </div>
   </div>
+  <section class="vs-card" id="ovVisits" aria-label="Visits" hidden></section>
   <details class="ov-checks" id="ovChecks">
     <summary><span class="vw-h">All health checks</span><span class="vw-muted" id="ovChecksSum"></span></summary>
     <div class="vw-groups" id="mtGroups" data-pack></div>
@@ -639,7 +641,7 @@
               <label for="intGitUrl">Address</label><input class="filter-input" id="intGitUrl" type="url" placeholder="https://git.example.com" required>
               <label for="intGitToken">Access token</label><input class="filter-input" id="intGitToken" type="password" required autocomplete="off">
               <button class="term-btn srv-primary" type="submit">Connect</button></form></article>
-          <article class="st-card"><h3>Cloudflare DNS</h3><p class="st-muted">A token limited to Zone · DNS · Edit and Zone · Zone · Read. The Monitor then adds, changes and removes DNS records for services on any server.</p>
+          <article class="st-card"><h3>Cloudflare DNS</h3><p class="st-muted">A token limited to Zone · DNS · Edit and Zone · Zone · Read. The Monitor then adds, changes and removes DNS records for services on any server. With Zone · Analytics · Read as well, it shows the visits and errors of every site.</p>
             <div id="intCf" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
           <article class="st-card"><h3>Backups for all servers</h3><p class="st-muted">Back up one service or every service on a server on a schedule. Either the server uploads with its own rclone remote, or the Monitor copies the backup off the server, encrypts it and uploads it with one remote set up here, so servers need no storage keys. Services whose database is on another host are skipped.</p>
             <div id="intBk" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
@@ -822,6 +824,7 @@
 <script src="/static/js/manage.js"></script>
 <script src="/static/js/background.js"></script>
 <script src="/static/js/previews.js"></script>
+<script src="/static/js/visits.js"></script>
 <script src="/static/js/databases.js"></script>
 <script src="/static/js/github.js"></script>
 <script src="/static/js/settings.js"></script>
