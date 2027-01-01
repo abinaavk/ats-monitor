@@ -268,8 +268,43 @@ async def _process(a, store, delivery, sleep, clock):
         data = json.loads(row['result']); mapping = data['route']
         ref, commit = (data.get('payload') or {}).get('ref'), (data.get('payload') or {}).get('after')
         job_id = server = None
+        exact, note, checks = False, None, getattr(a, 'checks', None)
         try:
             server = store.server(mapping['server_id'])
+            if checks and not server['local']:
+                # A push goes live when its checks at GitHub passed (deploy_checks.py). "go": someone pressed Deploy anyway.
+                before = data.get('checks') or {}
+                if event is None and before:
+                    event = a.event_of(delivery)
+                answer = {'do': 'send', 'exact': True, 'text': f"Deployed anyway by {data['go']}"} if data.get('go') else await asyncio.to_thread(
+                    checks.ask, store, mapping, commit, row['created'], checks.newer(store, mapping['repository'], delivery, row['created']), before.get('since'))
+                if answer['do'] in ('wait', 'hold'):
+                    hold = answer['do'] == 'hold'
+                    told = before.get('told') or hold
+                    data['checks'] = dict(before, text=answer['text'], url=answer.get('url'), at=time.time(), told=told)
+                    state = 'held' if hold else 'waiting'
+                    if event is None:
+                        event = a.record_webhook_event(mapping['service'], 'push', ref, commit, state, answer['text'], delivery=delivery, signature='verified', server_id=mapping['server_id'])
+                    else:
+                        a.update_webhook_event(event, state, answer['text'])
+                    with store.db() as db:                     # not over somebody's "Deploy anyway" of this very moment
+                        db.execute("UPDATE seen SET state=?,result=? WHERE scope='webhook' AND nonce=? AND state='running'", ('held' if hold else 'pending', json.dumps(data), delivery))
+                    a.finished(delivery, state, answer['text'])
+                    if hold:
+                        if not before.get('told'):
+                            await asyncio.to_thread(checks.alert, store, mapping, commit, answer['text'], server['name'])
+                        return
+                    for _ in range(max(1, int(answer['pause'] // 5))):        # in steps, so that "Deploy anyway" is seen soon
+                        await sleep(5)
+                        with store.db() as db:
+                            now = db.execute("SELECT state,result FROM seen WHERE scope='webhook' AND nonce=?", (delivery,)).fetchone()
+                        if not now or now['state'] != 'pending' or json.loads(now['result']).get('go'):
+                            break
+                    give_up = clock() + RETRY_LIMIT             # an hour for a server that is away counts from when the push could go on
+                    continue
+                if answer['do'] == 'drop':
+                    raise Skipped(answer['text'])
+                exact, note = answer['exact'], answer['text']
             if server['local']:
                 service = a.get_service_by_name(mapping['service'])
                 try:
@@ -291,7 +326,7 @@ async def _process(a, store, delivery, sleep, clock):
                     'body': {'action': 'update'}, 'delivery': delivery,
                     'actor': {'kind': 'webhook', 'name': 'Push to ' + mapping['repository'], 'via': 'webhook'},
                     'repository': mapping['repository'], 'branch': mapping['branch'],
-                    'ref': ref, 'commit': commit})
+                    'ref': ref, 'commit': commit, **({'exact': True} if exact else {})})
                 if result.get('status', 500) >= 400:
                     reason = _remote_error(result)
                     raise ValueError(server['name'] + ' refused the update' + (': ' + reason if reason else f" (HTTP {result.get('status')})"))
@@ -320,6 +355,10 @@ async def _process(a, store, delivery, sleep, clock):
     nonces = [delivery] + ([data['fingerprint']] if data.get('fingerprint') else [])        # the delivery row and its content-fingerprint twin
     with store.db() as db:
         db.execute('UPDATE seen SET state=?,result=? WHERE scope=\'webhook\' AND nonce IN (%s)' % ','.join('?' * len(nonces)), (status, json.dumps(result), *nonces))
+    if checks and status not in ('skipped',):
+        for gone in await asyncio.to_thread(checks.over, store, mapping['repository'], delivery, row['created']):
+            a.update_webhook_event(a.event_of(gone), 'skipped', 'A newer push went live')
+            a.finished(gone, 'skipped', 'A newer push went live')
     message = ('Forwarded to ' + server['name'] + '; waiting for its update to finish') if status == 'dispatched' and job_id else json.dumps(result)[:500]
     if event is None:
         event = a.record_webhook_event(mapping['service'], 'push', ref, commit, status, message, delivery=delivery, signature='verified', server_id=mapping['server_id'])
@@ -328,6 +367,7 @@ async def _process(a, store, delivery, sleep, clock):
     a.finished(delivery, status, message)
     if status == 'dispatched' and job_id and isinstance(job_id, str) and re.fullmatch('[0-9a-f]{16}', job_id):
         final, text = await follow_remote_job(server, job_id)
+        text = f'{text} · {note}' if note else text
         a.update_webhook_event(event, final, text)
         a.finished(delivery, final, text)
         with store.db() as db:
@@ -402,10 +442,16 @@ def take(a, store, target, headers, body):
 async def worker(a, interval=2):
     """The Monitor's control service: start each accepted delivery (and any left pending by a restart)."""
     await recover(a)
-    running = set()
+    running, looked = set(), 0.0
     while True:
         await asyncio.sleep(interval)
         store = Store()
+        if getattr(a, 'checks', None) and time.monotonic() - looked > 30:
+            looked = time.monotonic()
+            try:
+                await asyncio.to_thread(a.checks.look_again, store)
+            except Exception as exc:
+                a.logger.warning('Held pushes could not be looked at: %s', type(exc).__name__)
         with store.db() as db:
             rows = db.execute("SELECT nonce,result FROM seen WHERE scope='webhook' AND state='pending'").fetchall()
         for row in rows:

@@ -554,7 +554,7 @@
           <button class="term-btn" id="st-nav-servers" aria-controls="st-servers" data-admin data-settings="servers" data-keywords="servers join code pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small id="glanceServers">Join and manage servers</small></button>
           <button class="term-btn" id="st-nav-balance" aria-controls="st-balance" data-admin data-settings="balance" data-keywords="load balancing balancer copies replicas failover high availability health version several servers"><span>Load balancing</span><small>Sites on several servers</small></button>
           <button class="term-btn" id="st-nav-move" aria-controls="st-move" data-admin data-settings="move" data-keywords="move migrate migration transfer site service database to another server old copy way back"><span>Move a site</span><small>To another server, data included</small></button>
-          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-admin data-settings="integrations" data-keywords="integrations pushes push missed catch up git github forgejo gitea repository webhook deploy key cloudflare dns record zone token backups rclone schedule"><span>Git, DNS &amp; backups</span><small>For all servers</small></button>
+          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-admin data-settings="integrations" data-keywords="integrations pushes push missed catch up git github forgejo gitea repository webhook deploy key cloudflare dns record zone token backups rclone schedule restore test recovery key encrypted uploads"><span>Git, DNS &amp; backups</span><small>For all servers</small></button>
         </div>
         <div class="st-group"><p class="st-group-title">Security</p>
           <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in sign out log out"><span>Account</span><small>Profile &amp; password</small></button>
@@ -641,8 +641,14 @@
               <button class="term-btn srv-primary" type="submit">Connect</button></form></article>
           <article class="st-card"><h3>Cloudflare DNS</h3><p class="st-muted">A token limited to Zone · DNS · Edit and Zone · Zone · Read. The Monitor then adds, changes and removes DNS records for services on any server.</p>
             <div id="intCf" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
-          <article class="st-card"><h3>Backups for all servers</h3><p class="st-muted">Back up one service or every service on a server on a schedule. Either the server uploads with its own rclone remote, or the Monitor copies the backup off the server and uploads it with one remote set up here, so servers need no storage keys. Services whose database is on another host are skipped.</p>
+          <article class="st-card"><h3>Backups for all servers</h3><p class="st-muted">Back up one service or every service on a server on a schedule. Either the server uploads with its own rclone remote, or the Monitor copies the backup off the server, encrypts it and uploads it with one remote set up here, so servers need no storage keys. Services whose database is on another host are skipped.</p>
             <div id="intBk" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+          <article class="st-card" id="bvTestsCard"><h3>Do the backups come back?</h3><p class="st-muted">Each server restores its newest backups in a place of their own, opens the databases in them and counts what is there. Your sites and their data are not touched. You get an alert when one fails.</p>
+            <div id="bvTests" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+          <article class="st-card" id="bvUploadsCard"><h3>Uploaded backups</h3><p class="st-muted">What this Monitor uploaded, also from servers that are gone. Give one back to a server and it appears in that server's own list of backups, where you restore it.</p>
+            <div id="bvReturns" aria-live="polite"></div><div id="bvUploads" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+          <article class="st-card" id="bvKeysCard"><h3>Recovery keys</h3><p class="st-muted">Uploaded backups are encrypted: the Monitor's with its key, each server's own Google Drive copies with that server's key.</p>
+            <div id="bvKeys"><p class="st-muted">Loading…</p></div></article>
         </div>
       </section>
       <section class="st-panel" id="st-ai" aria-labelledby="st-nav-ai" hidden>
@@ -716,6 +722,7 @@
         <section id="fleetOverview" class="fleet" aria-labelledby="fleetTitle"></section>
         <div id="serverList" class="srv-list"></div>
         <section id="fleetAlerts" class="fleet" aria-labelledby="alertsTitle"></section>
+        <section id="outsideCheck" class="fleet" aria-labelledby="outsideTitle" hidden></section>
         <section id="fleetBackup" class="fleet" aria-labelledby="backupTitle"></section>
         <div class="srv-lower">
         <section id="addServer" class="srv-add" aria-labelledby="addServerTitle">
@@ -805,6 +812,7 @@
 <script src="/static/js/servers.js"></script>
 <script src="/static/js/access.js"></script>
 <script src="/static/js/fleet.js"></script>
+<script src="/static/js/outside.js"></script>
 <script src="/static/js/views.js"></script>
 <script src="/static/js/pack.js"></script>
 <script src="/static/js/main.js"></script>
@@ -822,6 +830,7 @@
 <script src="/static/js/fulllog.js"></script>
 <script src="/static/js/pushes.js"></script>
 <script src="/static/js/integrations.js"></script>
+<script src="/static/js/backup_vault.js"></script>
 <script src="/static/js/balance.js"></script>
 <script src="/static/js/moves.js"></script>
 <script src="/static/js/copies.js"></script>
