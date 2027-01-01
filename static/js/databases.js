@@ -4,7 +4,7 @@
 // Talks to /api/manage/databases (databases_api.py). Requests, jobs, messages and formats come from manage.js (window.mgKit).
 (() => {
 
-const { GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob, openJob, jobLabel, errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg, phaseText, phaseButtons, answerJob, UNFINISHED } = window.mgKit;
+const { GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob, openJob, jobLabel, errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg, phaseText, phaseButtons, answerJob, testWords, UNFINISHED } = window.mgKit;
 const $ = id => document.getElementById(id);
 const qs = (sel, root) => root.querySelector(sel);
 const qsa = (sel, root) => [...root.querySelectorAll(sel)];
@@ -291,7 +291,7 @@ $('dbReviveBtn').addEventListener('click', () => reviveForm());
 
 // ── one database ────────────────────────────────────────────
 function openPanel(name) {
-    db.open = name; db.backups = null; db.backupsErr = null;
+    db.open = name; db.backups = null; db.tests = null; db.backupsErr = null;
     const d = $('dbPanel');
     d.innerHTML = `<header class="mg-ph"><div class="mg-ph-top">
             <button class="mg-back" data-close aria-label="Close"><svg class="mg-ico-back" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg><svg class="mg-ico-x" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
@@ -303,18 +303,20 @@ $('dbPanel').addEventListener('click', e => { if (e.target === $('dbPanel')) clo
 
 async function loadBackups() {
     const name = db.open;
-    const r = await GET(BASE + '/backups?name=' + encodeURIComponent(name));
+    const [r, t] = await Promise.all([GET(BASE + '/backups?name=' + encodeURIComponent(name)), GET('/backups/tests')]);       // an older ATS does not know the second
     if (db.open !== name) return;
     if (r.ok) { db.backups = r.data.backups; db.backupsErr = null; } else db.backupsErr = r.error;
+    db.tests = t.ok && t.data.tests.find(x => x.kind === 'database' && x.name === name) || null;
     const box = $('dbBackups'); if (box) box.innerHTML = backupsHtml();
 }
 function backupsHtml() {
     if (db.backupsErr) return `<p class="mg-form-err" role="alert">${esc(db.backupsErr)}</p>`;
     if (!db.backups) return skelRows(3);
     if (!db.backups.length) return '<p class="mg-muted">None yet. ATS makes one every night, and one before each restore and delete.</p>';
-    const WHY = { manual: 'made by hand', nightly: 'nightly', scheduled: "on the Monitor's schedule", 'before restore': 'before a restore', 'before delete': 'before a delete' };
-    return `<ul class="mg-domlist db-backups">${db.backups.map(b => `<li><span><b>${esc(fmtDate(b.created))}</b> <span class="mg-muted">${fmtBytes(b.size)}, ${esc(WHY[b.reason] || b.reason)}, ${LOCATION[b.location]}</span></span>
-        <span class="mg-btnrow"><button class="term-btn" data-restore="${b.id}">Restore</button><button class="term-btn mg-del" data-bdel="${b.id}">Delete</button></span></li>`).join('')}</ul>`;
+    const WHY = { manual: 'made by hand', nightly: 'nightly', scheduled: "on the Monitor's schedule", 'before restore': 'before a restore', 'before delete': 'before a delete', 'from the Monitor': 'from the Monitor' };
+    const tested = db.tests ? [db.tests.local, db.tests.gdrive].filter(Boolean).map(x => `<p class="mg-note ${x.state === 'passed' ? 'ok' : 'bad'}"><b>${x.location === 'gdrive' ? 'Last test of the Google Drive copy' : 'Last test restore'}</b>, ${esc(fmtAgo(x.at))}. ${esc(testWords(x))}</p>`).join('') : '';
+    return tested + `<ul class="mg-domlist db-backups">${db.backups.map(b => `<li><span><b>${esc(fmtDate(b.created))}</b> <span class="mg-muted">${fmtBytes(b.size)}, ${esc(WHY[b.reason] || b.reason)}, ${LOCATION[b.location]}</span></span>
+        <span class="mg-btnrow"><button class="term-btn" data-btest="${b.id}">Test</button><button class="term-btn" data-restore="${b.id}">Restore</button><button class="term-btn mg-del" data-bdel="${b.id}">Delete</button></span></li>`).join('')}</ul>`;
 }
 
 const block = (label, code) => `<div class="db-code"><div class="mg-logbar"><span>${label}</span><button class="mg-link" data-copycode>Copy</button></div><pre class="mg-pre">${esc(code)}</pre></div>`;
@@ -435,6 +437,10 @@ $('dbPanel').addEventListener('click', e => {
         const b2 = db.backups.find(x => x.id === +set.restore);
         form({ title: `Restore ${d.name}?`, go: 'Restore', danger: true, type: d.name, body: say(`<p>${esc(d.name)} goes back to how it was on <b>${esc(fmtDate(b2.created))}</b>. Everything written since is replaced.</p><p>ATS backs up the present state first, so you can undo this. Services that use it lose their connection for a moment.</p>`),
             run: async () => { const r = await settle(POST(dbPath(d.name, '/restore'), { backup_id: b2.id, confirm: d.name })); if (!r.ok) return r.error; toast(`${d.name} is restored`); loadBackups(); } });
+    }
+    else if (set.btest) {
+        b.disabled = true;
+        settle(POST(BASE + '/backups/test', { id: +set.btest })).then(r => { b.disabled = false; toast(r.ok ? testWords(r.data) : r.error, !r.ok || r.data.state !== 'passed'); loadBackups(); });
     }
     else if (set.bdel) {
         const b2 = db.backups.find(x => x.id === +set.bdel);
