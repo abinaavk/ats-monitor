@@ -50,6 +50,8 @@ writes the delivery down, answers, and hands it to the server that runs the site
   **Git & Webhook** tab shows the address and the secret, to add there by hand.
 - **All of them at once:** Settings → Git, DNS & backups → Pushes lists every connected repository with its last push, checks the
   webhooks, and sets the missing and outdated ones when you press the button.
+- **Checks first:** a push goes live when its checks at GitHub have passed, and is held, with an alert and a **Deploy anyway** button, when one
+  fails or GitHub does not run it: [deploy-checks.md](deploy-checks.md).
 - **Missed pushes:** a Git host sends a push once and does not repeat it. 20 seconds after a start and every ten minutes after
   that, the Monitor asks each server for the newest commit on the branches it follows, and updates a service whose push never
   arrived. It leaves alone: services with automatic updates off, a version you rolled back, and a service that was already behind

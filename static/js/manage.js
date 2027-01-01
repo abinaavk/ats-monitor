@@ -1018,6 +1018,7 @@ async function openPanel(name, tab = 'overview') {
             </div>
             <div class="mg-acts" id="mgActs" role="group" aria-label="Service actions"></div>
             <div id="mgOpNote"></div>
+            <div id="mgPushWait" aria-live="polite"></div>
             <div class="mg-ptabs" role="tablist" aria-label="Service sections">${TABS.map(([k, l]) =>
                 `<button role="tab" class="mg-ptab" id="mgt-${k}" data-tab="${k}" aria-controls="mgp-${k}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}">${l}</button>`).join('')}</div>
         </header>
@@ -1025,7 +1026,24 @@ async function openPanel(name, tab = 'overview') {
             `<section class="mg-pane" id="mgp-${k}" role="tabpanel" aria-labelledby="mgt-${k}" tabindex="0"${k === tab ? '' : ' hidden'}><div class="mg-pane-skel">${skelRows(5)}</div></section>`).join('')}</div>`;
     renderPanelHead();
     openDlg(dlg);
+    showPushWait();
     await loadDetail();
+}
+
+// A push of this service that waits for its checks at GitHub, or is held (pushes.js). Looked at again while the panel is open.
+async function showPushWait() {
+    const gen = P.gen, name = P.name, pushes = window.atsPushes;
+    if (!pushes || (window.ATS_ME && !window.ATS_ME.admin)) return;
+    const row = (await pushes.waiting()).find(w => w.service === name && (!window.atsTarget || w.server_id === window.atsTarget.id));
+    const box = $('mgPushWait');
+    if (gen !== P.gen || !box) return;
+    const mark = row ? [row.delivery, row.state === 'held', row.text].join() : '';
+    if (box.dataset.mark !== mark) {
+        box.dataset.mark = mark;
+        box.replaceChildren(...(row ? [pushes.waitingBox(row, showPushWait, toast)] : []));
+        if (!row && P.d) loadDetail();                      // it went live: its new version is what this panel has to show
+    }
+    P.timers.push = setTimeout(showPushWait, row && !row.held ? 10000 : 30000);
 }
 
 async function loadDetail() {

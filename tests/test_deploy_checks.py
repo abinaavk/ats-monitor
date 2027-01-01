@@ -8,7 +8,7 @@ import deploy_checks
 import github_api
 from test_pushes import run
 
-A = 'a' * 40
+A, B, C = 'a' * 40, 'b' * 40, 'c' * 40
 
 
 class Triggers(unittest.TestCase):
@@ -144,7 +144,9 @@ def state(delivery):
     return [row[0], events]
 WAIT, PASS = ('wait', 'Waiting for the checks at GitHub (tests)', None), ('pass', 'The check passed', None)
 FAIL, STUCK = ('fail', 'The checks failed (tests)', 'https://github.com/owner/shop/runs/1'), ('stuck', 'GitHub did not run the checks: no minutes', None)
-c.post('/login', data={'password': 'pw', 'csrf_token': __import__('re').search(r'name="csrf_token" value="([^"]+)"', c.get('/login').get_data(as_text=True))[1]})
+H2 = dict(H, Origin='https://localhost', **{'Sec-Fetch-Site': 'same-origin'})
+W = dict(base_url='https://localhost')
+c.post('/login', data={'password': 'pw', 'csrf_token': __import__('re').search(r'name="csrf_token" value="([^"]+)"', c.get('/login', **W).get_data(as_text=True))[1]}, **W)
 '''
 
 
@@ -164,7 +166,7 @@ out.update(sent=sent, state=state('d-1'), alerts=alerts, looks=len(asked))
 verdicts[A] = FAIL
 push(event(after=A)); work('d-1')
 out['held'] = [state('d-1'), list(sent), list(alerts)]
-page = c.get('/api/pushes').get_json()['data']['connected'][0]
+page = c.get('/api/pushes', **W).get_json()['data']['connected'][0]
 out['page'] = {k: page['waiting'][k] for k in ('held', 'text', 'url', 'commit')}
 out['log'] = [x['outcome'] for x in log()]
 deploy_checks.look_again(store); out['too_soon'] = state('d-1')[0]
@@ -191,13 +193,12 @@ out['live'] = [state('d-1'), sent, len(alerts)]
         out = run(WAY + r'''
 verdicts[A] = STUCK
 push(event(after=A)); work('d-1')
-H2 = dict(H, Origin='http://localhost', **{'Sec-Fetch-Site': 'same-origin'})
-out['stranger'] = host.app.test_client().post('/api/pushes/release', json={'repository': 'owner/shop'}, headers=H2).status_code
-out['no_header'] = c.post('/api/pushes/release', json={'repository': 'owner/shop'}).status_code
-out['ok'] = c.post('/api/pushes/release', json={'repository': 'Owner/Shop'}, headers=H2).status_code
+out['stranger'] = host.app.test_client().post('/api/pushes/release', json={'repository': 'owner/shop'}, headers=H2, **W).status_code
+out['no_header'] = c.post('/api/pushes/release', json={'repository': 'owner/shop'}, **W).status_code
+out['ok'] = c.post('/api/pushes/release', json={'repository': 'Owner/Shop'}, headers=H2, **W).status_code
 work('d-1')
 out.update(state=state('d-1'), sent=sent, looks=len(asked))
-out['twice'] = c.post('/api/pushes/release', json={'repository': 'owner/shop'}, headers=H2).status_code
+out['twice'] = c.post('/api/pushes/release', json={'repository': 'owner/shop'}, headers=H2, **W).status_code
 ''')
         self.assertIn(out['stranger'], (302, 401))
         self.assertEqual((out['no_header'], out['ok'], out['twice']), (403, 200, 404))
@@ -206,16 +207,15 @@ out['twice'] = c.post('/api/pushes/release', json={'repository': 'owner/shop'}, 
 
     def test_what_github_cannot_run_goes_on_when_the_owner_chose_so(self):
         out = run(WAY + r'''
-H2 = dict(H, Origin='http://localhost', **{'Sec-Fetch-Site': 'same-origin'})
-out['set'] = [c.put('/api/pushes/checks', json=j, headers=H2).status_code for j in ({'mode': 'go', 'repository': 'owner/shop'}, {'mode': 'never'}, {'mode': 'off', 'x': 1})]
+out['set'] = [c.put('/api/pushes/checks', json=j, headers=H2, **W).status_code for j in ({'mode': 'go', 'repository': 'owner/shop'}, {'mode': 'never'}, {'mode': 'off', 'x': 1})]
 verdicts.update({A: STUCK, B: FAIL})
 push(event(after=A)); work('d-1'); push(event(after=B), 'd-2'); work('d-2')
 out['go'] = [state('d-1'), state('d-2')[0], list(sent)]
-c.put('/api/pushes/checks', json={'mode': 'off', 'repository': 'owner/shop'}, headers=H2)
+c.put('/api/pushes/checks', json={'mode': 'off', 'repository': 'owner/shop'}, headers=H2, **W)
 before = len(asked); push(event(after=C), 'd-3'); work('d-3')
 out['off'] = [state('d-3')[0], sent[-1], len(asked) - before]
-c.put('/api/pushes/checks', json={'mode': None, 'repository': 'owner/shop'}, headers=H2)
-out['page'] = [c.get('/api/pushes').get_json()['data'][k] for k in ('checks', 'github')] + [c.get('/api/pushes').get_json()['data']['connected'][0]['checks']]
+c.put('/api/pushes/checks', json={'mode': None, 'repository': 'owner/shop'}, headers=H2, **W)
+out['page'] = [c.get('/api/pushes', **W).get_json()['data'][k] for k in ('checks', 'github')] + [c.get('/api/pushes', **W).get_json()['data']['connected'][0]['checks']]
 ''')
         self.assertEqual(out['set'], [200, 400, 400])
         self.assertEqual((out['go'][0][0], out['go'][1], out['go'][2]), ('updated', 'held', [[A, True]]))
@@ -228,7 +228,7 @@ out['page'] = [c.get('/api/pushes').get_json()['data'][k] for k in ('checks', 'g
 verdicts.update({A: FAIL, B: PASS})
 push(event(after=A)); work('d-1')
 time.sleep(.02); push(event(after=B), 'd-2'); work('d-2')
-out.update(old=state('d-1'), new=state('d-2')[0], sent=sent, waiting=c.get('/api/pushes/waiting').get_json()['data']['waiting'])
+out.update(old=state('d-1'), new=state('d-2')[0], sent=sent, waiting=c.get('/api/pushes/waiting', **W).get_json()['data']['waiting'])
 ''')
         self.assertEqual(out['old'], ['skipped', [['skipped', 'A newer push went live']]])
         self.assertEqual((out['new'], out['sent'], out['waiting']), ('updated', [[B, True]], []))
@@ -238,7 +238,7 @@ out.update(old=state('d-1'), new=state('d-2')[0], sent=sent, waiting=c.get('/api
 E1, E2 = github_api.GithubError('Cannot reach GitHub (timeout)', 'unreachable', 502), github_api.GithubError('not yours', 'notfound', 404)
 verdicts.update({A: [E1, E1, PASS], B: E2})
 push(event(after=A)); work('d-1'); push(event(after=B), 'd-2'); work('d-2')
-out.update(a=state('d-1')[0], b=state('d-2'), sent=sent)
+out.update(a=state('d-1')[0], b=state('d-2'), sent=list(sent))
 push_api.repository_url = lambda store, row: 'https://git.example.org/' + row['repository'] + '.git'
 deploy_checks._github.clear(); before = len(asked)
 push(event(after=C), 'd-3'); work('d-3'); out['elsewhere'] = [state('d-3')[0], len(asked) - before, sent[-1]]
