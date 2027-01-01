@@ -37,7 +37,7 @@ jobs:
         working-directory: ats-monitor
         run: |
           python -m pip install -q playwright
-          OUT="$GITHUB_WORKSPACE/out" python looks/shoot.py 2>&1 | tee "$GITHUB_WORKSPACE/looks.log"
+          for l in bench rack line; do LOOK=$l OUT="$GITHUB_WORKSPACE/out" python looks/shoot.py > "$GITHUB_WORKSPACE/$l.log" 2>&1 & done; wait; cat "$GITHUB_WORKSPACE"/{bench,rack,line}.log | tee "$GITHUB_WORKSPACE/looks.log"
           mkdir -p "$GITHUB_WORKSPACE/out"; cp "$GITHUB_WORKSPACE/looks.log" "$GITHUB_WORKSPACE/out/"
       - if: always()
         run: |

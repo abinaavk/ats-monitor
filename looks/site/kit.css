@@ -55,7 +55,7 @@ dialog { margin: auto; border: 1px solid var(--line2); border-radius: calc(var(-
 #pick { position: sticky; top: 0; z-index: 70; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; background: #1b1d22; color: #e9eaee; font: 500 14px/1 system-ui, sans-serif; overflow-x: auto; scrollbar-width: none; } #pick b { font-weight: 500; color: #a9adb8; margin-right: 6px; } #pick button { height: 32px; padding: 0 12px; border-radius: 6px; white-space: nowrap; } #pick button span:first-child { color: #a9adb8; } #pick button:hover { background: #2c2f37; } #pick [aria-pressed=true] { background: #e9eaee; color: #15171b; } #pick [aria-pressed=true] span { color: #565b66 !important; } #pick .push { flex: 1; }
 :root { --strip: 44px; } .shot { --strip: 0px; } .shot #pick { display: none; }
 @media (max-width: 760px) {
-    :root { --fs: 15px; --fs-s: 13px; --ctl: 44px; } #pick { padding: 0 8px; } #pick b { display: none; } #pick button { padding: 0 10px; }
+    html:root[data-look] { --fs: 15px; --fs-s: 13px; --ctl: 44px; } #pick { padding: 0 8px; } #pick b { display: none; } #pick button { padding: 0 10px; }
     .search input, .num input, .field input { font-size: 16px; } .menu button, .set-group a { height: 46px; } .rule { min-height: 60px; } .num span:first-child { display: none; } .num span:last-child { min-width: 0; } .rule-c { gap: 10px; } .btn.small { height: 40px; }
     #toasts { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); } .toast { max-width: none; } .seg { overflow-x: auto; scrollbar-width: none; max-width: 100%; } .seg button { height: 40px; }
     .facts > div { grid-template-columns: 104px 1fr; padding: 9px 0; } #finder { margin-top: 12px; } .savebar span { font-size: 14px; line-height: 1.3; }

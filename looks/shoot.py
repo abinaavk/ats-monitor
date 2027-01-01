@@ -24,10 +24,10 @@ CHECK = '''() => {
   return {wide, who, low: [...low].slice(0,8), small: [...small].slice(0,8), none: [...none]}; }'''
 with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome')
-    for look in ('bench', 'rack', 'line'):
-        for w, hh, kind in ((1440, 900, 'pc'), (390, 844, 'phone'), (1024, 768, 'tablet'), (320, 640, 'small')):
+    for look in [os.environ['LOOK']]:
+        for w, hh, kind in ((1440, 900, 'pc'), (390, 844, 'phone'), (1024, 768, 'tablet'), (800, 900, 'tall'), (320, 640, 'small')):
             for theme in ('light', 'dark'):
-                if kind in ('tablet', 'small') and theme == 'dark': continue
+                if kind in ('tablet', 'tall', 'small') and theme == 'dark': continue
                 c = b.new_context(viewport={'width': w, 'height': hh}, device_scale_factor=2 if kind == 'phone' else 1, is_mobile=w < 500, has_touch=w < 500); g = c.new_page(); g.on('pageerror', lambda e: print('ERROR', look, str(e)[:300])); g.on('console', lambda m: print('CONSOLE', m.text[:200]) if m.type == 'error' and 'favicon' not in m.text and '404' not in m.text else None)
                 for name, where in PAGES:
                     if name == '5-more' and w > 500: continue

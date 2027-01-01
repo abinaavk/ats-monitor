@@ -20,16 +20,17 @@ const ON_PI = ['dns-filter', 'door-cam', 'heating', 'printer', 'rain-gauge', 'ti
 const SITES = [...ON_HOME.map(n => [n, 'home']), ...ON_PI.map(n => [n, 'pi'])].map(([name, server], i) => {
     const r = seed(name), busy = name === 'shop' ? 9 : name === 'photos' ? 6 : name === 'blog' ? 5 : r() * r() * 5 + 0.3;
     const visits = Array.from({ length: 24 }, (_, k) => { const h = (NOW_H - 23.5 + k + 48) % 24, day = 0.25 + 0.75 * Math.max(0, Math.sin((h - 6.5) / 17 * Math.PI)); return Math.round(busy * day * (4 + r() * 5)); });
-    const mem = Math.round(48 + r() * 190), deployed = [0.4, 3.2, 6.1, 9.5, 27, 31, 50, 74, 98, 120, 190, 260][Math.floor(r() * 12)];
+    const mem = Math.round(48 + r() * 190), deployed = [0.4, 3.2, 6.1, 9.5, 27, 31, 50, 74, 98, 120, 190, 260][Math.floor(r() * 12)] * (0.82 + r() * 0.36);
     return { name, server, status: 'running', kind: ['python', 'python', 'node', 'static', 'docker', 'python', 'compose'][i % 7], port: 8000 + i, domain: name + '.example.com', repo: 'github.com/example/' + name, branch: 'main',
         commit: (seed(name + 'c')() * 16 ** 7 | 0).toString(16).padStart(7, '0').slice(0, 7), subject: WORK[Math.floor(r() * WORK.length)], cpu: +(r() * r() * 22 + 0.4).toFixed(1), mem, memMax: 512, quota: 100, workers: 2, visits, errors: 0,
         memory: Array.from({ length: 48 }, (_, k) => mem * (0.88 + 0.1 * Math.sin(k / 5 + i) + r() * 0.05)), load: Array.from({ length: 48 }, () => r() * r() * 30), deployed, deployOk: true, took: Math.round(9 + r() * 40), auto: r() > 0.3, backup: 18.2, up: deployed };
 });
 const site = name => SITES.find(s => s.name === name);
-Object.assign(site('shop'), { deployed: 3.2, took: 21, subject: 'Bigger buttons', commit: 'a1b2c3d', kind: 'node', mem: 212, cpu: 6.3 });
+Object.assign(site('shop'), { deployed: 3.2, took: 21, subject: 'Bigger buttons', commit: 'a1b2c3d', kind: 'node', auto: true, mem: 212, cpu: 6.3 });
 Object.assign(site('radio'), { status: 'stopped', stoppedAt: 6.8, cpu: 0, mem: 0, deployed: 98, auto: false });
 site('radio').visits = site('radio').visits.map((v, k) => k > 16 ? 0 : v + 4);
-Object.assign(site('trips'), { deployOk: false, deployed: 1.4, subject: 'Map on the start page', why: 'npm ERR! missing script: build' });
+site('radio').load = site('radio').load.map((v, k) => k > 34 ? 0 : v);
+Object.assign(site('trips'), { kind: 'node', deployOk: false, deployed: 1.4, subject: 'Map on the start page', why: 'npm ERR! missing script: build' });
 Object.assign(site('photos'), { mem: 438, cpu: 11.2, deployed: 27 });
 site('blog').deployed = 9.5;
 
@@ -87,7 +88,7 @@ const shown = () => SITES.filter(s => S.server === 'all' || s.server === S.serve
 const broken = s => s.status !== 'running' || !s.deployOk;
 const word = s => S.busy[s.name] ? ['wait', S.busy[s.name]] : s.status === 'stopped' ? ['bad', 'Stopped'] : ['ok', 'Running'];
 const problems = () => [
-    ...SITES.filter(s => s.status === 'stopped').map(s => ({ level: 'bad', word: 'Stopped', what: s.name, site: s.name, text: `Stopped at ${clock(NOW_H - s.stoppedAt)}, ${ago(s.stoppedAt)}. Visitors see the “Back soon” page.`, act: ['start', 'Start'], second: ['logs', 'Logs'] })),
+    ...SITES.filter(s => s.status === 'stopped').map(s => ({ level: 'bad', word: 'Stopped', what: s.name, site: s.name, text: `Since ${clock(NOW_H - s.stoppedAt)}, ${ago(s.stoppedAt)}. Visitors see the “Back soon” page.`, act: ['start', 'Start'], second: ['logs', 'Logs'] })),
     ...SITES.filter(s => !s.deployOk).map(s => ({ level: 'warn', word: 'Update failed', what: s.name, site: s.name, text: `${s.subject} did not build: no “build” script. The version from before still runs.`, act: ['redeploy', 'Try again'], second: ['logs', 'Logs'] })),
     { level: 'warn', word: 'Disk', what: '/srv on home', text: '199 GB of 916 GB left. You get an alert at 90%.', act: ['space', 'Free up space'] }
 ];
@@ -117,7 +118,7 @@ const line = (values, w, h, cls = '', floor = 0) => { const top = Math.max(...va
 const menuBtn = s => `<span class="pop"><button type="button" class="btn icon-only" aria-haspopup="menu" aria-expanded="${S.open === 'm:' + s.name}" aria-label="More for ${esc(s.name)}" data-act="open:m:${s.name}">${icon('more')}</button>${S.open === 'm:' + s.name ? `<span class="menu" role="menu">
     ${s.status === 'running' ? act('stop:' + s.name, icon('stop') + 'Stop', '', 'role="menuitem"') : ''}${act('redeploy:' + s.name, icon('pull') + 'Get the newest code', '', 'role="menuitem"')}${act('say:Change source opens here', icon('out') + 'Change source…', '', 'role="menuitem"')}<hr>${act('delete:' + s.name, icon('close') + 'Delete…', 'danger', 'role="menuitem"')}</span>` : ''}</span>`;
 const mainAct = (s, cls = 'btn') => s.status === 'stopped' ? act('start:' + s.name, icon('play') + 'Start', cls + ' primary', S.busy[s.name] ? 'disabled' : '') : act('restart:' + s.name, icon('restart') + 'Restart', cls, S.busy[s.name] ? 'disabled' : '');
-const logHtml = (n = 99) => `<ol class="log" tabindex="0" aria-label="Log of this site, newest first">${LOG.slice(0, n).map(([t, k, x]) => `<li class="${k}"><time>${t}</time><span>${k ? `<b>${k === 'bad' ? 'Error' : 'Warning'}</b> ` : ''}${esc(x)}</span></li>`).join('')}</ol>`;
+const logHtml = (n = 99, back = 0) => `<ol class="log" tabindex="0" aria-label="Log of this site, newest first">${LOG.slice(0, n).map(([t, k, x]) => [back ? clock(+t.slice(0, 2) + t.slice(3, 5) / 60 - back) + t.slice(5) : t, k, x]).map(([t, k, x]) => `<li class="${k}"><time>${t}</time><span>${k ? `<b>${k === 'bad' ? 'Error' : 'Warning'}</b> ` : ''}${esc(x)}</span></li>`).join('')}</ol>`;
 const facts = s => [['Address', `<a class="link" href="#/service/${s.name}">${s.domain}</a>`], ['Runs as', KINDS[s.kind] + (s.kind === 'static' ? '' : `, ${s.workers} workers`)], ['Port', s.port], ['Server', s.server], ['Code', `${s.repo.replace('github.com/', '')}, ${s.branch}`], ['Version', `<code>${s.commit}</code> ${esc(s.subject)}`], ['Updates', s.auto ? 'By itself, on every push' : 'Only when you ask'], ['Limits', `${s.memMax} MB memory, ${s.quota}% of a core`], ['Last backup', `Today, ${clock(NOW_H - s.backup)}`]];
 const factsHtml = s => `<dl class="facts">${facts(s).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const filters = () => { const all = shown(), n = { all: all.length, problem: all.filter(broken).length, running: all.filter(s => s.status === 'running').length, stopped: all.filter(s => s.status === 'stopped').length }; return `<div class="seg" role="group" aria-label="Show">${[['all', 'All'], ['problem', 'Needs you'], ['running', 'Running'], ['stopped', 'Stopped']].map(([k, l]) => act('filter:' + k, `${l} <b>${n[k]}</b>`, '', `aria-pressed="${S.filter === k}"`)).join('')}</div>`; };
