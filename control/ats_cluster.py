@@ -1051,7 +1051,7 @@ def remote(server, payload, *, timeout=None, collect=None):
     if server['local'] or not server['secret']:
         raise TransportError(f"{server['name']} has not joined this Monitor yet, or was revoked. Settings > Servers says how it joins", 'disabled')
     if not server['connected']:
-        raise TransportError(f"{server['name']} is switched off in Settings > Servers. Reconnect it there", 'disabled')
+        raise TransportError(f"{server['name']} is disconnected. Press Reconnect on it in Settings > Servers", 'disabled')
     body = json.dumps(payload, separators=(',', ':')).encode()
     if len(body) > MAX_BODY:
         raise ValueError('Request too large')
