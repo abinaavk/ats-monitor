@@ -29,6 +29,7 @@
         return cell;
     };
     let fleet = null, live = null, timer = null;
+    const opened = new Set();                 // servers whose "What … brings" is open, kept while the table is drawn again
     const partName = b => b.part === 'ats' ? 'ATS' : 'Monitor companion';
     const row = (server, live) => {
         const status = live?.status || server.status;
@@ -83,6 +84,18 @@
         tr.append(name, state, ...cells, up, version);
         return tr;
     };
+    // Under a server, over the whole width: what the waiting version brings, one that was taken back by itself, and the way back.
+    const below = (server, live) => {
+        const metrics = live?.metrics || server.metrics, kept = metrics?.versions?.ats, next = metrics?.update_waiting?.ats, parts = [];
+        if (kept?.undone) parts.push(el('p', 'fleet-undone', `${kept.undone} did not stay up here, so ${metrics.ats} was put back by itself. Your sites kept running.`));
+        const news = server.outdated && next && window.atsVersions?.whatsNew('ats', metrics.ats, next);
+        if (news) { news.open = opened.has(server.id); news.addEventListener('toggle', () => opened[news.open ? 'add' : 'delete'](server.id)); parts.push(news); }
+        // After going back, the version before is the newer one: Update brings that.
+        if (kept?.previous && server.updatable && !(next && window.atsVersions?.newer(kept.previous, metrics.ats))) parts.push(btn(`Go back to ${kept.previous}`, 'srv-mini fleet-back', () => update(server, kept.previous)));
+        if (!parts.length) return [];
+        const tr = el('tr', 'fleet-below'), td = el('td'); td.colSpan = 7; td.append(...parts); tr.append(td);
+        return [tr];
+    };
     const renderOverview = () => {
         const box = $('fleetOverview');
         box.replaceChildren();
@@ -100,11 +113,11 @@
         const thead = el('thead'); const hr = el('tr');
         for (const label of ['Server', 'Status', 'CPU', 'Memory', 'Disk', 'Uptime', 'ATS version']) hr.append(el('th', '', label));
         thead.append(hr); const tbody = el('tbody');
-        for (const server of fleet.servers) tbody.append(row(server, live?.servers?.[server.id]));
+        for (const server of fleet.servers) tbody.append(row(server, live?.servers?.[server.id]), ...below(server, live?.servers?.[server.id]));
         table.append(thead, tbody);
         const scroller = el('div', 'fleet-scroll'); scroller.append(table); box.append(scroller);
         const outdated = fleet.servers.filter(s => s.outdated).length;
-        if (outdated) box.append(el('p', 'fleet-note', `${outdated} server${outdated === 1 ? ' needs' : 's need'} an update${fleet.current.short ? ` (here: ATS ${fleet.current.short}, Monitor ${fleet.current.companion || 'unknown'})` : ''}.`));
+        if (outdated) box.append(el('p', 'fleet-note', `${outdated} server${outdated === 1 ? ' has' : 's have'} an update waiting${fleet.current.short ? ` (here: ATS ${fleet.current.short}, Monitor ${fleet.current.companion || 'unknown'})` : ''}.`));
         const blocked = fleet.servers.filter(s => s.metrics?.update_blocked?.length);
         if (blocked.length) {
             const n = el('p', 'fleet-note', `Update would fail on ${blocked.length === 1 ? '1 server' : blocked.length + ' servers'}: it cannot fetch part of its own code. "server doctor" there runs the same check.`); n.dataset.tone = 'warn';
@@ -158,14 +171,18 @@
             if (['failed', 'cancelled', 'expired'].includes(job.status)) throw Error((job.result && job.result.error) || 'The update did not finish');
         }
     }
-    async function update(server) {
-        const question = server.local
-            ? `Update ATS and this Monitor on ${server.name}? It pulls the latest ATS and the latest Monitor, checks they start, then restarts both (about 10 seconds; the page reconnects by itself). Nothing changes if the check fails.`
-            : `Update ATS on ${server.name}? It fetches the latest code, checks it starts, then restarts ATS there (a few seconds). Nothing changes if the check fails.`;
+    async function update(server, back) {
+        const next = (live?.servers?.[server.id]?.metrics || server.metrics)?.update_waiting?.ats;
+        const what = /^v\d/.test(next || '') ? next : 'the newest ATS';
+        const question = back
+            ? `Go back to ATS ${back} on ${server.name}? ATS restarts there (a few seconds). Your sites keep running. You can update again at any time.`
+            : server.local
+            ? `Update ATS and this Monitor on ${server.name}? It gets ${what} and the newest Monitor, checks they start, then restarts both (about 10 seconds; the page reconnects by itself). Nothing changes if the check fails.`
+            : `Update ATS on ${server.name}? It gets ${what}, checks it, then restarts ATS there (a few seconds). Your sites keep running. If it does not stay up, the version before is put back by itself.`;
         if (!confirm(question)) return;
-        say(`Updating ${server.name}…`);
+        say(back ? `Going back on ${server.name}…` : `Updating ${server.name}…`);
         try {
-            const reply = await api.change(`/api/servers/${server.id}/update`, {targets: 'both'});
+            const reply = await api.change(`/api/servers/${server.id}/update`, back ? {back: true} : {targets: 'both'});
             const done = reply.pending ? await followUpdate(server, reply.result) : reply.result;
             if (!done) return;
             if (done.local) {
@@ -180,6 +197,7 @@
             live = null; setTimeout(loadFleet, done.restart ? 6000 : 500);
         } catch (error) { say(error.message, true); }
     }
+    document.addEventListener('ats-versions', () => { if (fleet) renderOverview(); });       // the notes of a version may come after the table
     const poll = () => {
         clearTimeout(timer);
         const panel = $('st-servers');
