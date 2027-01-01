@@ -16,7 +16,7 @@ import api_keys
 import oauth
 import operations
 
-ALL = {k: 'allow' for k in access.GROUPS}
+ALL = {k: 'allow' for k in access.KEY_GROUPS}
 BASE = 'http://localhost'
 
 
@@ -179,6 +179,18 @@ class Limits(ApiCase):
                                  ('POST', '/api/settings/password'), ('POST', '/api/ai-sessions/start'), ('POST', '/api/log/clear'), ('POST', '/api/manage/log/clear'), ('POST', '/logout'), ('GET', '/')):
                 status, payload = operations._dispatch(who, method, path, {}, A if MODE == 'control' else None)
                 self.assertIn(status, (302, 403), path)
+        self.assertEqual(self.calls(), [])
+
+    def test_no_key_sees_the_rows_of_a_database(self):
+        self.assertEqual(self.change(self.owner, 'POST', '/api/keys', {'name': 'rows', 'modes': {'data': 'allow'}}, PASSWORD).status_code, 400)
+        key = self.key()
+        with host.app.app_context(), security.database() as db:                  # not even one whose record says so
+            db.execute('UPDATE api_keys SET modes=? WHERE id=?', (json.dumps(dict(ALL, data='allow')), self.key_id))
+        with host.app.test_request_context('/api/v1', headers={'Authorization': 'Bearer ' + key}):
+            who = api_keys.authenticate('api')
+            self.assertFalse(who.allows('data', 'database', 'main', A))
+            for path in ('list', 'rows'):
+                self.assertEqual(operations._dispatch(who, 'POST', '/api/manage/tables/' + path, {'database': 'main', 'table': 'x'}, A if MODE == 'control' else None)[0], 403)
         self.assertEqual(self.calls(), [])
 
     def test_arguments_are_checked(self):
@@ -603,7 +615,7 @@ class Never(AppCase):
             self.refused(self.key(), 'services.env.set', name='shop', set={'A': '1'})
 
     def test_an_approval_does_not_open_it(self):
-        key = self.key(modes={k: 'ask' for k in access.GROUPS} | {'read': 'allow'})
+        key = self.key(modes={k: 'ask' for k in access.KEY_GROUPS} | {'read': 'allow'})
         self.never()
         r = self.api(key, 'services.env.set', dict(self.on, name='shop', set={'A': '1'}))
         ident = r.json['approval']['id']

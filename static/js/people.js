@@ -54,7 +54,7 @@
     }
 
     // The groups in the order that makes sense to read (JSON arrives sorted by name).
-    const ORDER = ['read', 'control', 'deploy', 'edit', 'create', 'delete', 'secrets'];
+    const ORDER = ['read', 'control', 'deploy', 'edit', 'create', 'delete', 'secrets', 'data'];
     const groups = all => ORDER.filter(k => k in all).map(k => [k, all[k]]);
 
     // ── choosing servers and services ──
@@ -98,7 +98,7 @@
     const where = g => g.kind === 'terminal' ? `a limited terminal on ${serverName(g.server)}` : `${g.name === '*' ? (g.kind === 'service' ? 'all services' : 'all databases') : (g.kind === 'database' ? 'database ' : '') + g.name} on ${serverName(g.server)}`;
 
     const PRESETS = [['see', 'See only', ['read']], ['run', 'See, start, stop, back up', ['read', 'control']], ['deploy', 'Run and update', ['read', 'control', 'deploy']],
-                     ['all', 'Everything', ['read', 'control', 'deploy', 'edit', 'create', 'delete', 'secrets']]];
+                     ['all', 'Everything', ['read', 'control', 'deploy', 'edit', 'create', 'delete', 'secrets', 'data']]];
     const OWN_CODE = 'Whoever may deploy, edit or make a service runs their own program on that server, under the same Linux account as its other services. Give those only to someone you would trust with that whole server.';
 
     let data = null;
