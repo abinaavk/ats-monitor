@@ -193,13 +193,14 @@
 .bv-row { padding:10px 0; border-top:1px solid var(--line); font:.9375rem/1.5 var(--sans); }
 .st-panel .bv-row p { margin:4px 0 0!important; }
 .bv-give { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
-.bv-give > span { margin:0!important; flex:1 1 60px; }
-.bv-give > select { flex:1 1 130px; width:auto; min-width:0; min-height:44px; }
+.bv-give > span { margin:0!important; flex:1 0 auto; }
+.bv-give > select { flex:1 1 90px; width:auto; min-width:0; min-height:44px; }
 #bvUploads > select, #bvKeyPlace { width:100%; min-height:44px; margin-bottom:12px; }
 #bvUploads > .bv-list { max-height:420px; overflow:auto; }
 .bv-return { padding:10px 12px; margin-bottom:10px; border:1px solid var(--line); border-radius:var(--r); font:.9375rem/1.5 var(--sans); }
 .bv-return.done { border-color:var(--ok); } .bv-return.failed { border-color:var(--bad); }
 .st-panel .bv-return p { margin:2px 0 0!important; }
+#bvKeysBox > .mg-note { margin-top:12px; }
 .bv-keys { max-height:320px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; margin:12px 0; }
 .st-card details { margin-top:12px; }
 .st-card details > summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font:500 .9375rem/1.5 var(--sans); color:var(--text-2); }

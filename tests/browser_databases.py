@@ -68,6 +68,9 @@ def answer(route):
         return ok({'id': j['id'], 'op': j['op'], 'name': j['name'], 'status': 'running' if not over else 'done' if j['result']['ok'] else 'failed', 'lines': [], 'steps': [], 'next': 0, 'result': j['result'] if over else None})
     if path == '/jobs': return ok({'jobs': []})
     if path == '/tunnels': return ok({'tunnels': [{'id': 't1', 'name': 'home', 'default': True}, {'id': 't2', 'name': 'club', 'default': False}]})
+    if path == '/backups/tests':
+        return ok({'settings': {'every': 'day'}, 'key': None, 'tests': [{'kind': 'database', 'name': 'notes', 'newest': {'id': 4, 'filename': 'x', 'at': NOW}, 'gdrive': None,
+                   'local': {'state': 'passed', 'message': '3 tables with 120 rows came back', 'at': NOW - 7200, 'location': 'local'}}]})
     if not path.startswith('/databases'): return ok({})
     path = path[10:]; found = lambda n: next(d for d in state['databases'] if d['name'] == n)
     if path == '': return route.fulfill(status=422, json={'ok': False, 'code': 'unsupported', 'error': 'Unsupported operation'}) if state.get('old') else ok({k: copy.deepcopy(state[k]) for k in ('engine', 'databases', 'services')})
@@ -77,6 +80,7 @@ def answer(route):
     if path == '/backups' and method == 'GET':
         name = re.search(r'name=([a-z0-9_-]+)', request.url)
         return ok({'backups': [b for b in state['backups'] if not name or b['database_id'] == name[1]]})
+    if path == '/backups/test': return job('databases.backup.test', 'notes', {'state': 'passed', 'message': '3 tables with 118 rows came back', 'restore_tested': True})
     if path == '/revive': return job('databases.revive', body['name'], then=lambda: state['databases'].append(database(body['name'], write=False, last=None)))
     if path.startswith('/where/'):
         row = next(s for s in state['services'] if s['service'] == path[7:])
@@ -174,7 +178,12 @@ try:
             submit(); closed(); check(last() == ('PUT', '/databases/db/notes/public', {'on': True}), f'{width}px: outside access is sent')
             page.wait_for_function("document.querySelector('#dbPanelBody').innerText.includes('Open at')")
 
-            # Backups: a restore wants the name typed.
+            # Backups: what the last test restore said, and testing one now.
+            page.wait_for_function("document.querySelector('#dbBackups').innerText.includes('3 tables with 120 rows')"); page.click('[data-btest="3"]')
+            check(last() == ('POST', '/databases/backups/test', {'id': 3}), f'{width}px: testing a backup is sent')
+            page.wait_for_function("document.querySelector('#mgToast').innerText.includes('118 rows came back')", timeout=15000); page.wait_for_timeout(300)
+
+            # A restore wants the name typed.
             page.locator('[data-restore="3"]').scroll_into_view_if_needed(); shot('11-backups'); page.click('[data-restore="3"]')
             check(page.locator('#dbForm [type=submit]').is_disabled(), f'{width}px: a restore waits for the typed name')
             page.fill('#dbType', 'notes'); shot('12-restore'); submit(); closed()
