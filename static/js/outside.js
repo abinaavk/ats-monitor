@@ -54,7 +54,7 @@
     async function load() {
         clearTimeout(timer);
         const open = () => !document.getElementById('st-servers').hidden && document.visibilityState === 'visible';
-        try { if (!box.contains(document.activeElement) || !box.childElementCount) draw(await call()); }
+        try { if (!box.contains(document.activeElement) || !box.childElementCount) { const data = await call(); if (!data) { box.hidden = true; return; } draw(data); } }
         catch (error) { if (error.status === 409 || error.status === 404 || error.status === 403) { box.hidden = true; return; } if (!box.childElementCount) { box.hidden = false; box.replaceChildren(el('p', 'fleet-note', error.message)); } }
         timer = setTimeout(function again() { if (open()) load(); else timer = setTimeout(again, 15000); }, 20000);
     }
