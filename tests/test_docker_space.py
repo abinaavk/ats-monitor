@@ -34,7 +34,7 @@ class DockerSpace(Base):
         r = self.c.post(U + '/clear', json={}, headers=H)
         self.assertEqual(r.status_code, 202)
         self.assertEqual(self.wait_job(self.j(r)['data']['job_id'])['status'], 'done')
-        self.assertEqual(self.asked(), [('docker.space', {}), ('docker.tidy.set', {'on': False}), ('docker.tidy.set', {'on': True, 'days': 30}), ('docker.tidy', {})])
+        self.assertEqual(self.asked(), [('docker.space.get', {}), ('docker.tidy.set', {'on': False}), ('docker.tidy.set', {'on': True, 'days': 30}), ('docker.tidy', {})])
 
     def test_bad_input_never_reaches_it(self):
         for body in ({}, {'on': 1}, {'days': 0}, {'days': 91}, {'days': 'x'}, {'all': True}):

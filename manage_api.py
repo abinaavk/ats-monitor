@@ -866,7 +866,7 @@ def dependency_install():
 @bp.route('/docker/space')
 def docker_space():
     """What Docker takes on this server, and what ATS can clear of what its own builds left."""
-    return _sync('docker.space', timeout=100)
+    return _sync('docker.space.get', timeout=100)
 
 
 @bp.route('/docker/space', methods=['PUT'])
