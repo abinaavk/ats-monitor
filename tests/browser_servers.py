@@ -140,6 +140,9 @@ try:
             page.evaluate('(tab)=>document.querySelector(`.nav-link[data-tab="${tab}"]`).click()',base)
             if pane:page.evaluate('(p)=>document.querySelector(`#actTabs [data-act-pane="${p}"]`).click()',pane)
             page.wait_for_timeout(1300)
+            for _ in range(40):            # one answer can lead to the next question, which takes longer on a busy computer
+                if all(any(r['url'].startswith(path) for r in requests[start:]) for path in paths): break
+                page.wait_for_timeout(250)
             for path in paths:
                 assert [r for r in requests[start:] if r['url'].startswith(path)],(tab,path,requests[start:])
             calls=[r for r in requests[start:] if any(r['url'].startswith(path) for path in paths)]
