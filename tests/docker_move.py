@@ -309,7 +309,8 @@ ExecStart={sys.executable} {ATS}/app.py --daemon
         self.assertNotRegex(out, '[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}')                           # the code is not shown
         self.assertEqual(CLUSTER['Store'](self.registry).node()['role'], 'global')
         self.assertEqual(self.push(3), 202)                                                       # same address, same secret
-        self.until(lambda: 'gaiaserver' in self.events().get('push-3', ''), 'the push was not handed to the server that joined')
+        # Handed to the server that joined, which is the only one that can say this: it has no such site.
+        self.until(lambda: 'Service not found' in self.events().get('push-3', ''), 'the push was not handed to the server that joined')
         self.assertIn('Not found', urllib.request.build_opener(urllib.request.ProxyHandler({}), NoError()).open('http://127.0.0.1:9999/login', timeout=5).read().decode())
         self.assertIn('joined already', self.tool('join', '--yes', code=1))
         self.assertIn('primary Local again', self.tool('back', '--yes'))
