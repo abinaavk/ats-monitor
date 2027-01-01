@@ -312,6 +312,8 @@ def work(store, ident):
             put(store, ident, text, 'warn', state='failed', error=text)
         else:
             put(store, ident, text, 'warn', state={'deleting': 'moved', 'cancelling': 'failed', 'forcing': 'moving'}[m['state']], error=text, looked=time.time())
+    except sqlite3.OperationalError as error:                  # the disk or another process kept the registry busy: nothing happened yet
+        print('Moving a site:', error, flush=True)
     except Exception as error:
         print('Moving a site:', type(error).__name__, flush=True)
         put(store, ident, looked=time.time() + RETRY)

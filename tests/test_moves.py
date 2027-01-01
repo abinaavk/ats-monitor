@@ -6,7 +6,7 @@ import unittest
 from test_balance import run
 
 SCRIPT = r'''
-import json, os, re, secrets, sqlite3, sys, time, unittest
+import json, os, re, secrets, sqlite3, sys, time, unittest, unittest.mock
 sys.path.insert(0, os.environ['MONITOR_ROOT'])
 import app as host
 import balance, cluster_support, moves, ats_cluster, ats_notify
@@ -118,6 +118,14 @@ class Tests(unittest.TestCase):
         m = self.work(ident, 3)
         self.assertEqual((m['state'], m['lines'], [s['state'] for s in m['steps']]), ('moving', ['Copying'], ['done', 'done', 'now', 'later', 'later']))
         self.assertEqual(self.ops(self.new), ['take'])                                      # looked at, not started again
+
+    def test_a_registry_that_was_busy_for_a_moment_does_not_stop_a_move_for_a_minute(self):
+        ident = self.begin()
+        before = moves.move(self.store, ident).get('looked')
+        with unittest.mock.patch.dict(moves.WORK, moving=unittest.mock.Mock(side_effect=sqlite3.OperationalError('database is locked'))):
+            moves.work_once(self.store, ident)
+        after = moves.move(self.store, ident)
+        self.assertEqual((after['state'], after.get('looked')), ('moving', before))
 
     def test_a_server_without_a_connection_of_its_own_is_told_to_join_first(self):
         # Added by address: it answers this Monitor, but what it asks the old server goes over a connection that only a joined one has.
