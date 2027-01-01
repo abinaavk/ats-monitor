@@ -69,15 +69,16 @@ async function start(path, body, op) {
     const r = await POST('/linux/updates/' + path, body);
     if (!r.ok) { toast(r.error, true); return; }
     const j = trackJob(r.data.job_id, r.data.op, 'Linux updates', op); j.quiet = true; ui.job = j; render();
-    const server = ui.server, watch = () => {
+    const server = target(), watch = () => {
         if (j.status === 'running') return;
         j.subs.delete(watch);
         if (ui.job === j) ui.job = null;
         const done = j.result && j.result.ok && j.result.data;
-        if (done && server === target()) ui.data = done;
+        const here = done && server === target();
+        if (here) { ui.data = done; ui.server = server; }
         toast(!done ? (j.result && j.result.error) || 'It did not finish' : done.installed ? (done.installed.length ? count(done.installed.length, 'package', 'packages') + ' updated' : 'There was nothing to install')
             : done.restarted ? 'Restarted ' + list(done.restarted) : 'Looked for updates', !done);
-        if (done) render(); else window.atsLinuxLoad();
+        if (here) render(); else window.atsLinuxLoad();
     };
     j.subs.add(watch); watch();
 }

@@ -12,7 +12,7 @@ DONE = dict(WAITS, packages=PACKAGES[2:], since=None, restart={'packages': ['lin
 
 
 def test(t):
-    state = {'data': WAITS, 'known': True}
+    state = {'data': WAITS, 'known': True, 'jobs': 0}
 
     def reply(method, path, body):
         path = path.removeprefix('/manage')
@@ -20,7 +20,8 @@ def test(t):
             return {'ok': True, 'data': state['data']} if state['known'] else (422, {'ok': False, 'code': 'unsupported', 'error': 'Unsupported operation'})
         if path.startswith('/linux/updates/'):
             state['op'] = 'linux.updates.' + path.split('/')[-1]
-            return 202, {'ok': True, 'data': {'job_id': 'a' * 16, 'op': state['op']}}
+            state['jobs'] += 1
+            return 202, {'ok': True, 'data': {'job_id': f"{state['jobs']:016x}", 'op': state['op']}}
         if path.startswith('/jobs/'):
             state['data'] = dict(DONE, stale=[]) if state['op'].endswith('restart') else DONE
             result = dict(state['data'], **({'restarted': ['shop', 'blog']} if state['op'].endswith('restart') else {'installed': PACKAGES[:2]}))
