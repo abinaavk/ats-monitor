@@ -17,7 +17,7 @@ SCRIPT = r'''
 import email, http.server, json, os, re, secrets, sqlite3, subprocess, sys, tempfile, threading, time, unittest
 sys.path.insert(0, os.environ['MONITOR_ROOT'])
 import app as host
-import central_backups, cloudflare_central, cluster_support, outside_check, ats_notify
+import backup_vault, central_backups, cloudflare_central, cluster_support, outside_check, ats_notify
 
 store = cluster_support.registry(cluster_support.Store)
 store.configure_monitor('M')
@@ -128,13 +128,27 @@ class Tests(unittest.TestCase):
         cloudflare_central.status = lambda: {'connected': True}
         ats_notify.save(store, {'ntfy': {'url': TOPIC, 'token': 'tk_secret'}, 'enabled': {'ntfy': True}})
         self.home, self.pi = self.join('home', ['shop.example.com', 'blog.example.com']), self.join('pi', ['broken.example.com'])
-        central_backups._services = lambda server: [{'name': d.split('.')[0], 'domain': d} for d in self.domains[server['id']]]
+        self.polling = threading.Event(); self.away = set()
+        connected = threading.Thread(target=self.servers, args=(self.polling, {self.home, self.pi}), daemon=True); connected.start()
+        self.addCleanup(connected.join); self.addCleanup(self.polling.set)                       # cleanups run last one first
         outside_check._tells = lambda domain: not domain.startswith('dead')
         self.web = host.app.test_client()
         page = self.web.get('/login', base_url='https://localhost').get_data(as_text=True)
         self.web.post('/login', data={'password': os.environ['ATS_ACCESS_PASSWORD'], 'csrf_token': re.search(r'name="csrf_token" value="([^"]+)"', page)[1]}, base_url='https://localhost')
 
     domains = {}
+
+    def servers(self, done, mine):
+        """The connected servers: they fetch what the Monitor asks over its real, signed connection, and answer."""
+        while not done.is_set():
+            for sid in mine - self.away:
+                replies = []
+                for asked in store.agent_take(sid):
+                    path = json.loads(asked['body'])['path']
+                    data = {'services': [{'name': d.strip('*.').split('.')[0], 'domain': d} for d in self.domains[sid]]} if path == '/api/manage/services' else {'key': sid * 2}
+                    replies.append({'id': asked['id'], 'status': 200, 'reply': {'ok': True, 'server_id': sid, 'data': {'status': 200, 'body': {'ok': True, 'data': data}}}})
+                store.agent_exchange(sid, replies, 1)
+            done.wait(0.05)
 
     def join(self, name, domains):
         code, _ = store.make_join_code(10, None)
@@ -247,9 +261,14 @@ class Tests(unittest.TestCase):
         self.domains[self.home] = ['dead.example.com', '*.example.com', 'a.example.com', 'b.example.com', 'c.example.com', 'd.example.com']
         found = {s['name']: s['sites'] for s in outside_check.find_sites(store)}
         self.assertEqual(found, {'home': ['https://a.example.com/', 'https://b.example.com/', 'https://c.example.com/'], 'pi': ['https://broken.example.com/']})
-        def away(server): raise central_backups.BackupError('away')
-        central_backups._services = away
+        self.away = {self.home, self.pi}
+        time.sleep(0.3)
+        with store.db() as db: db.execute('UPDATE agent_seen SET at=0')
         self.assertEqual({s['name']: s['sites'] for s in outside_check.find_sites(store)}, found)
+
+    def test_the_recovery_keys_of_connected_servers_are_shown(self):
+        keys = {k['of']: k.get('key') or k.get('error') for k in backup_vault.show_keys(store)}
+        self.assertEqual((keys[self.home], keys[self.pi]), (self.home * 2, self.pi * 2))
 
     def test_secrets_stay_out_of_the_page_and_out_of_the_database(self):
         self.ask('POST', body={'after': 5})
