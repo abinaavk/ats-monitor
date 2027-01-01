@@ -19,7 +19,7 @@ const DEFAULT_LIMITS = { workers: [1, 32], max_memory_mb: [64, 65536], cpu_quota
 const mg = {
     usage: {}, statsGlobal: null,
     loaded: false, loading: false, err: null, last: 0, depsAt: 0,
-    services: [], settings: null, deps: null, docker: null,
+    services: [], all: [], settings: null, deps: null, docker: null,
     jobs: new Map(),            // id -> tracked job (running ones are polled)
     history: [],                // recent job summaries from /jobs
     filter: 'all', runtime: 'all', query: '', sort: { key: 'dep', dir: -1 },      // newest deploy first; never deployed last
@@ -48,7 +48,7 @@ async function call(method, path, json) {
 }
 // Requests that are answered with a job on every server. The others are normally done at once; when one is not (the connection to the
 // server was lost, or it is not connected at all), the Monitor answers with a job as well (docs/jobs.md).
-const JOB_REQUESTS = /^(POST \/services(\/[^/]+\/(redeploy|build|rollback|webhook\/test))?|DELETE \/services\/[^/]+|POST \/backups(\/restore|\/verify)?|POST \/dependencies\/install|PUT \/cloudflare\/config|POST \/cloudflare\/restore|POST \/tunnels(\/setup|\/[^/]+\/(action|server|move))?|DELETE \/tunnels\/[^/]+)$/;
+const JOB_REQUESTS = /^(POST \/services(\/[^/]+\/(redeploy|build|rollback|webhook\/test|tests(\/[^/]+\/update)?))?|DELETE \/services\/[^/]+(\/tests\/[^/]+)?|POST \/backups(\/restore|\/verify)?|POST \/dependencies\/install|PUT \/cloudflare\/config|POST \/cloudflare\/restore|POST \/tunnels(\/setup|\/[^/]+\/(action|server|move))?|DELETE \/tunnels\/[^/]+)$/;
 const startsJob = (method, path, json) => JOB_REQUESTS.test(method + ' ' + path.split('?')[0]) || (/\/action$/.test(path) && /^\/services/.test(path) && !['start', 'stop', 'restart'].includes(json && json.action)) || /^\/databases\//.test(path);
 const GIVE_UP = 20000;          // a server that has been gone for this long: the job is shown above the list, and the form is free again
 function pendingAnswer(data, asJob) {
@@ -409,11 +409,14 @@ function lastDeployCell(s) {
     return `<span class="mg-dep ${cls}" title="${esc(d.status + (d.duration_seconds != null ? ', took ' + fmtDur(d.duration_seconds) : '') + ', ' + fmtDate(d.timestamp))}">${esc(fmtAgo(d.timestamp))}</span>`;
 }
 
+const copiesOf = name => mg.all.filter(s => s.test_copy_of === name).length;
+const copiesChip = s => { const n = copiesOf(s.name); return n ? `<button class="mg-copies" data-service-tab="tests">${n === 1 ? '1 test copy' : n + ' test copies'}</button>` : ''; };
+
 function rowHtml(s) {
     const link = s.domain ? `<a href="https://${esc(s.domain)}" target="_blank" rel="noopener noreferrer" class="mg-dom" title="Open ${esc(s.domain)}">${esc(s.domain)}</a>` : '<span class="mg-muted">none</span>';
     return `<tr class="mg-row${needsAttention(s) ? ' mg-attention' : ''}" data-name="${esc(s.name)}">
         <td class="c-status" data-label="Status">${stHtml(s)}</td>
-        <td class="c-name" data-label="Service"><button class="mg-name" data-open="${esc(s.name)}" aria-label="Open ${esc(s.name)}">${esc(s.name)}</button><span class="mg-sub">${esc(repoShort(s.repo_url))} · ${esc(s.branch)}</span><div class="mg-shortcuts"><button class="term-btn" data-service-tab="logs" aria-label="View logs for ${esc(s.name)}">Logs</button><button class="term-btn" data-service-tab="config" aria-label="Edit configuration and resources for ${esc(s.name)}">Configure</button></div></td>
+        <td class="c-name" data-label="Service"><button class="mg-name" data-open="${esc(s.name)}" aria-label="Open ${esc(s.name)}">${esc(s.name)}</button><span class="mg-sub">${esc(repoShort(s.repo_url))} · ${esc(s.branch)}</span>${copiesChip(s)}<div class="mg-shortcuts"><button class="term-btn" data-service-tab="logs" aria-label="View logs for ${esc(s.name)}">Logs</button><button class="term-btn" data-service-tab="config" aria-label="Edit configuration and resources for ${esc(s.name)}">Configure</button></div></td>
         <td class="c-rt" data-label="Runtime">${rtBadge(s.runtime)}</td>
         <td class="c-dom" data-label="Domain">${link}</td>
         <td class="c-port" data-label="Port">${num(s.port)}</td>
@@ -514,7 +517,8 @@ async function fetchManage(force) {
     }
     if (svc.ok) {
         mg.err = null; mg.loaded = true;
-        mg.services = svc.data.services || [];
+        mg.all = svc.data.services || [];
+        mg.services = mg.all.filter(s => !s.test_copy_of);          // a test copy is shown with its service
         $('mgDeployBtn').disabled = false;
         if (!mg.settings) loadSettings();
         if (!mg.deps || Date.now() - mg.depsAt > 60000) loadDeps();
@@ -528,14 +532,14 @@ async function fetchManage(force) {
     }
     mg.last = Date.now();
     mg.loading = false;
-    const sig = JSON.stringify([mg.services, mg.err && mg.err.error, mg.filter, mg.runtime, mg.sort, mg.history.map(j => j.id + j.status), mg.usage, mg.statsGlobal]);
+    const sig = JSON.stringify([mg.all, mg.err && mg.err.error, mg.filter, mg.runtime, mg.sort, mg.history.map(j => j.id + j.status), mg.usage, mg.statsGlobal]);
     if (sig !== mg.sig || first) { mg.sig = sig; renderList(); }
     stamp();
     onListRefreshed();
 }
 window.fetchManage = fetchManage;
 // What databases.js builds on: the same requests, jobs, messages and formats as this page.
-window.mgKit = { testWords: t => testWords(t), pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg };
+window.mgKit = { testWords: t => testWords(t), pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg, envEditorHtml: (...a) => envEditorHtml(...a), readEnv: (...a) => readEnv(...a), bindEnv: (...a) => bindEnv(...a) };
 window.openPanel = (name, tab) => openPanel(name, tab);           // Overview, Activity and the fleet open a service directly
 window.mgReady = () => mg.loaded && !mg.err;                        // Settings asks before opening the host settings dialog
 window.mgLoadDeps = () => loadDeps();                               // Settings → This server shows the host tools
@@ -561,6 +565,7 @@ const OP_LABELS = {
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
     'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel',
     'tunnels.server': 'Moving the server link to', 'tunnels.routes.move': 'Moving routes from',
+    'preview.create': 'Making a test copy of', 'preview.update': 'Updating a test copy of', 'preview.delete': 'Deleting a test copy of', 'preview.extend': 'Keeping a test copy of',
     'background.save': 'Saving a job of', 'background.delete': 'Deleting a job of', 'background.action': 'Changing a job of',
     'services.config.set': 'Saving the settings of', 'webhook.set': 'Changing the webhook of', 'services.logs.clear': 'Clearing the logs of', 'operations.set': 'Saving the rules of', 'settings.set': 'Saving settings on',
     'ats.update.server': 'Updating', 'cloudflare.restart': 'Restarting', 'cloudflare.sync': 'Putting the routes in', 'tunnels.action': 'Changing tunnel', 'backups.delete': 'Deleting backup',
@@ -570,7 +575,7 @@ const OP_LABELS = {
     'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
-const JOB_NOUN = { 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
+const JOB_NOUN = { 'preview.create': 'Test copy', 'preview.update': 'Update of a test copy', 'preview.delete': 'Delete of a test copy', 'preview.extend': 'Change of a test copy', 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
     'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
@@ -666,6 +671,8 @@ function resultSummary(j) {
         case 'backups.restore': return 'Backup restored and the service started again.';
         case 'webhook.test': return `${d.message || (d.ok ? 'Accepted' : 'Rejected')}${d.status ? ' (HTTP ' + d.status + ')' : ''}`;
         case 'services.delete': return 'Service deleted.';
+        case 'preview.delete': return 'The test copy and its data are deleted. The live site was not touched.';
+        case 'preview.update': return d.updated === false ? 'It already runs the newest version of its branch.' : 'The test copy runs the newest version of its branch.';
         case 'services.build': return d.restarted ? 'Built, and the service runs the new build.' : 'Built. The service is stopped; it uses the new build when you start it.';
         case 'system.install': return d.already ? `${d.name} was already installed.` : `${d.name} ${d.version ? '(' + d.version + ') ' : ''}was installed.`;
         case 'cloudflare.config.set': return d.restarted ? 'Saved, and cloudflared restarted with the new config.' : 'Saved. cloudflared was not restarted.';
@@ -750,6 +757,12 @@ function jobResultHtml(j) {
             </dl>
             <p class="mg-muted">Add the webhook in GitHub under Settings, Webhooks: content type <code>application/json</code>, this secret, push events only. The secret is also available later on the service's Git and webhook tab.</p>
             <div class="mg-final-act"><button class="dk-primary mg-lg" data-act="job-open" data-name="${esc(d.name || j.name)}">Open service</button><button class="term-btn mg-lg" data-close>Close</button></div></div>`;
+    }
+    if (j.op === 'preview.create' && d.url) {
+        return `<div class="mg-final ok"><h3>The test copy is ready</h3>
+            <dl class="mg-dl mg-dl-wide"><dt>Address</dt><dd><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.url)}</a></dd><dt>Deletes itself</dt><dd>${esc(fmtDate(new Date(d.expires * 1000).toISOString()))}</dd></dl>
+            <p class="mg-muted">Anyone with the address can open it. A new address can take a minute to work everywhere.</p>
+            <div class="mg-final-act"><a class="dk-primary mg-lg" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Open it</a><button class="term-btn mg-lg" data-close>Close</button></div></div>`;
     }
     const notes = Array.isArray(d.warnings) ? d.warnings : [];
     return `<div class="mg-final ${notes.length ? 'warn' : 'ok'}"><h3>${notes.length ? 'Finished with notes' : 'Finished'}</h3><p>${esc(resultSummary(j))}</p>
@@ -993,13 +1006,13 @@ function bindRes(root, ns, defs, lims, onChange) {
 // ═══════════════════════════════════════════════════════════
 //   SERVICE PANEL (drawer on desktop, full-screen sheet on phone)
 // ═══════════════════════════════════════════════════════════
-const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['jobs', 'Jobs'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
+const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['jobs', 'Jobs'], ['tests', 'Test copies'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
 const TAB_ALIAS = { resources: 'config' };      // Resources is a section of Configuration now
 const P = { name: null, gen: 0, tab: 'overview', d: null, busy: null, inited: new Set(), dirty: {}, timers: {}, logs: null, bk: null, hook: null, dp: null };
 let panelReturn = null;
 const panelOpen = () => !!P.name && $('mgPanel').open;
 const curSvc = () => {
-    const s = mg.services.find(x => x.name === P.name) || {};
+    const s = mg.all.find(x => x.name === P.name) || {};
     return Object.assign({ can: s.can }, P.d || {}, s.status ? { status: s.status, healthy: s.healthy, pid: s.pid } : {}, { name: P.name });
 };
 const svcJob = () => [...mg.jobs.values()].find(j => j.name === P.name && j.status === 'running');
@@ -1755,6 +1768,11 @@ PANES.jobs = {
     init() { window.atsBackground.open($('mgp-jobs'), P.name); },
     show() { window.atsBackground.follow(() => panelOpen() && P.tab === 'jobs'); }
 };
+// Test copies of a branch or pull request (previews.js)
+PANES.tests = {
+    init() { window.atsPreviews.open($('mgp-tests'), P.name); },
+    show() { window.atsPreviews.follow(() => panelOpen() && P.tab === 'tests'); }
+};
 window.mgShowLog = source => {                              // the log of a job, in the Logs tab
     Object.assign(P.logs, { source, first: true, chosen: true, grep: '' });
     P.inited.delete('logs');
@@ -2450,7 +2468,7 @@ function deployValidate(i) {
     const v = D.v, b = $('mgDStep'); let ok = true;
     const bad = (id, msg) => { const el = qs('#' + id, b); if (el) fieldErr(el, msg); if (msg) ok = false; return msg; };
     if (i === 0) {
-        const taken = mg.services.some(s => s.name === v.name);
+        const taken = mg.all.some(s => s.name === v.name);
         bad('dd-name', !NAME_RE.test(v.name) ? 'Use letters, digits, dash or underscore (1 to 64 characters)' : taken ? 'A service with this name already exists' : '');
         bad('dd-repo', /^http:\/\//i.test(v.repo_url) ? 'Plain http:// is not accepted, use https://' : !/^(https:\/\/|git@)\S+$/.test(v.repo_url) ? 'Enter an https:// or git@ repository URL' : '');
         bad('dd-branch', !BRANCH_RE.test(v.branch) || v.branch.includes('..') ? 'Branch name is not valid' : '');
@@ -2463,7 +2481,7 @@ function deployValidate(i) {
         const target = vis && vis.value === 'saved' ? qs('#dd-sub', b) : qs('#dd-manual', b);
         const msg = !v.domain ? 'Choose or type a domain' : !HOST_RE.test(v.domain) ? 'Not a valid hostname' : d && d.state === 'taken' ? 'This domain is already used by another service' : d && d.state === 'routed' ? 'This domain is already routed by the Cloudflare tunnel to another app' : d && d.state === 'checking' ? 'Still checking the domain, try again in a moment' : '';
         if (msg) { fieldErr(target, msg); ok = false; } else fieldErr(target, '');
-        if (v.port) bad('dd-port', !/^\d+$/.test(v.port) || +v.port < 1 || +v.port > 65535 ? 'Port must be between 1 and 65535' : mg.services.some(s => String(s.port) === v.port) ? 'Another service already uses this port' : '');
+        if (v.port) bad('dd-port', !/^\d+$/.test(v.port) || +v.port < 1 || +v.port > 65535 ? 'Port must be between 1 and 65535' : mg.all.some(s => String(s.port) === v.port) ? 'Another service already uses this port' : '');
         if (v.runtime === 'docker') bad('dd-cport', !/^\d+$/.test(String(v.container_port)) || +v.container_port < 1 || +v.container_port > 65535 ? 'Container port must be between 1 and 65535' : '');
         if (mg.tunnels && mg.tunnels.setup_needed) { ok = false; const box = $('dd-tunnel-box'); if (box) box.querySelector('.mg-note')?.classList.add('bad'); }
         if (v.tunnel === NEW_TUNNEL) {

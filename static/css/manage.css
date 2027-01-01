@@ -834,6 +834,17 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
     .bg-runs li { grid-template-columns: 6.5rem minmax(0, 1fr); }
 }
 
+/* ---------- test copies (previews.js) ---------- */
+.mg-copies { display: inline-block; margin: 0.2rem 0 0; padding: 0; border: 0; background: none; color: var(--hl); font: inherit; font-size: 0.75rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.pv-url { display: block; margin: 0.35rem 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+.pv-log { margin-top: 0.7rem; max-height: 18rem; overflow: auto; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-2); font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-body { padding: 0.75rem 0.9rem 0.9rem; }
+.pv-body > .mg-f { margin-top: 0.75rem; }
+.pv-vars { list-style: none; display: flex; flex-direction: column; margin-top: 0.5rem; }
+.pv-vars li { padding: 0.45rem 0; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--text-2); overflow-wrap: anywhere; }
+.pv-vars code { color: var(--text-1); }
+@media (max-width: 900px) { .pv-url { display: flex; align-items: center; min-height: 44px; margin: 0; } .mg-copies { min-height: 44px; } .pv-vars .toggle-label { min-height: 36px; } }
+
 /* A Compose app in the Overview: one line for each container */
 .cmp-list { list-style: none; margin: 0 0 0.8rem; padding: 0; border: 1px solid var(--line); border-radius: var(--r); }
 .cmp-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; padding: 0.55rem 0.75rem; font-size: 0.85rem; }

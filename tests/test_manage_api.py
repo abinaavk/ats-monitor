@@ -151,6 +151,8 @@ class TestRouting(Base):
         ('GET', '/api/manage/domains/check'), ('GET', '/api/manage/ports/suggest'),
         ('GET', '/api/manage/services'), ('GET', '/api/manage/services/<name>'), ('POST', '/api/manage/services'),
         ('POST', '/api/manage/services/<name>/redeploy'), ('POST', '/api/manage/services/<name>/build'),
+        ('GET', '/api/manage/services/<name>/tests'), ('GET', '/api/manage/services/<name>/tests-plan'), ('POST', '/api/manage/services/<name>/tests'), ('PATCH', '/api/manage/services/<name>/tests/<copy>'),
+        ('DELETE', '/api/manage/services/<name>/tests/<copy>'), ('POST', '/api/manage/services/<name>/tests/<copy>/update'), ('GET', '/api/manage/services/<name>/tests/<copy>/logs'),
         ('GET', '/api/manage/services/<name>/background'), ('POST', '/api/manage/services/<name>/background'), ('PATCH', '/api/manage/services/<name>/background/<job>'),
         ('DELETE', '/api/manage/services/<name>/background/<job>'), ('POST', '/api/manage/services/<name>/background/<job>/action'), ('GET', '/api/manage/services/<name>/background-times'),
         ('PATCH', '/api/manage/services/<name>'),
@@ -299,6 +301,33 @@ class TestValidation(Base):
             self.assertEqual(r.status_code, 400, q)
         self.reject('post', u + '/logs/clear', {'source': 'journal'})
         self.reject('post', u + '/logs/clear', {'source': '../x'})
+        self.assertEqual(self.calls(), [])
+
+    def test_test_copies_reach_ats(self):
+        u = '/api/manage/services/alpha/tests'
+        self.c.get(u)
+        self.c.get(u + '-plan')
+        self.c.patch(u + '/alpha-test-x', json={'days': 3}, headers=H)
+        self.c.get(u + '/alpha-test-x/logs?source=journal')
+        self.assertEqual([(c['argv'][1], json.loads(c['stdin'])) for c in self.calls()], [
+            ('preview.list', {'name': 'alpha'}), ('preview.plan', {'name': 'alpha'}), ('preview.extend', {'name': 'alpha', 'copy': 'alpha-test-x', 'days': 3}),
+            ('preview.logs', {'name': 'alpha', 'copy': 'alpha-test-x', 'source': 'journal', 'lines': 200})])
+        r = self.c.post(u, json={'branch': 'feature/new', 'data': 'empty', 'days': 1, 'env': {'KEY': 'test'}, 'without': ['MAIL']}, headers=H)
+        self.assertEqual((r.status_code, self.j(r)['data']['op'], self.j(r)['data']['name']), (202, 'preview.create', 'alpha'))
+        for _ in range(100):
+            if len(self.calls()) == 5: break
+            time.sleep(.05)
+        self.assertEqual({k: v for k, v in json.loads(self.calls()[-1]['stdin']).items() if k[0] != '_'},
+                         {'name': 'alpha', 'branch': 'feature/new', 'data': 'empty', 'days': 1, 'env': {'KEY': 'test'}, 'without': ['MAIL']})
+
+    def test_bad_test_copies_are_refused_here(self):
+        u = '/api/manage/services/alpha/tests'
+        for body in ({}, {'branch': 'a', 'pull': 1}, {'pull': 0}, {'pull': 'x'}, {'branch': '--upload-pack=x'}, {'branch': 'a', 'data': 'live'}, {'branch': 'a', 'days': 31}, {'branch': 'a', 'env': {'1x': 'y'}},
+                     {'branch': 'a', 'without': 'MAIL'}, {'branch': 'a', 'without': ['a b']}, {'branch': 'a', 'domain': 'x.example.com'}):
+            self.reject('post', u, body)
+        self.reject('patch', u + '/x', {})
+        self.reject('patch', u + '/x', {'days': 31})
+        self.assertEqual(self.c.get(u + '/x/logs?source=../x').status_code, 400)
         self.assertEqual(self.calls(), [])
 
     def test_workers_and_scheduled_tasks_reach_ats(self):

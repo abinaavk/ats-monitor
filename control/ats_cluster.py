@@ -37,10 +37,11 @@ WINDOW = 120
 AI_GROUPS = {
     'read': ('services.list', 'services.get', 'services.status_text', 'services.logs', 'operations.get', 'ports.suggest',
              'domains.check', 'webhook.get', 'system.dependencies', 'docker.info', 'cloudflare.status', 'cloudflare.dns.get',
-             'cloudflare.dns.check', 'backups.list', 'background.list', 'background.preview'),
+             'cloudflare.dns.check', 'backups.list', 'background.list', 'background.preview', 'preview.list', 'preview.plan', 'preview.logs'),
     'create': ('services.deploy',),
     'edit': ('services.config.set', 'services.env.set', 'services.resources', 'webhook.set', 'cloudflare.dns.set'),
-    'deploy': ('services.redeploy', 'services.build', 'deployments.rollback', 'background.save', 'background.delete'),
+    'deploy': ('services.redeploy', 'services.build', 'deployments.rollback', 'background.save', 'background.delete',
+               'preview.create', 'preview.update', 'preview.extend', 'preview.delete'),
     'control': ('services.action', 'backups.create', 'background.action'),
     'delete': ('services.delete', 'services.logs.clear'),
 }

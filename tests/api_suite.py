@@ -144,6 +144,7 @@ class Limits(ApiCase):
         self.settle()
         before = len(self.calls('services.list', 'services.get', 'backups.list', 'databases.backups'))
         for op, body in (('services.restart', {'name': 'shop'}), ('services.update', {'name': 'shop'}), ('services.delete', {'name': 'shop', 'confirm': 'shop'}),
+                         ('tests.create', {'name': 'shop', 'branch': 'new'}), ('tests.update', {'name': 'shop', 'copy': 'x'}), ('tests.extend', {'name': 'shop', 'copy': 'x', 'days': 2}), ('tests.delete', {'name': 'shop', 'copy': 'x'}),
                          ('background.action', {'name': 'shop', 'job': 'queue', 'action': 'run'}), ('background.add', {'name': 'shop', 'job': 'queue', 'kind': 'worker', 'command': 'python worker.py'}), ('background.delete', {'name': 'shop', 'job': 'queue'}),
                          ('services.env.set', {'name': 'shop', 'set': {'A': '1'}}), ('databases.create', {'name': 'x'}), ('databases.password.reset', {'name': 'main', 'access': 'write'}),
                          ('services.deploy', {'name': 'x', 'domain': 'x.example.com', 'repo_url': 'https://github.com/a/b'}), ('backups.delete', {'filename': 'shop-1.zip', 'source': 'local'})):
@@ -207,7 +208,7 @@ class Limits(ApiCase):
         self.assertEqual([s['name'] for s in self.api(key, 'servers.list').json['data']['servers']], ['Alpha'])
 
     def test_every_operation_reaches_a_route_that_is_declared(self):
-        example = {'name': 'shop', 'service': 'shop', 'repo_url': 'https://github.com/a/b', 'domain': 'x.example.com', 'deployment_id': 1, 'set': {'A': '1'}, 'seconds': 5, 'rows': 5, 'source': 'local',
+        example = {'name': 'shop', 'copy': 'shop-test-x', 'days': 2, 'service': 'shop', 'repo_url': 'https://github.com/a/b', 'domain': 'x.example.com', 'deployment_id': 1, 'set': {'A': '1'}, 'seconds': 5, 'rows': 5, 'source': 'local',
                    'filename': 'shop-1.zip', 'backup_id': 1, 'access': 'write', 'id': '0' * 12, 'action': 'pause', 'job_id': '0' * 16, 'confirm': 'shop', 'job': 'queue', 'kind': 'worker', 'command': 'python worker.py'}
         key = self.key()
         with patch.object(api_keys, 'CHANGES_PER_MINUTE', 1000):
@@ -217,6 +218,8 @@ class Limits(ApiCase):
                     args['source'] = 'stdout'
                 if op.name == 'services.env.set':
                     args['set'] = {'A': '1'}
+                if op.name == 'tests.create':
+                    args['branch'] = 'new'
                 if op.name == 'services.edit':
                     args['port'] = 9000
                 if op.server:
@@ -684,7 +687,7 @@ class Never(AppCase):
             r = self.never('databases', 'delete')
             now = self.owner.get('/api/ai-limits').json
         self.assertEqual([(s['name'], s['same'], bool(s.get('error'))) for s in r['servers']], [('Alpha', True, False), ('Beta', False, True)])
-        first = next(p for s, p in sent if s == A)
+        first = next(p for s, p in sent if s == A and p['kind'] == 'ai.access')          # not what the Monitor asks of a server by itself
         self.assertEqual((first['kind'], first['action'], first['policy'], first['actor']['name']), ('ai.access', 'set', {'never': ['databases', 'delete']}, 'Administrator'))
         self.assertFalse(now['servers'][0]['same'])
 
