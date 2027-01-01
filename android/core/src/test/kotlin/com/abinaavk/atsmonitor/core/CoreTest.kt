@@ -147,7 +147,7 @@ class MonitorClientTest {
     }
 
     @Test
-    fun `a phone that uses the password instead of its key says which entry in Devices it replaces`() {
+    fun `a phone that uses the password instead of its key says which entry in Devices it is`() {
         val c = client { HttpReply(200, """{"ok":true,"device_id":"d2","session":"s1","expires_at":9999999999,"credential":"c2"}""") }
         c.signIn("x", "m", AppLock.FINGERPRINT, deviceId = "d1")
         assertTrue(sent.last().body!!.contains("\"device_id\":\"d1\""))

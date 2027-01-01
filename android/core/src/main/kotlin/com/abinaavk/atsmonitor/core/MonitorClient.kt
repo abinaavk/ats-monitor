@@ -99,7 +99,7 @@ class MonitorClient(
 
     /**
      * Sign in with a password, and a [username] when this is not the owner's phone. Reuses this phone's registration when [credential] is set.
-     * Without it (the password instead of the fingerprint), [deviceId] says which earlier entry in Devices this phone takes the place of.
+     * Without it (the password instead of the fingerprint), [deviceId] says which entry in Devices is this phone.
      */
     fun signIn(password: String, model: String, lock: AppLock, username: String = "", deviceId: String = ""): SignIn {
         val body = buildString {

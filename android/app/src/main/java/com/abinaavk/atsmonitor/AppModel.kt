@@ -136,7 +136,7 @@ class AppModel(private val vault: Vault, private val alertsChanged: () -> Unit) 
         val credential = vault.readWithFingerprint(cipher) ?: throw MonitorError("Couldn't read this phone's key. Sign in with the password.")
         val c = client ?: throw MonitorError("Enter the Monitor's address first")
         c.credential = credential
-        withContext(Dispatchers.IO) { c.unlock() }
+        vault.deviceId = withContext(Dispatchers.IO) { c.unlock() }.deviceId
         _sessionId.value += 1
         _screen.value = Screen.Home
         renewAlerts()
@@ -152,7 +152,7 @@ class AppModel(private val vault: Vault, private val alertsChanged: () -> Unit) 
         val credential = readStored() ?: run { _screen.value = Screen.SignIn; return }
         c.credential = credential
         try {
-            withContext(Dispatchers.IO) { c.unlock() }
+            vault.deviceId = withContext(Dispatchers.IO) { c.unlock() }.deviceId
             _sessionId.value += 1
             renewAlerts()
         } catch (e: MonitorError) {

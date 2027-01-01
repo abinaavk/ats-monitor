@@ -38,7 +38,7 @@ class Vault(context: Context) {
         get() = AppLock.from(prefs.getString("lock", null))
         set(value) = prefs.edit().putString("lock", value.wire).apply()
 
-    /** This phone's entry in the Monitor's Devices. Not a secret: it only says which entry a new registration replaces. */
+    /** This phone's entry in the Monitor's Devices. Not a secret: it only says which entry is this phone, when it signs in without its key. */
     var deviceId: String
         get() = prefs.getString("device_id", null) ?: ""
         set(value) = prefs.edit().putString("device_id", value).apply()
