@@ -1007,12 +1007,12 @@ function bindRes(root, ns, defs, lims, onChange) {
 //   SERVICE PANEL (drawer on desktop, full-screen sheet on phone)
 // ═══════════════════════════════════════════════════════════
 const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['visits', 'Visits'], ['jobs', 'Jobs'], ['tests', 'Test copies'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
-// The order they are shown in, from what is opened most to what is set up once. One that is not named here comes last.
-const TAB_ORDER = ['overview', 'logs', 'visits', 'config', 'operations', 'backups', 'hook', 'private', 'jobs', 'tests'];
-TABS.sort((a, b) => (TAB_ORDER.indexOf(a[0]) + 1 || 99) - (TAB_ORDER.indexOf(b[0]) + 1 || 99));
 const TAB_ALIAS = { resources: 'config' };      // Resources is a section of Configuration now
 const P = { name: null, gen: 0, tab: 'overview', d: null, busy: null, inited: new Set(), dirty: {}, timers: {}, logs: null, bk: null, hook: null, dp: null };
 let panelReturn = null;
+// The order they are shown in, from what is opened most to what is set up once. One that is not named here comes last.
+const TAB_ORDER = ['overview', 'logs', 'visits', 'config', 'operations', 'backups', 'hook', 'private', 'jobs', 'tests'];
+TABS.sort((a, b) => (TAB_ORDER.indexOf(a[0]) + 1 || 99) - (TAB_ORDER.indexOf(b[0]) + 1 || 99));
 const panelOpen = () => !!P.name && $('mgPanel').open;
 const curSvc = () => {
     const s = mg.all.find(x => x.name === P.name) || {};
