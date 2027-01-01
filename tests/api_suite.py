@@ -687,7 +687,7 @@ class Never(AppCase):
             r = self.never('databases', 'delete')
             now = self.owner.get('/api/ai-limits').json
         self.assertEqual([(s['name'], s['same'], bool(s.get('error'))) for s in r['servers']], [('Alpha', True, False), ('Beta', False, True)])
-        first = next(p for s, p in sent if s == A)
+        first = next(p for s, p in sent if s == A and p['kind'] == 'ai.access')          # not what the Monitor asks of a server by itself
         self.assertEqual((first['kind'], first['action'], first['policy'], first['actor']['name']), ('ai.access', 'set', {'never': ['databases', 'delete']}, 'Administrator'))
         self.assertFalse(now['servers'][0]['same'])
 
