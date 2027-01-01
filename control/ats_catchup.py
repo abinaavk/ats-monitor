@@ -59,9 +59,9 @@ def _behind(server, route, head):
 
 
 def _arrived(store, repository, commit):
-    """True while a delivery with this commit is waiting or running here."""
+    """True while a delivery with this commit is waiting, running or held here."""
     with store.db() as db:
-        rows = db.execute("SELECT result FROM seen WHERE scope='webhook' AND state IN ('pending','running')").fetchall()
+        rows = db.execute("SELECT result FROM seen WHERE scope='webhook' AND state IN ('pending','running','held')").fetchall()
     for row in rows:
         try:
             data = json.loads(row['result'])

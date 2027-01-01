@@ -344,3 +344,13 @@ body.no-servers :is(#tab-overview, #tab-manage, #tab-databases, #tab-docker, #ta
 .srv-more > summary::after { content: '▾'; margin-left: 8px; color: var(--text-3); }
 .srv-more[open] > summary::after { content: '▴'; }
 .srv-more > .srv-sections { margin-top: 12px; }
+
+/* Outside check (outside.js) */
+.outside-steps{margin:0;padding-left:1.25rem;display:grid;gap:8px;font-size:.9375rem;line-height:1.5;color:var(--text-1);overflow-wrap:anywhere}
+.outside-state{margin:0!important;display:flex;gap:8px;align-items:baseline;font-size:.9375rem;color:var(--text-1)!important}
+.outside-state::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--text-4)}
+.outside-state.working::before{background:var(--ok)}.outside-state.starting::before{background:var(--warn)}.outside-state.problem::before{background:var(--bad)}
+.outside-after{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.9375rem;margin:0!important}
+#outsideCheck .st-actions{align-items:center;flex-wrap:wrap;justify-content:flex-start}
+#outsideCheck .outside-after select{width:auto;min-height:44px}
+#outsideCheck .term-btn{min-height:44px!important}

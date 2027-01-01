@@ -132,8 +132,36 @@ keeps 1 to 100 copies. Two ways to upload:
 - **By the server**: the server makes the backup and uploads it with its own rclone remote (ATS's Google Drive backup). The Monitor
   only starts it on time.
 - **Through the Monitor**: the server makes the backup; the Monitor copies it off in 2 MiB parts over the signed channel
-  (`/api/manage/backups/part`), checks its SHA-256, uploads it with the Monitor's own rclone remote to
+  (`/api/manage/backups/part`), checks its SHA-256, encrypts it, uploads it with the Monitor's own rclone remote to
   `<remote>/<server>/<service>/<file>`, and deletes copies beyond the number to keep. Servers need no rclone or storage keys.
 
 Set up the Monitor's remote once: `sudo -u ats-monitor rclone config --config /var/lib/ats-monitor/rclone.conf`, then name it, for
 example `gdrive:ats-backups`. The control service runs due schedules every minute; a failure goes to the alert channels.
+
+### Encrypted uploads and recovery keys
+
+Every upload of the Monitor is encrypted with the Monitor's own key and named `<file>.enc` (`backup_vault.py`). Uploads from before that are
+not encrypted, stay where they are and can still be given back. Once a week the newest upload of each service is fetched, decrypted and
+compared with what was uploaded; a failure goes to the alert channels.
+
+**Recovery keys** on the same page shows the Monitor's key and the key of every server (they encrypt their own Google Drive copies), to keep
+in a password manager. Without the key nobody can open an upload, so the page says which keys were never kept. After a disk died, add the
+kept key to the new Monitor or the new server under "Add a key from before". By hand, without a Monitor:
+
+```
+openssl enc -d -aes-256-cbc -pbkdf2 -in FILE.zip.enc -out FILE.zip -pass file:key.txt
+```
+
+### The way back
+
+**Uploaded backups** lists what is in the storage, also from servers that are gone. "Give it back" decrypts one on the Monitor and hands it to
+a server over its signed connection. It appears in that server's own list of backups; nothing is restored until you press Restore there. A
+service's backup needs a service of that name on the server. A database's becomes available under "Bring back a backup".
+
+### Do the backups come back?
+
+Each server restores its newest backups every day in a place of their own, opens the databases in them and reports what it found. ATS's
+`docs/restore-tests.md` says what that covers. Daily, weekly or off is chosen per server.
+
+Tests: `tests/test_central_backups.py`, `tests/browser_backups.py` (needs Playwright; not run by CI), and `tests/backups_rehearsal.py`, where a server dies
+and its site comes back on another one (real Monitor, real ATS, real PostgreSQL).

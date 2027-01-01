@@ -120,6 +120,9 @@ pause them. Jobs run only on the server that serves the site, and the tab says s
 **Deploys & health → Scheduled backups** has one choice: the backup every night at midnight that every service starts with, or your own interval.
 Turning on a health check does not touch either.
 
+The **Backups** tab says when a backup of the service was last restored in a place of its own and what came back, and **Test** does it now for one
+backup. The running service is not touched.
+
 ## Tunnels
 
 Settings → This server → Tunnels lists every Cloudflare tunnel on the selected server: its account, whether it runs (and

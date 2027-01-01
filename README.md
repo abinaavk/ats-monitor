@@ -43,6 +43,7 @@ that runs the site, and finds the ones that never arrived: see [docs/docker.md](
 What is started in the Monitor finishes on the server, also when the connection is lost: see [docs/jobs.md](docs/jobs.md).
 
 Overview, updates, key rotation, pairing codes, webhook mappings, alerts, registry backups and the audit trail: see [docs/fleet.md](docs/fleet.md).
+An alert also when the Monitor and every server lose power or internet together: see [docs/outside-check.md](docs/outside-check.md).
 
 Running one site on several servers, with a takeover when a copy fails: see [docs/load-balancing.md](docs/load-balancing.md). Moving a site to another server with its data, and back: [docs/moving-a-site.md](docs/moving-a-site.md). A live copy on a second server, database included: [docs/live-copies.md](docs/live-copies.md).
 
