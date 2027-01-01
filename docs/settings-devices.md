@@ -36,7 +36,7 @@ Cookie flags follow [Flask security guidance](https://flask.palletsprojects.com/
 
 ## Settings page overview
 
-- **General** shows the selected server's host settings (domains, storage root, service user, Cloudflare file and tunnel service,
+- **This server** shows the selected server's host settings (domains, storage root, service user, Cloudflare file and tunnel service,
   webhook receiver of a primary Local, defaults for new services, Google Drive backups) as read-only cards, loaded when the section opens.
   *Edit host settings* and *Cloudflare…* open the existing editors in Manage.
 - **Account** has the shared display name, **Change password** and the current session. Changing the password needs the
@@ -47,14 +47,14 @@ Cookie flags follow [Flask security guidance](https://flask.palletsprojects.com/
 - **Appearance** previews each theme; the choice is stored in this browser only.
 - **Devices** shows a summary line and a card per device. **Servers** is described in `server-management.md`.
 
-On phones every Settings section is visible in a grid, cards stack in one column and confirmation dialogs open as bottom sheets. The overview tiles are hidden on phones to keep the section controls and content near the top. Tablet and smaller desktop layouts put navigation above the content; wide desktops use a compact, sticky section rail below the target-server bar. Search still supports keywords, Enter, Escape and the `/` shortcut. Section links such as `#settings/devices` work on reload and when the URL fragment changes.
+Up to 1200 pixels wide (phones, tablets, small windows) Settings opens as a list in four groups; a section opens in its place, with **All settings** and the phone's own Back to return. Cards stack in one column and confirmation dialogs open as bottom sheets. Wider windows show a compact, sticky section list beside the section. Search still supports keywords, Enter, Escape and the `/` shortcut. Section links such as `#settings/devices` work on reload and when the URL fragment changes.
 
 `tests/browser_settings.py` checks all six sections at 320, 390, 600, 768, 820, 1024, 1280, 1440 and 1920 pixels in all four themes. It checks section navigation bounds, phone touch controls, long paths, profile confirmation, device details, keyboard focus, host-read retry and deep links against temporary fixtures only. Run it with the same dependencies and environment as `tests/browser_servers.py`; optionally set `SETTINGS_CAPTURE_DIR` for screenshots.
 
 ## Finding things and using the whole screen
 
 On a PC the Settings page uses the full window width: an **At a glance** strip (servers online, host domain, session, devices; click a tile to
-jump to it), a grouped section list (Workspace: Servers, General; Security: Account, Security, Devices; Preferences: Appearance) and cards that
+jump to it), a grouped section list (see [where-things-are.md](where-things-are.md)) and cards that
 flow into as many columns as fit. Server cards sit side by side on wide screens, with the automatic-setup guide next to the pairing form.
 
 * **Search settings** filters the section list by name and by keywords (for example "password", "tunnel", "theme", "webhook"); press **/**

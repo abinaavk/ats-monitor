@@ -60,8 +60,8 @@ try:
             page.set_viewport_size({'width': width, 'height': height})
             for theme in ('jetblack', 'light', 'midnight', 'rose'):
                 page.evaluate('(theme) => setTheme(theme)', theme)
-                for section in ('general', 'account', 'security', 'appearance', 'devices', 'servers'):
-                    page.locator(f'#st-nav-{section}').click()
+                for section in ('general', 'alerts', 'backups', 'integrations', 'account', 'security', 'appearance', 'devices', 'servers'):
+                    page.locator(f'#st-nav-{section}').evaluate('e => e.click()')
                     page.wait_for_selector(f'#st-{section}:not([hidden])')
                     if section == 'devices':
                         page.wait_for_selector('#stDevices[aria-busy=false]')
@@ -78,7 +78,9 @@ try:
                     report['layouts'].append(row)
                     if not os.environ.get('SETTINGS_PROBE_ONLY'):
                         assert not row['clipped'] and not row['overflow'], row
-                        # All section choices fit at once; swiping a hidden row is unnecessary.
+                        # Beside the section on a wide window; before it, as a list of its own, on a small one.
+                        assert page.locator('#stNavList').is_visible() == (width > 1200) and page.locator('#stBack').is_visible() == (width <= 1200), (width, theme, 'one of the two')
+                        if width <= 1200: page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
                         assert page.locator('#stNavList').evaluate('(e) => e.scrollWidth <= e.clientWidth'), (width, theme, 'navigation overflow')
                         assert page.locator('#stNavList [data-settings]').evaluate_all('''items => items.every(e => {
                             const r=e.getBoundingClientRect(), nav=e.closest('.st-nav').getBoundingClientRect();
@@ -99,14 +101,14 @@ try:
             page.locator('#stSearch').fill('no matching settings')
             assert page.locator('#stNoMatch').is_visible()
             page.locator('#stSearch').press('Escape')
-            assert page.locator('#stNavList [data-settings]:visible').count() == 13
+            assert page.locator('#stNavList [data-settings]:visible').count() == 15
             page.keyboard.press('/')
             assert page.locator('#stSearch').evaluate('(e) => e === document.activeElement')
             page.locator('#stSearch').press('Escape')
-            page.locator('#st-nav-security').click()
+            page.locator('#st-nav-security').evaluate('e => e.click()')
             assert page.locator('#st-security').is_visible()
             # The real Settings endpoint remains password-confirmed through the dialog.
-            page.locator('#st-nav-account').click()
+            page.locator('#st-nav-account').evaluate('e => e.click()')
             page.locator('#stDisplayName').fill('Layout review')
             page.locator('#stProfile button').click()
             page.locator('#stPassword').fill('password')
@@ -116,7 +118,7 @@ try:
             assert context.request.get(origin + '/api/settings').json()['profile']['display_name'] == 'Layout review'
             for width, height in [(320, 740), (390, 844), (844, 390), (1440, 1000)]:
                 page.set_viewport_size({'width': width, 'height': height})
-                page.locator('#st-nav-account').click()
+                page.locator('#st-nav-account').evaluate('e => e.click()')
                 page.locator('#stProfile button').click()
                 assert page.locator('#stPassword').evaluate('(e) => e === document.activeElement')
                 for selector in ('#stConfirm', '#stConfirmSubmit'):
@@ -125,7 +127,7 @@ try:
                 page.keyboard.press('Escape')
                 assert not page.locator('#stConfirm').is_visible()
                 assert page.locator('#stProfile button').evaluate('(e) => e === document.activeElement')
-                page.locator('#st-nav-devices').click()
+                page.locator('#st-nav-devices').evaluate('e => e.click()')
                 page.wait_for_selector('#stDevices[aria-busy=false]')
                 page.locator('[data-device-action=details]').first.click()
                 bounds = page.locator('#stDetails').bounding_box()
@@ -136,7 +138,7 @@ try:
             # A failed host read offers a working retry and fits the same panel.
             failed = lambda route: route.fulfill(status=503, json={'error': 'Fixture host unavailable'})
             page.route('**/api/manage/settings', failed)
-            page.locator('#st-nav-general').click()
+            page.locator('#st-nav-general').evaluate('e => e.click()')
             page.wait_for_selector('#stHostRetry')
             page.unroute('**/api/manage/settings', failed)
             page.locator('#stHostRetry').click()
@@ -168,7 +170,7 @@ try:
                 else:
                     assert not gear.is_visible()
                     page.locator('.nav-link[data-tab=settings]').click()
-                page.locator('#st-nav-account').click()
+                page.locator('#st-nav-account').evaluate('e => e.click()')
                 assert page.locator('#stSignOut').is_visible()
             page.locator('#stSignOut').click()
             page.wait_for_url(origin + '/login')

@@ -56,7 +56,7 @@ try:
         assert ctx.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
         page.goto(origin + '/#settings/balance'); page.wait_for_timeout(1200)
         if not page.locator('#st-balance').is_visible():
-            page.locator('.nav-link[data-tab="settings"]').click(); page.locator('#st-nav-balance').click()
+            page.locator('.nav-link[data-tab="settings"]').click(); page.locator('#st-nav-balance').evaluate('e => e.click()')
         page.locator('#lbAdd').wait_for(state='visible')
         check('No site runs on several servers yet' in page.locator('#lbGroups').inner_text(), 'an empty list says so')
         check(page.locator('#lbStart').is_disabled(), 'nothing can start before a site is chosen')

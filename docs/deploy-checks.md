@@ -12,7 +12,7 @@ when newer ones were pushed in the meantime: those wait for their own checks.
 | A failed check is run again and passes | It goes live by itself. Held pushes are looked at every five minutes for a day |
 | A newer push goes live | The held one before it is done |
 
-A held push is on the Overview, on the service's page and in **Settings → Git, DNS & backups → Pushes**, with a link to the check and
+A held push is on the Overview, on the service's page and in **Settings → Git & DNS → Pushes**, with a link to the check and
 **Deploy anyway**. So nothing waits unseen, and a repository GitHub runs nothing for can still go live with one press.
 
 **When a push arrives**, on the same card, is the rule for every repository, and each one can differ:
@@ -25,7 +25,7 @@ A held push is on the Overview, on the service's page and in **Settings → Git,
 
 ## What it needs
 
-- **Private repositories:** GitHub connected in Settings → Git, DNS & backups, with an account that can see them. A push of a repository the
+- **Private repositories:** GitHub connected in Settings → Git & DNS, with an account that can see them. A push of a repository the
   Monitor cannot see goes live without waiting, as before, and its entry says so.
 - **Public repositories** work without a sign-in, but GitHub then allows 60 questions an hour, so the Monitor looks every two minutes.
 - **ATS on the server** that knows `exact`. An older one gets the newest commit of the branch instead of the checked one.

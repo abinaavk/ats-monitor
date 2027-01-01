@@ -61,7 +61,7 @@ try:
             for theme in ['jetblack','light','midnight','rose']:
                 page.evaluate('(theme)=>setTheme(theme)',theme)
                 page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
-                page.locator('[data-settings=servers]').click()
+                page.locator('[data-settings=servers]').evaluate('e => e.click()')
                 assert page.locator('#st-servers').is_visible()
                 page.locator('#serverList details').evaluate_all('(items)=>items.forEach(item=>item.open=true)')
                 assert page.locator('#serverList article').count()==2
@@ -71,8 +71,8 @@ try:
                 form=page.locator('#pairServer').bounding_box();assert form['x']>=0 and form['x']+form['width']<=width+1
                 update=page.locator('#serverList details .cred-form').bounding_box();assert update['x']>=0 and update['x']+update['width']<=width+1
                 # Every Settings section must fit the viewport and render its content.
-                for section in ('general','account','security','appearance','devices','servers'):
-                    page.locator(f'[data-settings={section}]').click()
+                for section in ('general','alerts','backups','integrations','account','security','appearance','devices','servers'):
+                    page.locator(f'[data-settings={section}]').evaluate('e => e.click()')
                     assert page.locator(f'#st-{section}').is_visible(),(width,theme,section)
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,theme,section,'horizontal overflow')
                     assert page.evaluate("[...document.querySelectorAll('#st-%s button, #st-%s input')].filter(e=>e.offsetParent).every(e=>e.getBoundingClientRect().right<=innerWidth+1)"%(section,section)),(width,theme,section,'control clipped')
@@ -108,16 +108,18 @@ try:
                     assert box['x']+box['width']>=right-80,(width,theme,'content does not reach the right edge',box,right)
                     if width>=1800:
                         assert page.locator('#serverList .srv-card').first.bounding_box()['width']<box['width']*0.6,(width,theme,'server cards should sit in columns')
+                page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")          # on a small window the search is above the list
                 page.locator('#stSearch').fill('password')
                 assert page.locator('#stNavList [data-settings]:not([hidden])').count()==1 and page.locator('[data-settings=account]').is_visible(),(width,theme,'search')
                 page.locator('#stSearch').fill('zzzz');assert page.locator('#stNoMatch').is_visible(),(width,theme,'no-match message')
-                page.locator('#stSearch').fill('');assert page.locator('#stNavList [data-settings]:not([hidden])').count()==13,(width,theme,'search reset')
+                page.locator('#stSearch').fill('');assert page.locator('#stNavList [data-settings]:not([hidden])').count()==15,(width,theme,'search reset')
+                page.locator('[data-settings=servers]').evaluate('e => e.click()')
                 # Fleet panel: overview table (stacked cards on phones), alerts, backup and one-time-code form all fit the viewport.
-                for panel in ('#fleetOverview','#fleetAlerts','#fleetBackup','#pairCode'):
+                for panel in ('#fleetOverview','#pairCode'):
                     assert page.locator(panel).is_visible(),(width,theme,panel,'missing')
                     bounds=page.locator(panel).bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=width+1,(width,theme,panel,bounds)
                 assert page.evaluate("getComputedStyle(document.querySelector('.fleet-table thead')).display==='none'")==(width<=700),(width,theme,'table should stack on phones only')
-                assert page.evaluate("[...document.querySelectorAll('#fleetAlerts input:not([type=checkbox]),#fleetBackup input,#pairCode input')].every(e=>e.getBoundingClientRect().height>=40)"),(width,theme,'inputs must be touch sized')
+                assert page.evaluate("[...document.querySelectorAll('#pairCode input')].every(e=>e.getBoundingClientRect().height>=40)"),(width,theme,'inputs must be touch sized')
                 assert page.locator('#st-servers .srv-setup').is_visible() and page.locator('#st-servers [data-copy]:not(#joinBox [data-copy])').count()==5,(width,theme,'setup guide')
                 assert 'server setup --apply' in page.locator('#st-servers .srv-setup').inner_text(),(width,theme,'setup command')
                 report['layouts'].append({'width':width,'theme':theme,'pass':True})
@@ -194,7 +196,7 @@ try:
         page.on('dialog',lambda dialog:dialog.accept())
         page.set_viewport_size({'width':1440,'height':1000})
         page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
-        page.locator('[data-settings=servers]').click()
+        page.locator('[data-settings=servers]').evaluate('e => e.click()')
         page.locator('#fleetRefresh').click()
         page.wait_for_selector('#fleetOverview [role=meter]')
         rows=page.locator('#fleetOverview tbody tr');assert rows.count()==2,rows.count()
@@ -224,19 +226,21 @@ try:
         page.locator('.srv-maps li[data-repository="owner/repo"] button',has_text='Delete').click()
         page.wait_for_function("!document.querySelector('.srv-maps li[data-repository=\"owner/repo\"]')")
         # Alerts: tokens are masked after saving and never come back to the page.
+        page.locator('[data-settings=alerts]').evaluate('e => e.click()')
         page.locator('#fleetAlerts input[name="ntfy.url"]').fill('https://ntfy.example.com/browser')
         page.locator('#fleetAlerts input[name="ntfy.token"]').fill('tk_browser1234')
         page.locator('#fleetAlerts input[name="ntfy.enabled"]').check()
         page.locator('#fleetAlerts input[data-kind=backup]').uncheck()
         page.locator('#fleetAlerts input[name="watch.ignore_units"]').fill('atopacct.service morphic.service')
         page.locator('#fleetAlerts button[type=submit]').click()
-        page.wait_for_function("document.querySelector('#serversMessage').textContent.includes('Alert settings saved')")
+        page.wait_for_function("document.querySelector('#stMessage').textContent.includes('Alert settings saved')")
         page.locator('#freshness').click()
         page.wait_for_function("document.querySelector('#fleetAlerts input[name=\"ntfy.token\"]')?.value==='********'")
         assert page.locator('#fleetAlerts input[name="watch.ignore_units"]').input_value()=='atopacct.service morphic.service'
         assert page.locator('#fleetAlerts input[data-kind=backup]').is_checked()==False and page.locator('#fleetAlerts input[data-kind=deployment]').is_checked()
         assert 'tk_browser1234' not in page.content() and 'tk_browser1234' not in page.evaluate("[...document.querySelectorAll('#fleetAlerts input')].map(i=>i.value).join()")
         # Registry backup.
+        page.locator('[data-settings=backups]').evaluate('e => e.click()')
         page.locator('#fleetBackup button',has_text='Back up now').click()
         page.wait_for_function("document.querySelector('#fleetBackup').innerText.includes('Newest backup')")
         # An encrypted copy goes to the Global; plaintext cannot.
@@ -244,7 +248,7 @@ try:
         assert 'No copy has left this server yet' in page.locator('#fleetBackup .fleet-offsite').inner_text()
         page.locator('#fleetBackup .fleet-offsite input[type=password]').fill('short')
         page.locator('#fleetBackup .fleet-offsite button',has_text='Send a copy now').click()
-        page.wait_for_function("document.querySelector('#serversMessage').textContent.includes('at least 8')")
+        page.wait_for_function("document.querySelector('#stMessage').textContent.includes('at least 8')")
         page.locator('#fleetBackup .fleet-offsite input[type=password]').fill('a long enough passphrase')
         page.locator('#fleetBackup .fleet-offsite button',has_text='Send a copy now').click()
         page.wait_for_function("document.querySelector('#fleetBackup .fleet-offsite')?.innerText.includes('copy stored')")
@@ -253,12 +257,13 @@ try:
         assert 'a long enough passphrase' not in page.content() and 'a long enough passphrase' not in page.evaluate('JSON.stringify({...localStorage,...sessionStorage})')
         # Rotate the key on the Global over the signed channel.
         before=fixture.primary.server(fixture.node['id'])['secret']
+        page.locator('[data-settings=servers]').evaluate('e => e.click()')
         page.locator('#serverList details').evaluate_all('(items)=>items.forEach(item=>item.open=true)')
         page.locator('#serverList .srv-card[data-local="0"] button',has_text='Rotate key now').click()
         page.wait_for_function("document.querySelector('#serversMessage').textContent.includes('Key rotated and verified')")
         assert fixture.primary.server(fixture.node['id'])['secret']==fixture.global_store.node()['secret']!=before
         # Settings → Devices shows who did what, with the device name.
-        page.locator('[data-settings=devices]').click()
+        page.locator('[data-settings=devices]').evaluate('e => e.click()')
         page.wait_for_function("document.querySelector('#stAudit').innerText.includes('webhook mapping created')")
         text=page.locator('#stAudit').inner_text()
         assert 'server key rotated' in text and 'owner/repo' in text and secret not in text,text
@@ -298,7 +303,7 @@ try:
         fresh=__import__('secrets').token_hex(32)
         with fixture.global_store.db() as db:db.execute('UPDATE node SET secret=?',(fresh,))
         page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
-        page.locator('[data-settings=servers]').click()
+        page.locator('[data-settings=servers]').evaluate('e => e.click()')
         page.locator('#serverList details').evaluate_all('(items)=>items.forEach(item=>item.open=true)')
         form=page.locator('#serverList details .cred-form')
         form.locator('input[type=password]').fill(fresh)

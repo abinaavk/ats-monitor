@@ -12,7 +12,7 @@ starts every minute.
 | Some do | "The Monitor is offline", with which servers still answer. Once the rest goes too, that is said as well |
 | The Monitor is heard again | "The Monitor is back", with how long it was away |
 
-Alerts go over the channels set under **Settings → Servers → Alerts** (ntfy, Telegram, webhook). A change there reaches the program within a
+Alerts go over the channels set under **Settings → Alerts** (ntfy, Telegram, webhook). A change there reaches the program within a
 minute. A restart or update of the Monitor is shorter than five minutes and raises nothing.
 
 ## Turning it on
@@ -21,7 +21,7 @@ It needs an alert channel and the Cloudflare token the Monitor already has, with
 
 1. At Cloudflare: **My Profile → API Tokens → the token of this Monitor → Edit**.
 2. Add **Account > Workers Scripts > Edit** and **Account > D1 > Edit** (the second one is there already if the backup judge of live copies is on). Save. The token itself stays the same.
-3. In the Monitor: **Settings → Servers → Outside check → Turn on**, then **Send a test**. Cloudflare takes up to 15 minutes before it
+3. In the Monitor: **Settings → Alerts → Outside check → Turn on**, then **Send a test**. Cloudflare takes up to 15 minutes before it
    starts a new program.
 
 An account that never used Workers has to open **Workers & Pages** in the Cloudflare dashboard once.

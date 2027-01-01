@@ -455,7 +455,7 @@ document.getElementById('ovIssues')?.addEventListener('click', e => {
     }
     if (a.tab) {
         document.querySelector(`.nav-link[data-tab="${a.tab}"]`)?.click();
-        if (a.server) document.querySelector('[data-settings="servers"]')?.click();
+        if (a.server || a.section) document.querySelector(`[data-settings="${a.section || 'servers'}"]`)?.click();
         if (a.pane) vwShowActPane(a.pane);
     }
 });

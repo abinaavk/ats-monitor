@@ -7,6 +7,7 @@ The Monitor shows these lines in Settings > Servers > Versions.
 
 The first numbered version. From here on the Monitor is updated to versions like this one, and no longer to whatever was merged last.
 
+- The menus go from what is used every day to what is set up once, on a phone and a computer. Settings has pages of its own for alerts and for backups, and **More** (or / on a computer) finds any page, setting or service.
 - Settings > Servers shows the version of the Monitor and of every server, what is out, and what changed in it.
 - A server can go back to the version it ran before, with one button.
 - `sudo python3 docker/update.py` updates the Monitor itself, and puts the old version back when the new one does not work.

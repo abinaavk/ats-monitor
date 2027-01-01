@@ -1,5 +1,5 @@
 'use strict';
-// Settings → Servers → Outside check: Cloudflare says so when this Monitor and the servers are all silent (outside_check.py).
+// Settings → Alerts → Outside check: Cloudflare says so when this Monitor and the servers are all silent (outside_check.py).
 (() => {
     const box = document.getElementById('outsideCheck');
     if (!box) return;
@@ -30,7 +30,7 @@
         head.append(title, el('p', 'srv-hint', 'When the power or the internet goes at home, this Monitor cannot tell you. A small free program in your own Cloudflare account can: it alerts you when the Monitor and the servers go silent, and again when they are back.'));
         const parts = [head], error = el('p', 'fleet-note outside-error'); error.dataset.tone = 'bad'; error.hidden = true; error.setAttribute('role', 'alert');
         if (!data.on) {
-            const missing = [!data.channels.length && 'Save an alert channel under Alerts, just above.', !data.cloudflare && 'Connect Cloudflare under Git, DNS & backups.'].filter(Boolean);
+            const missing = [!data.channels.length && 'Save an alert channel, just above.', !data.cloudflare && 'Connect Cloudflare under Git & DNS.'].filter(Boolean);
             const list = el('ol', 'outside-steps');
             for (const text of [...missing, `At Cloudflare, open My Profile, API Tokens, the token of this Monitor, Edit. Add the permissions ${data.need.join(' and ')}, and save. The token itself stays the same.`, 'Come back here and press Turn on. Then send a test.']) list.append(el('li', '', text));
             const { label, select } = choice(data);
@@ -42,7 +42,7 @@
             status.textContent = data.state === 'starting' ? 'Cloudflare is getting it ready. It starts within 15 minutes.' : data.state === 'problem' ? 'It does not work now.' : `It works. Cloudflare last looked ${ago(data.looked)}.`;
             parts.push(status);
             if (data.error) { error.textContent = data.error; error.hidden = false; }
-            parts.push(error, el('p', 'fleet-note', `Alerts go to ${names(data.channels.map(c => ({ telegram: 'Telegram', webhook: 'your webhook' })[c] || c)) || 'no channel: save one under Alerts'}. To see whether a server is still there, it tries: ${data.servers.filter(s => s.sites.length).map(s => `${s.name} (${s.sites.join(', ')})`).join('; ') || 'nothing yet'}.`));
+            parts.push(error, el('p', 'fleet-note', `Alerts go to ${names(data.channels.map(c => ({ telegram: 'Telegram', webhook: 'your webhook' })[c] || c)) || 'no channel: save one above'}. To see whether a server is still there, it tries: ${data.servers.filter(s => s.sites.length).map(s => `${s.name} (${s.sites.join(', ')})`).join('; ') || 'nothing yet'}.`));
             if (bare.length) parts.push(el('p', 'fleet-note', `${names(bare)} ${bare.length > 1 ? 'have' : 'has'} no site that answers from outside, so a message says only that the Monitor is silent there.`));
             const test = button(data.testing ? 'Test is on its way' : 'Send a test', '', b => doing(b, async () => { draw(await call('POST', '/test')); say('Cloudflare sends it within a minute or two.'); }));
             test.disabled = data.testing;
@@ -54,13 +54,13 @@
     async function load() {
         clearTimeout(timer);
         if (window.ATS_ME && !window.ATS_ME.admin) return;       // this card is for administrators
-        const open = () => !document.getElementById('st-servers').hidden && document.visibilityState === 'visible';
+        const open = () => !document.getElementById('st-alerts').hidden && document.visibilityState === 'visible';
         try { if (!box.contains(document.activeElement) || !box.childElementCount) { const data = await call(); if (!data) { box.hidden = true; return; } draw(data); } }
         catch (error) { if (error.status === 409 || error.status === 404 || error.status === 403) { box.hidden = true; return; } if (!box.childElementCount) { box.hidden = false; box.replaceChildren(el('p', 'fleet-note', error.message)); } }
         timer = setTimeout(function again() { if (open()) load(); else timer = setTimeout(again, 15000); }, 20000);
     }
     window.atsOutside = { load };
     document.addEventListener('ats-servers-refresh', load);
-    document.addEventListener('click', event => { if (event.target.closest('[data-settings="servers"]')) load(); });
+    document.addEventListener('click', event => { if (event.target.closest('[data-settings="alerts"]')) load(); });
     if (window.atsServers) load(); else document.addEventListener('ats-servers-ready', load, { once: true });
 })();

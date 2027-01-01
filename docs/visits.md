@@ -6,7 +6,7 @@ service with both charts and a table. Each time range (24 hours, 7 days, 30 days
 ## Where the numbers come from
 
 Every site is reached through Cloudflare, which counts what passes anyway. The Monitor asks Cloudflare for those counts every ten minutes, one
-question for each domain, with the token it already has (Settings > Git, DNS & backups). The token needs one more permission:
+question for each domain, with the token it already has (Settings > Git & DNS). The token needs one more permission:
 
 1. At Cloudflare, open **My Profile > API Tokens** and edit the token of this Monitor.
 2. Add **Zone > Analytics > Read** for your domains, and save. The token itself stays the same.

@@ -134,7 +134,7 @@ const TAB_META = {
     terminal: ['Terminal',  'Interactive shell on the server. Sessions end after 10 minutes idle.'],
     ai:       ['AI Sessions', 'Claude Code, Codex and Antigravity sessions on the target server: open now, token use by day, month and year, and history. Start one here and ATS keeps it running.'],
     activity: ['Activity',  'What happened: the audit trail, alerts, ATS logs and the raw tables.'],
-    settings: ['Settings',  'This server, your account, devices and preferences.']
+    settings: ['Settings',  'Your servers, alerts, backups, accounts and this device.']
 };
 // Pages that were merged into others: an old bookmark or saved tab still lands in the right place.
 const TAB_ALIASES = { metrics: 'overview', stats: 'manage', logs: 'activity', audit: 'activity', database: 'activity' };
@@ -175,7 +175,7 @@ document.querySelectorAll('.nav-link').forEach(btn => {
         // target server reloads the page and puts the user back here.
         try { sessionStorage.setItem('ats.activeTab', activeTab); } catch (_) { /* a convenience only */ }
         // A #settings/... link must not outlive the Settings tab: left in the address bar it would pull the next reload back into Settings.
-        if (activeTab !== 'settings' && /^#settings\//.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (_) { /* optional */ } }
+        if (activeTab !== 'settings' && /^#settings(\/|$)/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (_) { /* optional */ } }
         const tabEl = document.getElementById('tab-' + activeTab);
         if (tabEl) tabEl.classList.add('active');
         const meta = TAB_META[activeTab];
@@ -204,6 +204,7 @@ function syncTabbar() {
         b.classList.toggle('active', on);
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    window.atsBar?.();                              // layout.js: which buttons fit, and whether the open page is behind More
     document.getElementById('hdrSettings')?.classList.toggle('active', activeTab === 'settings');
     document.body.dataset.tab = activeTab;
 }
@@ -217,7 +218,7 @@ syncTabbar();
 
 // Active alerts are shown on the Activity button wherever you are.
 window.setActivityBadge = count => {
-    for (const id of ['activityBadge', 'activityBadgeTb']) {
+    for (const id of ['activityBadge', 'activityBadgeTb', 'moreBadge']) {
         const el = document.getElementById(id);
         if (!el) continue;
         el.hidden = !count; el.textContent = count > 99 ? '99+' : String(count || '');

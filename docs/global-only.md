@@ -103,7 +103,7 @@ says what it leaves alone and how the webhooks on the repositories are set.
 
 ## Git hosts, Cloudflare and AI rules for every server
 
-Settings → **Git & Cloudflare** holds connections the Monitor uses for all servers:
+Settings → **Git & DNS** holds connections the Monitor uses for all servers:
 
 - **Forgejo and Gitea** (`git_hosts.py`, `/api/git/...`): add each host with a personal access token. Repositories can then be
   listed, and any address form is understood (`https://host/owner/name`, `git@host:owner/name.git`, `ssh://git@host:port/...`).
@@ -125,7 +125,7 @@ edit, deploy, start/stop, delete) can be allowed or turned off. The target serve
 
 ## Backups for all servers
 
-Settings → **Git, DNS & backups** → Backups for all servers (`central_backups.py`, `/api/central-backups`). A schedule covers one
+Settings → **Backups** → Backups for all servers (`central_backups.py`, `/api/central-backups`). A schedule covers one
 service or `*` (every service on the server; services with a database on another host are skipped), runs every 1 to 720 hours and
 keeps 1 to 100 copies. Two ways to upload:
 

@@ -1,6 +1,6 @@
 'use strict';
-// Fleet panel on Settings → Servers: one view of every server's health, version updates, alerts, registry
-// backups, and the per-server key rotation and webhook mapping tools. All text is set with textContent.
+// Settings → Servers: one view of every server's health, version updates, and the per-server key rotation and webhook mapping
+// tools. Also Settings → Alerts, and the registry backup in Settings → Backups. All text is set with textContent.
 (() => {
     let api = null;
     const $ = id => document.getElementById(id);
@@ -202,18 +202,19 @@
     const poll = () => {
         clearTimeout(timer);
         const panel = $('st-servers');
-        if (panel && !panel.hidden && document.visibilityState === 'visible') {
+        const open = $('tab-settings').classList.contains('active');
+        if (open && panel && !panel.hidden && document.visibilityState === 'visible') {
             if (!live) loadFleet();
-            if ($('fleetMutes')) renderMutes($('fleetAlerts'));       // muted from the Overview, maybe on another device
         }
+        if (open && !$('st-alerts').hidden && document.visibilityState === 'visible' && $('fleetMutes')) renderMutes($('fleetAlerts'));       // muted from the Overview, maybe on another device
         timer = setTimeout(poll, 30000);
     };
-    // Opening Settings → Servers shows what is muted now, not what was muted when the page loaded.
-    document.addEventListener('click', event => { if (event.target.closest('[data-settings="servers"]') && $('fleetMutes')) renderMutes($('fleetAlerts')); });
+    // Opening Settings → Alerts shows what is muted now, not what was muted when the page loaded.
+    document.addEventListener('click', event => { if (event.target.closest('[data-settings="alerts"]') && $('fleetMutes')) renderMutes($('fleetAlerts')); });
 
     // ── alerts ───────────────────────────────────────────────────────────────
     async function renderAlerts() {
-        const box = $('fleetAlerts'), title = heading('alertsTitle', 'Alerts', 'Get a message when a server goes down, comes back, or its disk or memory runs out. Tokens stay on this Monitor and are never shown again.');
+        const box = $('fleetAlerts'), title = heading('alertsTitle', 'Where alerts go', 'Get a message when a server goes down, comes back, or its disk or memory runs out. Tokens stay on this Monitor and are never shown again.');
         if (!box.childElementCount) box.append(title);
         let data;
         // Emptied only once the answer is here: two of these at once each added a whole form, and every button was there twice.

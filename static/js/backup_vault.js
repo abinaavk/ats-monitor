@@ -1,5 +1,5 @@
 'use strict';
-// Settings → Git, DNS & backups: whether the backups come back (test restores on every server), what the Monitor uploaded and the way
+// Settings → Backups: whether the backups come back (test restores on every server), what the Monitor uploaded and the way
 // back to a server, and the recovery keys. The server side is backup_vault.py here and ats_restore_test.py in ATS.
 (() => {
     const $ = id => document.getElementById(id);

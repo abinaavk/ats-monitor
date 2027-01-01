@@ -60,7 +60,7 @@ try:
                     || [...d.querySelectorAll('button, select')].some(n => n.getBoundingClientRect().height < 40) || /\\b(undefined|NaN|null)\\b/.test(d.innerText); }""")
                 check(not wrong, f'{width}px {name}: fits the screen and is big enough to press')
 
-            page.goto(origin + '/#settings/servers'); page.wait_for_selector('#outsideCheck .outside-steps'); shot('1-missing')
+            page.goto(origin + '/#settings/alerts'); page.wait_for_selector('#outsideCheck .outside-steps'); shot('1-missing')
             check('Save an alert channel' in text() and 'Connect Cloudflare' in text() and page.get_by_role('button', name='Turn on').is_disabled(), f'{width}px: says what is missing, and waits for it')
             state.pop('off'); state['deny'] = True; page.evaluate('atsOutside.load()'); page.wait_for_function("!document.querySelector('#outsideCheck .srv-primary').disabled")
             check(all(n in text() for n in NEED), f'{width}px: both permissions are named')

@@ -140,8 +140,8 @@ try:
 
             page.goto(origin); page.wait_for_selector('#activeServer:not([disabled])')
             if width < 900:
-                page.click('.tabbar [data-tab=databases]')
-                check(page.locator('.tabbar .active').get_attribute('data-tab') == 'databases', f'{width}px: Databases has a button of its own in the bottom bar')
+                page.click('#tbMore'); page.locator('#finder .fd-tile', has_text='Databases').click()
+                check('active' in page.locator('#tbMore').get_attribute('class'), f'{width}px: Databases is under More in the bottom bar')
             else: page.click('.nav-link[data-tab=databases]')
             page.wait_for_selector('[data-act=setup]'); shot('1-not-set-up')
 
