@@ -15,14 +15,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [main, claude/monitor-layout]
-        shard: [0, 1, 2]
-        exclude: [{ref: main, shard: 1}, {ref: main, shard: 2}]
+        include:
+          - {ref: main, shard: 0, name: main, ats: main, only: 'browser_servers'}
+          - {ref: claude/monitor-layout, shard: 0, name: layout, ats: main, only: 'browser_servers'}
+          - {ref: claude/layout-merged, shard: 0, name: merged, ats: claude/app-store, only: .}
+          - {ref: claude/layout-merged, shard: 1, name: merged, ats: claude/app-store, only: .}
+          - {ref: claude/layout-merged, shard: 2, name: merged, ats: claude/app-store, only: .}
     steps:
       - uses: actions/checkout@v4
         with: {path: ats-monitor, ref: "${{ matrix.ref }}", fetch-depth: 0}
       - uses: actions/checkout@v4
-        with: {repository: abinaavk/ats, path: ats}
+        with: {repository: abinaavk/ats, path: ats, ref: "${{ matrix.ats }}"}
       - uses: actions/checkout@v4
         with: {path: layout, ref: claude/monitor-layout}
       - uses: actions/checkout@v4
@@ -35,22 +38,22 @@ jobs:
         working-directory: ats-monitor
       - name: Browser tests
         working-directory: ats-monitor
-        env: {SHARD: "${{ matrix.shard }}", REF: "${{ matrix.ref }}"}
+        env: {SHARD: "${{ matrix.shard }}", REF: "${{ matrix.ref }}", ONLY: "${{ matrix.only }}"}
         run: |
           export ATS_MODULE_DIR="$GITHUB_WORKSPACE/ats" PYTHONPATH=".:$GITHUB_WORKSPACE/ats:tests" OUT="$RUNNER_TEMP/out"
           mkdir -p "$OUT"
           one() { n=$(basename "$1" .py); mkdir -p "$OUT/$n"; s=$(date +%s); SHOTS="$OUT/$n" timeout 400 python "$1" > "$OUT/$n.log" 2>&1; echo "$? $n $(( $(date +%s) - s ))s" | tee -a "$OUT/results.txt"; }
           export -f one
-          [ "$REF" = main ] && touch "$OUT/results.txt" || ls tests/browser_*.py | grep -E "$(cat $GITHUB_WORKSPACE/run/only.txt)" | awk -v s="$SHARD" 'NR % 3 == s' | xargs -P 3 -I{} bash -c 'one {}'
+          if [ "$ONLY" = browser_servers ]; then for i in 1 2 3; do cp tests/browser_servers.py tests/browser_servers$i.py; done; ls tests/browser_servers[123].py; else ls tests/browser_*.py | grep -v browser_kit | awk -v s="$SHARD" 'NR % 3 == s'; fi | xargs -P 3 -I{} bash -c 'one {}'
           if [ "$SHARD" = 0 ]; then
-            mkdir -p "$OUT/pictures"; cp "$GITHUB_WORKSPACE/layout/tests/browser_layout.py" tests/browser_layout.py
+            mkdir -p "$OUT/pictures"; [ "$REF" = claude/layout-merged ] || cp "$GITHUB_WORKSPACE/layout/tests/browser_layout.py" tests/browser_layout.py
             LAYOUT_PICTURES=1 SHOTS="$OUT/pictures" timeout 300 python tests/browser_layout.py > "$OUT/pictures.log" 2>&1 || tail -20 "$OUT/pictures.log"
           fi
           echo "== failed"; grep -v '^0 ' "$OUT/results.txt" | while read -r code n t; do echo "#### $n ($code, $t)"; grep -vE '^PASS|^ *at |gevent|REQUEST FAILED|Error on request' "$OUT/$n.log" | tail -45 | cut -c1-900; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: out-${{ matrix.ref == 'main' && 'main' || 'layout' }}-${{ matrix.shard }}
+          name: out-${{ matrix.name }}-${{ matrix.shard }}
           path: ${{ runner.temp }}/out
           retention-days: 3
 
