@@ -31,6 +31,7 @@ function render() {
 }
 
 window.dkLoadSpace = async force => {
+    if (window.ATS_ME && !window.ATS_ME.admin) return;             // for administrators only
     if (!force && Date.now() - ui.asked < 60000 && ui.server === target()) return;      // the tab refreshes every few seconds; counting takes Docker longer
     ui.asked = Date.now(); ui.server = target();
     const r = await GET('/docker/space');

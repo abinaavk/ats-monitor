@@ -23,6 +23,7 @@ function render() {
 }
 
 window.atsSoonLoad = async () => {
+    if (window.ATS_ME && !window.ATS_ME.admin) return;             // this card is for administrators
     const mine = ++turn, r = await GET('/soon');
     if (mine !== turn) return;
     data = r.ok && r.data && typeof r.data.on === 'boolean' ? r.data : null;        // an older ATS does not know it
