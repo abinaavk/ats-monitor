@@ -34,7 +34,7 @@ def test(t):
     tab = page.locator('#mgp-private')
 
     def service():
-        t.open('manage'); page.wait_for_function('window.mgReady && window.mgReady()'); page.evaluate("openPanel('shop', 'private')"); tab.locator('.pr, .mg-note').first.wait_for()
+        t.open('overview'); page.wait_for_timeout(600); page.evaluate("openPanel('shop', 'private')"); tab.locator('.pr, .mg-note').first.wait_for()
 
     def saved():
         page.wait_for_function("!document.querySelector('#mgp-private .bg-acts .dk-primary[disabled]') && !/Saving/.test(document.querySelector('#mgp-private').textContent)")
