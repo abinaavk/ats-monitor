@@ -232,6 +232,8 @@ function restoreSection() { // Deep links also work when only the URL fragment c
 }
 window.addEventListener('hashchange', restoreSection);
 restoreSection();
+// Opened straight at a section: the scripts after this one fill some of them, so fill it once they are there.
+if (location.hash.startsWith('#settings/')) document.addEventListener('DOMContentLoaded', () => fill(current()));
 // Display expiry according to server policy. Never extend Standard sessions here.
 async function checkAuthentication() {
     try {const response=await fetch('/api/auth/status',{credentials:'same-origin'});if(response.status===401)window.atsToLogin();}

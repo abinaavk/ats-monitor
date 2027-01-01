@@ -378,7 +378,7 @@ class Jobs(unittest.TestCase):
         self.ask('POST', '/api/manage/backups', {'name': 'shop'}, self.JOB(2))
         self.until(lambda: self.did('services.redeploy', 'start'), 'never began')
         self.assertEqual(self.job(self.JOB(2))['status'], 'queued')
-        self.ask('POST', '/api/manage/backups/verify', {'name': 'shop', 'id': 1}, self.JOB(3))
+        self.ask('POST', '/api/manage/backups/restore', {'name': 'shop', 'filename': 'shop_20270101_000000.zip', 'source': 'local'}, self.JOB(3))
         self.ask('POST', '/api/manage/services/blog/redeploy', SOURCE, self.JOB(4))                           # another service does not wait
         self.until(lambda: 'blog' in self.did('services.redeploy', 'start'), 'waited for another service')
         self.assertEqual(self.ask('DELETE', f'/api/manage/jobs/{self.JOB(3)}')[0], 200)
@@ -386,7 +386,7 @@ class Jobs(unittest.TestCase):
         self.finished(self.JOB(2))
         log = [(x[0], x[2]) for x in map(json.loads, (self.home / 'done.log').read_text().splitlines()) if x[1] == 'shop']
         self.assertEqual(log, [('services.redeploy', 'start'), ('services.redeploy', 'end'), ('backups.create', 'start'), ('backups.create', 'end')])
-        self.assertEqual(self.did('backups.verify', 'start'), [])
+        self.assertEqual(self.did('backups.restore', 'start'), [])
         self.assertEqual(self.ask('DELETE', f'/api/manage/jobs/{self.JOB(2)}')[0], 409)
 
     def test_looking_something_up_is_not_a_job(self):

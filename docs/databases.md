@@ -13,7 +13,10 @@ no copy.
 
 A plan for all services also covers every managed database; a plan for one service covers the databases it is linked to. They go to
 `<remote>/<server>/databases/<database id>/`, apart from the services' own. A service with nothing left of its own to back up is
-skipped, so nothing is copied twice. Copies on the server made for a plan are limited to the newest three.
+skipped, so nothing is copied twice. Copies on the server made for a plan are limited to the newest three. What is uploaded is encrypted, and the way back to a server is in docs/global-only.md, "Encrypted uploads
+and recovery keys".
+
+**Test** beside a backup loads it into a PostgreSQL of its own on the server and says how many tables and rows came back.
 
 ## Tests
 
