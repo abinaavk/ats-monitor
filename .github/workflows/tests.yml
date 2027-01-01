@@ -22,10 +22,16 @@ jobs:
         with:
           path: ats-monitor
           fetch-depth: 0                 # the fleet tests compare versions, which needs the history
-      # The Monitor's multi-server transport is supplied by ATS, so its suite runs against the ATS main branch.
+      # The Monitor's multi-server transport is supplied by ATS, so its suite runs against ATS: the branch of the same name for a change that
+      # is made in both, else main.
+      - id: ats
+        run: |
+          git ls-remote --exit-code --heads https://github.com/abinaavk/ats "refs/heads/$GITHUB_HEAD_REF" > /dev/null && ref="$GITHUB_HEAD_REF" || ref=main
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: abinaavk/ats
+          ref: ${{ steps.ats.outputs.ref }}
           path: ats
           fetch-depth: 0
       - uses: actions/setup-python@v5
@@ -53,9 +59,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: ats-monitor
+      - id: ats
+        run: |
+          git ls-remote --exit-code --heads https://github.com/abinaavk/ats "refs/heads/$GITHUB_HEAD_REF" > /dev/null && ref="$GITHUB_HEAD_REF" || ref=main
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: abinaavk/ats
+          ref: ${{ steps.ats.outputs.ref }}
           path: ats
       - uses: actions/setup-python@v5
         with:

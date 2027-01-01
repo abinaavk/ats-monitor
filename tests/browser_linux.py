@@ -1,6 +1,7 @@
 """Settings, This server, Linux updates: what waits, what an install asks and sends, what is left to do afterwards, and servers it is not for."""
 import time
 import browser_kit
+import ats_notify
 
 NOW = time.time()
 PACKAGES = [{'name': 'libssl3t64', 'from': '3.0.13-0ubuntu3.4', 'to': '3.0.13-0ubuntu3.6', 'security': True}, {'name': 'linux-image-6.8.0-52-generic', 'from': None, 'to': '6.8.0-52.53', 'security': True},
@@ -43,19 +44,20 @@ def test(t):
     dialog.get_by_role('button', name='Cancel').click(); t.check(t.sent == [], 'cancel sends nothing')
     card.get_by_role('button', name='Install security updates').click()
     t.check('No running service restarts' in dialog.inner_text() and 'new Linux kernel' in dialog.inner_text(), 'the security updates have their own list')
-    dialog.get_by_role('button', name='Install', exact=True).click(); page.wait_for_timeout(1500)
+    dialog.get_by_role('button', name='Install', exact=True).click(); card.get_by_text('No security updates wait').wait_for()
     t.check(t.sent == [('POST', '/manage/linux/updates/install', {'what': 'security'})], f'only the security updates are asked for {t.sent}')
     text = card.inner_text()
     t.check('No security updates wait' in text and 'sudo reboot' in text and 'shop and blog still run' in text and '2 packages' in text, 'and what is left to do afterwards')
     t.shot('done', '#stLinux')
-    card.get_by_role('button', name='Restart them now').click(); dialog.get_by_role('button', name='Restart', exact=True).click(); page.wait_for_timeout(1500)
+    card.get_by_role('button', name='Restart them now').click(); dialog.get_by_role('button', name='Restart', exact=True).click(); card.get_by_text('still run with files').wait_for(state='detached')
     t.check(t.sent[-1][1].endswith('/restart') and 'still run' not in card.inner_text(), 'the sites are restarted')
     state['data'] = {'supported': False, 'problem': 'This server updates its system as a whole, from its own settings page', 'packages': [], 'held': [], 'left': [], 'at': NOW}; settings()
     t.check('as a whole' in card.inner_text() and not card.locator('button').count(), 'a server that is not for it says why')
     state['known'] = False; settings()
     t.check(not card.is_visible(), 'with an older ATS the card is not there')
     t.open('settings/servers'); box = page.locator('.alert-watch'); box.wait_for(); page.wait_for_timeout(500)
-    t.check(box.get_by_label('Linux security updates have waited').is_checked(), 'its alert has a switch')
+    if 'linux' in ats_notify.DEFAULT['watch']:                     # the ATS beside this Monitor knows the alert
+        t.check(box.get_by_label('Linux security updates have waited').is_checked(), 'its alert has a switch')
 
 
 browser_kit.run('linux', test)
