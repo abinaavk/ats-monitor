@@ -132,6 +132,23 @@ try:
         shot(page, 'copy-5-phone')
         page.get_by_role('button', name='Stop the live copy').click(); page.wait_for_timeout(300); work(); again()
         check(page.locator('#lcList').inner_text() == 'No site has a live copy yet.', 'and it can be stopped')
+        # A Docker Compose app: whole copies, about a minute apart.
+        home.about.update(compose=['demo'], databases=[], files=[], notes=['demo is a Docker Compose app.'])
+        page.locator('#lcFrom').select_option(label='gaiaserver'); page.locator('#lcService:enabled').wait_for()
+        page.locator('#lcService').select_option('demo'); page.locator('#lcCheck .lb-check').wait_for()
+        auto = page.get_by_role('checkbox', name='Switch by itself')
+        check(not auto.is_checked() and 'its own databases too, follows as a whole copy' in page.locator('#lcAutoText').inner_text() and page.locator('#lcMode').is_hidden(), 'a Compose app does not switch by itself unless somebody wants that, and it says why')
+        page.locator('#lcStart').click(); card.wait_for(); work(3)
+        home.set.update(port=None, still={'demo': {'at': time.time() - 30, 'pause': .4}}); cloud.set.update(port=None, still={'demo': {'at': time.time() - 30, 'pause': .4}}); work(); again()
+        text = card.first.inner_text()
+        check(re.search('From 3\\d seconds ago', text) and 'Less than a second' in text and 'In step' in text, 'it shows from when the last whole copy is, and how long the app stood still')
+        shot(page, 'copy-8-compose-phone')
+        home.down = True; work()
+        with copies.change(monitor, copies.sets(monitor)[0]['id']) as s: s['seen'][home.id]['at'] -= 60
+        again()
+        check('what was saved after that is missing there' in card.first.inner_text(), 'who lets the second server take over reads what will be missing')
+        check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'nothing is wider than a phone here either')
+        page.set_viewport_size({'width': 1280, 'height': 1000}); page.wait_for_timeout(300); shot(page, 'copy-9-compose-gone')
         check(not errors, f'no script errors {errors}')
         browser.close()
 finally:

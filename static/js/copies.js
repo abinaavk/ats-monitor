@@ -12,9 +12,10 @@
         fast: ['Fast', 'Saving does not wait for the second server. What was saved in the last moment can be missing there if the primary dies.'],
     };
     // What the second server may lack when it takes over by itself, in words; empty when that is nothing.
-    const risk = (files, mode, databases) => [
+    const risk = (files, mode, databases, compose = []) => [
         mode === 'fast' && databases.length ? 'In fast mode, what was saved in the last moment can be missing.' : '',
-        files.length ? `Files and SQLite of ${list(files)} follow about once a minute, so up to a minute of them can be missing.` : ''].filter(Boolean).join(' ');
+        files.length ? `Files and SQLite of ${list(files)} follow about once a minute, so up to a minute of them can be missing.` : '',
+        compose.length ? `Everything ${list(compose)} keeps, its own databases too, follows as a whole copy about once a minute. What was saved since the last one can be missing.` : ''].filter(Boolean).join(' ');
     let servers = [], timer = null, checked = null, turn = 0, drawn = '';
 
     async function call(path, method = 'GET', body) {
@@ -58,8 +59,10 @@
         row.append(head);
         const more = el('dl', 'lb-more');
         const fact = (label, value, cls) => { const d = el('div'); d.append(el('dt', '', label), el('dd', cls, value)); more.append(d); };
+        if (main && x.still?.pause != null && x.answers) fact('Stood still for the last copy', x.still.pause < 1 ? 'Less than a second' : `${Math.round(x.still.pause)} seconds`);
         if (main && s.databases.length && x.answers) fact('Still to be copied', s.primary.behind == null ? 'Unknown' : s.primary.behind < 1024 ? 'Nothing' : bytes(s.primary.behind));
         if (!main && x.answers) {
+            if (x.still) fact('Whole copy of the app', 'From ' + ago(x.still.at));
             if (x.files_at) fact('Files and settings', 'Copied ' + ago(x.files_at));
             if (x.way) fact('Connected', x.way === 'tunnel' ? 'Through Cloudflare' : 'Directly');
         }
@@ -78,7 +81,7 @@
 
     // Whether the second server takes over without anybody asking.
     function auto(s) {
-        const box = el('div', 'lc-auto'), label = el('label', 'lb-choice'), input = el('input'), text = el('span'), lack = risk(s.files, s.mode, s.databases);
+        const box = el('div', 'lc-auto'), label = el('label', 'lb-choice'), input = el('input'), text = el('span'), lack = risk(s.files, s.mode, s.databases, s.compose);
         input.type = 'checkbox'; input.checked = s.auto;
         text.append(el('strong', '', 'Switch by itself'), ' ', el('small', '', `When ${s.primary.name} cannot be reached for about 15 seconds, ${s.secondary.name} takes over. The site is away for about half a minute then.` + (lack ? ' ' + lack : '')));
         label.append(input, text); box.append(label);
@@ -170,7 +173,7 @@
         if (actions.children.length) box.append(actions);
         if (s.gone) {
             box.append(el('p', 'mv-end', `${s.primary.name} does not answer. ` + (s.auto ? `${s.secondary.name} takes over by itself if the copy was in step. If that has not happened after a minute, it was not.` : 'If it only restarted, wait: it goes on by itself.') + ` If it is broken, ${s.secondary.name} can take over with everything that reached it` +
-                (s.databases.length && s.mode === 'safe' ? '. In safe mode that is every save to the database while the two were in step.' : '.') + (s.files.length ? ' Files and SQLite can miss up to the last minute.' : '')),
+                (s.databases.length && s.mode === 'safe' ? '. In safe mode that is every save to the database while the two were in step.' : '.') + (s.files.length ? ' Files and SQLite can miss up to the last minute.' : '') + (s.compose.length && s.secondary.still ? ` Its last whole copy is from ${ago(s.secondary.still.at)}: what was saved after that is missing there.` : '')),
                 typed(s, `Let ${s.secondary.name} take over`, async name => { await act(s, 'takeover', {confirm: name}); say(`${s.secondary.name} is taking over ${s.service}.`); }));
         }
         if (s.log.length) {
@@ -256,12 +259,12 @@
         checked = found;
         $('lcMode').hidden = Boolean(found.problems.length || !found.databases.length);
         $('lcStart').disabled = $('lcAutoRow').hidden = Boolean(found.problems.length);
-        $('lcAuto').checked = !risk(found.files, 'safe', found.databases);
+        $('lcAuto').checked = !risk(found.files, 'safe', found.databases, found.compose);
         describe();
     }
     const chosen = () => document.querySelector('input[name="lcModeOf"]:checked')?.value || 'safe';
     function describe() {
-        $('lcAutoText').textContent = 'When the primary cannot be reached for about 15 seconds, the secondary takes over without anybody asking. ' + (checked ? risk(checked.files, chosen(), checked.databases) : '');
+        $('lcAutoText').textContent = 'When the primary cannot be reached for about 15 seconds, the secondary takes over without anybody asking. ' + (checked ? risk(checked.files, chosen(), checked.databases, checked.compose) : '');
     }
     document.querySelectorAll('input[name="lcModeOf"]').forEach(x => x.addEventListener('change', describe));
     $('lcFrom')?.addEventListener('change', pickedServer);

@@ -5,6 +5,9 @@ Settings > Load balancing > Live copies. For a site that keeps data: a primary s
 
 What is copied, how fast, what safe and fast mode mean and what can be lost is in ATS's `docs/live-copies.md`. The two servers do the copying between themselves and go on while this Monitor is away.
 
+A Docker Compose app follows as a whole copy of one moment, about once a minute, its own databases included. The page shows from when the last one is and how long the app stood still for it. Changing places on purpose loses nothing; when the
+primary fails, what was saved since the last copy is missing. The page says so before such an app may switch by itself.
+
 ## The Monitor's part (`copies.py`)
 
 - **Introduces the two servers.** Each gets the other's certificate and private addresses. A server the other one cannot reach directly makes itself an address through a Cloudflare tunnel of its own.
