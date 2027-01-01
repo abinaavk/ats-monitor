@@ -195,7 +195,7 @@ async function vwLoadMutes(force = false) {
     if (window.ATS_ME && !window.ATS_ME.admin) return;             // muting is for administrators, and asking would only fill this person's own log
     if (!force && Date.now() - vwMutesAt < 30000) return;
     vwMutesAt = Date.now();
-    try { const r = await fetch('/api/pushes/waiting'); vwHeld = r.ok ? (await r.json()).data.waiting.filter(w => w.held) : []; } catch { /* the last answer stays */ }
+    try { const v = await (await fetch('/api/pushes/waiting')).json(); vwHeld = v.ok ? v.data.waiting.filter(w => w.held) : []; } catch { /* the last answer stays */ }
     try {
         const r = await fetch('/api/mutes');
         vwMutesOk = r.ok;
