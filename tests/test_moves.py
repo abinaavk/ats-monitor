@@ -148,6 +148,9 @@ class Tests(unittest.TestCase):
             db.execute("INSERT OR IGNORE INTO accounts(id,username) VALUES('p','p')")
             for kind, name in (('service', 'demo'), ('database', 'notes'), ('service', 'stays')):
                 db.execute("INSERT OR REPLACE INTO grants VALUES('p',?,?,?,'read')", (self.old.id, kind, name))
+            limited = [{'server': self.old.id, 'kind': kind, 'name': name} for kind, name in (('service', 'demo'), ('service', 'stays'), ('database', 'demo'))]
+            for ident, scope in (('k1', limited), ('k2', None)):
+                db.execute("INSERT OR REPLACE INTO api_keys(id,account_id,name,key_hash,modes,scope) VALUES(?,'p','k',?,'{}',?)", (ident, ident, json.dumps(scope) if scope else None))
         import central_backups
         with central_backups._store().db() as db:
             db.execute("INSERT INTO backup_plans(server_id,service,mode,interval_hours,retain) VALUES(?,'demo','server',24,7)", (self.old.id,))
@@ -162,6 +165,10 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT server_id FROM backup_plans').fetchone()[0], self.new.id)
         with sqlite3.connect(os.environ['ATS_SECURITY_DB']) as db:
             self.assertEqual(dict(db.execute("SELECT name, server_id FROM grants WHERE account_id='p'")), {'demo': self.new.id, 'notes': self.new.id, 'stays': self.old.id})
+            keys = dict(db.execute("SELECT id, scope FROM api_keys WHERE account_id='p'"))
+        self.assertEqual([(x['server'], x['kind'], x['name']) for x in json.loads(keys['k1'])],
+                         [(self.new.id, 'service', 'demo'), (self.old.id, 'service', 'stays'), (self.old.id, 'database', 'demo')])
+        self.assertIsNone(keys['k2'])
         self.assertEqual(alerts[-1][0], 'A site was moved')
 
     def test_a_move_that_was_cut_off_is_started_again_with_the_same_id_a_few_times(self):

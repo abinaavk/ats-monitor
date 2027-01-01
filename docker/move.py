@@ -196,6 +196,17 @@ def settings():
     return dict(line.split('=', 1) for line in lines if re.match(r'[A-Za-z_][A-Za-z0-9_]*=', line))
 
 
+def own_zone(link='/etc/localtime', name='/etc/timezone'):
+    """This server's time zone, such as Asia/Kolkata, or None. Without it a container writes every time in UTC."""
+    found = os.path.realpath(link).partition('/zoneinfo/')[2].removeprefix('posix/')
+    if not found:
+        try:
+            found = Path(name).read_text().strip()
+        except OSError:
+            found = ''
+    return found if re.fullmatch(r'[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*', found) else None
+
+
 def setting(**values):
     """Set lines of .env and leave the others as they are."""
     path = HERE / '.env'
@@ -353,7 +364,8 @@ def attempt(args):
     if args.port == m['port']:
         raise Stop('--port must differ from the port of the running Monitor')
     say()
-    setting(MONITOR_PUBLIC_URL=url, MONITOR_PORT=args.port)
+    zone = None if settings().get('TZ') else own_zone()
+    setting(MONITOR_PUBLIC_URL=url, MONITOR_PORT=args.port, **({'TZ': zone} if zone else {}))
     build()
     compose('down', check=False)
     fill(m, old)

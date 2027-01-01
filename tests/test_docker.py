@@ -306,6 +306,19 @@ class RegistryBackTests(unittest.TestCase):
     def names(self, folder):
         return sorted(p.name for p in folder.iterdir())
 
+    def test_the_new_monitor_gets_the_servers_time_zone(self):
+        import move
+        with tempfile.TemporaryDirectory() as tmp:
+            link, name = Path(tmp) / 'localtime', Path(tmp) / 'timezone'
+            os.symlink('/usr/share/zoneinfo/Asia/Kolkata', link)
+            self.assertIn(move.own_zone(link, name), ('Asia/Kolkata', 'Asia/Calcutta'))
+            link.unlink()
+            self.assertIsNone(move.own_zone(link, name))
+            name.write_text('Europe/Berlin\n')
+            self.assertEqual(move.own_zone(link, name), 'Europe/Berlin')
+            name.write_text('x\nMONITOR_PORT=1')
+            self.assertIsNone(move.own_zone(link, name))
+
     def test_the_folder_stays_and_what_was_in_it_is_kept_beside_it(self):
         inode = self.folder.stat().st_ino
         aside = self.put()

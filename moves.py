@@ -215,6 +215,14 @@ def _follow_site(store, m, there, here):
             for kind, names in (('service', m['names']), ('database', m.get('databases') or [])):
                 for name in names:
                     db.execute('UPDATE OR REPLACE grants SET server_id=? WHERE server_id=? AND kind=? AND name=?', (here, there, kind, name))
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='api_keys'").fetchone():
+                return
+            went = {('service', x) for x in m['names']} | {('database', x) for x in m.get('databases') or []}
+            for ident, text in db.execute('SELECT id, scope FROM api_keys WHERE scope IS NOT NULL AND revoked_at IS NULL').fetchall():
+                scope = json.loads(text)                        # a key that was limited to the site goes on reaching it, and nothing more
+                new = [dict(x, server=here) if x['server'] == there and (x['kind'], x['name']) in went else x for x in scope]
+                if new != scope:
+                    db.execute('UPDATE api_keys SET scope=? WHERE id=?', (json.dumps([x for i, x in enumerate(new) if x not in new[:i]]), ident))
 
 
 def _start(store, m, new):
