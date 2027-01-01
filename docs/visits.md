@@ -32,10 +32,12 @@ What they cannot tell:
 - exact figures on a busy site, where Cloudflare estimates from a sample;
 - anything about a site whose domain is not at Cloudflare or not covered by the token. The tab says so.
 
+An alert when a site's pages start to fail comes from the same counts: [error-alerts.md](error-alerts.md).
+
 ## What is kept
 
 Sums only, in `visits.sqlite3` beside the registry: for each site and hour for 35 days, for each site and day for 13 months. No name, address,
-country, browser or page of a visitor is asked for or stored. The file is not in the registry's backup; after a loss Cloudflare fills the
+country, browser or page of a visitor is asked for or stored. While a site fails, the addresses of its three worst pages are asked for and kept until it works again. The file is not in the registry's backup; after a loss Cloudflare fills the
 last 30 days in again.
 
 Days start at midnight where you are. Sums are kept by the hour, so in a half-hour zone such as India a day starts at half past twelve.

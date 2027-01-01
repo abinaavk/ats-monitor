@@ -46,7 +46,7 @@ What is started in the Monitor finishes on the server, also when the connection 
 
 Overview, updates, key rotation, pairing codes, webhook mappings, alerts, registry backups and the audit trail: see [docs/fleet.md](docs/fleet.md).
 An alert also when the Monitor and every server lose power or internet together: see [docs/outside-check.md](docs/outside-check.md).
-Visits and errors of every site over time, without anything in front of the sites: see [docs/visits.md](docs/visits.md).
+Visits and errors of every site over time, without anything in front of the sites: see [docs/visits.md](docs/visits.md). An alert when a site is up but its pages fail: see [docs/error-alerts.md](docs/error-alerts.md).
 
 Running one site on several servers, with a takeover when a copy fails: see [docs/load-balancing.md](docs/load-balancing.md). Moving a site to another server with its data, and back: [docs/moving-a-site.md](docs/moving-a-site.md). A live copy on a second server, database included: [docs/live-copies.md](docs/live-copies.md).
 

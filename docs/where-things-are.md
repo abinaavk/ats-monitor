@@ -17,20 +17,22 @@ no **More**.
 
 **Find anything** (the box above the menu, **/** or Ctrl+K on a computer, **More** on a phone) finds every page, setting, service and the
 things inside Settings that have no line of their own, such as the recovery keys. It also starts the common things: deploy a service, a new AI
-session, a new database, add a server. It holds only what the account may open.
+session, a new database, an app from the store, add a server. It holds only what the account may open.
 
 ## Settings
 
 | Group | What is in it |
 | --- | --- |
-| **Your servers** | Servers, This server, Alerts, Backups, Git & DNS |
+| **Your servers** | Servers, This server (with its Linux updates), Alerts, Backups, Git & DNS |
 | **Several servers** | Move a site, Load balancing (and live copies) |
 | **People and AI** | AI access, API and MCP, People |
 | **You and this device** | Account, Devices, Security, Appearance, App |
 
 ## A service
 
-Overview, Logs, Visits, Configuration, Deploys & health, Backups, Git & Webhook, Jobs, Test copies.
+Overview, Logs, Visits, Configuration, Deploys & health, Backups, Git & Webhook, Sign-in, Jobs, Test copies.
+
+The **App store** is beside Deploy service on the Services page.
 
 ## What moved
 

@@ -445,7 +445,8 @@ class OffsiteBackupApiTests(FleetBase):
         saved = self.client.put('/api/alerts', json={'watch': {'kinds': ['deployment'], 'failed_units': True, 'ignore_units': 'atopacct.service morphic.service'}}, headers=self.csrf())
         self.assertEqual(saved.status_code, 200, saved.json)
         self.assertEqual(self.client.get('/api/alerts').json['config']['watch'],
-                         {'kinds': ['deployment'], 'failed_units': True, 'mounts': True, 'smart': True, 'ignore_units': ['atopacct.service', 'morphic.service']})
+                         {'kinds': ['deployment'], 'failed_units': True, 'mounts': True, 'smart': True, 'ignore_units': ['atopacct.service', 'morphic.service'],
+                          **({'linux': True} if 'linux' in ats_notify.DEFAULT['watch'] else {})})       # since Linux updates: this runs against ATS's main between the two merges
         bad = self.client.put('/api/alerts', json={'watch': {'ignore_units': 'rm -rf /'}}, headers=self.csrf())
         self.assertEqual(bad.status_code, 400)
 

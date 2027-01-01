@@ -118,7 +118,7 @@ function fmtUptime(s) {
 }
 function fmtDur(s) { return s == null ? '' : s >= 60 ? Math.floor(s / 60) + 'm ' + Math.round(s % 60) + 's' : Math.round(s * 10) / 10 + 's'; }
 function repoShort(url) {
-    return String(url || '').replace(/^https?:\/\/(?:[^@/]*@)?/, '').replace(/^git@([^:]+):/, '$1/').replace(/\.git$/, '');
+    return String(url || '').replace(/^ats-app:/, 'App store: ').replace(/^https?:\/\/(?:[^@/]*@)?/, '').replace(/^git@([^:]+):/, '$1/').replace(/\.git$/, '');
 }
 const RT = { python: 'Python', node: 'Node', static: 'Static site', docker: 'Docker', compose: 'Docker Compose' };
 const rtBadge = r => `<span class="mg-rt">${esc(RT[r] || r || '—')}</span>`;
@@ -539,7 +539,7 @@ async function fetchManage(force) {
 }
 window.fetchManage = fetchManage;
 // What databases.js builds on: the same requests, jobs, messages and formats as this page.
-window.mgKit = { testWords: t => testWords(t), pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg, envEditorHtml: (...a) => envEditorHtml(...a), readEnv: (...a) => readEnv(...a), bindEnv: (...a) => bindEnv(...a) };
+window.mgKit = { testWords: t => testWords(t), pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg, envEditorHtml: (...a) => envEditorHtml(...a), readEnv: (...a) => readEnv(...a), bindEnv: (...a) => bindEnv(...a), domainFieldHtml: (...a) => domainFieldHtml(...a), bindDomain: (...a) => bindDomain(...a), loadSettings: () => loadSettings() };
 window.openPanel = (name, tab) => openPanel(name, tab);           // Overview, Activity and the fleet open a service directly
 window.mgReady = () => mg.loaded && !mg.err;                        // Settings asks before opening the host settings dialog
 window.mgLoadDeps = () => loadDeps();                               // Settings → This server shows the host tools
@@ -554,7 +554,7 @@ const STEP_LABELS = {
     backup: 'Backup', remove: 'Remove', deliver: 'Deliver test push', update: 'Run update',
     disable: 'Disable at boot', container: 'Remove container and image', files: 'Delete service files', backups: 'Delete backups', checkout: 'Check out the commit', recover: 'Put the previous version back', dns: 'DNS records',
     restore_test: 'Restore it in a place of its own and open it', fetch_backup: 'Get it from the Monitor', record: 'Remove from ATS', reload: 'Reload systemd', validate: 'Validate config', write: 'Write config file',
-    prepare: 'Update package lists', install: 'Install packages', enable: 'Start the service', access: 'Grant the service user access'
+    sign_in: 'Start the sign-in', prepare: 'Update package lists', install: 'Install packages', enable: 'Start the service', access: 'Grant the service user access'
 };
 const DEPLOY_STEPS = ['clone', 'deps', 'compile', 'build', 'unit', 'cloudflare', 'start', 'health'];
 // `files` is a step of deleting a service and of creating a tunnel: the job decides what it means.
@@ -565,22 +565,22 @@ const OP_LABELS = {
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
     'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel',
     'tunnels.server': 'Moving the server link to', 'tunnels.routes.move': 'Moving routes from',
-    'preview.create': 'Making a test copy of', 'preview.update': 'Updating a test copy of', 'preview.delete': 'Deleting a test copy of', 'preview.extend': 'Keeping a test copy of',
+    'store.install': 'Installing', 'store.update': 'Updating', 'private.set': 'Changing the sign-in of', 'preview.create': 'Making a test copy of', 'preview.update': 'Updating a test copy of', 'preview.delete': 'Deleting a test copy of', 'preview.extend': 'Keeping a test copy of',
     'background.save': 'Saving a job of', 'background.delete': 'Deleting a job of', 'background.action': 'Changing a job of',
     'services.config.set': 'Saving the settings of', 'webhook.set': 'Changing the webhook of', 'services.logs.clear': 'Clearing the logs of', 'operations.set': 'Saving the rules of', 'settings.set': 'Saving settings on',
     'ats.update.server': 'Updating', 'cloudflare.restart': 'Restarting', 'cloudflare.sync': 'Putting the routes in', 'tunnels.action': 'Changing tunnel', 'backups.delete': 'Deleting backup',
     'docker.pull': 'Pulling', 'docker.run': 'Creating container', 'docker.rm': 'Removing container', 'docker.rmi': 'Removing image', 'docker.volume': 'Removing volume', 'docker.network': 'Removing network',
     'docker.start': 'Starting container', 'docker.stop': 'Stopping container', 'docker.restart': 'Restarting container',
     'databases.setup': 'Setting up', 'databases.engine': 'Starting', 'databases.host': 'Changing the databases\' address to', 'databases.public': 'Changing outside access for',
-    'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back', 'databases.rewind': 'Rewinding', 'databases.rewind.set': 'Setting the rewind history of the', 'docker.tidy': 'Clearing', 'docker.tidy.set': 'Setting when to clear old data of', 'soon.set': 'Setting the "Back soon" page of',
+    'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back', 'databases.rewind': 'Rewinding', 'databases.rewind.set': 'Setting the rewind history of the', 'linux.updates.check': 'Looking for', 'linux.updates.install': 'Installing', 'linux.updates.restart': 'Restarting sites after', 'docker.tidy': 'Clearing', 'docker.tidy.set': 'Setting when to clear old data of', 'soon.set': 'Setting the "Back soon" page of',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
-const JOB_NOUN = { 'preview.create': 'Test copy', 'preview.update': 'Update of a test copy', 'preview.delete': 'Delete of a test copy', 'preview.extend': 'Change of a test copy', 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
+const JOB_NOUN = { 'store.install': 'Install', 'store.update': 'Update', 'private.set': 'Change of the sign-in', 'preview.create': 'Test copy', 'preview.update': 'Update of a test copy', 'preview.delete': 'Delete of a test copy', 'preview.extend': 'Change of a test copy', 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
     'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
     'databases.setup': 'Setup', 'databases.engine': 'Start', 'databases.host': 'Change of address', 'databases.public': 'Change of outside access', 'databases.link': 'Link', 'databases.unlink': 'Unlink',
-    'databases.backup': 'Backup', 'databases.restore': 'Restore', 'databases.revive': 'Restore', 'databases.rewind': 'Rewind', 'databases.rewind.set': 'Change of the rewind history', 'docker.tidy': 'Clearing', 'docker.tidy.set': 'Setting', 'soon.set': 'Change of the "Back soon" page', 'databases.delete': 'Delete', 'databases.where.set': 'Change of data location' };
+    'databases.backup': 'Backup', 'databases.restore': 'Restore', 'databases.revive': 'Restore', 'databases.rewind': 'Rewind', 'databases.rewind.set': 'Change of the rewind history', 'linux.updates.check': 'Look', 'linux.updates.install': 'Installation', 'linux.updates.restart': 'Restart', 'docker.tidy': 'Clearing', 'docker.tidy.set': 'Setting', 'soon.set': 'Change of the "Back soon" page', 'databases.delete': 'Delete', 'databases.where.set': 'Change of data location' };
 const jobLabel = j => j.label || OP_LABELS[j.op] || j.op;
 
 function trackJob(id, op, name, label) {
@@ -1006,7 +1006,7 @@ function bindRes(root, ns, defs, lims, onChange) {
 // ═══════════════════════════════════════════════════════════
 //   SERVICE PANEL (drawer on desktop, full-screen sheet on phone)
 // ═══════════════════════════════════════════════════════════
-const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['visits', 'Visits'], ['jobs', 'Jobs'], ['tests', 'Test copies'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
+const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'Logs'], ['visits', 'Visits'], ['jobs', 'Jobs'], ['tests', 'Test copies'], ['private', 'Sign-in'], ['backups', 'Backups'], ['hook', 'Git &amp; Webhook'], ['operations', 'Deploys &amp; health']];
 const TAB_ALIAS = { resources: 'config' };      // Resources is a section of Configuration now
 const P = { name: null, gen: 0, tab: 'overview', d: null, busy: null, inited: new Set(), dirty: {}, timers: {}, logs: null, bk: null, hook: null, dp: null };
 let panelReturn = null;
@@ -1097,8 +1097,9 @@ function renderPanelHead() {
         (run ? btn('stop', 'term-btn', label('stop', 'Stop', 'Stopping...'), off, why) + btn('restart', 'dk-primary', label('restart', 'Restart', 'Restarting...'), off, why)
              : btn('start', 'dk-primary', label('start', 'Start', 'Starting...'), off, why)) +
         '<span class="mg-actsep" aria-hidden="true"></span>' +
+        (/^ats-app:/.test(s.repo_url || '') ? (window.ATS_ME && !window.ATS_ME.admin ? '' : btn('app-update', 'term-btn', 'Update app', off, why || 'Make a backup and get the newest version')) :
         btn('update', 'term-btn', 'Pull &amp; restart', off, why || 'Pull the latest code of the tracked branch and restart') +
-        btn('redeploy', 'term-btn', 'Change source…', off, why || 'Deploy again from another repository or branch') +
+        btn('redeploy', 'term-btn', 'Change source…', off, why || 'Deploy again from another repository or branch')) +
         `<details class="mg-more"><summary class="term-btn mg-lg" aria-label="More actions">More</summary><div class="mg-more-menu" role="menu">
             <button class="mg-more-item danger" role="menuitem" data-pa="delete"${off ? ' disabled' : ''}>Delete service…</button></div></details>`;
     $('mgOpNote').innerHTML = job ? `<div class="mg-opnote"><span class="mg-spin" aria-hidden="true"></span><span><b>${esc(jobLabel(job))}</b> is running for this service.</span><button class="mg-link" data-pa="viewjob">View log</button></div>` : '';
@@ -1208,6 +1209,7 @@ async function panelAction(act) {
             return;
         }
         case 'redeploy': return openRedeploy();
+        case 'app-update': return window.atsStore.update(P.name, P.name);
         case 'delete': return openDelete();
     }
 }
@@ -1780,6 +1782,11 @@ PANES.visits = {
 PANES.tests = {
     init() { window.atsPreviews.open($('mgp-tests'), P.name); },
     show() { window.atsPreviews.follow(() => panelOpen() && P.tab === 'tests'); }
+};
+// Who may open the site (private.js)
+PANES.private = {
+    init() { window.atsPrivate.open($('mgp-private'), P.name); },
+    show() {}
 };
 window.mgShowLog = source => {                              // the log of a job, in the Logs tab
     Object.assign(P.logs, { source, first: true, chosen: true, grep: '' });

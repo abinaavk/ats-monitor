@@ -889,6 +889,27 @@ def docker_space_clear():
     return _job_accepted(start_job('docker.tidy', 'docker', {}, lock='system:docker-space'), 'docker.tidy', 'docker')
 
 
+@bp.route('/linux/updates')
+def linux_updates():
+    """The Linux updates that wait on this server, and which of them are security updates."""
+    return _sync('linux.updates.get', timeout=100)
+
+
+@bp.route('/linux/updates/<what>', methods=['POST'])
+def linux_updates_do(what):
+    src = _body()
+    if what not in ('check', 'install', 'restart'):
+        raise ApiError('not found', 'notfound')
+    _reject_unknown(src, {'what'} if what == 'install' else set(), 'Linux updates')
+    args = {}
+    if what == 'install':
+        args['what'] = src.get('what', 'security')
+        if args['what'] not in ('security', 'all'):
+            raise ApiError('what must be security or all')
+    op = 'linux.updates.' + what
+    return _job_accepted(start_job(op, 'Linux updates', args, lock='system:linux'), op, 'Linux updates')
+
+
 @bp.route('/soon')
 def soon():
     """The "Back soon" page that visitors get while a site on this server is down."""
@@ -1020,6 +1041,73 @@ def _log_source(source):
     if source not in LOG_SOURCES and not (isinstance(source, str) and source.startswith('job:') and JOB_NAME_RE.fullmatch(source[4:])):
         raise ApiError('source must be one of: ' + ', '.join(LOG_SOURCES) + ', or job: and the name of a job')
     return source
+
+
+# ── the app store (ATS docs/app-store.md) ───────────────────────────────────
+# For administrators: an app runs a program from somebody else and may be given a folder of the server to read.
+@bp.route('/store/apps')
+def store_apps():
+    return _sync('store.list')
+
+
+@bp.route('/store/apps', methods=['POST'])
+def store_install():
+    src = _body()
+    _reject_unknown(src, {'app', 'name', 'domain', 'folders', 'private'}, 'app')
+    if not isinstance(src.get('app'), str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,40}', src['app']):
+        raise ApiError('app must be the name of an app in the store')
+    args = {'app': src['app'], 'name': _name(src.get('name')), 'domain': _host(src.get('domain'))}
+    if src.get('folders'):
+        args['folders'] = _folders(src['folders'])
+    if src.get('private'):
+        args['private'] = {'people': _people((src['private'] if isinstance(src['private'], dict) else {}).get('people'))}
+    return _job_accepted(start_job('store.install', args['name'], args), 'store.install', args['name'])
+
+
+@bp.route('/store/installed/<name>/update', methods=['POST'])
+def store_update(name):
+    name = _name(name)
+    return _job_accepted(start_job('store.update', name, {'name': name}), 'store.update', name)
+
+
+@bp.route('/store/installed/<name>/folders', methods=['PUT'])
+def store_folders(name):
+    src = _body()
+    _reject_unknown(src, {'folders'}, 'app')
+    return _sync('store.folders', {'name': _name(name), 'folders': _folders(src.get('folders'))}, timeout=150)
+
+
+def _folders(value):
+    if not isinstance(value, dict) or len(value) > 5 or not all(re.fullmatch(r'[A-Z_]{1,30}', str(k)) and isinstance(v, str) and len(v) <= 300 for k, v in value.items()):
+        raise ApiError('folders must give a folder of the server for each one the app asks for')
+    return value
+
+
+def _people(people):
+    if not isinstance(people, list) or len(people) > 50 or not all(isinstance(p, dict) and set(p) <= {'name', 'password'} and all(isinstance(v, str) and len(v) <= 200 for v in p.values()) for p in people):
+        raise ApiError('people must be a list of names and passwords')
+    return people
+
+
+# ── private sites (ATS docs/private-sites.md) ────────────────────────────────
+@bp.route('/services/<name>/private')
+def private_get(name):
+    """Who may open the site. Names only: no password, and nothing it could be found from."""
+    return _sync('private.get', {'name': _name(name)})
+
+
+@bp.route('/services/<name>/private', methods=['PUT'])
+def private_set(name):
+    name, src = _name(name), _body()
+    _reject_unknown(src, {'on', 'people', 'open'}, 'sign-in')
+    args = {'name': name, 'on': _bool(src.get('on'), 'on')}
+    if 'people' in src:
+        args['people'] = _people(src['people'])
+    if 'open' in src:
+        if not isinstance(src['open'], list) or len(src['open']) > 20 or not all(isinstance(x, str) and len(x) <= 200 for x in src['open']):
+            raise ApiError('open must be a list of up to 20 addresses')
+        args['open'] = src['open']
+    return _job_accepted(start_job('private.set', name, args), 'private.set', name)
 
 
 # ── test copies (ATS docs/test-copies.md) ───────────────────────────────────

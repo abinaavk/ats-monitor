@@ -176,7 +176,7 @@ const code = value => (value === undefined || value === null || value === '') ? 
 async function loadHost() {
     hostLoadedAt = Date.now();
     if (window.mgLoadDeps) window.mgLoadDeps();              // the Host tools card
-    window.atsSoonLoad?.();
+    window.atsSoonLoad?.(); window.atsLinuxLoad?.();
     const box = $('stHostOverview'); box.setAttribute('aria-busy','true');
     const selected = document.querySelector('#activeServer option:checked')?.textContent;
     $('stHostTarget').innerHTML = selected ? `Showing settings for <strong>${esc(selected)}</strong>` : '';

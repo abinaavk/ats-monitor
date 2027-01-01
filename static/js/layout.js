@@ -42,6 +42,7 @@
         ['"Back soon" page', 'general', 'stSoon', 'down offline maintenance error'],
         ['Host tools', 'general', 'stHostTools', 'install docker rclone node compose cloudflared git'],
         ['Outside check', 'alerts', 'outsideCheck', 'power internet cut silent cloudflare worker'],
+        ['Pages that fail', 'alerts', 'fleetAlerts', 'error alerts 500 site up cloudflare'],
         ['Muted issues', 'alerts', 'fleetAlerts', 'mute unmute'],
         ['AI session alerts', 'alerts', 'aiNotifyCard', 'notification browser'],
         ['Backup schedules', 'backups', 'intBk', 'rclone google drive every'],
@@ -64,6 +65,7 @@
         const may = window.atsAccess?.mayCreate || (() => true), start = [];
         const begin = (title, words, tab, id) => start.push({ group: 'Start something', title, words, go: () => { openTab(tab); $(id)?.click(); } });
         if (may('service')) begin('Deploy a service', 'new site app repository', 'manage', 'mgDeployBtn');
+        if (!limited) begin('Install an app', 'app store jellyfin music films passwords', 'manage', 'mgStoreBtn');
         if (!limited) begin('New AI session', 'claude codex antigravity start', 'ai', 'aiNewBtn');
         if (may('database')) begin('New database', 'postgres mysql create', 'databases', 'dbNewBtn');
         if (!limited) start.push({ group: 'Start something', title: 'Add a server', words: 'join code pair', go: () => { openSection('servers'); setTimeout(() => $('addServerJump').click(), 300); } });

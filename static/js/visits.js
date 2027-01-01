@@ -11,8 +11,8 @@
     const range = () => { let r; try { r = localStorage.getItem(KEY); } catch { /* a convenience only */ } return RANGES.some(([k]) => k === r) ? r : 'week'; };
     const S = { name: null, box: null, seq: 0, listSeq: 0, timer: 0 };
 
-    async function ask(path, options) {
-        const r = await fetch('/api/visits' + path, Object.assign({ credentials: 'same-origin', headers: { 'X-Requested-With': 'ats-monitor' } }, options));
+    async function ask(path, options, base = '/api/visits') {
+        const r = await fetch(base + path, Object.assign({ credentials: 'same-origin', headers: { 'X-Requested-With': 'ats-monitor' } }, options));
         const body = await r.json().catch(() => ({}));
         if (!r.ok || !body.ok) throw new Error(body.error || `The Monitor answered HTTP ${r.status}`);
         return body.data;
@@ -125,6 +125,16 @@
         return box;
     }
 
+    /** Its pages are failing right now (error_alerts.py). */
+    function failingNow(f) {
+        if (!f) return null;
+        const box = el('div', 'vs-failing'); box.setAttribute('role', 'status');
+        box.append(el('b', '', f.down ? 'This site is down' : 'Pages of this site are failing'), el('p', '', f.text));
+        const mins = Math.max(1, Math.round(Date.now() / 60000 - f.since / 60));
+        box.append(el('small', '', `Since ${date(f.since, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${mins < 120 ? ` (${plural(mins, 'minute', 'minutes')})` : ''}. The Logs tab may show why.`));
+        return box;
+    }
+
     // ── the tab of a service ──────────────────────────────────────────────────
     function draw(data) {
         const box = S.box, site = data?.sites[0], parts = [];
@@ -150,14 +160,16 @@
             for (let i = bars.length - 1; i >= 0; i--) tb.append(line([when(data.starts[i], data.range, true), full(bars[i][VISITS]), full(bars[i][REQUESTS]), full(bars[i][FAILED]), full(bars[i][REFUSED])], 'td'));
             t.append(th, tb); wrap.append(t); table.append(wrap);
         });
-        body.replaceChildren(...[why, tiles, chart('Visits', data, bars, b => b[VISITS], 'plain', n => plural(n, 'visit', 'visits')),
+        body.replaceChildren(...[why, failingNow(S.failing), tiles, chart('Visits', data, bars, b => b[VISITS], 'plain', n => plural(n, 'visit', 'visits')),
             failed ? chart('Errors', data, bars, b => b[FAILED], 'bad', (n, b) => `${plural(n, 'error', 'errors')}, ${share(n, b[REQUESTS])}`) : el('p', 'vs-none', 'No errors in this time.'), table, about(data)].filter(Boolean));
     }
     async function load() {
         const seq = ++S.seq, body = S.box.querySelector('#vsBody'); body?.classList.add('busy');
         try {
             const server = await window.atsServerReady.catch(() => null), data = server ? await ask(`/${encodeURIComponent(server.id)}/${encodeURIComponent(S.name)}${query()}`) : null;
+            const failing = server ? (await ask('', null, '/api/error-alerts').catch(() => null))?.failing.find(f => f.server === server.id && f.service === S.name) : null;
             if (seq !== S.seq || !S.box.isConnected) return;
+            S.failing = failing;
             body ? fill(body, data, data?.sites[0]) : draw(data);
         } catch (error) { if (seq === S.seq && S.box.isConnected) (body || S.box).replaceChildren(el('p', 'mg-note bad', error.message)); body?.classList.remove('busy'); }
     }

@@ -219,6 +219,7 @@
         let data;
         // Emptied only once the answer is here: two of these at once each added a whole form, and every button was there twice.
         try { data = await api.json('/api/alerts'); } catch (error) { box.replaceChildren(title, el('p', 'fleet-note', error.message)); return; }
+        const pages = await api.json('/api/error-alerts').then(r => r.data, () => null);          // only a Monitor in control mode reads Cloudflare's counts
         if (box.querySelector('.alert-form[data-edited]')) return;          // somebody is filling it in: what they typed stays
         box.replaceChildren(title);
         const config = data.config;
@@ -287,6 +288,19 @@
         if ('smart' in config.watch) {      // an ATS that predates the SMART check does not offer it
             const smart = el('label', 'alert-check'); const smartBox = el('input'); smartBox.type = 'checkbox'; smartBox.name = 'watch.smart'; smartBox.checked = config.watch.smart; smart.append(smartBox, el('span', '', 'A disk reports SMART problems (bad sectors, failing, too hot)')); watch.append(smart);
         }
+        if ('linux' in config.watch) {
+            const linux = el('label', 'alert-check'); const linuxBox = el('input'); linuxBox.type = 'checkbox'; linuxBox.name = 'watch.linux'; linuxBox.checked = config.watch.linux; linux.append(linuxBox, el('span', '', 'Linux security updates have waited for three days')); watch.append(linux);
+        }
+        let pagesBox = null, pagesLevel = null;
+        if (pages) {
+            const wrap = el('label', 'alert-check'); pagesBox = el('input'); pagesBox.type = 'checkbox'; pagesBox.checked = pages.on; wrap.append(pagesBox, el('span', '', 'A site is up but its pages fail'));
+            const level = el('label', '', 'Pages fail when'); pagesLevel = el('select');
+            for (const [value, text] of [['few', '1 in 20 requests fails (strict)'], ['some', '1 in 5 requests fails'], ['many', 'half of the requests fail']]) { const o = el('option', '', text); o.value = value; pagesLevel.append(o); }
+            pagesLevel.value = pages.level; pagesLevel.disabled = !pages.on; pagesBox.addEventListener('change', () => { pagesLevel.disabled = !pagesBox.checked; });
+            level.append(pagesLevel); watch.append(wrap, level);
+            if (!pages.connected) watch.append(el('p', 'fleet-note', 'This needs Cloudflare connected in Settings, Git & DNS, with the permission Zone > Analytics > Read.'));
+            else if (pages.errors.length) { const note = el('p', 'fleet-note', 'Cloudflare did not give the numbers: ' + pages.errors[0]); note.dataset.tone = 'warn'; watch.append(note); }
+        }
         watch.append(field('Ignore these units (names separated by spaces)', 'watch.ignore_units', config.watch.ignore_units.join(' ')));
         rules.append(watch); form.append(rules);
         const read = () => {
@@ -297,6 +311,7 @@
                 if (input.name === 'watch.failed_units') { value.watch.failed_units = input.checked; continue; }
                 if (input.name === 'watch.mounts') { value.watch.mounts = input.checked; continue; }
                 if (input.name === 'watch.smart') { value.watch.smart = input.checked; continue; }
+                if (input.name === 'watch.linux') { value.watch.linux = input.checked; continue; }
                 if (input.name === 'watch.ignore_units') { value.watch.ignore_units = input.value; continue; }
                 const [group, key] = input.name.split('.');
                 if (key === 'enabled') value.enabled[group] = input.checked;
@@ -306,7 +321,11 @@
             return value;
         };
         async function save() {
-            try { await api.change('/api/alerts', read(), 'PUT'); delete form.dataset.edited; return true; } catch (error) { say(error.message, true); return false; }
+            try {
+                await api.change('/api/alerts', read(), 'PUT');
+                if (pagesBox) await api.json('/api/error-alerts', {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-Requested-With': 'ats-monitor'}, body: JSON.stringify({on: pagesBox.checked, level: pagesLevel.value})});
+                delete form.dataset.edited; return true;
+            } catch (error) { say(error.message, true); return false; }
         }
         const submit = el('button', 'term-btn srv-primary', 'Save alert settings'); submit.type = 'submit';
         form.append(submit);

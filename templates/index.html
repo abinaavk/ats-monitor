@@ -162,6 +162,7 @@
   <div class="mg-head">
     <dl class="mg-summary" id="svcSummary" aria-label="Services at a glance"></dl>
     <div class="mg-head-actions">
+      <button class="term-btn mg-lg" id="mgStoreBtn" data-admin data-open-store>App store</button>
       <button class="dk-primary mg-lg" id="mgDeployBtn">Deploy service</button>
     </div>
   </div>
@@ -410,6 +411,7 @@
 <dialog class="dk-dialog mg-confirm db-form" id="dbForm" aria-labelledby="dbFormTitle"></dialog>
 <dialog class="dk-dialog dk-dialog-sm mg-confirm" id="mgConfirm" aria-labelledby="mgConfirmTitle"></dialog>
 <dialog class="dk-dialog mg-confirm bg-form" id="bgForm" aria-labelledby="bgFormTitle"></dialog>
+<dialog class="dk-dialog mg-wide" id="atsStore" aria-labelledby="atsStoreTitle"></dialog>
 <dialog class="dk-dialog mg-confirm bg-form" id="pvForm" aria-labelledby="pvFormTitle"></dialog>
 <dialog class="dk-dialog mg-wide" id="mgCfEdit" aria-labelledby="mgCfEditTitle"></dialog>
 <dialog class="dk-dialog mg-wide gh-picker" id="ghPicker" aria-labelledby="ghPickerTitle"></dialog>
@@ -561,8 +563,8 @@
       <div id="stNavList">
         <div class="st-group"><p class="st-group-title">Your servers</p>
           <button class="term-btn active" id="st-nav-servers" aria-controls="st-servers" data-admin data-settings="servers" aria-current="page" data-keywords="servers update version join code pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small id="glanceServers">Join and manage servers</small></button>
-          <button class="term-btn" id="st-nav-general" aria-controls="st-general" data-admin data-settings="general" data-keywords="general this server back soon page down offline error host storage domain cloudflare tunnel defaults google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small id="glanceHost">Storage, Cloudflare, tools</small></button>
-          <button class="term-btn" id="st-nav-alerts" aria-controls="st-alerts" data-admin data-settings="alerts" data-keywords="alerts notifications phone ntfy telegram webhook outside check power internet muted issues thresholds disk memory temperature ai session"><span>Alerts</span><small>Where they go, and what about</small></button>
+          <button class="term-btn" id="st-nav-general" aria-controls="st-general" data-admin data-settings="general" data-keywords="general this server linux updates security apt patches reboot back soon page down offline error host storage domain cloudflare tunnel defaults google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small id="glanceHost">Storage, Cloudflare, tools</small></button>
+          <button class="term-btn" id="st-nav-alerts" aria-controls="st-alerts" data-admin data-settings="alerts" data-keywords="alerts pages failing errors notifications phone ntfy telegram webhook outside check power internet muted issues thresholds disk memory temperature ai session"><span>Alerts</span><small>Where they go, and what about</small></button>
           <button class="term-btn" id="st-nav-backups" aria-controls="st-backups" data-admin data-settings="backups" data-keywords="backups rclone google drive schedule restore test recovery key encrypted uploads registry monitor copy"><span>Backups</span><small>Schedules, tests, recovery keys</small></button>
           <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-admin data-settings="integrations" data-keywords="integrations pushes push missed catch up git github forgejo gitea repository webhook deploy key cloudflare dns record zone token"><span>Git &amp; DNS</span><small>Pushes, Git hosts, Cloudflare</small></button>
         </div>
@@ -592,6 +594,7 @@
         <div class="st-heading"><div><h2>This server</h2><p>Storage, domains, deployment defaults, Cloudflare and host tools for the server you are managing. This is the one place to change them.</p></div>
           <div class="st-actions"><button class="term-btn" id="stCloudflareSettings" type="button">Tunnels…</button><button class="term-btn srv-primary" id="stHostSettings" type="button">Edit host settings</button></div></div>
         <p class="st-target" id="stHostTarget"></p>
+        <article class="st-card st-soon st-linux" id="stLinux" aria-labelledby="stLinuxTitle" aria-live="polite" hidden></article>
         <article class="st-card st-soon" id="stSoon" aria-labelledby="stSoonTitle" hidden></article>
         <article class="st-card st-tools" id="stHostTools"><h3>Host tools</h3><p class="st-muted">Programs ATS uses on this server. Optional ones can be installed from here.</p>
           <div class="mg-host-tools expanded" id="mgHostTools"><div class="mg-deps" id="mgDeps" role="list" aria-label="Host tools"><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span></div>
@@ -853,10 +856,13 @@
 <script src="/static/js/manage.js"></script>
 <script src="/static/js/background.js"></script>
 <script src="/static/js/previews.js"></script>
+<script src="/static/js/private.js"></script>
+<script src="/static/js/store.js"></script>
 <script src="/static/js/visits.js"></script>
 <script src="/static/js/databases.js"></script>
 <script src="/static/js/docker_space.js"></script>
 <script src="/static/js/soon.js"></script>
+<script src="/static/js/linux.js"></script>
 <script src="/static/js/tables.js"></script>
 <script src="/static/js/github.js"></script>
 <script src="/static/js/settings.js"></script>

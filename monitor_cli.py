@@ -124,9 +124,10 @@ async def control(store):
     import deploy_checks
     import outside_check
     import visits
+    import error_alerts
     hooks_runtime.checks = deploy_checks        # a push waits for its checks at GitHub
     await asyncio.gather(heartbeat(os.environ.get('MONITOR_HEARTBEAT')), ats_fleet.worker(store), ats_fleet.backup_worker(store), ats_routing.worker(hooks_runtime),
-                         ats_catchup.worker(hooks_runtime), central_backups.worker(), balance.worker(), moves.worker(), copies.worker(), outside_check.worker(store), visits.worker(store))
+                         ats_catchup.worker(hooks_runtime), central_backups.worker(), balance.worker(), moves.worker(), copies.worker(), outside_check.worker(store), visits.worker(store), error_alerts.worker(store))
 
 
 def registry_backups(store, args, parser):

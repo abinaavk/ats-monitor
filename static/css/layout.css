@@ -24,6 +24,7 @@
 .fd h2 { margin: 14px 4px 8px; font: 600 var(--fs-micro)/1.3 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
 .fd button { font-family: var(--sans); cursor: pointer; }
 .fd-tiles, .fd-starts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.fd-starts { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .fd-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 76px; padding: 10px 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-lg); color: var(--text-1); }
 .fd-tile svg, .fd-row svg { width: 22px; height: 22px; flex: none; color: var(--text-2); }
 .fd-tile b { font-size: 0.8125rem; font-weight: 500; }
@@ -43,7 +44,7 @@
     .fd-list { padding: 4px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
     .fd-top { padding: 14px 16px 12px; }
 }
-@media (max-width: 600px) { .fd-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .fd-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; } .fd-starts > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
 
 /* ── Settings ── */
 .st-moved { margin: 12px 0 0 !important; font-size: 0.875rem !important; color: var(--text-3) !important; }

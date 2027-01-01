@@ -22,10 +22,16 @@ jobs:
         with:
           path: ats-monitor
           fetch-depth: 0                 # the fleet tests compare versions, which needs the history
-      # The Monitor's multi-server transport is supplied by ATS, so its suite runs against the ATS main branch.
+      # The Monitor's multi-server transport is supplied by ATS, so its suite runs against ATS: the branch of the same name for a change that
+      # is made in both, else main.
+      - id: ats
+        run: |
+          git ls-remote --exit-code --heads https://github.com/abinaavk/ats "refs/heads/$GITHUB_HEAD_REF" > /dev/null && ref="$GITHUB_HEAD_REF" || ref=main
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: abinaavk/ats
+          ref: ${{ steps.ats.outputs.ref }}
           path: ats
           fetch-depth: 0
       - uses: actions/setup-python@v5
@@ -44,6 +50,48 @@ jobs:
           "ATS_MODULE_DIR=$GITHUB_WORKSPACE/ats"
           "PYTHONPATH=.:$GITHUB_WORKSPACE/ats:tests"
           python -m unittest discover -s tests -p "test_*.py"
+
+  # The pages in a real browser, at PC and phone size. The pictures are kept with the run.
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ats-monitor
+      - id: ats
+        run: |
+          git ls-remote --exit-code --heads https://github.com/abinaavk/ats "refs/heads/$GITHUB_HEAD_REF" > /dev/null && ref="$GITHUB_HEAD_REF" || ref=main
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: abinaavk/ats
+          ref: ${{ steps.ats.outputs.ref }}
+          path: ats
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        working-directory: ats-monitor
+        run: |
+          python -m pip install -r requirements.txt pyyaml prometheus_client requests websocket-client playwright
+          python -m playwright install --with-deps chromium
+      - name: Page tests
+        working-directory: ats-monitor
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          failed=0
+          for page in $(grep -l browser_kit.run tests/browser_*.py); do
+            echo "== $page"
+            ATS_MODULE_DIR="$GITHUB_WORKSPACE/ats" PYTHONPATH=".:$GITHUB_WORKSPACE/ats:tests" SHOTS="$RUNNER_TEMP/shots" python "$page" || failed=1
+          done
+          exit $failed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: page-pictures
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
 
   # The container image (docs/docker.md): it builds for both kinds of machine, and an older Monitor really moves into it and back.
   image:

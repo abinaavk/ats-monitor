@@ -123,7 +123,7 @@ class Limits(Case):
             for method in rule.methods - {'HEAD', 'OPTIONS'}:
                 r = self.ask(nobody, method, path, {} if method != 'GET' else None)
                 if r.status_code == 200:          # the lists that open for everyone, empty
-                    self.assertIn(rule.endpoint, ('cluster.servers', 'fleet.overview', 'balance.overview', 'log.listing', 'visits.listing'))
+                    self.assertIn(rule.endpoint, ('cluster.servers', 'fleet.overview', 'balance.overview', 'log.listing', 'visits.listing', 'error_alerts.show'))
                     for part in ('shop', 'blog', 'Alpha', 'Beta', 'example.com'):
                         self.assertNotIn(part, json.dumps([v for k, v in (r.json.get('data') or r.json).items() if k != 'entries']), (path, r.json))
                     continue
@@ -139,7 +139,13 @@ class Limits(Case):
             self.refused(self.maya, 'GET', path)
         self.refused(self.maya, 'PUT', M + '/settings', {'storage_root': '/'})
         self.refused(self.maya, 'POST', M + '/dependencies/install', {'name': 'docker'})
+        self.refused(self.maya, 'GET', M + '/linux/updates')
+        self.refused(self.maya, 'POST', M + '/linux/updates/install', {})
         self.refused(self.maya, 'GET', M + '/soon')
+        self.refused(self.maya, 'GET', M + '/store/apps')
+        self.refused(self.maya, 'POST', M + '/store/apps', {'app': 'memos', 'name': 'new', 'domain': 'new.example.com'})
+        self.refused(self.maya, 'POST', M + '/store/installed/shop/update', {})
+        self.refused(self.maya, 'PUT', M + '/store/installed/shop/folders', {'folders': {'MUSIC': '/mnt'}})
         self.refused(self.maya, 'PUT', M + '/soon', {'on': False})
         for method, path in (('GET', ''), ('PUT', ''), ('POST', '/clear')):
             self.refused(self.maya, method, M + '/docker/space' + path, {'on': False} if method == 'PUT' else None)
@@ -160,11 +166,12 @@ class Limits(Case):
         ok('POST', M + '/backups', {'name': 'shop'})
         ok('GET', M + '/services/shop/background')
         ok('GET', M + '/services/shop/tests')
+        ok('GET', M + '/services/shop/private')
         ok('POST', M + '/services/shop/background/queue/action', {'action': 'run'})
         for method, path, body in (
                 ('GET', M + '/services/blog', None), ('GET', M + '/services/blog/logs', None), ('POST', M + '/services/blog/action', {'action': 'restart'}),
                 ('POST', M + '/services/shop/action', {'action': 'update'}), ('POST', M + '/services/shop/redeploy', {'repo_url': 'https://github.com/a/b'}),
-                ('GET', M + '/services/blog/tests', None), ('GET', M + '/services/blog/tests-plan', None), ('GET', M + '/services/blog/tests/x/logs', None), ('POST', M + '/services/shop/tests', {'branch': 'x'}),
+                ('GET', M + '/services/blog/private', None), ('PUT', M + '/services/shop/private', {'on': False}), ('GET', M + '/services/blog/tests', None), ('GET', M + '/services/blog/tests-plan', None), ('GET', M + '/services/blog/tests/x/logs', None), ('POST', M + '/services/shop/tests', {'branch': 'x'}),
                 ('PATCH', M + '/services/shop/tests/x', {'days': 3}), ('POST', M + '/services/shop/tests/x/update', {}), ('DELETE', M + '/services/shop/tests/x', None),
                 ('GET', M + '/services/blog/background', None), ('POST', M + '/services/blog/background/queue/action', {'action': 'run'}), ('DELETE', M + '/services/shop/background/queue', None),
                 ('POST', M + '/services/shop/background', {'job': 'x', 'kind': 'worker', 'command': 'id'}), ('PATCH', M + '/services/shop/background/queue', {'command': 'id'}),
