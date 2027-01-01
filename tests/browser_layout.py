@@ -102,7 +102,7 @@ def pictures(browser):
         if page.locator('#finder').count():
             page.locator('[data-find]:visible').click(); shot('4-find-anything')
             page.fill('#fdInput', 'key'); shot('5-find-a-word'); page.locator('#fdClose').click()
-        page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.evaluate('scrollTo(0, 0)'); shot('6-settings', width < 500)
+        page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.evaluate('scrollTo(0, 0)'); shot('6-settings')
         for n, section in enumerate(('servers', 'alerts', 'backups', 'integrations', 'general'), 7):
             if page.locator(f'#st-nav-{section}').count():
                 page.evaluate(f"document.querySelector('.nav-link[data-tab=settings]').click(); document.querySelector('#st-nav-{section}').click(); scrollTo(0, 0)"); page.wait_for_timeout(900); shot(f'{n}-settings-{section}', True)
@@ -171,7 +171,9 @@ def everything(browser, width, height):
     for name, to in (('integrations', 'backups'), ('servers', 'alerts'), ('servers', 'backups')):
         start(page, '#settings/' + name); page.locator(f'#st-{name} [data-goto={to}]').click(); page.wait_for_timeout(200)
         say(page.evaluate(SECTION) == to, f'{name} says where {to} went')
-    start(page, '#settings/alerts'); page.locator('#fleetAlerts button[type=submit]').click(); page.wait_for_function("document.querySelector('#stMessage').textContent.includes('Alert settings')")
+    start(page, '#settings/alerts'); page.fill('#fleetAlerts [name="thresholds.disk"]', '88'); page.evaluate("document.querySelector('#st-nav-alerts').click()"); page.wait_for_timeout(700)
+    say(page.input_value('#fleetAlerts [name="thresholds.disk"]') == '88', 'what is being typed on Alerts stays when the page is read again')
+    page.locator('#fleetAlerts button[type=submit]').click(); page.wait_for_function("document.querySelector('#stMessage').textContent.includes('Alert settings')")
     say(page.locator('#stMessage').is_visible(), 'what an action on Alerts came to is seen there')
 
     # find anything

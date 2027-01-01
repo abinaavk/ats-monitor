@@ -219,9 +219,11 @@
         let data;
         // Emptied only once the answer is here: two of these at once each added a whole form, and every button was there twice.
         try { data = await api.json('/api/alerts'); } catch (error) { box.replaceChildren(title, el('p', 'fleet-note', error.message)); return; }
+        if (box.querySelector('.alert-form[data-edited]')) return;          // somebody is filling it in: what they typed stays
         box.replaceChildren(title);
         const config = data.config;
         const form = el('form', 'alert-form'); form.autocomplete = 'off';
+        form.addEventListener('input', () => { form.dataset.edited = '1'; });
         const field = (label, name, value, type = 'text', extra = {}) => {
             const wrap = el('label', '', label); const input = el('input'); input.name = name; input.type = type; input.value = value || ''; input.autocomplete = 'off'; input.spellcheck = false;
             Object.assign(input, extra); wrap.append(input); return wrap;
@@ -304,7 +306,7 @@
             return value;
         };
         async function save() {
-            try { await api.change('/api/alerts', read(), 'PUT'); return true; } catch (error) { say(error.message, true); return false; }
+            try { await api.change('/api/alerts', read(), 'PUT'); delete form.dataset.edited; return true; } catch (error) { say(error.message, true); return false; }
         }
         const submit = el('button', 'term-btn srv-primary', 'Save alert settings'); submit.type = 'submit';
         form.append(submit);

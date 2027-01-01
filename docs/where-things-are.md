@@ -24,7 +24,7 @@ session, a new database, add a server. It holds only what the account may open.
 | Group | What is in it |
 | --- | --- |
 | **Your servers** | Servers, This server, Alerts, Backups, Git & DNS |
-| **Sites on several servers** | Move a site, Load balancing (and live copies) |
+| **Several servers** | Move a site, Load balancing (and live copies) |
 | **People and AI** | AI access, API and MCP, People |
 | **You and this device** | Account, Devices, Security, Appearance, App |
 

@@ -82,5 +82,5 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     .st-nav #stNavList { gap: 6px; }
     .st-nav .st-group { gap: 0; }
     .st-nav .st-group-title { margin-bottom: 2px; }
-    .st-nav #stNavList .term-btn { min-height: 30px; padding-block: 2px; }
+    .st-nav #stNavList .term-btn { min-height: 32px; padding-block: 2px; }
 }
