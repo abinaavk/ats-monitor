@@ -29,6 +29,7 @@
         return cell;
     };
     let fleet = null, live = null, timer = null;
+    const opened = new Set();                 // servers whose "What … brings" is open, kept while the table is drawn again
     const partName = b => b.part === 'ats' ? 'ATS' : 'Monitor companion';
     const row = (server, live) => {
         const status = live?.status || server.status;
@@ -57,8 +58,9 @@
         else version.append(el('span', 'srv-muted', metrics?.legacy ? 'older ATS' : metrics ? 'unknown' : '—'));
         if (server.outdated) {
             // An unknown version or an old Monitor companion needs the update as much as a different ATS commit does.
-            const flag = el('span', 'srv-badge', 'Update available'); flag.dataset.tone = 'warn'; flag.title = (server.outdated_reasons || []).join('\n'); version.append(' ', flag);
-            if (server.outdated_reasons?.length) version.append(el('small', 'srv-muted fleet-why-update', (server.outdated_reasons || []).join(' · ')));
+            const next = metrics?.update_waiting?.ats, named = /^v\d/.test(next || '');       // a published version has a name worth reading; a commit has none
+            const flag = el('span', 'srv-badge', named ? `${next} is out` : 'Update available'); flag.dataset.tone = 'warn'; flag.title = (server.outdated_reasons || []).join('\n'); version.append(' ', flag);
+            if (server.outdated_reasons?.length && !(named && server.outdated_reasons.length === 1)) version.append(el('small', 'srv-muted fleet-why-update', (server.outdated_reasons || []).join(' · ')));
             if (server.updatable) version.append(' ', btn('Update', 'srv-mini srv-primary', () => update(server)));
         } else if (server.local && server.updatable) {
             // This server: ATS pulled by hand but never restarted still runs its old code. Update pulls and restarts.
@@ -83,6 +85,18 @@
         tr.append(name, state, ...cells, up, version);
         return tr;
     };
+    // Under a server, over the whole width: what the waiting version brings, one that was taken back by itself, and the way back.
+    const below = (server, live) => {
+        const metrics = live?.metrics || server.metrics, kept = metrics?.versions?.ats, next = metrics?.update_waiting?.ats, parts = [];
+        if (kept?.undone) parts.push(el('p', 'fleet-undone', `${kept.undone} did not stay up here, so ${metrics.ats} was put back by itself. Your sites kept running.`));
+        const news = server.outdated && next && window.atsVersions?.whatsNew('ats', metrics.ats, next);
+        if (news) { news.open = opened.has(server.id); news.addEventListener('toggle', () => opened[news.open ? 'add' : 'delete'](server.id)); parts.push(news); }
+        // After going back, the version before is the newer one: Update brings that.
+        if (kept?.previous && server.updatable && !(next && window.atsVersions?.newer(kept.previous, metrics.ats))) parts.push(btn(`Go back to ${kept.previous}`, 'srv-mini fleet-back', () => update(server, kept.previous)));
+        if (!parts.length) return [];
+        const tr = el('tr', 'fleet-below'), td = el('td'); td.colSpan = 7; td.append(...parts); tr.append(td);
+        return [tr];
+    };
     const renderOverview = () => {
         const box = $('fleetOverview');
         box.replaceChildren();
@@ -100,11 +114,11 @@
         const thead = el('thead'); const hr = el('tr');
         for (const label of ['Server', 'Status', 'CPU', 'Memory', 'Disk', 'Uptime', 'ATS version']) hr.append(el('th', '', label));
         thead.append(hr); const tbody = el('tbody');
-        for (const server of fleet.servers) tbody.append(row(server, live?.servers?.[server.id]));
+        for (const server of fleet.servers) tbody.append(row(server, live?.servers?.[server.id]), ...below(server, live?.servers?.[server.id]));
         table.append(thead, tbody);
         const scroller = el('div', 'fleet-scroll'); scroller.append(table); box.append(scroller);
         const outdated = fleet.servers.filter(s => s.outdated).length;
-        if (outdated) box.append(el('p', 'fleet-note', `${outdated} server${outdated === 1 ? ' needs' : 's need'} an update${fleet.current.short ? ` (here: ATS ${fleet.current.short}, Monitor ${fleet.current.companion || 'unknown'})` : ''}.`));
+        if (outdated) box.append(el('p', 'fleet-note', `${outdated} server${outdated === 1 ? ' has' : 's have'} an update waiting${fleet.current.short ? ` (here: ATS ${fleet.current.short}, Monitor ${fleet.current.companion || 'unknown'})` : ''}.`));
         const blocked = fleet.servers.filter(s => s.metrics?.update_blocked?.length);
         if (blocked.length) {
             const n = el('p', 'fleet-note', `Update would fail on ${blocked.length === 1 ? '1 server' : blocked.length + ' servers'}: it cannot fetch part of its own code. "server doctor" there runs the same check.`); n.dataset.tone = 'warn';
@@ -158,14 +172,18 @@
             if (['failed', 'cancelled', 'expired'].includes(job.status)) throw Error((job.result && job.result.error) || 'The update did not finish');
         }
     }
-    async function update(server) {
-        const question = server.local
-            ? `Update ATS and this Monitor on ${server.name}? It pulls the latest ATS and the latest Monitor, checks they start, then restarts both (about 10 seconds; the page reconnects by itself). Nothing changes if the check fails.`
-            : `Update ATS on ${server.name}? It fetches the latest code, checks it starts, then restarts ATS there (a few seconds). Nothing changes if the check fails.`;
+    async function update(server, back) {
+        const next = (live?.servers?.[server.id]?.metrics || server.metrics)?.update_waiting?.ats;
+        const what = /^v\d/.test(next || '') ? next : 'the newest ATS';
+        const question = back
+            ? `Go back to ATS ${back} on ${server.name}? ATS restarts there (a few seconds). Your sites keep running. You can update again at any time.`
+            : server.local
+            ? `Update ATS and this Monitor on ${server.name}? It gets ${what} and the newest Monitor, checks they start, then restarts both (about 10 seconds; the page reconnects by itself). Nothing changes if the check fails.`
+            : `Update ATS on ${server.name}? It gets ${what}, checks it, then restarts ATS there (a few seconds). Your sites keep running. If it does not stay up, the version before is put back by itself.`;
         if (!confirm(question)) return;
-        say(`Updating ${server.name}…`);
+        say(back ? `Going back on ${server.name}…` : `Updating ${server.name}…`);
         try {
-            const reply = await api.change(`/api/servers/${server.id}/update`, {targets: 'both'});
+            const reply = await api.change(`/api/servers/${server.id}/update`, back ? {back: true} : {targets: 'both'});
             const done = reply.pending ? await followUpdate(server, reply.result) : reply.result;
             if (!done) return;
             if (done.local) {
@@ -180,6 +198,7 @@
             live = null; setTimeout(loadFleet, done.restart ? 6000 : 500);
         } catch (error) { say(error.message, true); }
     }
+    document.addEventListener('ats-versions', () => { if (fleet) renderOverview(); });       // the notes of a version may come after the table
     const poll = () => {
         clearTimeout(timer);
         const panel = $('st-servers');
@@ -222,8 +241,27 @@
             });
             set.append(test); return set;
         };
+        const phone = el('fieldset', 'alert-channel alert-phone'); phone.append(el('legend', '', 'The Monitor app on your phone'));
+        const phones = data.phones || [];
+        if (phones.length) {
+            const list = el('ul', 'alert-phones');
+            for (const p of phones) {
+                const late = !p.asked || Date.now() / 1000 - p.asked > (p.mode === 'now' ? 1200 : 7200), li = el('li');
+                li.append(el('b', '', p.name.replace('Android app · ', '')), el('span', '', `${p.mode === 'now' ? 'right away' : 'every 15 minutes'} · ${p.asked ? 'asked ' + ago(p.asked) : 'has not asked yet'}`));
+                if (late && p.asked) li.dataset.tone = 'warn';
+                list.append(li);
+            }
+            phone.append(list);
+        }
+        phone.append(el('p', 'fleet-note', phones.length ? 'These phones ask this Monitor for news themselves. No other service is involved.' : 'Open the app, go to Settings and choose when this phone gets alerts. No other service or account is needed.'));
+        const tryPhone = btn('Send test', 'srv-mini', async () => {
+            tryPhone.disabled = true;
+            try { await api.change('/api/alerts/test', {channel: 'phone'}); say(phones.some(p => p.mode !== 'now') ? 'Test alert is out. Phones that look every 15 minutes show it then.' : 'Test alert is out. It shows on your phone in a few seconds.'); }
+            catch (error) { say(error.message, true); } finally { tryPhone.disabled = false; }
+        });
+        if (phones.length) phone.append(tryPhone);
         const channels = el('div', 'alert-channels');
-        channels.append(
+        channels.append(phone,
             channel('ntfy', 'ntfy', [field('Topic address (https://ntfy.sh/your-topic)', 'ntfy.url', config.ntfy.url, 'url'), field('Access token (optional)', 'ntfy.token', config.ntfy.token, 'password')]),
             channel('telegram', 'Telegram', [field('Bot token', 'telegram.token', config.telegram.token, 'password'), field('Chat ID', 'telegram.chat_id', config.telegram.chat_id)]),
             channel('webhook', 'Webhook', [field('HTTPS address (receives JSON: title, message, level)', 'webhook.url', config.webhook.url, 'password')]));

@@ -1,7 +1,8 @@
 # ATS Monitor on its own, the controller of every ATS server. Setup, updating, moving and undoing: docs/docker.md
 #
 #   docker compose run --rm monitor password     once, for a new Monitor
-#   docker compose up -d --build                 start it, and later update it (after git pull)
+#   docker compose up -d --build                 start it
+#   sudo python3 docker/update.py                update it to the newest version
 name: ats-monitor
 
 x-monitor: &monitor
