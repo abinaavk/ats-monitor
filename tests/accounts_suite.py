@@ -154,9 +154,13 @@ class Limits(Case):
         ok('GET', M + '/services/shop/logs')
         ok('POST', M + '/services/shop/action', {'action': 'restart'})
         ok('POST', M + '/backups', {'name': 'shop'})
+        ok('GET', M + '/services/shop/background')
+        ok('POST', M + '/services/shop/background/queue/action', {'action': 'run'})
         for method, path, body in (
                 ('GET', M + '/services/blog', None), ('GET', M + '/services/blog/logs', None), ('POST', M + '/services/blog/action', {'action': 'restart'}),
                 ('POST', M + '/services/shop/action', {'action': 'update'}), ('POST', M + '/services/shop/redeploy', {'repo_url': 'https://github.com/a/b'}),
+                ('GET', M + '/services/blog/background', None), ('POST', M + '/services/blog/background/queue/action', {'action': 'run'}), ('DELETE', M + '/services/shop/background/queue', None),
+                ('POST', M + '/services/shop/background', {'job': 'x', 'kind': 'worker', 'command': 'id'}), ('PATCH', M + '/services/shop/background/queue', {'command': 'id'}),
                 ('POST', M + '/services/shop/rollback', {'confirm': 'shop', 'deployment_id': 1}), ('PATCH', M + '/services/shop', {'port': 9000}),
                 ('DELETE', M + '/services/shop', {'confirm': 'shop'}), ('POST', M + '/services/shop/logs/clear', {'source': 'stdout'}),
                 ('POST', M + '/services/shop/webhook', {'rotate_secret': True}), ('PUT', M + '/services/shop/operations', {'nightly': True}),
