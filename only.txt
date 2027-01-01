@@ -1,1 +1,1 @@
-.
+browser_(accessibility|settings|servers|server_data|layout|mobile|backups|outside|navigation)\.py
