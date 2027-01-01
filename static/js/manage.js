@@ -572,7 +572,7 @@ const OP_LABELS = {
     'docker.pull': 'Pulling', 'docker.run': 'Creating container', 'docker.rm': 'Removing container', 'docker.rmi': 'Removing image', 'docker.volume': 'Removing volume', 'docker.network': 'Removing network',
     'docker.start': 'Starting container', 'docker.stop': 'Stopping container', 'docker.restart': 'Restarting container',
     'databases.setup': 'Setting up', 'databases.engine': 'Starting', 'databases.host': 'Changing the databases\' address to', 'databases.public': 'Changing outside access for',
-    'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back', 'databases.rewind': 'Rewinding', 'databases.rewind.set': 'Setting the rewind history of the', 'docker.tidy': 'Clearing', 'docker.tidy.set': 'Setting when to clear old data of',
+    'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back', 'databases.rewind': 'Rewinding', 'databases.rewind.set': 'Setting the rewind history of the', 'docker.tidy': 'Clearing', 'docker.tidy.set': 'Setting when to clear old data of', 'soon.set': 'Setting the "Back soon" page of',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
 const JOB_NOUN = { 'preview.create': 'Test copy', 'preview.update': 'Update of a test copy', 'preview.delete': 'Delete of a test copy', 'preview.extend': 'Change of a test copy', 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
@@ -580,7 +580,7 @@ const JOB_NOUN = { 'preview.create': 'Test copy', 'preview.update': 'Update of a
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
     'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
     'databases.setup': 'Setup', 'databases.engine': 'Start', 'databases.host': 'Change of address', 'databases.public': 'Change of outside access', 'databases.link': 'Link', 'databases.unlink': 'Unlink',
-    'databases.backup': 'Backup', 'databases.restore': 'Restore', 'databases.revive': 'Restore', 'databases.rewind': 'Rewind', 'databases.rewind.set': 'Change of the rewind history', 'docker.tidy': 'Clearing', 'docker.tidy.set': 'Setting', 'databases.delete': 'Delete', 'databases.where.set': 'Change of data location' };
+    'databases.backup': 'Backup', 'databases.restore': 'Restore', 'databases.revive': 'Restore', 'databases.rewind': 'Rewind', 'databases.rewind.set': 'Change of the rewind history', 'docker.tidy': 'Clearing', 'docker.tidy.set': 'Setting', 'soon.set': 'Change of the "Back soon" page', 'databases.delete': 'Delete', 'databases.where.set': 'Change of data location' };
 const jobLabel = j => j.label || OP_LABELS[j.op] || j.op;
 
 function trackJob(id, op, name, label) {
@@ -3164,6 +3164,7 @@ const DEP_INFO = {
     node: ['Node.js', 'This installs the <code>nodejs</code> and <code>npm</code> packages from your distribution, for services with the Node runtime.'],
     'docker-compose': ['Docker Compose', 'This installs the package with Docker Compose that belongs to the Docker on that server. It runs apps that are made of several containers.'],
     'nodejs-lts': ['Node.js for newer apps', 'This downloads the current long-term version of Node.js from <code>nodejs.org</code>, checks it, and keeps it in a folder of ATS\'s own. Only services that need a newer Node.js than the server\'s own use it, from their next build.'],
+    nftables: ['nftables', 'This installs the <code>nftables</code> package from your distribution. ATS uses it to show the "Back soon" page while a site is down. It adds no firewall rules.'],
     npm: ['npm', 'This installs the <code>nodejs</code> and <code>npm</code> packages from your distribution, for services with the Node runtime.'],
     cloudflared: ['cloudflared', 'This adds Cloudflare\'s own signed package repository (<code>pkg.cloudflare.com</code>) to the server and installs <code>cloudflared</code> from it, the program that runs your tunnels.']
 };

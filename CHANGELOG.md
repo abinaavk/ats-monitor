@@ -12,3 +12,8 @@ The first numbered version. From here on the Monitor is updated to versions like
 - `sudo python3 docker/update.py` updates the Monitor itself, and puts the old version back when the new one does not work.
 - The Android app shows alerts: Settings > Alerts on this phone, right away or every 15 minutes. It needs no other app or account.
 - Visits and errors of every site over time, on the Overview and in a service's Visits tab, as Cloudflare counted them. The token needs one more permission: Zone > Analytics > Read.
+- Databases > Rewind: a database goes back to any minute of the last days.
+- Docker > Images: how full the disk is, and clearing what old builds left.
+- "Look at its tables" on a database shows its rows, read-only. Administrators have it, and accounts get it with the permission "Look at the rows in its database". API keys, connected apps and AI sessions never do.
+- Live copies take Docker Compose apps, and show from when the last whole copy is.
+- Settings > This server has the switch for the "Back soon" page that visitors see while a site is down.

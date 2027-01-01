@@ -47,6 +47,14 @@
 .st-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:16px; margin-top:20px; align-items:start; }
 .st-card { padding:18px; border:1px solid var(--line); background:var(--surface-2); border-radius:var(--r); min-width:0; }
 .st-card > p:last-child { margin-bottom:0; }
+.st-soon { margin-top:16px; }
+.st-soon[hidden] { display:none; }
+.st-soon .mg-switch { margin:14px 0; }
+.st-soon details { margin-top:12px; font-size:.875rem; }
+.st-soon summary { cursor:pointer; color:var(--text-2); padding:6px 0; }
+.st-soon details p { margin:6px 0 0; color:var(--text-2); max-width:70ch; }
+.st-soon-now,.st-soon-bad { margin:0 0 4px; font-weight:600; }
+.st-soon-bad { color:var(--bad); }
 .st-card form > button { margin-top:4px; }
 #stHostOverview > .st-card:first-child { grid-column:1/-1; }
 #stHostOverview > .st-card:first-child .st-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }

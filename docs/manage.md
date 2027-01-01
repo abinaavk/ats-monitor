@@ -15,6 +15,11 @@ Docker tab, **Images**: how full the disk is, what images and build cache take, 
 night, for what was not needed for the days you choose. Administrators only (`GET`/`PUT /api/manage/docker/space`, `POST /api/manage/docker/space/clear`). What is kept and why is in ATS's docs/docker-space.md.
 An ATS that does not know this yet shows no such box.
 
+## The "Back soon" page
+
+Settings > This server. While a site restarts or is down, its visitors see a short page that opens the site as soon as it is back, in place of Cloudflare's error. It is on by default and has a switch for each server. The
+card names the sites whose visitors see it now, and offers to install nftables where a server lacks it. Administrators only (`GET`/`PUT /api/manage/soon`). How it works, and why it never hides an outage, is in ATS's `docs/back-soon.md`.
+
 ## Install together
 
 The monitor change requires the matching ATS version with `--api` support.
