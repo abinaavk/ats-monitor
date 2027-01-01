@@ -372,6 +372,7 @@ function delBtn(kind, id, label, disabled, why) {
 }
 
 async function loadImages() {
+    window.dkLoadSpace?.();
     const r = await dkApi('/api/docker/images');
     if (!r.ok) { $('dkImages').innerHTML = `<tr><td colspan="6">${esc(r.error)}</td></tr>`; return; }
     $('dkc-images').textContent = r.images.length;

@@ -9,6 +9,12 @@ health checks and backup schedules are on its "Deploys & health" tab.
 It calls the ATS CLI through `manage_api.py`; deployment and server operations
 belong to ATS rather than a second implementation in the monitor.
 
+## Docker's disk space
+
+Docker tab, **Images**: how full the disk is, what images and build cache take, and how much of what the builds of ATS's own services left can go. **Clear** does it now; the switch does it every
+night, for what was not needed for the days you choose. Administrators only (`GET`/`PUT /api/manage/docker/space`, `POST /api/manage/docker/space/clear`). What is kept and why is in ATS's docs/docker-space.md.
+An ATS that does not know this yet shows no such box.
+
 ## Install together
 
 The monitor change requires the matching ATS version with `--api` support.

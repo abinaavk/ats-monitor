@@ -663,6 +663,35 @@ button { font-family: inherit; color: inherit; }
 .dk-chip.active { background: var(--text-1); border-color: var(--text-1); color: var(--bg); }
 .dk-chip.active b { color: var(--bg); }
 
+.dk-space { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 1rem 1.15rem; margin-bottom: 1.1rem; font-size: 0.8125rem; }
+.dk-space[hidden], .dk-space [hidden] { display: none; }
+.dk-space header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.dk-space h3 { font-size: 0.9375rem; font-weight: 600; }
+.dk-space p { color: var(--text-2); line-height: 1.5; }
+.dk-space header p { margin-top: 2px; }
+.dk-space .bad { color: var(--bad); }
+.dk-space .dk-primary { white-space: nowrap; flex-shrink: 0; }
+.dk-space .dk-primary:disabled { cursor: default; }
+.dk-space dl { margin: 0.9rem 0 0; }
+.dk-space dl div { display: flex; justify-content: space-between; gap: 1.5rem; padding: 0.55rem 0; border-top: 1px solid var(--line); }
+.dk-space dt b { font-family: var(--mono); font-weight: 500; color: var(--text-3); margin-left: 4px; }
+.dk-space dt span { display: block; color: var(--text-3); font-size: 0.75rem; line-height: 1.45; margin-top: 2px; }
+.dk-space dd { margin: 0; font-family: var(--mono); white-space: nowrap; }
+.dk-space-auto { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.6rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
+.dk-space-auto .mg-switch { margin: 0; }
+.dk-space-days { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.dk-space-days select { width: auto; padding: 6px 28px 6px 10px; }
+.dk-space-last { margin-top: 0.6rem; }
+.dk-space details { margin-top: 0.7rem; }
+.dk-space summary { display: list-item; cursor: pointer; color: var(--text-2); padding: 4px 0; }
+.dk-space details p { margin-top: 0.5rem; max-width: 70ch; }
+@media (max-width: 640px) {
+    .dk-space header { flex-direction: column; gap: 0.75rem; }
+    .dk-space .dk-primary { width: 100%; min-height: 44px; }
+    .dk-space-days select { min-height: 40px; }
+    .dk-space summary { padding: 10px 0; }
+}
+
 .dk-grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
 .dk-card {
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--r);

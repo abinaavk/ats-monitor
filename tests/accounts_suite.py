@@ -139,6 +139,8 @@ class Limits(Case):
             self.refused(self.maya, 'GET', path)
         self.refused(self.maya, 'PUT', M + '/settings', {'storage_root': '/'})
         self.refused(self.maya, 'POST', M + '/dependencies/install', {'name': 'docker'})
+        for method, path in (('GET', ''), ('PUT', ''), ('POST', '/clear')):
+            self.refused(self.maya, method, M + '/docker/space' + path, {'on': False} if method == 'PUT' else None)
 
     def test_a_route_this_monitor_does_not_know_is_not_passed_on(self):
         self.refused(self.maya, 'GET', M + '/something/new', status=404)
