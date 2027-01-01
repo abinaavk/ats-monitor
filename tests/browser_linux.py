@@ -55,7 +55,8 @@ def test(t):
     state['data'] = {'supported': False, 'problem': 'This server updates its system as a whole, from its own settings page', 'packages': [], 'held': [], 'left': [], 'at': NOW}; settings()
     t.check('as a whole' in card.inner_text() and not card.locator('button').count(), 'a server that is not for it says why')
     page.route('**/api/fleet', lambda r: (lambda d: r.fulfill(json=dict(d, servers=[dict(s, metrics=dict(s.get('metrics') or {}, linux={'security': 2})) for s in d['servers']])))(r.fetch().json()))
-    t.open('overview'); page.locator('#ovStatus').get_by_role('button', name='Look').click()
+    t.open('overview')                                              # the line may be behind the errors, or folded
+    page.wait_for_function("() => { const look = () => [...document.querySelectorAll('#ovIssues button')].find(b => b.textContent === 'Look'); if (!look()) document.querySelector('#ovTabs [data-tab=warn]')?.click(); look()?.click(); return document.querySelector('#tab-settings').classList.contains('active'); }")
     t.check(page.locator('#st-general').is_visible(), 'the line on the Overview leads to this card'); page.unroute('**/api/fleet')
     state['known'] = False; settings()
     t.check(not card.is_visible(), 'with an older ATS the card is not there')
