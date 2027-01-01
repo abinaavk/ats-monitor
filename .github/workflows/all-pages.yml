@@ -1,0 +1,30 @@
+# Helper: every browser test once. Not meant to be merged.
+name: all-pages
+on:
+  push:
+    branches: [claude/after-layout-run]
+permissions:
+  contents: read
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: ats-monitor, fetch-depth: 0}
+      - uses: actions/checkout@v4
+        with: {repository: abinaavk/ats, path: ats, ref: claude/after-layout}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - working-directory: ats-monitor
+        run: |
+          python -m pip install -q -r requirements.txt pyyaml prometheus_client requests websocket-client playwright
+          python -m playwright install --with-deps chromium
+      - working-directory: ats-monitor
+        run: |
+          export ATS_MODULE_DIR="$GITHUB_WORKSPACE/ats" PYTHONPATH=".:$GITHUB_WORKSPACE/ats:tests" OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          one() { n=$(basename "$1" .py); timeout 400 python "$1" > "$OUT/$n.log" 2>&1; echo "RESULT $? $n" | tee -a "$OUT/results.txt"; }
+          export -f one
+          ls tests/browser_*.py | grep -v browser_kit | xargs -P 3 -I{} bash -c 'one {}'
+          grep -v 'RESULT 0 ' "$OUT/results.txt" | while read -r _ code n; do echo "#### $n ($code)"; grep -vE '^PASS|^ *at |gevent|"GET |"POST ' "$OUT/$n.log" | tail -40 | cut -c1-700; done
