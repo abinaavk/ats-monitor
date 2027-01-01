@@ -123,7 +123,7 @@ class Limits(Case):
             for method in rule.methods - {'HEAD', 'OPTIONS'}:
                 r = self.ask(nobody, method, path, {} if method != 'GET' else None)
                 if r.status_code == 200:          # the lists that open for everyone, empty
-                    self.assertIn(rule.endpoint, ('cluster.servers', 'fleet.overview', 'balance.overview', 'log.listing'))
+                    self.assertIn(rule.endpoint, ('cluster.servers', 'fleet.overview', 'balance.overview', 'log.listing', 'visits.listing'))
                     for part in ('shop', 'blog', 'Alpha', 'Beta', 'example.com'):
                         self.assertNotIn(part, json.dumps([v for k, v in (r.json.get('data') or r.json).items() if k != 'entries']), (path, r.json))
                     continue

@@ -35,10 +35,16 @@ Send the Monitor's address to `http://localhost:9998` in your tunnel. Then add s
 ## Updating
 
 ```sh
-cd /opt/ats-monitor && git pull && docker compose up -d --build
+cd /opt/ats-monitor && sudo python3 docker/update.py
 ```
 
-The data stays. A push that arrives while the Monitor restarts is found a few minutes later ([Pushes](#pushes)). To go back to an earlier version: `git checkout COMMIT` and the same `docker compose` command.
+That installs the newest finished version ([releases.md](releases.md)); before the first one is out it takes the newest merged code. It builds
+while the old Monitor runs, starts the new one and looks whether it works. When it does not, the version before is put back by itself. By hand
+that is `sudo python3 docker/update.py --back`, and `--look` only says what is out. Settings > Servers > Versions shows the same.
+
+A Monitor from before this has no `docker/update.py` yet: run `git pull && docker compose up -d --build` there once.
+
+The data stays. A push that arrives while the Monitor restarts is found a few minutes later ([Pushes](#pushes)).
 
 ## Pushes
 

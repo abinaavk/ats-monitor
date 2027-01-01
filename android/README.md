@@ -19,6 +19,11 @@ Made by Abinaav K · https://ats.abinaavk.com · MIT licensed.
   devices remain a browser setting, and the web works exactly as before. Revoking the phone in Devices signs it out.
 - The app locks after a minute in the background, on every cold start, and whenever the Monitor ends its session.
 
+## Alerts
+
+Settings > Alerts on this phone: off, every 15 minutes or right away. The app asks your Monitor itself, with a key that reads alerts and
+nothing else; there is no push service and no other account. See [docs/phone-alerts.md](../docs/phone-alerts.md).
+
 Only https Monitors are accepted, nothing is backed up or moved to a new phone, and links outside the Monitor open in
 the phone's browser.
 
@@ -60,5 +65,5 @@ Actions tab. Without the secrets the job only leaves a notice.
 
 ## Layout
 
-- `core/`: Monitor address rules, the app API client, lock policy and navigation rules, with unit tests.
-- `app/`: the Android app (Compose screens, fingerprint unlock, keystore vault, the Monitor web view).
+- `core/`: Monitor address rules, the app API client, lock policy, navigation rules and what decides about alerts, with unit tests.
+- `app/`: the Android app (Compose screens, fingerprint unlock, keystore vault, the Monitor web view, the job and the service for alerts).

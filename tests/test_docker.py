@@ -264,7 +264,7 @@ class PackagingTests(unittest.TestCase):
             (git / 'refs' / 'heads').mkdir(parents=True)
             (git / 'HEAD').write_text('ref: refs/heads/main\n')
             (git / 'packed-refs').write_text('# pack-refs\n' + 'b' * 40 + ' refs/heads/main\n')
-            self.assertEqual(version.version(folder), {'commit': 'b' * 40, 'short': 'b' * 7, 'branch': 'main'})
+            self.assertEqual(version.version(folder), {'commit': 'b' * 40, 'short': 'b' * 7, 'branch': 'main', 'version': None})
             (git / 'refs' / 'heads' / 'main').write_text('a' * 40 + '\n')
             self.assertEqual(version.version(folder)['short'], 'a' * 7)
             (git / 'HEAD').write_text('c' * 40)
