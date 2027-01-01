@@ -100,7 +100,7 @@ async function submit() {
 function follow(r, then) {
     const j = trackJob(r.data.job_id, r.data.op, r.data.name);
     openJob(j);
-    const over = () => { if (j.status === 'running') return; j.subs.delete(over); if (j.status === 'done' && j.result?.data) then(j); };
+    const over = () => { if (j.status === 'running') return; j.subs.delete(over); if (j.status === 'done' && j.result?.data) setTimeout(() => then(j)); };      // after what every finished job does
     j.subs.add(over); over();
 }
 
