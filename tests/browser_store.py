@@ -44,7 +44,7 @@ def test(t):
     page, store = t.page, t.page.locator('#atsStore')
 
     def start():
-        t.open('manage'); page.get_by_role('button', name='App store').click(); store.locator('.sr-apps, .mg-note').first.wait_for()
+        t.open('overview'); page.wait_for_timeout(600); page.evaluate("document.querySelector('.nav-link[data-tab=manage]').click()"); page.get_by_role('button', name='App store').click(); store.locator('.sr-apps, .mg-note').first.wait_for()
     start()
     t.check(store.locator('.sr-apps li').count() == 4 and store.get_by_role('button', name='Install Memos').is_disabled(), 'every app is there, and one for another processor cannot be installed')
     t.shot('apps', '#atsStore')
