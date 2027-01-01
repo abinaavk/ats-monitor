@@ -118,7 +118,7 @@ function fmtUptime(s) {
 }
 function fmtDur(s) { return s == null ? '' : s >= 60 ? Math.floor(s / 60) + 'm ' + Math.round(s % 60) + 's' : Math.round(s * 10) / 10 + 's'; }
 function repoShort(url) {
-    return String(url || '').replace(/^https?:\/\/(?:[^@/]*@)?/, '').replace(/^git@([^:]+):/, '$1/').replace(/\.git$/, '');
+    return String(url || '').replace(/^ats-app:/, 'App store: ').replace(/^https?:\/\/(?:[^@/]*@)?/, '').replace(/^git@([^:]+):/, '$1/').replace(/\.git$/, '');
 }
 const RT = { python: 'Python', node: 'Node', static: 'Static site', docker: 'Docker', compose: 'Docker Compose' };
 const rtBadge = r => `<span class="mg-rt">${esc(RT[r] || r || '—')}</span>`;
@@ -539,7 +539,7 @@ async function fetchManage(force) {
 }
 window.fetchManage = fetchManage;
 // What databases.js builds on: the same requests, jobs, messages and formats as this page.
-window.mgKit = { testWords: t => testWords(t), pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg, envEditorHtml: (...a) => envEditorHtml(...a), readEnv: (...a) => readEnv(...a), bindEnv: (...a) => bindEnv(...a) };
+window.mgKit = { testWords: t => testWords(t), pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg, envEditorHtml: (...a) => envEditorHtml(...a), readEnv: (...a) => readEnv(...a), bindEnv: (...a) => bindEnv(...a), domainFieldHtml: (...a) => domainFieldHtml(...a), bindDomain: (...a) => bindDomain(...a), loadSettings: () => loadSettings() };
 window.openPanel = (name, tab) => openPanel(name, tab);           // Overview, Activity and the fleet open a service directly
 window.mgReady = () => mg.loaded && !mg.err;                        // Settings asks before opening the host settings dialog
 window.mgLoadDeps = () => loadDeps();                               // Settings → This server shows the host tools
@@ -565,7 +565,7 @@ const OP_LABELS = {
     'cloudflare.config.set': 'Saving Cloudflare config', 'cloudflare.config.restore': 'Restoring Cloudflare config', 'system.install': 'Installing',
     'tunnels.create': 'Creating tunnel', 'tunnels.setup': 'Setting up the tunnel', 'tunnels.delete': 'Deleting tunnel',
     'tunnels.server': 'Moving the server link to', 'tunnels.routes.move': 'Moving routes from',
-    'private.set': 'Changing the sign-in of', 'preview.create': 'Making a test copy of', 'preview.update': 'Updating a test copy of', 'preview.delete': 'Deleting a test copy of', 'preview.extend': 'Keeping a test copy of',
+    'store.install': 'Installing', 'store.update': 'Updating', 'private.set': 'Changing the sign-in of', 'preview.create': 'Making a test copy of', 'preview.update': 'Updating a test copy of', 'preview.delete': 'Deleting a test copy of', 'preview.extend': 'Keeping a test copy of',
     'background.save': 'Saving a job of', 'background.delete': 'Deleting a job of', 'background.action': 'Changing a job of',
     'services.config.set': 'Saving the settings of', 'webhook.set': 'Changing the webhook of', 'services.logs.clear': 'Clearing the logs of', 'operations.set': 'Saving the rules of', 'settings.set': 'Saving settings on',
     'ats.update.server': 'Updating', 'cloudflare.restart': 'Restarting', 'cloudflare.sync': 'Putting the routes in', 'tunnels.action': 'Changing tunnel', 'backups.delete': 'Deleting backup',
@@ -575,7 +575,7 @@ const OP_LABELS = {
     'databases.link': 'Linking', 'databases.unlink': 'Unlinking', 'databases.backup': 'Backing up', 'databases.restore': 'Restoring', 'databases.revive': 'Bringing back', 'databases.rewind': 'Rewinding', 'databases.rewind.set': 'Setting the rewind history of the', 'linux.updates.check': 'Looking for', 'linux.updates.install': 'Installing', 'linux.updates.restart': 'Restarting sites after', 'docker.tidy': 'Clearing', 'docker.tidy.set': 'Setting when to clear old data of', 'soon.set': 'Setting the "Back soon" page of',
     'databases.delete': 'Deleting database', 'databases.where.set': 'Saving where data lives for'
 };
-const JOB_NOUN = { 'private.set': 'Change of the sign-in', 'preview.create': 'Test copy', 'preview.update': 'Update of a test copy', 'preview.delete': 'Delete of a test copy', 'preview.extend': 'Change of a test copy', 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
+const JOB_NOUN = { 'store.install': 'Install', 'store.update': 'Update', 'private.set': 'Change of the sign-in', 'preview.create': 'Test copy', 'preview.update': 'Update of a test copy', 'preview.delete': 'Delete of a test copy', 'preview.extend': 'Change of a test copy', 'background.save': 'Change of a job', 'background.delete': 'Delete of a job', 'background.action': 'Change of a job', 'ats.update.server': 'Update', 'docker.pull': 'Pull', 'services.deploy': 'Deploy', 'services.redeploy': 'Redeploy', 'services.build': 'Build', 'services.delete': 'Delete', 'services.action': 'Update', 'backups.create': 'Backup', 'backups.restore': 'Restore', 'webhook.test': 'Webhook test', 'webhook.deliver': 'Push deploy', 'deployments.rollback': 'Rollback', 'backups.verify': 'Test restore', 'backups.fetch': 'Backup hand-over', 'databases.backup.test': 'Test restore', 'databases.backup.fetch': 'Backup hand-over',
     'system.install': 'Install', 'cloudflare.config.set': 'Config save', 'cloudflare.config.restore': 'Config restore',
     'tunnels.create': 'Tunnel creation', 'tunnels.setup': 'Tunnel setup', 'tunnels.delete': 'Tunnel delete',
     'tunnels.action': 'Tunnel start, stop or restart', 'tunnels.server': 'Server link move', 'tunnels.routes.move': 'Route move',
@@ -1094,8 +1094,9 @@ function renderPanelHead() {
         (run ? btn('stop', 'term-btn', label('stop', 'Stop', 'Stopping...'), off, why) + btn('restart', 'dk-primary', label('restart', 'Restart', 'Restarting...'), off, why)
              : btn('start', 'dk-primary', label('start', 'Start', 'Starting...'), off, why)) +
         '<span class="mg-actsep" aria-hidden="true"></span>' +
+        (/^ats-app:/.test(s.repo_url || '') ? (window.ATS_ME && !window.ATS_ME.admin ? '' : btn('app-update', 'term-btn', 'Update app', off, why || 'Make a backup and get the newest version')) :
         btn('update', 'term-btn', 'Pull &amp; restart', off, why || 'Pull the latest code of the tracked branch and restart') +
-        btn('redeploy', 'term-btn', 'Change source…', off, why || 'Deploy again from another repository or branch') +
+        btn('redeploy', 'term-btn', 'Change source…', off, why || 'Deploy again from another repository or branch')) +
         `<details class="mg-more"><summary class="term-btn mg-lg" aria-label="More actions">More</summary><div class="mg-more-menu" role="menu">
             <button class="mg-more-item danger" role="menuitem" data-pa="delete"${off ? ' disabled' : ''}>Delete service…</button></div></details>`;
     $('mgOpNote').innerHTML = job ? `<div class="mg-opnote"><span class="mg-spin" aria-hidden="true"></span><span><b>${esc(jobLabel(job))}</b> is running for this service.</span><button class="mg-link" data-pa="viewjob">View log</button></div>` : '';
@@ -1205,6 +1206,7 @@ async function panelAction(act) {
             return;
         }
         case 'redeploy': return openRedeploy();
+        case 'app-update': return window.atsStore.update(P.name, P.name);
         case 'delete': return openDelete();
     }
 }

@@ -142,6 +142,10 @@ class Limits(Case):
         self.refused(self.maya, 'GET', M + '/linux/updates')
         self.refused(self.maya, 'POST', M + '/linux/updates/install', {})
         self.refused(self.maya, 'GET', M + '/soon')
+        self.refused(self.maya, 'GET', M + '/store/apps')
+        self.refused(self.maya, 'POST', M + '/store/apps', {'app': 'memos', 'name': 'new', 'domain': 'new.example.com'})
+        self.refused(self.maya, 'POST', M + '/store/installed/shop/update', {})
+        self.refused(self.maya, 'PUT', M + '/store/installed/shop/folders', {'folders': {'MUSIC': '/mnt'}})
         self.refused(self.maya, 'PUT', M + '/soon', {'on': False})
         for method, path in (('GET', ''), ('PUT', ''), ('POST', '/clear')):
             self.refused(self.maya, method, M + '/docker/space' + path, {'on': False} if method == 'PUT' else None)
