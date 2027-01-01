@@ -1,0 +1,919 @@
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "[32mPOST /login HTTP/1.1[0m" 302 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/style.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/manage.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/ai_access.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/accounts.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/settings.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/servers.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/views.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/system.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/databases.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/vendor/xterm.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/layout.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/ai.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/pwa.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/css/visits.css HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/vendor/xterm.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/vendor/socket.io.min.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/vendor/xterm-addon-fit.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/servers.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/access.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/fleet.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/versions.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/views.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/pack.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/outside.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/main.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/manage.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/docker.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/background.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/private.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/previews.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/visits.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/store.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/docker_space.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/databases.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/soon.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/tables.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/linux.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/github.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/settings.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/ai_sessions.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/ai_access.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/fulllog.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/people.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/integrations.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/api_access.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/backup_vault.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/pushes.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/balance.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/layout.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/moves.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/icons/icon-192.png HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/copies.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:16] "GET /static/js/pwa.js HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/outside-check HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/alerts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/registry-backup HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/versions HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/settings HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/settings/devices HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/alerts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/outside-check HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/fleet HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/registry-backup HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/keys/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/ai-access/pending HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/fleet HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/outside-check HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/alerts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/registry-backup HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/servers/e50148f015c14eaea4c3b84c4b038070/health HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/fleet HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/error-alerts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/visits?range=week&offset=0 HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/servers/1de15f971e444c42a8ab51bf4a05f702/health HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/error-alerts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/servers/1de15f971e444c42a8ab51bf4a05f702/health HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/pushes/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/error-alerts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/servers/1de15f971e444c42a8ab51bf4a05f702/health HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/error-alerts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/overview HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:17] "GET /api/host HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:18] "GET /api/manage/operations HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/settings HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/settings HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/versions HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/outside-check HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/registry-backup HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/alerts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/fleet HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/settings HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/host HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/servers/1de15f971e444c42a8ab51bf4a05f702/health HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/error-alerts HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:22] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [01/Jan/2027 13:27:23] "GET /api/settings HTTP/1.1" 200 -
+{
+  "layouts": [
+    {
+      "width": 320,
+      "theme": "jetblack",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 320,
+      "theme": "jetblack",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 320,
+      "theme": "light",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 320,
+      "theme": "midnight",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 320,
+      "theme": "midnight",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 320,
+      "theme": "rose",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 320,
+      "theme": "rose",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 390,
+      "theme": "jetblack",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 390,
+      "theme": "jetblack",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 390,
+      "theme": "light",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 390,
+      "theme": "midnight",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 390,
+      "theme": "midnight",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 390,
+      "theme": "rose",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 390,
+      "theme": "rose",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 600,
+      "theme": "jetblack",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 600,
+      "theme": "jetblack",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 600,
+      "theme": "light",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 600,
+      "theme": "light",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 600,
+      "theme": "midnight",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 600,
+      "theme": "midnight",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 600,
+      "theme": "rose",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 600,
+      "theme": "rose",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 305
+    },
+    {
+      "width": 768,
+      "theme": "jetblack",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 768,
+      "theme": "jetblack",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 768,
+      "theme": "light",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 768,
+      "theme": "midnight",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 768,
+      "theme": "midnight",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 768,
+      "theme": "rose",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 768,
+      "theme": "rose",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 820,
+      "theme": "jetblack",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 820,
+      "theme": "jetblack",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 820,
+      "theme": "light",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 820,
+      "theme": "light",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 820,
+      "theme": "midnight",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 820,
+      "theme": "midnight",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 820,
+      "theme": "rose",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 820,
+      "theme": "rose",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1024,
+      "theme": "jetblack",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1024,
+      "theme": "jetblack",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1024,
+      "theme": "light",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1024,
+      "theme": "midnight",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1024,
+      "theme": "midnight",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1024,
+      "theme": "rose",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1024,
+      "theme": "rose",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1280,
+      "theme": "jetblack",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1280,
+      "theme": "jetblack",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1280,
+      "theme": "light",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1280,
+      "theme": "midnight",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1280,
+      "theme": "midnight",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1280,
+      "theme": "rose",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1280,
+      "theme": "rose",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 218
+    },
+    {
+      "width": 1440,
+      "theme": "jetblack",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1440,
+      "theme": "jetblack",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1440,
+      "theme": "midnight",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1440,
+      "theme": "midnight",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1440,
+      "theme": "rose",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1440,
+      "theme": "rose",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1920,
+      "theme": "jetblack",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1920,
+      "theme": "jetblack",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1920,
+      "theme": "light",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1920,
+      "theme": "light",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1920,
+      "theme": "midnight",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1920,
+      "theme": "midnight",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1920,
+      "theme": "rose",
+      "expanded": false,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    },
+    {
+      "width": 1920,
+      "theme": "rose",
+      "expanded": true,
+      "overflow": false,
+      "clipped": false,
+      "small": [],
+      "submitBelow": true,
+      "aligned": true,
+      "formHeight": 131
+    }
+  ],
+  "errors": [],
+  "interactions": [
+    "keyboard disclosures",
+    "Add a server focus",
+    "copy command",
+    "expired-code retry and clearing",
+    "successful code submit",
+    "Pair again disclosure and prefill",
+    "pairing-file paste and submit",
+    "secret clearing and storage"
+  ]
+}
