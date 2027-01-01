@@ -205,7 +205,7 @@ def everything(browser, width, height):
     # a service
     start(page); page.evaluate("openPanel('shop')"); page.wait_for_selector('#mgLive')
     tabs = page.evaluate("[...document.querySelectorAll('.mg-ptab')].map(b => b.dataset.tab)")
-    say(tabs == ['overview', 'logs', 'visits', 'config', 'operations', 'backups', 'hook', 'jobs', 'tests'], f'the tabs of a service, from most used to set up once {tabs}')
+    say(tabs == ['overview', 'logs', 'visits', 'config', 'operations', 'backups', 'hook', 'private', 'jobs', 'tests'], f'the tabs of a service, from most used to set up once {tabs}')
     wrong = []
     for t in tabs:
         page.locator(f'#mgt-{t}').click(); page.wait_for_timeout(120)
