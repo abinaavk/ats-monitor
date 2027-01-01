@@ -1,9 +1,17 @@
 """The outside check: the real module and its API, and the real program for Cloudflare (run by Node), around one pretend Cloudflare with a
 real SQLite database. What the program fetches (sites, alert channels) is answered here."""
+import http.server
+import json
+import os
 import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
 import unittest
 
-from test_balance import run
+from test_balance import ROOT, run
 
 SCRIPT = r'''
 import email, http.server, json, os, re, secrets, sqlite3, subprocess, sys, tempfile, threading, time, unittest
@@ -258,6 +266,47 @@ class OutsideCheck(unittest.TestCase):
     def test_all(self):
         r = run(SCRIPT, MONITOR_CONTROL_DB='TMP/registry.sqlite3')
         self.assertEqual(r.returncode, 0, r.stderr[-16000:])
+
+
+class ControlService(unittest.TestCase):
+    def test_the_real_service_says_here_i_am_with_the_sign_in_kept_for_it(self):
+        """`monitor_cli.py control` has no web app around it, and still has to find the Cloudflare token. The judge of live copies too."""
+        asked = []
+
+        class Cloudflare(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                asked.append((self.headers['Authorization'], body['sql']))
+                raw = json.dumps({'success': True, 'result': [{'success': True, 'results': [{'ago': 30.0, 'problem': None, 'test': None, 'tested': None, 'until': 1}]}]}).encode()
+                self.send_response(200); self.send_header('Content-Length', str(len(raw))); self.end_headers(); self.wfile.write(raw)
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Cloudflare)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict({k: v for k, v in os.environ.items() if not k.startswith(('ATS_', 'MONITOR_')) and 'proxy' not in k.lower()}, PYTHONPATH=str(ROOT), MONITOR_CONTROL_DB=tmp + '/registry.sqlite3',
+                       ATS_SECURITY_DB=tmp + '/security.sqlite3', ATS_ACCESS_PASSWORD='test-password')
+            place = {'account': 'a' * 32, 'database': '12345678-1234-1234-1234-123456789012', 'name': 'x', 'after': 5, 'on': time.time()}
+            subprocess.run([sys.executable, '-c', f'''
+import app as host, cloudflare_central, cluster_support, outside_check
+store = cluster_support.registry(cluster_support.Store); store.configure_monitor('M')
+with host.app.app_context(): cloudflare_central._save({{'token': 'T' * 40}})
+store.kv_set('outside_check', dict({place!r}, print=outside_check._print(outside_check._channels(store)))); store.kv_set('copies_backup', {place!r})'''], env=env, cwd=ROOT, check=True, capture_output=True, timeout=60)
+            service = subprocess.Popen([sys.executable, '-c', f'''
+import sys, cloudflare_central, monitor_cli
+cloudflare_central.API = 'http://127.0.0.1:{server.server_port}'
+sys.argv = ['monitor_cli.py', 'control']; monitor_cli.main()'''], env=env, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            try:
+                wanted = lambda: [any(word in sql for _, sql in asked) for word in ('UPDATE state SET beat', 'UPDATE judge SET until')]
+                end = time.monotonic() + 30
+                while time.monotonic() < end and not all(wanted()):
+                    time.sleep(.2)
+            finally:
+                service.kill()
+                said = service.communicate()[0]
+        self.assertEqual(wanted(), [True, True], said[-2000:])
+        self.assertEqual({who for who, _ in asked}, {'Bearer ' + 'T' * 40})
 
 
 if __name__ == '__main__':
