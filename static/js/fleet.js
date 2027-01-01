@@ -285,6 +285,9 @@
         if ('smart' in config.watch) {      // an ATS that predates the SMART check does not offer it
             const smart = el('label', 'alert-check'); const smartBox = el('input'); smartBox.type = 'checkbox'; smartBox.name = 'watch.smart'; smartBox.checked = config.watch.smart; smart.append(smartBox, el('span', '', 'A disk reports SMART problems (bad sectors, failing, too hot)')); watch.append(smart);
         }
+        if ('linux' in config.watch) {
+            const linux = el('label', 'alert-check'); const linuxBox = el('input'); linuxBox.type = 'checkbox'; linuxBox.name = 'watch.linux'; linuxBox.checked = config.watch.linux; linux.append(linuxBox, el('span', '', 'Linux security updates have waited for three days')); watch.append(linux);
+        }
         let pagesBox = null, pagesLevel = null;
         if (pages) {
             const wrap = el('label', 'alert-check'); pagesBox = el('input'); pagesBox.type = 'checkbox'; pagesBox.checked = pages.on; wrap.append(pagesBox, el('span', '', 'A site is up but its pages fail'));
@@ -305,6 +308,7 @@
                 if (input.name === 'watch.failed_units') { value.watch.failed_units = input.checked; continue; }
                 if (input.name === 'watch.mounts') { value.watch.mounts = input.checked; continue; }
                 if (input.name === 'watch.smart') { value.watch.smart = input.checked; continue; }
+                if (input.name === 'watch.linux') { value.watch.linux = input.checked; continue; }
                 if (input.name === 'watch.ignore_units') { value.watch.ignore_units = input.value; continue; }
                 const [group, key] = input.name.split('.');
                 if (key === 'enabled') value.enabled[group] = input.checked;

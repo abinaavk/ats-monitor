@@ -215,7 +215,8 @@ const vwReportedKeys = m => [
     ...((m && m.failed) || []).map(u => 'unit:' + u),
     ...((m && m.alerts) || []).map(a => `alert:${a && a.kind}:${a && a.name}`),
     ...((m && m.missing) || []).map(p => 'mount:' + p),
-    ...((m && m.disk_health) || []).map(t => 'smart:' + String(t).split(':')[0])];
+    ...((m && m.disk_health) || []).map(t => 'smart:' + String(t).split(':')[0]),
+    ...(m && m.linux && m.linux.security ? ['linux:security'] : [])];
 const vwReported = (m, sid) => vwReportedKeys(m).filter(k => !vwIsMuted(sid, k, 'bad')).length;
 
 // What the watcher found on the server being viewed that /api/overview cannot see: failed systemd units ATS does not manage, and
@@ -228,6 +229,8 @@ function vwWatcherIssues(d, add) {
         .forEach(unit => add('warn', `System service ${unit} has failed: run systemctl status ${unit} to see why`, { tab: 'terminal', label: 'Terminal' }, 'unit:' + unit));
     (m.alerts || []).filter(a => a && !(a.kind === 'service' && managed.has(a.name)) && !(a.kind === 'disk' && vwDisks(d).some(x => x.pct >= 75)))
         .forEach(a => add('bad', `${a.name === 'SYSTEM' ? 'This server' : a.name}: ${a.message || a.kind + ' problem'}`, { tab: 'activity', pane: 'alerts', label: 'Alerts' }, `alert:${a.kind}:${a.name}`));
+    if (m.linux && m.linux.security) add('warn', `${m.linux.security} Linux security update${m.linux.security === 1 ? ' waits' : 's wait'} on this server`, { tab: 'settings', label: 'Look' }, 'linux:security');
+    if (m.linux && m.linux.restart) add('warn', 'This server has to restart before its newest Linux updates are in use. Run sudo reboot when it suits you', { tab: 'terminal', label: 'Terminal' }, 'linux:restart');
     if (!Array.isArray(d.mounts)) (m.missing || []).forEach(path => add('bad', `Disk ${path} is not mounted`, null, 'mount:' + path));
     if (d.smart === undefined) (m.disk_health || []).forEach(text => add('bad', `Disk ${text}`, null, 'smart:' + String(text).split(':')[0]));
 }

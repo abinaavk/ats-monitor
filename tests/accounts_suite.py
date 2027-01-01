@@ -139,6 +139,8 @@ class Limits(Case):
             self.refused(self.maya, 'GET', path)
         self.refused(self.maya, 'PUT', M + '/settings', {'storage_root': '/'})
         self.refused(self.maya, 'POST', M + '/dependencies/install', {'name': 'docker'})
+        self.refused(self.maya, 'GET', M + '/linux/updates')
+        self.refused(self.maya, 'POST', M + '/linux/updates/install', {})
         self.refused(self.maya, 'GET', M + '/soon')
         self.refused(self.maya, 'PUT', M + '/soon', {'on': False})
         for method, path in (('GET', ''), ('PUT', ''), ('POST', '/clear')):

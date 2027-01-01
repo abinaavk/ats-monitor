@@ -15,6 +15,11 @@ Docker tab, **Images**: how full the disk is, what images and build cache take, 
 night, for what was not needed for the days you choose. Administrators only (`GET`/`PUT /api/manage/docker/space`, `POST /api/manage/docker/space/clear`). What is kept and why is in ATS's docs/docker-space.md.
 An ATS that does not know this yet shows no such box.
 
+## Linux updates
+
+Settings > This server. The Linux updates that wait on the server, security updates apart from the others, with two buttons to install them. What restarts meanwhile is said before you confirm, and what is left to do afterwards is
+said on the card. Administrators only (`GET /api/manage/linux/updates`, `POST /api/manage/linux/updates/check`, `/install` with `{"what": "security"}` or `"all"`, `/restart`). What is never done is in ATS's `docs/linux-updates.md`.
+
 ## The "Back soon" page
 
 Settings > This server. While a site restarts or is down, its visitors see a short page that opens the site as soon as it is back, in place of Cloudflare's error. It is on by default and has a switch for each server. The
