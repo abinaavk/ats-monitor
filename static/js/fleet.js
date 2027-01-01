@@ -58,8 +58,9 @@
         else version.append(el('span', 'srv-muted', metrics?.legacy ? 'older ATS' : metrics ? 'unknown' : '—'));
         if (server.outdated) {
             // An unknown version or an old Monitor companion needs the update as much as a different ATS commit does.
-            const flag = el('span', 'srv-badge', 'Update available'); flag.dataset.tone = 'warn'; flag.title = (server.outdated_reasons || []).join('\n'); version.append(' ', flag);
-            if (server.outdated_reasons?.length) version.append(el('small', 'srv-muted fleet-why-update', (server.outdated_reasons || []).join(' · ')));
+            const next = metrics?.update_waiting?.ats, named = /^v\d/.test(next || '');       // a published version has a name worth reading; a commit has none
+            const flag = el('span', 'srv-badge', named ? `${next} is out` : 'Update available'); flag.dataset.tone = 'warn'; flag.title = (server.outdated_reasons || []).join('\n'); version.append(' ', flag);
+            if (server.outdated_reasons?.length && !(named && server.outdated_reasons.length === 1)) version.append(el('small', 'srv-muted fleet-why-update', (server.outdated_reasons || []).join(' · ')));
             if (server.updatable) version.append(' ', btn('Update', 'srv-mini srv-primary', () => update(server)));
         } else if (server.local && server.updatable) {
             // This server: ATS pulled by hand but never restarted still runs its old code. Update pulls and restarts.
