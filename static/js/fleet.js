@@ -241,8 +241,27 @@
             });
             set.append(test); return set;
         };
+        const phone = el('fieldset', 'alert-channel alert-phone'); phone.append(el('legend', '', 'The Monitor app on your phone'));
+        const phones = data.phones || [];
+        if (phones.length) {
+            const list = el('ul', 'alert-phones');
+            for (const p of phones) {
+                const late = !p.asked || Date.now() / 1000 - p.asked > (p.mode === 'now' ? 1200 : 7200), li = el('li');
+                li.append(el('b', '', p.name.replace('Android app · ', '')), el('span', '', `${p.mode === 'now' ? 'right away' : 'every 15 minutes'} · ${p.asked ? 'asked ' + ago(p.asked) : 'has not asked yet'}`));
+                if (late && p.asked) li.dataset.tone = 'warn';
+                list.append(li);
+            }
+            phone.append(list);
+        }
+        phone.append(el('p', 'fleet-note', phones.length ? 'These phones ask this Monitor for news themselves. No other service is involved.' : 'Open the app, go to Settings and choose when this phone gets alerts. No other service or account is needed.'));
+        const tryPhone = btn('Send test', 'srv-mini', async () => {
+            tryPhone.disabled = true;
+            try { await api.change('/api/alerts/test', {channel: 'phone'}); say(phones.some(p => p.mode !== 'now') ? 'Test alert is out. Phones that look every 15 minutes show it then.' : 'Test alert is out. It shows on your phone in a few seconds.'); }
+            catch (error) { say(error.message, true); } finally { tryPhone.disabled = false; }
+        });
+        if (phones.length) phone.append(tryPhone);
         const channels = el('div', 'alert-channels');
-        channels.append(
+        channels.append(phone,
             channel('ntfy', 'ntfy', [field('Topic address (https://ntfy.sh/your-topic)', 'ntfy.url', config.ntfy.url, 'url'), field('Access token (optional)', 'ntfy.token', config.ntfy.token, 'password')]),
             channel('telegram', 'Telegram', [field('Bot token', 'telegram.token', config.telegram.token, 'password'), field('Chat ID', 'telegram.chat_id', config.telegram.chat_id)]),
             channel('webhook', 'Webhook', [field('HTTPS address (receives JSON: title, message, level)', 'webhook.url', config.webhook.url, 'password')]));

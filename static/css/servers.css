@@ -227,6 +227,8 @@
 .alert-channel label,.backup-form{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:.875rem}
 .alert-channel input:not([type=checkbox]),.backup-form input{width:100%;box-sizing:border-box;min-height:42px;padding:9px 10px;color:var(--text-1);background:var(--bg);border:1px solid var(--line);border-radius:5px}
 .alert-channel .term-btn{justify-self:start;min-height:36px}
+.alert-phones{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:.875rem}.alert-phones li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;min-width:0}
+.alert-phones b{overflow-wrap:anywhere}.alert-phones span{color:var(--text-2)}.alert-phones [data-tone=warn] span{color:var(--warn)}.alert-phone .fleet-note{margin:0}
 .backup-form{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:620px}.backup-form input{flex:1 1 260px}.backup-form .term-btn{min-height:42px}
 .fleet-secret{margin:10px 0 0;padding:14px;border-radius:var(--r);background:var(--warn-soft);display:grid;gap:10px}
 .fleet-secret-rows{margin:0;display:grid;gap:8px}.fleet-secret-rows div{min-width:0}.fleet-secret-rows dt{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-3)}

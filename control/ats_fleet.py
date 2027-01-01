@@ -360,6 +360,12 @@ def cycle(store, now=None, probe=probe, send=ats_notify.send, local=None, ops_db
     release_held()
     store.kv_set('fleet_state', state)
     store.kv_set('fleet_events', events[-MAX_EVENTS:])
+    if announcements:
+        try:
+            import phone_alerts                 # the Monitor's own: the phones with its app read their alerts there
+            phone_alerts.changes(store, announcements, now)
+        except Exception as exc:
+            log.warning('Alerts for phones could not be kept: %s', type(exc).__name__)
     if announcements and any(config['enabled'].values()):
         worst = 'down' if any(k in ('down', 'still_down') for k, _, _ in announcements) else 'warn' if any(k == 'warn' for k, _, _ in announcements) else 'recovered'
         title = 'ATS: ' + (announcements[0][1] if len(announcements) == 1 else f'{len(announcements)} fleet changes')
