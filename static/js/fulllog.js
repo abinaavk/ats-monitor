@@ -81,7 +81,7 @@
         }
         return out;
     }
-    function save(name, type, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
+    const save = window.atsSaveFile;
     // A cell that starts like a formula would be run by a spreadsheet.
     const cell = v => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
     async function exportAs(kind) {

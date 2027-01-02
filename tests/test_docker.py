@@ -271,5 +271,69 @@ class PackagingTests(unittest.TestCase):
             self.assertEqual(version.version(folder)['short'], 'c' * 7)
 
 
+
+class RegistryBackTests(unittest.TestCase):
+    """docker/move.py back: the folder of the ATS here is put back to what it was before it joined."""
+    def setUp(self):
+        import move
+        self.move = move
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.folder, self.kept = Path(holder.name) / 'ats', Path(holder.name) / 'kept'
+        for path, text in ((self.folder, 'joined'), (self.kept, 'primary')):
+            (path / 'jobs').mkdir(parents=True)
+            (path / 'cluster.sqlite3').write_text(text)
+        (self.folder / 'jobs' / 'new').write_text('x')
+        (self.folder / 'only-since').symlink_to('/nonexistent')
+        self.broken = None
+        real = move.run
+
+        def run(*argv, **kwargs):
+            if argv[0] == 'systemctl':
+                return None
+            if self.broken and self.broken(argv):
+                raise move.Stop('cp failed: No space left on device')
+            return real(*argv, **kwargs)
+        patched = patch.object(move, 'run', run)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def put(self):
+        # A mount, or a folder of an image's own layer, cannot be renamed: then ATS, the old and the new Monitor all stayed off.
+        with patch('os.rename', side_effect=OSError(18, 'Invalid cross-device link')):
+            return self.move.put_registry_back({'unit': 'ats'}, self.folder, self.kept)
+
+    def names(self, folder):
+        return sorted(p.name for p in folder.iterdir())
+
+    def test_the_new_monitor_gets_the_servers_time_zone(self):
+        import move
+        with tempfile.TemporaryDirectory() as tmp:
+            link, name = Path(tmp) / 'localtime', Path(tmp) / 'timezone'
+            os.symlink('/usr/share/zoneinfo/Asia/Kolkata', link)
+            self.assertIn(move.own_zone(link, name), ('Asia/Kolkata', 'Asia/Calcutta'))
+            link.unlink()
+            self.assertIsNone(move.own_zone(link, name))
+            name.write_text('Europe/Berlin\n')
+            self.assertEqual(move.own_zone(link, name), 'Europe/Berlin')
+            name.write_text('x\nMONITOR_PORT=1')
+            self.assertIsNone(move.own_zone(link, name))
+
+    def test_the_folder_stays_and_what_was_in_it_is_kept_beside_it(self):
+        inode = self.folder.stat().st_ino
+        aside = self.put()
+        self.assertEqual(((self.folder / 'cluster.sqlite3').read_text(), self.names(self.folder), self.names(self.folder / 'jobs')), ('primary', ['cluster.sqlite3', 'jobs'], []))
+        self.assertEqual(((aside / 'cluster.sqlite3').read_text(), self.names(aside)), ('joined', ['cluster.sqlite3', 'jobs', 'only-since']))
+        self.assertEqual(self.folder.stat().st_ino, inode)
+        self.assertEqual(self.names(self.kept), ['cluster.sqlite3', 'jobs'])
+
+    def test_a_full_disk_leaves_it_as_it_was(self):
+        for broken in (lambda argv: '-joined-' in argv[-1], lambda argv: argv[2].startswith(str(self.kept))):
+            self.broken = broken
+            with self.assertRaises(self.move.Stop):
+                self.put()
+            self.assertEqual(((self.folder / 'cluster.sqlite3').read_text(), self.names(self.folder)), ('joined', ['cluster.sqlite3', 'jobs', 'only-since']))
+
+
 if __name__ == '__main__':
     unittest.main()

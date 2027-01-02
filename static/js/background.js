@@ -37,7 +37,7 @@ function write(v) {
     return { minutes: () => v.step === 1 ? '* * * * *' : `*/${v.step} * * * *`, hour: () => `${v.minute} * * * *`, day: () => `${m} ${h} * * *`,
         week: () => `${m} ${h} * * ${v.days.join() === '1,2,3,4,5' ? '1-5' : v.days.join()}`, month: () => `${m} ${h} ${v.day} * *` }[v.every]();
 }
-const clock = time => new Date(`2000-01-01T${time}`).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const clock = time => new Date(`2000-01-01T${time}`).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 function say(text) {
     const v = read(text);
     if (v.every === 'minutes') return v.step === 1 ? 'Every minute' : `Every ${v.step} minutes`;

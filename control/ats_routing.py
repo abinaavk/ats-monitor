@@ -244,6 +244,36 @@ def retry_after(exc):
     return None
 
 
+def _route(store, mapping):
+    """The mapping a delivery came in with, on the server the service runs on by now: a push that waited while its site was moved (or
+    its live copy took over) went to the old server, which refused it, and the new one never heard of it."""
+    with store.db() as db:
+        row = db.execute('SELECT server_id FROM routes WHERE repository=? COLLATE NOCASE AND service=? AND branch=?', (mapping['repository'], mapping['service'], mapping['branch'])).fetchone()
+    return dict(mapping, server_id=row['server_id']) if row else mapping
+
+
+def _changing(store, mapping):
+    """Whether the service is changing servers right now (moves.py, copies.py)."""
+    with store.db() as db:
+        tables = {r['name'] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        for table, states in (('service_moves', ('moving', 'forcing')), ('service_copies', ('switching', 'taking'))):
+            for row in db.execute('SELECT data FROM ' + table).fetchall() if table in tables else ():
+                one = json.loads(row['data'])
+                if one.get('state') in states and mapping['service'] in (one.get('names') or []) and \
+                        mapping['server_id'] in (one.get('from'), one.get('to'), one.get('primary'), one.get('secondary')):
+                    return True
+    return False
+
+
+async def _elsewhere(store, mapping, sleep):
+    """After a delivery that did not go live: wait for the end of a move, and say whether the push is worth another try because of it."""
+    moved = False
+    while await asyncio.to_thread(_changing, store, mapping):
+        moved = True
+        await sleep(BUSY_INTERVAL)
+    return moved or (await asyncio.to_thread(_route, store, mapping))['server_id'] != mapping['server_id']
+
+
 async def process(a, store, delivery, sleep=None, clock=time.monotonic):
     """Run one accepted delivery. A push that arrives while its service is being updated, or while its server is offline for a
     moment, waits and is run then: dropping it left the site on the previous code until somebody pushed again."""
@@ -256,8 +286,8 @@ async def process(a, store, delivery, sleep=None, clock=time.monotonic):
         _ACTIVE.discard(delivery)
 
 
-async def _process(a, store, delivery, sleep, clock):
-    give_up, event = clock() + RETRY_LIMIT, None
+async def _process(a, store, delivery, sleep, clock, again=0, event=None):
+    give_up = clock() + RETRY_LIMIT
     while True:
         with store.db() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -265,7 +295,7 @@ async def _process(a, store, delivery, sleep, clock):
             if not row:
                 return
             db.execute('UPDATE seen SET state=\'running\' WHERE scope=\'webhook\' AND nonce=?', (delivery,))
-        data = json.loads(row['result']); mapping = data['route']
+        data = json.loads(row['result']); mapping = _route(store, data['route'])
         ref, commit = (data.get('payload') or {}).get('ref'), (data.get('payload') or {}).get('after')
         job_id = server = None
         exact, note, checks = False, None, getattr(a, 'checks', None)
@@ -323,7 +353,7 @@ async def _process(a, store, delivery, sleep, clock):
             else:
                 result = await asyncio.to_thread(remote, server, {'kind': 'http', 'method': 'POST',
                     'path': '/api/manage/services/'+mapping['service']+'/action',
-                    'body': {'action': 'update'}, 'delivery': delivery,
+                    'body': {'action': 'update'}, 'delivery': f'{delivery}-{again}' if again else delivery,        # a server runs each one once
                     'actor': {'kind': 'webhook', 'name': 'Push to ' + mapping['repository'], 'via': 'webhook'},
                     'repository': mapping['repository'], 'branch': mapping['branch'],
                     'ref': ref, 'commit': commit, **({'exact': True} if exact else {})})
@@ -364,9 +394,21 @@ async def _process(a, store, delivery, sleep, clock):
         event = a.record_webhook_event(mapping['service'], 'push', ref, commit, status, message, delivery=delivery, signature='verified', server_id=mapping['server_id'])
     else:
         a.update_webhook_event(event, status, message)
+
+    async def send_on():
+        if again >= 3 or not await _elsewhere(store, mapping, sleep):
+            return False
+        a.update_webhook_event(event, 'waiting', f"{mapping['service']} changed servers meanwhile. Sending the push on")
+        with store.db() as db:
+            db.execute("UPDATE seen SET state='pending',result=? WHERE scope='webhook' AND nonce=?", (json.dumps(data), delivery))
+        return True
+    if status == 'failed' and server and not server['local'] and await send_on():
+        return await _process(a, store, delivery, sleep, clock, again + 1, event)
     a.finished(delivery, status, message)
     if status == 'dispatched' and job_id and isinstance(job_id, str) and re.fullmatch('[0-9a-f]{16}', job_id):
         final, text = await follow_remote_job(server, job_id)
+        if final in ('failed', 'busy') and await send_on():
+            return await _process(a, store, delivery, sleep, clock, again + 1, event)
         text = f'{text} · {note}' if note else text
         a.update_webhook_event(event, final, text)
         a.finished(delivery, final, text)

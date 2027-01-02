@@ -20,12 +20,14 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.text.format.DateFormat
 import com.abinaavk.atsmonitor.core.AlertFeed
 import com.abinaavk.atsmonitor.core.AlertMode
 import com.abinaavk.atsmonitor.core.AlertRounds
 import com.abinaavk.atsmonitor.core.Next
 import com.abinaavk.atsmonitor.core.Notice
 import com.abinaavk.atsmonitor.core.UrlConnectionTransport
+import java.util.Date
 import kotlin.concurrent.thread
 
 /**
@@ -91,7 +93,7 @@ object Alerts {
         answered()
         synchronized(settling) {                                 // the job and the service may come back at the same moment
             if (vault.readAlertKey() != key) return if (vault.readAlertKey() == null) Next.STOP else Next.ASK_AGAIN     // turned off or on again meanwhile
-            val step = AlertRounds(address.host).settle(vault.alertState, answer, System.currentTimeMillis(), online(context))
+            val step = AlertRounds(address.host) { DateFormat.getTimeFormat(context).format(Date(it)) }.settle(vault.alertState, answer, System.currentTimeMillis(), online(context))
             step.notices.forEach { show(context, it) }
             vault.alertState = step.state
             if (step.next == Next.STOP) vault.forgetAlertKey()

@@ -52,6 +52,14 @@ away = host.app.test_client()
 left = away.post('/api/app/login', json={'password': 'pw', 'lock': 'fingerprint'}, headers=H).get_json()
 away.post('/logout', headers={'Origin': 'http://localhost'})
 out['unlock_after_sign_out'] = host.app.test_client().post('/api/app/session', json={'credential': left['credential']}, headers=H).status_code
+# the same phone without its key (password instead of fingerprint) keeps its entry, with a new key
+phone = host.app.test_client()
+one = phone.post('/api/app/login', json={'password': 'pw', 'model': 'Pixel 9', 'lock': 'fingerprint'}, headers=H).get_json()
+two = phone.post('/api/app/login', json={'password': 'pw', 'model': 'Pixel 9', 'lock': 'fingerprint', 'device_id': one['device_id']}, headers=H).get_json()
+listed = [d['id'] for d in phone.get('/api/settings/devices').get_json()['devices'] if not d.get('revoked_at')]
+other = phone.post('/api/app/login', json={'password': 'pw', 'model': 'Pixel 9', 'lock': 'fingerprint', 'device_id': 'x' * 24}, headers=H).get_json()
+out['same_entry'] = [one['device_id'] == two['device_id'], one['credential'] == two['credential'], listed.count(one['device_id']), other['device_id'] == one['device_id'],
+                   host.app.test_client().post('/api/app/session', json={'credential': one['credential']}, headers=H).status_code]
 print('RESULT ' + json.dumps(out))
 '''
 
@@ -79,6 +87,7 @@ class AppAuthTests(unittest.TestCase):
         self.assertEqual(out['revoke'], 200)
         self.assertTrue(out['after_revoke'])
         self.assertEqual(out['unlock_after_sign_out'], 401)
+        self.assertEqual(out['same_entry'], [True, False, 1, False, 401])
 
 
 if __name__ == '__main__':

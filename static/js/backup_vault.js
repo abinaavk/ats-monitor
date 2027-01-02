@@ -90,10 +90,10 @@
         try {
             const { keys } = await call('/keys', 'POST', {}), text = keyText(keys), pre = el('pre', 'mg-pre bv-keys', text);
             const failed = keys.filter(k => k.error);
-            const file = el('a', 'term-btn', 'Save as a file'); file.download = 'ats-recovery-keys.txt'; file.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+            const file = button('Save as a file', () => atsSaveFile('ats-recovery-keys.txt', 'text/plain', text), 'term-btn');
             const copy = button('Copy', async () => { try { await navigator.clipboard.writeText(text); say('Copied. Paste it into your password manager.'); } catch { say('Copying was not allowed. Select the text instead.', true); } }, 'term-btn');
             const kept = button('I have kept them', async () => {
-                try { about.keys = await call('/keys/saved', 'POST', { keys: Object.fromEntries(keys.filter(k => k.key).map(k => [k.of, k.id])) }); URL.revokeObjectURL(file.href); box.replaceChildren(); keysNote(); say('Good. You can get them again any time.'); }
+                try { about.keys = await call('/keys/saved', 'POST', { keys: Object.fromEntries(keys.filter(k => k.key).map(k => [k.of, k.id])) }); box.replaceChildren(); keysNote(); say('Good. You can get them again any time.'); }
                 catch (e) { say(e.message, true); }
             }, 'term-btn srv-primary');
             const row = el('div', 'st-actions'); row.append(copy, file, kept);

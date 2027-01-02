@@ -64,7 +64,7 @@ try:
             cell = page.locator('.mg-row[data-name="web"] .mg-dep')
             check(cell.inner_text().strip() == '2h ago', f'{zone}: Last deploy says "2h ago" (shows "{cell.inner_text().strip()}")')
             # The tooltip's clock time is the browser's own local rendering of the real moment.
-            expected = page.evaluate("(iso) => new Date(iso).toLocaleString('en-GB', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'})", deployed.isoformat())
+            expected = page.evaluate("(iso) => new Date(iso).toLocaleString([], {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'})", deployed.isoformat())
             check(expected in (cell.get_attribute('title') or ''), f'{zone}: the tooltip shows {expected} ({cell.get_attribute("title")})')
             page.evaluate("openPanel('web')"); page.wait_for_selector('#mgLastDeploy', timeout=8000)
             panel = page.locator('#mgPanel').inner_text()
@@ -82,7 +82,7 @@ try:
         page.evaluate("document.querySelector('.nav-link[data-tab=activity]').click()")
         page.evaluate("document.querySelector('#actTabs [data-act-pane=audit]').click()")
         page.wait_for_selector('#auditList .vw-ev-t', timeout=8000)
-        local = lambda minutes: page.evaluate("(m) => new Date(Date.now() - m * 60000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})", minutes)
+        local = lambda minutes: page.evaluate("(m) => new Date(Date.now() - m * 60000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})", minutes)
         shown = page.evaluate("[...document.querySelectorAll('#auditList .vw-ev-t')].map(e => e.innerText.trim())")
         check(shown and shown[0] in (local(0), local(1)), f'Asia/Kolkata: a new audit entry shows the local time {local(0)} ({shown})')
         check(len(shown) > 1 and shown[1] in (local(1), local(2)), f'Asia/Kolkata: an older entry without a zone shows the local time too ({shown})')

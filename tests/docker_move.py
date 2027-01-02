@@ -291,8 +291,9 @@ ExecStart={sys.executable} {ATS}/app.py --daemon
                 return reply.status
         except urllib.error.HTTPError as error:
             return error.code
-        except OSError:
-            return None
+        except OSError as error:                          # what it was, and what the ATS said, or a failure here tells nothing
+            log = self.root / 'state' / 'ats.service.log'
+            return f'{error!r}\n{log.read_text()[-3000:] if log.exists() else ""}'
 
     def events(self):
         return dict(json.loads(self.inside("import json,sqlite3; print(json.dumps(sqlite3.connect('/data/control.sqlite3').execute('SELECT delivery,message FROM webhook_events').fetchall()))")))
@@ -309,7 +310,8 @@ ExecStart={sys.executable} {ATS}/app.py --daemon
         self.assertNotRegex(out, '[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}')                           # the code is not shown
         self.assertEqual(CLUSTER['Store'](self.registry).node()['role'], 'global')
         self.assertEqual(self.push(3), 202)                                                       # same address, same secret
-        self.until(lambda: 'gaiaserver' in self.events().get('push-3', ''), 'the push was not handed to the server that joined')
+        # Handed to the server that joined, which is the only one that can say this: it has no such site.
+        self.until(lambda: 'Service not found' in self.events().get('push-3', ''), 'the push was not handed to the server that joined')
         self.assertIn('Not found', urllib.request.build_opener(urllib.request.ProxyHandler({}), NoError()).open('http://127.0.0.1:9999/login', timeout=5).read().decode())
         self.assertIn('joined already', self.tool('join', '--yes', code=1))
         self.assertIn('primary Local again', self.tool('back', '--yes'))

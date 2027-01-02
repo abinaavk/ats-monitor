@@ -3,9 +3,6 @@ package com.abinaavk.atsmonitor.core
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * Alerts without a push service: the phone asks its own Monitor what is new, with a key that can do nothing else.
@@ -92,8 +89,8 @@ enum class Next { ASK_AGAIN, RETRY, STOP }
 
 data class AlertStep(val state: AlertState, val notices: List<Notice>, val next: Next)
 
-class AlertRounds(private val host: String, private val zone: ZoneId = ZoneId.systemDefault(), private val unreachableAfterMillis: Long = 14 * 60_000) {
-    private val clock = DateTimeFormatter.ofPattern("HH:mm")
+/** [clock] writes a time the way the phone shows it, with 12 or 24 hours. */
+class AlertRounds(private val host: String, private val unreachableAfterMillis: Long = 14 * 60_000, private val clock: (Long) -> String) {
 
     /** [online]: Android checked that the phone has the internet. Without it, silence says nothing about the Monitor. */
     fun settle(state: AlertState, answer: AlertAnswer, now: Long, online: Boolean): AlertStep = when (answer) {
@@ -118,7 +115,7 @@ class AlertRounds(private val host: String, private val zone: ZoneId = ZoneId.sy
                 else -> state.failingSince
             }
             if (online && !state.told && now - since >= unreachableAfterMillis) {
-                val at = clock.format(Instant.ofEpochMilli(since).atZone(zone))
+                val at = clock(since)
                 AlertStep(state.copy(failingSince = since, told = true), listOf(Notice(Notice.MONITOR, "Your Monitor does not answer",
                     "$host has not answered since $at. Until it does, no alerts reach this phone.", Notice.Level.PROBLEM, now)), Next.RETRY)
             } else AlertStep(state.copy(failingSince = since), emptyList(), Next.RETRY)

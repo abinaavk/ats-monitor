@@ -232,7 +232,7 @@ class MainActivity : FragmentActivity() {
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth())
             Text("The same as on the Monitor on the web. The owner needs only the password.", color = Muted, style = MaterialTheme.typography.bodySmall)
-            if (fingerprintReady()) {
+            if (fingerprintReady() && !model.registered) {            // a phone that is known keeps what Settings says
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(useFingerprint, { useFingerprint = !useFingerprint })
                     Text("Unlock with fingerprint next time", color = Ink)
@@ -284,7 +284,7 @@ class MainActivity : FragmentActivity() {
             Box(Modifier.padding(inner).fillMaxSize()) {
                 // The web view stays alive behind the native tabs, so a terminal or a running deploy keeps its page.
                 if (client != null) {
-                    MonitorWeb(client, sessionId, null, onSignInNeeded = { model.sessionRejected() }, onLeave = { finish() },
+                    MonitorWeb(client, sessionId, null, onSignInNeeded = { model.sessionRejected() }, onLeave = { finish() }, say = { model.say(it) },
                         modifier = Modifier.fillMaxSize())
                 }
                 when (tab) {

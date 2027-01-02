@@ -61,7 +61,38 @@ asyncio.run(scenario())
 with store.db() as db:
     out['events'] = [[r['result'], r['delivery']] for r in db.execute('SELECT result,delivery FROM webhook_events ORDER BY id')]
 
-# 2. an AI job whose process ended
+# 2. the site moves to another server: a push that waited, one the old server refuses while they change places, and one whose job fails there
+new = secrets.token_hex(16)
+store.redeem_join(store.make_join_code(10, None)[0], new, 'gaia', secrets.token_hex(32), None)
+def route(server):
+    with store.db() as db:
+        db.execute("INSERT INTO routes VALUES('me/shop',?,'shop','main',?) ON CONFLICT(repository) DO UPDATE SET server_id=excluded.server_id", (server, 'e' * 64))
+def moving(on):
+    with store.db() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS service_moves(id TEXT PRIMARY KEY, data TEXT)')
+        db.execute("INSERT OR REPLACE INTO service_moves VALUES('m',?)", (json.dumps({'state': 'moving' if on else 'moved', 'names': ['shop'], 'from': sid, 'to': new}),))
+went = []
+def remote(server, payload, timeout=None):
+    went.append([server['name'], payload['delivery']])
+    if server['id'] == sid:
+        return {'status': 409, 'body': {'ok': False, 'error': 'shop was moved to gaia'}} if payload['delivery'].startswith('m2') else {'status': 202, 'body': {'ok': True, 'data': {'job_id': '0' * 16}}}
+    return {'status': 202, 'body': {'ok': True, 'data': {'job_id': '1' * 16}}}
+ats_routing.remote = remote
+async def followed(server, job, **more):
+    return ('failed', 'changing places right now') if job == '0' * 16 else ('updated', 'On gaia: updated')
+ats_routing.follow_remote_job = followed
+async def sleep(seconds):
+    moving(False); route(new)                              # the move ends while the push waits
+for nonce, now in (('m1', new), ('m2', sid), ('m3', sid)):
+    route(now); moving(now == sid); delivery(nonce)
+    asyncio.run(ats_routing.process(hooks_runtime, store, nonce, sleep=sleep))
+route(sid); moving(False); delivery('m4')                  # a deploy that simply failed is not tried again
+asyncio.run(ats_routing.process(hooks_runtime, store, 'm4', sleep=sleep))
+out['went'], out['moved'] = went, {k: v for k, v in states().items() if k[0] == 'm'}
+with store.db() as db:
+    out['moved_events'] = [[r['result'], r['delivery']] for r in db.execute("SELECT result,delivery FROM webhook_events WHERE delivery LIKE 'm%' ORDER BY id")]
+
+# 3. an AI job whose process ended
 jid = store.ai_submit(sid, sid, 'services.list', {})
 with store.db() as db:
     db.execute("UPDATE ai_jobs SET state='running' WHERE id=?", (jid,))
@@ -86,6 +117,9 @@ class PushWaiting(unittest.TestCase):
         self.assertEqual(out['offline'], [3, 'dispatched'], out)
         self.assertEqual(out['restart'], [1, 'dispatched'], out)
         self.assertEqual(out['events'], [['dispatched', 'd1'], ['dispatched', 'd2']])            # one line each in the history
+        self.assertEqual(out['went'], [['gaia', 'm1'], ['pi', 'm2'], ['gaia', 'm2-1'], ['pi', 'm3'], ['gaia', 'm3-1'], ['pi', 'm4']])
+        self.assertEqual(out['moved'], {'m1': 'updated', 'm2': 'updated', 'm3': 'updated', 'm4': 'failed'})
+        self.assertEqual(out['moved_events'], [['updated', 'm1'], ['updated', 'm2'], ['updated', 'm3'], ['failed', 'm4']])          # still one line each
         self.assertEqual((out['fresh'], out['old']), ('running', ['failed', True, 'failed']))
 
 

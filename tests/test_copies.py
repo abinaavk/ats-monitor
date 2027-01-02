@@ -30,6 +30,7 @@ class Server:
         code, _ = store.make_join_code(10, None)
         self.id, self.key = secrets.token_hex(16), secrets.token_hex(32)
         store.redeem_join(code, self.id, name, self.key, None)
+        store.agent_exchange(self.id, [], 1)                                                  # it has a connection of its own
         Server.all[self.id] = self
 
     def other(self):
@@ -155,6 +156,12 @@ class Tests(unittest.TestCase):
 
     def ops(self, server):
         return [op for op, _ in server.calls if op not in ('status', 'check', 'room')]
+
+    def test_both_servers_need_a_connection_of_their_own(self):
+        with self.store.db() as db:
+            db.execute('DELETE FROM agent_seen')
+        told = self.ask('GET', f'/check?service=demo&from={self.home.id}&to={self.cloud.id}')['data']['problems']
+        self.assertEqual([x.split(' was added')[0] for x in told], ['home', 'cloud'])
 
     def test_the_servers_are_introduced_and_the_copy_is_made(self):
         s = self.begin()

@@ -109,7 +109,7 @@ function fmtAgo(iso) {
 }
 function fmtDate(iso) {
     const d = new Date(tsOf(iso));
-    return isNaN(d) ? String(iso || '—') : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return isNaN(d) ? String(iso || '—') : d.toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 function fmtUptime(s) {
     s = Math.max(0, Math.round(s || 0));
@@ -1747,10 +1747,7 @@ PANES.logs = {
         $('mgLogRefresh').addEventListener('click', () => { P.logs.first = true; loadLogs(true); });
         $('mgLogDl').addEventListener('click', () => {
             const L2 = P.logs; if (!L2.data) return;
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([L2.data.lines.join('\n') + '\n'], { type: 'text/plain' }));
-            a.download = `${P.name}-${L2.source.replace(':', '-')}.log`; document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+            atsSaveFile(`${P.name}-${L2.source.replace(':', '-')}.log`, 'text/plain', L2.data.lines.join('\n') + '\n');
         });
         $('mgLogClear').addEventListener('click', async () => {
             const src = P.logs.source;

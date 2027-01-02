@@ -6,7 +6,7 @@ import unittest
 from test_balance import run
 
 SCRIPT = r'''
-import json, os, re, secrets, sqlite3, sys, time, unittest
+import json, os, re, secrets, sqlite3, sys, time, unittest, unittest.mock
 sys.path.insert(0, os.environ['MONITOR_ROOT'])
 import app as host
 import balance, cluster_support, moves, ats_cluster, ats_notify
@@ -30,6 +30,7 @@ class Server:
         code, _ = store.make_join_code(10, None)
         self.id, self.key = secrets.token_hex(16), secrets.token_hex(32)
         store.redeem_join(code, self.id, name, self.key, None)
+        store.agent_exchange(self.id, [], 1)                                                  # it has a connection of its own
         Server.all[self.id] = self
 
     def ats(self, op, args):
@@ -118,6 +119,27 @@ class Tests(unittest.TestCase):
         self.assertEqual((m['state'], m['lines'], [s['state'] for s in m['steps']]), ('moving', ['Copying'], ['done', 'done', 'now', 'later', 'later']))
         self.assertEqual(self.ops(self.new), ['take'])                                      # looked at, not started again
 
+    def test_a_registry_that_was_busy_for_a_moment_does_not_stop_a_move_for_a_minute(self):
+        ident = self.begin()
+        before = moves.move(self.store, ident).get('looked')
+        with unittest.mock.patch.dict(moves.WORK, moving=unittest.mock.Mock(side_effect=sqlite3.OperationalError('database is locked'))):
+            moves.work_once(self.store, ident)
+        after = moves.move(self.store, ident)
+        self.assertEqual((after['state'], after.get('looked')), ('moving', before))
+
+    def test_a_server_without_a_connection_of_its_own_is_told_to_join_first(self):
+        # Added by address: it answers this Monitor, but what it asks the old server goes over a connection that only a joined one has.
+        with self.store.db() as db:
+            db.execute('DELETE FROM agent_seen WHERE server_id=?', (self.new.id,))
+        told = self.ask('GET', f'/check?service=demo&from={self.old.id}&to={self.new.id}')['data']['problems']
+        self.assertEqual(len(told), 1)
+        self.assertIn('sudo python3 app.py server join --monitor https://localhost', told[0])
+        self.assertIn('server join', self.ask('POST', '', {'service': 'demo', 'from': self.old.id, 'to': self.new.id}, 400)['error'])
+        with self.store.db() as db:
+            db.execute('INSERT INTO agent_seen VALUES(?,?,1)', (self.new.id, time.time() - 3600))
+        self.assertIn('not connected to this Monitor right now', self.ask('GET', f'/check?service=demo&from={self.old.id}&to={self.new.id}')['data']['problems'][0])
+        self.assertEqual(self.ask('GET', f'/check?service=demo&from={self.new.id}&to={self.old.id}')['data']['problems'], [])    # only the one that asks
+
     def test_what_the_monitor_keeps_for_a_site_goes_with_it(self):
         with self.store.db() as db:
             db.execute("INSERT INTO routes VALUES('o/r', ?, 'demo', 'main', ?)", (self.old.id, 'e' * 64))
@@ -126,6 +148,9 @@ class Tests(unittest.TestCase):
             db.execute("INSERT OR IGNORE INTO accounts(id,username) VALUES('p','p')")
             for kind, name in (('service', 'demo'), ('database', 'notes'), ('service', 'stays')):
                 db.execute("INSERT OR REPLACE INTO grants VALUES('p',?,?,?,'read')", (self.old.id, kind, name))
+            limited = [{'server': self.old.id, 'kind': kind, 'name': name} for kind, name in (('service', 'demo'), ('service', 'stays'), ('database', 'demo'))]
+            for ident, scope in (('k1', limited), ('k2', None)):
+                db.execute("INSERT OR REPLACE INTO api_keys(id,account_id,name,key_hash,modes,scope) VALUES(?,'p','k',?,'{}',?)", (ident, ident, json.dumps(scope) if scope else None))
         import central_backups
         with central_backups._store().db() as db:
             db.execute("INSERT INTO backup_plans(server_id,service,mode,interval_hours,retain) VALUES(?,'demo','server',24,7)", (self.old.id,))
@@ -140,6 +165,10 @@ class Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT server_id FROM backup_plans').fetchone()[0], self.new.id)
         with sqlite3.connect(os.environ['ATS_SECURITY_DB']) as db:
             self.assertEqual(dict(db.execute("SELECT name, server_id FROM grants WHERE account_id='p'")), {'demo': self.new.id, 'notes': self.new.id, 'stays': self.old.id})
+            keys = dict(db.execute("SELECT id, scope FROM api_keys WHERE account_id='p'"))
+        self.assertEqual([(x['server'], x['kind'], x['name']) for x in json.loads(keys['k1'])],
+                         [(self.new.id, 'service', 'demo'), (self.old.id, 'service', 'stays'), (self.old.id, 'database', 'demo')])
+        self.assertIsNone(keys['k2'])
         self.assertEqual(alerts[-1][0], 'A site was moved')
 
     def test_a_move_that_was_cut_off_is_started_again_with_the_same_id_a_few_times(self):
