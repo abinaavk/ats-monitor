@@ -206,6 +206,22 @@ def same_origin():
     return request.headers.get('Sec-Fetch-Site') not in ('cross-site', 'same-site') and (not origin or (urlsplit(origin).netloc == request.host and urlsplit(origin).scheme == expected_scheme))
 
 
+class LiveOrigin:
+    """Tells Socket.IO that this Monitor is an https site where it is one, as same_origin() does for everything else.
+
+    The live connections (the terminal, a shell in a container) compare the page's Origin with the scheme and host of the request.
+    The tunnel ends TLS, so the request itself arrives as http, and python-engineio no longer believes X-Forwarded-Proto: every
+    browser on https was refused. The host still has to be the same, and no header of the request decides anything here."""
+
+    def __init__(self, app, inner):
+        self.app, self.inner = app, inner
+
+    def __call__(self, environ, start_response):
+        if self.app.config['SESSION_COOKIE_SECURE'] and (environ.get('PATH_INFO') or '').startswith('/socket.io'):
+            environ['wsgi.url_scheme'] = 'https'
+        return self.inner(environ, start_response)
+
+
 def current_device_is_trusted():
     auth = g.auth
     return bool(auth and auth['trusted_until'] and auth['trusted_until'] > time.time())

@@ -43,8 +43,9 @@ def pwa_worker():
     response.headers['Cache-Control'] = 'no-cache'
     return response
 
-# FORCE async_mode to gevent for stability
+# FORCE async_mode to gevent for stability. None: only pages of this Monitor's own address may open a live connection.
 socketio = SocketIO(app, async_mode='gevent', cors_allowed_origins=None)
+app.wsgi_app = security.LiveOrigin(app, app.wsgi_app)
 
 # Docker management (REST blueprint + authenticated `docker exec` shell namespace)
 import docker_api
