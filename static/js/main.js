@@ -767,9 +767,9 @@ function refreshActive(force = false) {
 }
 
 setInterval(refreshActive, 5000);
-// fresh.js: a change is done. A part of Settings that asked for its own list again by itself is not asked for twice.
+// fresh.js: a change is done. A part of Settings that read its own list again by itself is not drawn twice, so what it says there stays.
 document.addEventListener('ats-changed', ({ detail }) => {
-    if (activeTab === 'settings') { if (detail.asked) window.atsFresh.read('settings'); if (!detail.again) refreshActive(); }
+    if (activeTab === 'settings') { if (detail.asked.has(window.settingsList())) window.atsFresh.read('settings'); if (!detail.again) refreshActive(); }
     else if (activeTab !== 'terminal') refreshActive(detail.again || undefined);
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshActive(); });

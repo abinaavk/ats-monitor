@@ -143,6 +143,8 @@ def pressed(browser, origin, ids):
     first = page.locator('.int-dns tbody tr').first.locator('td').nth(1).inner_text()
     page.locator('.int-dns tbody tr').first.get_by_role('button', name='Delete').click()
     soon(page, "name => document.querySelector('.int-dns tbody tr td:nth-child(2)').innerText !== name", 'a DNS record that was deleted is gone from the list', arg=first)
+    page.select_option('.int-dnshead select', index=1); page.evaluate("fetch('/api/made-up-change', { method: 'PUT' })"); page.wait_for_timeout(1200)
+    check(page.evaluate("document.querySelector('.int-dnshead select').selectedIndex") == 1, 'the domain that was chosen stays chosen')
     page.evaluate("document.querySelector('#intGitUrl').closest('details')?.setAttribute('open', '')")
     page.locator('#intGitUrl').fill('https://git.half-typed.example'); page.evaluate("fetch('/api/made-up-change', { method: 'PUT' })"); page.wait_for_timeout(1200)
     check(page.locator('#intGitUrl').input_value() == 'https://git.half-typed.example', 'what is half typed stays when something else changes')

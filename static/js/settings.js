@@ -105,6 +105,10 @@ function fill(name) {
     if(name==='copies') window.atsCopies?.load();
 }
 const current = () => document.querySelector('#tab-settings [data-settings].active')?.dataset.settings || 'servers';
+// The answer a section is drawn from. One with several lists has none here.
+const LISTS = { general: '/api/manage/settings', servers: '/api/servers', alerts: '/api/servers', account: '/api/settings/devices', devices: '/api/settings/devices', people: '/api/accounts',
+    ai: '/api/ai-access', api: '/api/keys', move: '/api/moves', balance: '/api/balance', copies: '/api/copies' };
+window.settingsList = () => LISTS[current()];
 let hostLoadedAt = 0;
 window.fetchSettings = async function(force=false, auto=false) {       // auto: nobody pressed the button, so what is half typed stays
     // This server's figures are read when they are first shown, not at page load.
