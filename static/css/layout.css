@@ -235,7 +235,8 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     .mg-row .c-status, .mg-row .c-res, .mg-row .c-quick { justify-self: end; }
     .mg-row .c-port, .mg-row .c-auto { display: none; }
     .mg-row .c-res, .mg-row .c-dep { padding: 0; margin: 0; border: 0; }
-    .mg-row .c-res::before, .mg-row .c-dep::before { content: none; }
+    .mg-row .c-res::before { content: none; }
+    .mg-row .c-dep::before { content: 'Deployed'; color: var(--text-3); margin-right: 0.35em; }          /* "never" or "2h ago" alone did not say of what */
     .mg-row .c-quick { grid-area: quick; display: flex; gap: 6px; justify-self: stretch; }
     .mg-row .c-quick .term-btn { flex: 1; margin: 0; }
 }

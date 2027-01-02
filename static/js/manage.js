@@ -100,7 +100,7 @@ function repoShort(url) {
     return String(url || '').replace(/^ats-app:/, 'App store: ').replace(/^https?:\/\/(?:[^@/]*@)?/, '').replace(/^git@([^:]+):/, '$1/').replace(/\.git$/, '');
 }
 const RT = { python: 'Python', node: 'Node', static: 'Static site', docker: 'Docker', compose: 'Docker Compose', next: 'Next.js' };
-const rtBadge = r => `<span class="mg-rt">${esc(RT[r] || r || '—')}</span>`;
+const rtBadge = r => r ? `<span class="mg-rt">${esc(RT[r] || r)}</span>` : '<span class="mg-muted">—</span>';          // no runtime known: a dash, not an empty badge
 
 function stInfo(s) {
     switch (s.status) {
@@ -1328,7 +1328,7 @@ PANES.overview = {
                 <section>
                     <div class="sec-label">Service</div>
                     ${dl([['Runtime', esc(RT[d.runtime] || d.runtime)],
-                        ['Port', num(d.port) + (d.docker ? ' &rarr; container ' + num(d.docker.container_port) : d.compose ? ` &rarr; <code>${esc(d.compose.web)}</code> ` + num(d.compose.port) : '')], ['Path', `<code>${esc(d.path)}</code>`],
+                        ['Port', num(d.port) + (d.docker ? ' &rarr; container ' + num(d.docker.container_port) : d.compose ? ` &rarr; <code>${esc(d.compose.web)}</code> ` + num(d.compose.port) : '')], ['Path', d.path ? `<code>${esc(d.path)}</code>` : '—'],
                         d.build_command ? ['Build', `<code>${esc(d.build_command)}</code>`] : null, d.start_command ? ['Start', `<code>${esc(d.start_command)}</code>`] : null,
                         d.runtime === 'static' ? ['Serves', d.static_dir && d.static_dir !== '.' ? `the folder <code>${esc(d.static_dir)}</code>` : 'the repository as it is'] : null, d.app_server === 'asgi' ? ['Server', 'ASGI (uvicorn workers)'] : null,
                         ['Resources', [d.workers != null && d.runtime !== 'compose' ? `${d.workers} workers` : '', d.max_memory_mb != null ? fmtMem(d.max_memory_mb) : '', d.cpu_quota != null ? `${d.cpu_quota}% CPU` : ''].filter(Boolean).join(', ') + (d.runtime === 'compose' ? ' for each container' : '') || '—'], ['Updates', d.auto_update ? 'automatic on push' : 'manual only'],

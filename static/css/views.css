@@ -15,7 +15,7 @@
 .vw-kpi-l { color: var(--text-3); }
 .vw-kpi-v { line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vw-kpi-v small { color: var(--text-3); margin-left: 2px; }
-.vw-kpi-s { color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.1em; }
+.vw-kpi-s { color: var(--text-3); min-height: 1.1em; overflow-wrap: anywhere; }          /* whole, on two lines if need be: the temperature came last and was the part cut off */
 .vw-kpi.ok .vw-kpi-v { color: var(--ok); }
 .vw-kpi.warn .vw-kpi-v { color: var(--warn); }
 .vw-kpi.bad .vw-kpi-v { color: var(--bad); }
