@@ -68,9 +68,7 @@ STUB = textwrap.dedent('''
     if op == "services.list":
         data = {"services": [{"name": "alpha", "status": "active"}]}
     elif op == "system.dependencies":
-        data = {"git": {"ok": True, "version": "2.43"}, "docker_access": {"ok": False}}
-    elif op == "docker.info":
-        data = {"available": True, "version": "27", "access": False, "hint": "add user to docker group"}
+        data = {"git": {"ok": True, "version": "2.43"}, "docker": {"ok": True, "version": "27"}, "docker_access": {"ok": False, "hint": "add user to docker group"}}
     else:
         data = {"op": op, "args": args}
     out({"t": "log", "m": "hello"})
@@ -504,11 +502,11 @@ class TestBridge(Base):
         self.assertEqual(call['argv'], ['--api', 'services.config.set'])
         self.assertEqual(json.loads(call['stdin']), {'port': 8100, 'name': 'alpha'})
 
-    def test_dependencies_merges_docker_info(self):
+    def test_dependencies_say_how_docker_is_in_one_question(self):
         d = self.j(self.c.get('/api/manage/dependencies'))['data']
         self.assertTrue(d['dependencies']['git']['ok'])
-        self.assertFalse(d['docker']['access'])
-        self.assertEqual([c['argv'][1] for c in self.calls()], ['system.dependencies', 'docker.info'])
+        self.assertEqual(d['docker'], {'available': True, 'version': '27', 'access': False, 'hint': 'add user to docker group'})
+        self.assertEqual([c['argv'][1] for c in self.calls()], ['system.dependencies'])
 
     def test_error_code_mapping(self):
         table = {'validation': 400, 'notfound': 404, 'conflict': 409, 'busy': 409, 'unsupported': 422,

@@ -43,7 +43,11 @@
         const err = live?.error || server.error;
         if (status === 'down' && err) { const why = el('div', 'fleet-why', err); why.title = err; state.append(why); }
         const flags = el('div', 'fleet-flags');
-        if (metrics?.failed?.length) { const f = el('span', 'srv-badge', `${metrics.failed.length} failed service${metrics.failed.length === 1 ? '' : 's'}`); f.dataset.tone = 'warn'; f.title = metrics.failed.join(', '); flags.append(f); }
+        if (metrics?.failed?.length) {
+            // Every program of the machine that systemd reports as failed, so it says which: Services counts only what ATS runs.
+            const [one, ...rest] = metrics.failed, f = el('span', 'srv-badge', `Failed: ${one.replace(/\.service$/, '')}${rest.length ? ` and ${rest.length} more` : ''}`);
+            f.dataset.tone = 'warn'; f.title = `Failed on the server itself: ${metrics.failed.join(', ')}. Services counts only the services that ATS runs.`; flags.append(f);
+        }
         if (metrics?.missing?.length) { const f = el('span', 'srv-badge', `${metrics.missing.length} disk${metrics.missing.length === 1 ? '' : 's'} not mounted`); f.dataset.tone = 'bad'; f.title = metrics.missing.join(', '); flags.append(f); }
         if (metrics?.disk_health?.length) { const f = el('span', 'srv-badge', `${metrics.disk_health.length} disk health problem${metrics.disk_health.length === 1 ? '' : 's'}`); f.dataset.tone = 'bad'; f.title = metrics.disk_health.join('\n'); flags.append(f); }
         if (metrics?.alerts?.length) { const f = el('span', 'srv-badge', `${metrics.alerts.length} problem${metrics.alerts.length === 1 ? '' : 's'}`); f.dataset.tone = 'bad'; f.title = metrics.alerts.map(a => `${a.kind}: ${a.name} — ${a.message}`).join('\n'); flags.append(f); }
