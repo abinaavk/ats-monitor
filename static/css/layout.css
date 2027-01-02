@@ -208,7 +208,7 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
 @media (min-width: 901px) and (max-width: 1100px) {
     /* too narrow for the table: two lines a service, in the same columns all the way down */
     .mg-table tbody { display: grid; gap: 8px; }
-    .mg-row { grid-template-columns: minmax(0, 1.2fr) 84px minmax(0, 1fr) 136px 160px; grid-template-areas: "name dom dom status quick" "name rt dep res quick"; gap: 4px 12px; align-items: center; padding: 10px 14px; }
+    .mg-row { grid-template-columns: minmax(0, 1.2fr) 116px minmax(0, 1fr) 130px 160px; grid-template-areas: "name dom dom status quick" "name rt dep res quick"; gap: 4px 12px; align-items: center; padding: 10px 14px; }
     .mg-row .c-port, .mg-row .c-auto { display: none; } .mg-row .c-rt { display: block; }          /* the first two are on the service's own page */
     .mg-row .c-status, .mg-row .c-rt, .mg-row .c-res { justify-self: start; }
     .mg-row .c-res, .mg-row .c-dep { padding: 0; margin: 0; border: 0; }
@@ -252,7 +252,7 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
 .mg-ph-top { align-items: center; }
 #mgPanel .mg-acts { margin: 0; flex: none; }
 .mg-cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)) !important; }
-@media (min-width: 901px) { .mg-cols .mg-dl { grid-template-columns: 6.5rem minmax(0, 1fr); } }          /* three beside each other: the longest state still fits */
+@media (min-width: 901px) { #mgPanel .mg-cols .mg-dl { grid-template-columns: 6rem minmax(0, 1fr); } }          /* three beside each other: the longest state still fits */
 @media (min-width: 901px) {
     /* the heading over both; the sections on the left, the open one beside them */
     #mgPanel[open] { display: grid; grid-template: "head head" auto "tabs body" minmax(0, 1fr) / 184px minmax(0, 1fr); }
@@ -299,7 +299,7 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     .mg-logrow .term-btn { padding-inline: 12px; }
 }
 
-@media (max-width: 359px) { #mgPanel .mg-acts .mg-lg { padding-inline: 2px; letter-spacing: -0.01em; } #mgPanel .mg-acts .mg-more > summary { padding-inline: 8px; } }
+@media (max-width: 359px) { #mgPanel .mg-acts .mg-lg { padding-inline: 2px; letter-spacing: -0.01em; flex-shrink: 0; } #mgPanel .mg-acts .mg-more > summary { padding-inline: 8px; } }
 
 /* ═════════ Activity ═════════ */
 .vw-subtabs { display: flex; margin-bottom: 12px; }
