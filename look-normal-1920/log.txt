@@ -1,0 +1,236 @@
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/pwa.css?v=dbbbcc34af39 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/rules.css?v=7f1d0ba52471 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/style.css?v=ca800c4d4802 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/pwa.js?v=72d6d16393f1 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "[32mPOST /login HTTP/1.1[0m" 302 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/style.css?v=ca800c4d4802 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/settings.css?v=a257d9e23f8d HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/manage.css?v=599a7a1ce015 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/accounts.css?v=5f7f2c413774 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/ai_access.css?v=129160fe562c HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/servers.css?v=6c2be1acd17b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/system.css?v=fa24e6d449bd HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/views.css?v=a62cfe2b1853 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/visits.css?v=26456e17cce2 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/databases.css?v=8e5d28680680 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/ai.css?v=f6e8d263359b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/vendor/xterm.css?v=832f3f2c603b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/pwa.css?v=dbbbcc34af39 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/rules.css?v=7f1d0ba52471 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/css/layout.css?v=134b4582ed1d HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/vendor/xterm-addon-fit.js?v=10f3194c5f17 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/secret.js?v=39c59e4ea56d HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/when.js?v=5e73c2fd8255 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/fresh.js?v=6c10fb507883 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/vendor/socket.io.min.js?v=83df4abc7eec HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/servers.js?v=db2f3268d315 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/access.js?v=7c91de1a5d5f HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/versions.js?v=4763e5067e9e HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/vendor/xterm.js?v=f0aea0f75f48 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/fleet.js?v=5f0e7e99684b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/outside.js?v=ca5faa46ba2a HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/views.js?v=6a893ca993b7 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/pack.js?v=6bb4b4755383 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/main.js?v=37478d90a9ff HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/docker.js?v=a579a64b3d79 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/background.js?v=eb4824cab44b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/private.js?v=c3bb657cea28 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/store.js?v=0d743deecffe HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/previews.js?v=0b02dbb5fbd6 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/visits.js?v=688e56440a47 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/databases.js?v=3155f10678b6 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/linux.js?v=d8b167a7a4eb HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/docker_space.js?v=c0123a6ac0ec HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/soon.js?v=9a4fde5bdbb2 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/manage.js?v=a023011daf07 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/tables.js?v=9cb616b2bb28 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/github.js?v=1dc6fc22decf HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/settings.js?v=d02e1880bc32 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/ai_access.js?v=b6c219197093 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/people.js?v=21270fa698a5 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/ai_sessions.js?v=572113f94b9f HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/control.js?v=e540009dd787 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/integrations.js?v=3fc37a58f351 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/api_access.js?v=fa07b6715959 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/pushes.js?v=49b1c547e437 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/fulllog.js?v=8d02adc19160 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/balance.js?v=245f23c7bb04 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/moves.js?v=94589ad045f0 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/backup_vault.js?v=75cd64971556 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/copies.js?v=6322427f0f00 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/icons/icon-192.png?v=e42fd95ee640 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/pwa.js?v=72d6d16393f1 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /static/js/layout.js?v=45428d4bcbaf HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/registry-backup HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/alerts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/servers/3aeeb1c3858a45ae9c0bb889b94b78a4/health HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/keys/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/ai-access/pending HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/servers/cb31eaf26958443499175889b3d3975d/health HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/versions HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/fleet HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/mutes HTTP/1.1" 200 -
+PASS 1920px, normal: overview 
+PASS 1920px, normal: services 
+PASS 1920px, normal: service-overview 
+PASS 1920px, normal: service-logs 
+127.0.0.1 - - [02/Jan/2027 08:14:31] "GET /api/versions HTTP/1.1" 200 -
+PASS 1920px, normal: service-visits 
+PASS 1920px, normal: service-config 
+PASS 1920px, normal: service-hook 
+PASS 1920px, normal: service-private 
+PASS 1920px, normal: service-jobs 
+PASS 1920px, normal: service-operations 
+PASS 1920px, normal: service-backups 
+PASS 1920px, normal: service-tests 
+PASS 1920px, normal: deploy 
+PASS 1920px, normal: store 
+127.0.0.1 - - [02/Jan/2027 08:14:40] "GET /api/keys/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:40] "GET /api/ai-access/pending HTTP/1.1" 200 -
+PASS 1920px, normal: ai 
+127.0.0.1 - - [02/Jan/2027 08:14:41] "GET /socket.io/?server=3aeeb1c3858a45ae9c0bb889b94b78a4&EIO=4&transport=polling&t=QBLTnWx HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:41] "[35m[1mGET /socket.io/?server=3aeeb1c3858a45ae9c0bb889b94b78a4&EIO=4&transport=websocket&sid=WW57q6odmZn9WqFbAAAA HTTP/1.1[0m" 500 -
+Error on request:
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/werkzeug/serving.py", line 374, in run_wsgi
+    execute(self.server.app)
+    ~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/werkzeug/serving.py", line 335, in execute
+    application_iter = app(environ, start_response)
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/flask/app.py", line 1536, in __call__
+    return self.wsgi_app(environ, start_response)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/flask_socketio/__init__.py", line 42, in __call__
+    return super().__call__(environ, start_response)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/engineio/middleware.py", line 63, in __call__
+    return self.engineio_app.handle_request(environ, start_response)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/socketio/server.py", line 447, in handle_request
+    return self.eio.handle_request(environ, start_response)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/engineio/server.py", line 295, in handle_request
+    packets = socket.handle_get_request(
+              ^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/engineio/socket.py", line 92, in handle_get_request
+    return getattr(self, '_upgrade_' + transport)(environ,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/engineio/socket.py", line 153, in _upgrade_websocket
+    return ws(environ, start_response)
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/engineio/async_drivers/gevent.py", line 54, in __call__
+    raise RuntimeError('The gevent-websocket server is not '
+RuntimeError: The gevent-websocket server is not configured appropriately. See the Deployment section of the documentation for more information.
+127.0.0.1 - - [02/Jan/2027 08:14:41] "POST /socket.io/?server=3aeeb1c3858a45ae9c0bb889b94b78a4&EIO=4&transport=polling&t=QBLTnXQ&sid=WW57q6odmZn9WqFbAAAA HTTP/1.1" 200 -
+PASS 1920px, normal: terminal 
+PASS 1920px, normal: activity-full 
+PASS 1920px, normal: activity-alerts 
+PASS 1920px, normal: activity-audit 
+PASS 1920px, normal: activity-atslog 
+PASS 1920px, normal: activity-seclog 
+PASS 1920px, normal: activity-tables 
+PASS 1920px, normal: databases 
+PASS 1920px, normal: docker-containers 
+PASS 1920px, normal: docker-images 
+PASS 1920px, normal: docker-volumes 
+PASS 1920px, normal: docker-networks 
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/settings/devices HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/settings HTTP/1.1" 200 -
+PASS 1920px, normal: settings 
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/alerts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/registry-backup HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/fleet HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/servers/cb31eaf26958443499175889b3d3975d/health HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:50] "GET /api/auth/status HTTP/1.1" 200 -
+PASS 1920px, normal: settings-servers 
+127.0.0.1 - - [02/Jan/2027 08:14:51] "GET /api/auth/status HTTP/1.1" 200 -
+PASS 1920px, normal: settings-general 
+127.0.0.1 - - [02/Jan/2027 08:14:52] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:52] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:52] "GET /api/registry-backup HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:52] "GET /api/alerts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:52] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:52] "GET /api/servers/cb31eaf26958443499175889b3d3975d/health HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:52] "GET /api/fleet HTTP/1.1" 200 -
+PASS 1920px, normal: settings-alerts 
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/alerts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/fleet HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/registry-backup HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/servers/cb31eaf26958443499175889b3d3975d/health HTTP/1.1" 200 -
+PASS 1920px, normal: settings-backups 
+127.0.0.1 - - [02/Jan/2027 08:14:55] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:55] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:55] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:55] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:55] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:55] "GET /api/ai-access/pending HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:55] "GET /api/keys/waiting HTTP/1.1" 200 -
+PASS 1920px, normal: settings-integrations 
+127.0.0.1 - - [02/Jan/2027 08:14:57] "GET /api/auth/status HTTP/1.1" 200 -
+PASS 1920px, normal: settings-appearance 
+127.0.0.1 - - [02/Jan/2027 08:14:59] "GET /api/auth/status HTTP/1.1" 200 -
+PASS 1920px, normal: settings-move 
+127.0.0.1 - - [02/Jan/2027 08:15:00] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:00] "GET /api/auth/status HTTP/1.1" 200 -
+PASS 1920px, normal: settings-balance 
+127.0.0.1 - - [02/Jan/2027 08:15:02] "GET /api/auth/status HTTP/1.1" 200 -
+PASS 1920px, normal: settings-copies 
+127.0.0.1 - - [02/Jan/2027 08:15:03] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:03] "GET /api/accounts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:03] "GET /api/servers HTTP/1.1" 200 -
+PASS 1920px, normal: settings-people 
+127.0.0.1 - - [02/Jan/2027 08:15:05] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:05] "GET /api/ai-access?server=3aeeb1c3858a45ae9c0bb889b94b78a4 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:05] "GET /api/auth/status HTTP/1.1" 200 -
+PASS 1920px, normal: settings-ai 
+127.0.0.1 - - [02/Jan/2027 08:15:06] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:06] "GET /api/keys HTTP/1.1" 200 -
+PASS 1920px, normal: settings-api 
+127.0.0.1 - - [02/Jan/2027 08:15:08] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:08] "GET /api/auth/status HTTP/1.1" 200 -
+PASS 1920px, normal: settings-account 
+127.0.0.1 - - [02/Jan/2027 08:15:09] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:09] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:09] "GET /api/settings/devices HTTP/1.1" 200 -
+PASS 1920px, normal: settings-devices 
+127.0.0.1 - - [02/Jan/2027 08:15:10] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:10] "GET /api/ai-access/pending HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:10] "GET /api/keys/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:11] "GET /api/auth/status HTTP/1.1" 200 -
+PASS 1920px, normal: tunnels 
+127.0.0.1 - - [02/Jan/2027 08:15:11] "GET /api/auth/status HTTP/1.1" 200 -
+PASS 1920px, normal: host-settings 
+127.0.0.1 - - [02/Jan/2027 08:15:12] "GET /api/fleet HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:12] "GET /api/mutes HTTP/1.1" 200 -
+PASS 1920px, normal: find 
+PASS 1920px, normal: no script errors []
+  asked and not made up: ['/api/accounts (asked from the real one)', '/api/ai-access (asked from the real one)', '/api/ai-access/pending (asked from the real one)', '/api/alerts (asked from the real one)', '/api/auth/status (asked from the real one)', '/api/keys (asked from the real one)', '/api/keys/waiting (asked from the real one)', '/api/mutes (asked from the real one)', '/api/registry-backup (asked from the real one)', '/api/servers/3aeeb1c3858a45ae9c0bb889b94b78a4/health (asked from the real one)', '/api/servers/cb31eaf26958443499175889b3d3975d/health (asked from the real one)', '/api/settings (asked from the real one)', '/api/settings/devices (asked from the real one)', '/api/versions (asked from the real one)']
+PASS 1920px: every badge looks the same 
+PASS 1920px: every button looks the same 
+PASS 1920px: every card title looks the same 
+PASS 1920px: every choice looks the same 
+PASS 1920px: every code field looks the same 
+PASS 1920px: every field looks the same 
+PASS 1920px: every field label looks the same 
+PASS 1920px: every hint looks the same 
+PASS 1920px: every section title looks the same 
+PASS 1920px: every state looks the same 
+PASS 1920px: every tab of a service looks the same 
+PASS 1920px: every table cell looks the same 
+PASS 1920px: every table head looks the same 
+PASS 1920px: few sizes of text in all ['8px', '12px', '13px', '14px', '15px', '18px', '24px']
+   {"IBM Plex Sans 14px 500": "overview: a.skip \"Skip to content\"", "IBM Plex Sans 15px 600": "overview: div.brand-name \"ATS Monitor\"", "IBM Plex Sans 14px 400": "overview: div.brand-host \"Global\"", "IBM Plex Sans 12px 500": "overview: label \"Target server\"", "IBM Plex Sans 13px 400": "overview: span#activeServerStatus \"Online\"", "IBM Plex Sans 24px 600": "overview: h1#pageTitle.page-title \"Overview\"", "IBM Plex Sans 18px 600": "overview: h2#ovStatusTitle \"2 errors \u00b7 4 warnings\"", "IBM Plex Sans 14px 600": "overview: b \"Home server\"", "IBM Plex Mono 13px 400": "overview: code \"v1.0.0\"", "IBM Plex Sans 13px 600": "overview: b \"31%\"", "IBM Plex Sans 8px 500": "services: i \"\u25bc\"", "IBM Plex Mono 14px 400": "activity-alerts: span \"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\""}
+ALL PASSED

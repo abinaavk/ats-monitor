@@ -1,0 +1,32 @@
+PASS the page says that there is no live copy yet
+[2027-01-02 08:15:12,414] WARNING in servers_api: servers_api health failed: gaiaserver has not collected the request: its ATS is not connected to this Monitor. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+[2027-01-02 08:15:12,434] WARNING in servers_api: servers_api health failed: server-2 has not collected the request: its ATS is not connected to this Monitor. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+[2027-01-02 08:15:12,446] WARNING in servers_api: servers_api health failed: gaiaserver has not collected the request: its ATS is not connected to this Monitor. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+PASS both servers are asked, and what they say is shown as text
+PASS safe mode is chosen unless somebody changes it
+PASS a site with files does not switch by itself unless somebody wants that, and it says why
+PASS the question before it starts says what happens
+PASS both servers are shown with their part
+PASS switching by itself asks when something can be missing, and says who has not heard it
+PASS both servers hear it
+PASS the page says that nobody decides while the Monitor is off
+PASS and warns when it runs on one of the servers
+PASS a missing permission is said by name, with where to add it
+PASS the backup is on, and the server that cannot use it is named
+PASS it can be turned off, and nothing stays at Cloudflare
+PASS and only a person decides again
+PASS changing the mode says what it means
+PASS the two change places
+PASS nobody can change places while the copy is catching up
+PASS taking over is not offered while the primary answers
+PASS when the primary is gone, taking over needs the name typed
+PASS the old data of the server that came back is mentioned
+PASS nothing is wider than a phone
+PASS every control is large enough to touch []
+PASS and it can be stopped
+PASS a Compose app does not switch by itself unless somebody wants that, and it says why
+PASS it shows from when the last whole copy is, and how long the app stood still
+PASS who lets the second server take over reads what will be missing
+PASS nothing is wider than a phone here either
+PASS no script errors []
+28/28 passed

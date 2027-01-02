@@ -1,0 +1,29 @@
+[2027-01-02 08:14:47,047] WARNING in servers_api: servers_api health failed: server-2 is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+[2027-01-02 08:14:47,056] WARNING in servers_api: servers_api health failed: server-3 is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+[2027-01-02 08:14:47,071] WARNING in servers_api: servers_api health failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+[2027-01-02 08:14:47,095] WARNING in servers_api: servers_api health failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+[2027-01-02 08:14:47,104] WARNING in servers_api: servers_api selected target failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+[2027-01-02 08:14:47,111] WARNING in servers_api: servers_api selected target failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+PASS an empty list says so
+PASS nothing can start before a site is chosen
+PASS local data is a clear warning with where it was found
+PASS text from a site is shown as text, never as HTML
+PASS a site with local data cannot start on the servers alone
+[2027-01-02 08:14:48,459] WARNING in servers_api: servers_api selected target failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+PASS it can once the warning is accepted
+PASS starting names the servers it is about to change
+[2027-01-02 08:14:48,735] WARNING in servers_api: servers_api selected target failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+PASS each copy shows its health, version and whether it takes visitors
+PASS the data warning stays on the site
+[2027-01-02 08:14:49,371] WARNING in servers_api: servers_api selected target failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+PASS a failing copy with another version shows both
+[2027-01-02 08:14:50,512] WARNING in servers_api: servers_api selected target failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+PASS another server can be added
+[2027-01-02 08:14:51,092] WARNING in servers_api: servers_api selected target failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+PASS a server can be taken out and put back
+[2027-01-02 08:14:51,957] WARNING in servers_api: servers_api selected target failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+PASS nothing is cut off on a phone
+PASS every control is big enough to tap  []
+[2027-01-02 08:14:52,623] WARNING in servers_api: servers_api selected target failed: gaiaserver is not connected: its ATS has not reached this Monitor in the last 75 seconds. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+PASS stopping leaves the site on its main server
+PASS no script errors  []

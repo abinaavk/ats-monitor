@@ -1,0 +1,12 @@
+0 browser_linux 15s
+0 browser_logs 8s
+0 browser_loading 76s
+0 browser_mobile 55s
+0 browser_moves 27s
+0 browser_outside 9s
+0 browser_overview_status 11s
+0 browser_pairing 8s
+0 browser_password 6s
+0 browser_navigation 72s
+0 browser_private 21s
+0 browser_layout 232s

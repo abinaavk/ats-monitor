@@ -1,0 +1,20 @@
+PASS a direct link opens the section, and it says that nothing is being moved
+PASS nothing can be started before a site and a server are chosen
+[2027-01-02 08:15:49,443] WARNING in servers_api: servers_api health failed: gaiaserver has not collected the request: its ATS is not connected to this Monitor. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+[2027-01-02 08:15:49,449] WARNING in servers_api: servers_api health failed: gaiaserver has not collected the request: its ATS is not connected to this Monitor. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+[2027-01-02 08:15:49,552] WARNING in servers_api: servers_api health failed: server-2 has not collected the request: its ATS is not connected to this Monitor. Check that the ATS daemon is running there ("server doctor"). [unavailable]
+PASS the only other server is chosen by itself, both are asked, and it says what goes along
+PASS text from a server is shown as text
+PASS the question before it starts says what happens
+PASS it shows the step it is at
+PASS giving up the old server needs the name typed
+PASS a failed move says where the site runs, with Try again and Cancel
+PASS afterwards it says how long the site was away and that there is a way back
+PASS the old copy cannot be deleted before the name is typed
+PASS not with a part of it either
+PASS what is typed stays while the page refreshes itself
+PASS nothing is wider than a phone
+PASS every control is large enough to touch []
+PASS and once it is deleted the move is gone from the list
+PASS no script errors []
+16/16 passed

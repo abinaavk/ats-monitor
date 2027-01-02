@@ -1,0 +1,262 @@
+127.0.0.1 - - [02/Jan/2027 08:14:23] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:23] "[32mPOST /login HTTP/1.1[0m" 302 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/settings.css?v=a257d9e23f8d HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/style.css?v=ca800c4d4802 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/manage.css?v=599a7a1ce015 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/ai_access.css?v=129160fe562c HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/accounts.css?v=5f7f2c413774 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/servers.css?v=6c2be1acd17b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/system.css?v=fa24e6d449bd HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/views.css?v=a62cfe2b1853 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/ai.css?v=f6e8d263359b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/databases.css?v=8e5d28680680 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/visits.css?v=26456e17cce2 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/pwa.css?v=dbbbcc34af39 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/vendor/xterm.css?v=832f3f2c603b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/layout.css?v=134b4582ed1d HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/css/rules.css?v=7f1d0ba52471 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/vendor/xterm-addon-fit.js?v=10f3194c5f17 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/fresh.js?v=6c10fb507883 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/when.js?v=5e73c2fd8255 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/secret.js?v=39c59e4ea56d HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/vendor/socket.io.min.js?v=83df4abc7eec HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/vendor/xterm.js?v=f0aea0f75f48 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/servers.js?v=db2f3268d315 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/access.js?v=7c91de1a5d5f HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/versions.js?v=4763e5067e9e HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/fleet.js?v=5f0e7e99684b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/outside.js?v=ca5faa46ba2a HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/pack.js?v=6bb4b4755383 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/views.js?v=6a893ca993b7 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/docker.js?v=a579a64b3d79 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/main.js?v=37478d90a9ff HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/previews.js?v=0b02dbb5fbd6 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/private.js?v=c3bb657cea28 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/background.js?v=eb4824cab44b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/manage.js?v=a023011daf07 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/docker_space.js?v=c0123a6ac0ec HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/store.js?v=0d743deecffe HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/visits.js?v=688e56440a47 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/databases.js?v=3155f10678b6 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/soon.js?v=9a4fde5bdbb2 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/linux.js?v=d8b167a7a4eb HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/alerts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/registry-backup HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/outside-check HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/tables.js?v=9cb616b2bb28 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/github.js?v=1dc6fc22decf HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/settings.js?v=d02e1880bc32 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/ai_access.js?v=b6c219197093 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/ai_sessions.js?v=572113f94b9f HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/people.js?v=21270fa698a5 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/api_access.js?v=fa07b6715959 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/versions HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/control.js?v=e540009dd787 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/fulllog.js?v=8d02adc19160 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/pushes.js?v=49b1c547e437 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/backup_vault.js?v=75cd64971556 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/integrations.js?v=3fc37a58f351 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/moves.js?v=94589ad045f0 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/balance.js?v=245f23c7bb04 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/copies.js?v=6322427f0f00 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/layout.js?v=45428d4bcbaf HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/js/pwa.js?v=72d6d16393f1 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /static/icons/icon-192.png?v=e42fd95ee640 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/keys/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/error-alerts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/visits?range=week&offset=0 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/servers/335a8021d8f34590875ac0a79f9d649b/health HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/ai-access/pending HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/fleet HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/pushes/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/error-alerts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:24] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/manage/jobs HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/stats HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/manage/settings HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/manage/services HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/manage/dependencies HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/pushes/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/manage/services/demo HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/manage/services/demo/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/manage/services/demo/operations HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/manage/services/demo/resources HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:25] "GET /api/manage/services/demo/logs?source=stdout&lines=300 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/manage/operations HTTP/1.1" 200 -
+PASS 1280px: the stdout log opens
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/overview HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/host HTTP/1.1" 200 -
+DATABASE ERROR: no such column: storage_path
+DATABASE ERROR: no such column: storage_path
+PASS 1280px: switching shows "Loading the journal log…" at once, not the old lines
+PASS 1280px: the bar at the top shows while it loads
+127.0.0.1 - - [02/Jan/2027 08:14:26] "GET /api/manage/services/demo/logs?source=stderr&lines=300 HTTP/1.1" 200 -
+PASS 1280px: a click made while another log loads is not swallowed
+127.0.0.1 - - [02/Jan/2027 08:14:28] "GET /api/manage/services/demo/logs?source=journal&lines=300 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:29] "GET /api/versions HTTP/1.1" 200 -
+PASS 1280px: the late journal answer is not drawn over stderr
+PASS 1280px: and stderr stays the picked log
+PASS 1280px: the bar goes away when everything arrived
+PASS 1280px: Refresh says Loading… meanwhile
+127.0.0.1 - - [02/Jan/2027 08:14:32] "GET /api/manage/services/demo/logs?source=journal&lines=300 HTTP/1.1" 200 -
+PASS 1280px: the journal arrives and Refresh is back
+127.0.0.1 - - [02/Jan/2027 08:14:32] "GET /api/log?limit=100 HTTP/1.1" 200 -
+PASS 1280px: the security log says it is loading
+127.0.0.1 - - [02/Jan/2027 08:14:34] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+PASS 1280px: then shows it
+PASS 1280px: switching to the ATS log never leaves the security log on screen
+127.0.0.1 - - [02/Jan/2027 08:14:36] "GET /api/logs?type=ats&n=400 HTTP/1.1" 200 -
+PASS 1280px: then shows the ATS log
+127.0.0.1 - - [02/Jan/2027 08:14:39] "GET /api/keys/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:39] "GET /api/ai-access/pending HTTP/1.1" 200 -
+PASS 1280px: a very slow answer adds a calm "taking longer than usual" note
+127.0.0.1 - - [02/Jan/2027 08:14:43] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:44] "GET /api/host HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:44] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:49] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/manage/operations HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/keys/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:54] "GET /api/ai-access/pending HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:14:59] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:00] "GET /api/host HTTP/1.1" 200 -
+DATABASE ERROR: no such column: storage_path
+DATABASE ERROR: no such column: storage_path
+PASS 1280px: the automatic refreshes every few seconds do not show the bar (showed 0x)
+PASS 1280px: no page errors
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "[32mPOST /login HTTP/1.1[0m" 302 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/style.css?v=ca800c4d4802 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/ai_access.css?v=129160fe562c HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/settings.css?v=a257d9e23f8d HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/manage.css?v=599a7a1ce015 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/accounts.css?v=5f7f2c413774 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/views.css?v=a62cfe2b1853 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/servers.css?v=6c2be1acd17b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/system.css?v=fa24e6d449bd HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/ai.css?v=f6e8d263359b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/databases.css?v=8e5d28680680 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/visits.css?v=26456e17cce2 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/pwa.css?v=dbbbcc34af39 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/layout.css?v=134b4582ed1d HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/vendor/xterm-addon-fit.js?v=10f3194c5f17 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/css/rules.css?v=7f1d0ba52471 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/vendor/xterm.css?v=832f3f2c603b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/vendor/xterm.js?v=f0aea0f75f48 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/when.js?v=5e73c2fd8255 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/vendor/socket.io.min.js?v=83df4abc7eec HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/fresh.js?v=6c10fb507883 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/access.js?v=7c91de1a5d5f HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/fleet.js?v=5f0e7e99684b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/secret.js?v=39c59e4ea56d HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/outside.js?v=ca5faa46ba2a HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/versions.js?v=4763e5067e9e HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/servers.js?v=db2f3268d315 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/views.js?v=6a893ca993b7 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/pack.js?v=6bb4b4755383 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/main.js?v=37478d90a9ff HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/docker.js?v=a579a64b3d79 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/manage.js?v=a023011daf07 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/previews.js?v=0b02dbb5fbd6 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/background.js?v=eb4824cab44b HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/private.js?v=c3bb657cea28 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/store.js?v=0d743deecffe HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/databases.js?v=3155f10678b6 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/soon.js?v=9a4fde5bdbb2 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/docker_space.js?v=c0123a6ac0ec HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/visits.js?v=688e56440a47 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/linux.js?v=d8b167a7a4eb HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/settings.js?v=d02e1880bc32 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/tables.js?v=9cb616b2bb28 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/ai_sessions.js?v=572113f94b9f HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/ai_access.js?v=b6c219197093 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/github.js?v=1dc6fc22decf HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/api_access.js?v=fa07b6715959 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/people.js?v=21270fa698a5 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/control.js?v=e540009dd787 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/fulllog.js?v=8d02adc19160 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/pushes.js?v=49b1c547e437 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/servers HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/integrations.js?v=3fc37a58f351 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/outside-check HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/backup_vault.js?v=75cd64971556 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/alerts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/balance.js?v=245f23c7bb04 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/registry-backup HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/moves.js?v=94589ad045f0 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/copies.js?v=6322427f0f00 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/layout.js?v=45428d4bcbaf HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/js/pwa.js?v=72d6d16393f1 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/versions HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /static/icons/icon-192.png?v=e42fd95ee640 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/keys/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/ai-access/pending HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/error-alerts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/servers/335a8021d8f34590875ac0a79f9d649b/health HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/visits?range=week&offset=0 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/overview HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/fleet HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/pushes/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/error-alerts HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/mutes HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/manage/jobs HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/stats HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/host HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/manage/services HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/manage/settings HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:01] "GET /api/manage/dependencies HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:02] "GET /api/pushes/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:02] "GET /api/manage/services/demo HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:02] "GET /api/manage/services/demo/resources HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:02] "GET /api/manage/services/demo/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:02] "GET /api/manage/services/demo/operations HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:02] "GET /api/manage/services/demo/logs?source=stdout&lines=300 HTTP/1.1" 200 -
+DATABASE ERROR: no such column: storage_path
+DATABASE ERROR: no such column: storage_path
+PASS 390px: the stdout log opens
+PASS 390px: switching shows "Loading the journal log…" at once, not the old lines
+PASS 390px: the bar at the top shows while it loads
+127.0.0.1 - - [02/Jan/2027 08:15:03] "GET /api/manage/operations HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:03] "GET /api/manage/services/demo/logs?source=stderr&lines=300 HTTP/1.1" 200 -
+PASS 390px: a click made while another log loads is not swallowed
+127.0.0.1 - - [02/Jan/2027 08:15:04] "GET /api/manage/services/demo/logs?source=journal&lines=300 HTTP/1.1" 200 -
+PASS 390px: the late journal answer is not drawn over stderr
+PASS 390px: and stderr stays the picked log
+PASS 390px: the bar goes away when everything arrived
+PASS 390px: Refresh says Loading… meanwhile
+127.0.0.1 - - [02/Jan/2027 08:15:08] "GET /api/manage/services/demo/logs?source=journal&lines=300 HTTP/1.1" 200 -
+PASS 390px: the journal arrives and Refresh is back
+127.0.0.1 - - [02/Jan/2027 08:15:08] "GET /api/log?limit=100 HTTP/1.1" 200 -
+PASS 390px: the security log says it is loading
+127.0.0.1 - - [02/Jan/2027 08:15:10] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+PASS 390px: then shows it
+PASS 390px: switching to the ATS log never leaves the security log on screen
+127.0.0.1 - - [02/Jan/2027 08:15:13] "GET /api/logs?type=ats&n=400 HTTP/1.1" 200 -
+PASS 390px: then shows the ATS log
+127.0.0.1 - - [02/Jan/2027 08:15:16] "GET /api/keys/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:16] "GET /api/ai-access/pending HTTP/1.1" 200 -
+PASS 390px: a very slow answer adds a calm "taking longer than usual" note
+127.0.0.1 - - [02/Jan/2027 08:15:20] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:21] "GET /api/host HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:21] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:26] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:31] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:31] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:31] "GET /api/auth/status HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:31] "GET /api/ai-access/pending HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:31] "GET /api/keys/waiting HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:31] "GET /api/manage/operations HTTP/1.1" 200 -
+127.0.0.1 - - [02/Jan/2027 08:15:36] "GET /api/logs?type=security&n=400 HTTP/1.1" 200 -
+DATABASE ERROR: no such column: storage_path
+PASS 390px: the automatic refreshes every few seconds do not show the bar (showed 0x)
+PASS 390px: no page errors
+32/32 passed
