@@ -90,7 +90,7 @@ def pressed(browser, origin, ids):
         if r.method == 'GET' and r.url.endswith('/services'):
             said = copy.deepcopy(state['services']); wait, state['slow'] = state['slow'], 0       # what was true when it was asked, however late it arrives
             state.setdefault('held', []).append((route, said)) if wait else ok(route, {'services': said})
-        elif r.method == 'GET': ok(route, dict(made_up.detail(target), status=target['status'])) if r.url.endswith('/' + target['name']) else route.fallback()
+        elif r.method == 'GET': ok(route, dict(made_up.detail(next(s for s in made_up.SERVICES if s['name'] == target['name'])), status=target['status'])) if r.url.endswith('/' + target['name']) else route.fallback()
         elif r.url.endswith('/action'): target['status'] = {'stop': 'inactive', 'start': 'active', 'restart': 'active'}[r.post_data_json['action']]; ok(route, {'message': 'ok'})
         else: route.fallback()
     page.route(re.compile(r'/api/manage/services'), services)
@@ -199,8 +199,9 @@ def next_version(number, port, data):
     for entry in ROOT.iterdir():
         if entry.name in ('.git', 'android', 'tests', '__pycache__', 'venv', 'looks'): continue
         (shutil.copytree if entry.is_dir() else shutil.copy)(entry, folder / entry.name)
-    script = folder / 'static/js/main.js'; text = script.read_text(); assert 'Health of this server' in text
-    script.write_text(text.replace('Health of this server', f'Version {number} of this page'))
+    for name in ('templates/index.html', 'static/js/main.js'):
+        text = (folder / name).read_text(); assert 'Health of this server' in text
+        (folder / name).write_text(text.replace('Health of this server', f'Version {number} of this page'))
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(folder), *(str(Path(p).resolve()) for p in os.environ.get('PYTHONPATH', '').split(os.pathsep) if p and Path(p).resolve() not in (ROOT, ROOT / 'tests'))]))
     process = subprocess.Popen([sys.executable, '-c', NEXT, str(port), str(data)], cwd=folder, env=env, stdout=subprocess.PIPE, text=True)
     assert process.stdout.readline().strip() == 'ready'
@@ -226,7 +227,8 @@ def versions(browser, server, origin, data):
         typing.bring_to_front()
         soon(typing, "document.querySelector('#newVersion')?.checkVisibility()", 'a page where somebody types offers it', 40)
         check(typing.locator('#stDisplayName').input_value() == 'Half typed', 'and keeps what was typed')
-        typing.click('#newVersionLoad'); typing.evaluate("document.querySelector('.nav-link[data-tab=overview]').click()")
+        with typing.expect_navigation(): typing.click('#newVersionLoad')
+        typing.wait_for_selector('#activeServer:not([disabled])'); typing.evaluate("document.querySelector('.nav-link[data-tab=overview]').click()")          # the script of the new version writes this line
         soon(typing, "/Version 2/.test(document.querySelector('#pageSub')?.textContent || '') && !document.querySelector('#newVersion').checkVisibility()", 'pressing it loads the new version')
         process.terminate(); process.wait(20); process, folder = next_version(3, port, data); left.append(folder)
         fresh = ctx.new_page(); fresh.goto(origin + '/')
