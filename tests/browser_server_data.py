@@ -53,7 +53,7 @@ try:
             page.goto(origin); page.wait_for_selector('#ov-services .vw-row, #ov-services .vw-empty'); page.wait_for_timeout(700)
             for tab in ('warn', 'bad'):
                 if page.locator(f'#ovStatus [data-tab-key="{tab}"]').count(): page.locator(f'#ovStatus [data-tab-key="{tab}"]').click()
-            said = page.evaluate("document.getElementById('ovStatus').innerText") + ' ' + (page.evaluate("JSON.stringify(vwIssues(vwLast, vwHistory(vwLast)).map(i => [i.tone, i.text]))"))
+            said = page.evaluate("['ovStatusTitle', 'ovStatusSub', 'ovIssues'].map(i => document.getElementById(i).innerText).join(' ')") + ' ' + (page.evaluate("JSON.stringify(vwIssues(vwLast, vwHistory(vwLast)).map(i => [i.tone, i.text]))"))
             page.evaluate("document.getElementById('ovChecks').open = true")
             checks, rail, services = page.locator('#mtGroups').inner_text(), page.locator('#ovNet').inner_text(), page.locator('#ov-services').inner_text()
             ctx.close()
@@ -100,6 +100,7 @@ try:
                 if refresh: seen[section] = refresh
             check(not seen, f'{width}: one refresh button for the page, none in the sections  {seen}')
             check(page.locator('#freshness').is_visible(), f'{width}: and it is there')
+            page.locator('#stNavList [data-settings=account]').evaluate('e => e.click()'); page.wait_for_timeout(250)          # where a phone has it
             outs = page.locator('a:visible').filter(has_text=re.compile('^Sign out$')).count()
             check(outs == 1, f'{width}: one way to sign out at a time ({outs})')
             hidden = page.evaluate("[...document.querySelectorAll('[hidden]')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id || e.className)")

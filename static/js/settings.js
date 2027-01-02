@@ -19,11 +19,18 @@ function showSession() {
     $('stPolicyTrusted').classList.toggle('is-current', !!session?.trusted);
     $('stPolicyStandard').classList.toggle('is-current', !!session && !session.trusted);
 }
+const narrow = matchMedia('(max-width: 900px)');
+// one place at a time: beside the pages, or in Settings, Account on a trusted device and on a phone, whose top bar has no room for it
+function showSignOut() {
+    if (typeof session?.trusted !== 'boolean') return;
+    $('hdrSignOut').hidden = session.trusted; $('stSignOut').hidden = !session.trusted && !narrow.matches;
+}
+narrow.addEventListener('change', showSignOut);
 async function refreshSession() {
     try { const response = await fetch('/api/auth/status',{credentials:'same-origin'}); if (response.status===401) { window.atsToLogin(); return; }
           if (!response.ok) return;
           session = await response.json(); } catch (_) { /* keep the last known state */ }
-    if (typeof session?.trusted === 'boolean') { $('hdrSignOut').hidden = session.trusted; $('stSignOut').hidden = !session.trusted; }        // a trusted device signs out in Settings, Account only
+    showSignOut();
     showSession();
 }
 function message(text, error=false) { $('stMessage').textContent=text; $('stMessage').classList.toggle('error',error); }

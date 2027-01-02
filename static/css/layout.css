@@ -206,8 +206,14 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     @container (max-width: 1300px) { .mg-table .c-quick { display: none; } }          /* both are tabs of the service, one click further */
 }
 @media (min-width: 901px) and (max-width: 1100px) {
-    .mg-row { grid-template-areas: "name status" "dom rt" "port res" "dep auto" "quick quick"; }
-    .mg-row .c-quick { grid-area: quick; text-align: left; padding-top: 8px; }
+    /* too narrow for the table: two lines a service, in the same columns all the way down */
+    .mg-table tbody { display: grid; gap: 8px; }
+    .mg-row { grid-template-columns: minmax(0, 1.2fr) 84px minmax(0, 1fr) 136px 160px; grid-template-areas: "name dom dom status quick" "name rt dep res quick"; gap: 4px 12px; align-items: center; padding: 10px 14px; }
+    .mg-row .c-port, .mg-row .c-auto { display: none; }          /* on the service's own page */
+    .mg-row .c-status, .mg-row .c-rt, .mg-row .c-res { justify-self: start; }
+    .mg-row .c-res, .mg-row .c-dep { padding: 0; margin: 0; border: 0; }
+    .mg-row .c-res::before, .mg-row .c-dep::before { content: none; }
+    .mg-row .c-quick { grid-area: quick; justify-self: end; }
 }
 @media (max-width: 900px) {
     .mg-toolbar { gap: 8px; }
@@ -231,6 +237,13 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     .mg-row .c-rt, .mg-row .c-dep { font-size: 0.75rem; }
     .mg-row .c-rt { max-width: 100px; overflow: hidden; }
     .mg-row .mg-rt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 359px) {
+    /* the smallest phones: the address and the two shortcuts get a line each */
+    .mg-row { grid-template-areas: "name name status" "dom dom dom" "rt dep res" "quick quick quick"; grid-template-columns: auto auto minmax(0, 1fr); }
+    .mg-row .c-quick { justify-self: stretch; } .mg-row .c-quick .term-btn { flex: 1; }
+    #mgPanel .mg-acts .mg-lg { padding-inline: 4px; font-size: 0.8125rem; }
+    .ov-kpis .vw-kpi { padding-inline: 10px; column-gap: 4px; } .ov-kpis .vw-kpi > .vw-kpi-v { font-size: 0.9375rem; } .ov-kpis .vw-kpi-l { letter-spacing: 0; }
 }
 
 /* ═════════ A service ═════════ */
@@ -276,6 +289,15 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     #mgPanel .mg-ptabs-box.open .mg-ptab[role=tab] { text-align: left; justify-content: flex-start; }
 }
 
+@media (max-width: 900px) {
+    /* the log: what to look for and how far back, then what to do with it */
+    .mg-logrow { gap: 6px; }
+    .mg-logrow .mg-logfilter { flex: 1 1 calc(100% - 92px); min-width: 0; order: -2; }
+    .mg-logrow .mg-sel { flex: none; order: -1; }
+    .mg-logrow .toggle-label { margin-right: auto; }
+    .mg-logrow .term-btn { padding-inline: 12px; }
+}
+
 /* ═════════ Activity ═════════ */
 .vw-subtabs { display: flex; margin-bottom: 12px; }
 .fl-bar { margin-bottom: 8px; }
@@ -295,6 +317,7 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
 
 /* ═════════ Docker ═════════ */
 .dk-pane { padding-top: 16px; }
+@media (max-width: 900px) { .dk-tabs { padding-inline-end: 0; -webkit-mask: none; mask: none; } .dk-tabs .dk-tab { flex: 1 1 auto; padding-inline: 4px; letter-spacing: 0.02em; } }          /* all four fit */
 
 /* ═════════ Terminal ═════════ */
 #tab-terminal { top: 0; }
