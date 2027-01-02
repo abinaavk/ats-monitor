@@ -182,7 +182,7 @@
                 const data = await call(`/api/cloudflare-dns/zones/${asked}/records`);
                 if (zone.value !== asked) return;                  // another domain was chosen meanwhile: these are not its records
                 total.textContent = data.records.length === 1 ? '1 record' : `${data.records.length} records`;
-                list.replaceChildren(data.records.length ? table(['Type', 'Name', 'Points to', 'Through Cloudflare', ''], data.records.map(r => [el('code', '', r.type), r.name, el('code', '', r.content), mark(el('span'), r.proxied ? 'ok' : '', r.proxied ? 'Yes' : 'DNS only'),
+                list.replaceChildren(data.records.length ? table(['Type', 'Name', 'Points to', 'Through Cloudflare', ''], data.records.map(r => [r.type, r.name, el('code', '', r.content), mark(el('span'), r.proxied ? 'ok' : '', r.proxied ? 'Yes' : 'DNS only'),
                     button('Delete', async () => {
                         if (!confirm(`Delete the ${r.type} record for ${r.name}? Visitors stop reaching whatever it points to.`)) return;
                         try { await call(`/api/cloudflare-dns/records/${r.id}?name=${encodeURIComponent(r.name)}`, 'DELETE'); say('Record deleted.'); }

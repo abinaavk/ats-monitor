@@ -407,6 +407,7 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
 .int-dnshead > * { margin: 0 !important; }
 .int-dnshead > .term-btn { margin-left: auto !important; }
 .int-dns td:last-child { text-align: right; }
+.int-dns td:first-child { white-space: nowrap; }
 .int-add { align-items: start; }
 .st-panel .int-add > * { margin: 0; }
 #bvTests > * { margin: 0; padding: 0; border: 0; }
