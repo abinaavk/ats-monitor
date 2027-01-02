@@ -1,0 +1,10 @@
+web view ['124.0.6367.219', '124.0.6367.219']
+PASS the app starts and asks for the address
+PASS it finds the Monitor over https
+PASS signed in: the Monitor shows
+PASS the app is open 0 b'2562\n'
+PASS the app is open 1 b'2562\n'
+PASS the app is open 2 b'2562\n'
+PASS the app is open 3 b'2562\n'
+PASS the app is open 4 b'2562\n'
+PASS the app is open 5 b'2562\n'

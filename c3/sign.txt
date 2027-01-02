@@ -1,0 +1,21 @@
+aligned
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V3.0 Signer: certificate DN: CN=t
+V3.0 Signer: certificate SHA-256 digest: 0fbdb8244988b653d1006da177c1f97b441ea0449eaf15284a2d655efca6bed9
+V3.0 Signer: certificate SHA-1 digest: 12c01e15501644c896d7195e5df89622bc608288
+V3.0 Signer: certificate MD5 digest: 8b5c56c3a9a2b2dfa60a810507214699
+V3.0 Signer: key algorithm: RSA
+V3.0 Signer: key size (bits): 2048
+V3.0 Signer: public key SHA-256 digest: a5338160310e9e25a0c428a09c5c90c56400297b33dce5c884da05e65a7cf3f3
+V3.0 Signer: public key SHA-1 digest: f2f20ff9ca23e665737404a7a1d13110d5880eb6
+V3.0 Signer: public key MD5 digest: 89f015ff5c20bdfbd3c133cb198deab8
+package: name='com.abinaavk.atsmonitor' versionCode='4' versionName='1.2.1' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+-rw-r--r-- 1 runner runner 2277179 Jan  2 11:16 signed.apk

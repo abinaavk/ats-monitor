@@ -1,0 +1,15 @@
+Sat Jan  2 11:17:52 UTC 2027
+Sat Jan  2 11:18:35 UTC 2027
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 1665 ms
+               total        used        free      shared  buff/cache   available
+Mem:           15983        8146         292          50        7940        7836
+Swap:           3071           0        3071
+4
+3234 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-he
+List of devices attached
+emulator-5554	device
+
