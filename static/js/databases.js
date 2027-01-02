@@ -97,13 +97,15 @@ function showSecret(name, shown, access) {
 
 // ── page ────────────────────────────────────────────────────
 async function fetchDatabases(force) {
+    if (db.loading && force) { db.again = true; return; }
     if (db.loading || (document.hidden && !force) || (!force && db.data && Date.now() - db.last < POLL_MS)) return;
-    db.loading = true;
+    db.loading = true; db.again = false;
     if (!db.data) render();
     const [r, jobs] = await Promise.all([GET(BASE), db.data ? null : GET('/jobs')]);
     db.loading = false; db.last = Date.now();
     if (jobs && jobs.ok) (jobs.data.jobs || []).filter(j => UNFINISHED.includes(j.status) && j.op.startsWith('databases.')).forEach(j => settle(Promise.resolve({ ok: true, data: { job_id: j.id, op: j.op, name: j.name } })));
     if (r.ok) { db.data = r.data; db.err = null; stamp(); } else db.err = r;
+    if (db.again) setTimeout(() => fetchDatabases(true));
     const sig = JSON.stringify([db.data, db.err && db.err.error]);
     if (sig === db.sig && !force) return;
     const changed = sig !== db.sig;

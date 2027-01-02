@@ -61,7 +61,7 @@
     let servers = null;
     const known = {};
     async function serverList() {
-        if (!servers) { try { servers = (await window.atsServers.json('/api/servers')).servers.map(s => ({ id: s.id, name: s.name })); } catch (_) { servers = [{ id: 'this', name: 'This server' }]; } }
+        if (!servers || window.atsFresh.due('server-names')) { window.atsFresh.read('server-names'); try { servers = (await window.atsServers.json('/api/servers')).servers.map(s => ({ id: s.id, name: s.name })); } catch (_) { servers = [{ id: 'this', name: 'This server' }]; } }
         return servers;
     }
     const serverName = id => id === '*' ? 'every server' : (servers || []).find(s => s.id === id)?.name || 'a removed server';

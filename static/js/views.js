@@ -67,8 +67,8 @@ function vwChips(container, items, active, onPick) {
 //   OVERVIEW + METRICS (one request feeds both)
 // ═══════════════════════════════════════════════════════════
 let vwKnownServices = new Set();          // names of this server's services, so other views can link to them
-async function fetchOverview() {
-    vwFleet();
+async function fetchOverview(force) {
+    vwFleet(force);
     const d = await api('/api/overview');
     if (!d || typeof d !== 'object' || !Array.isArray(d.services)) {
         if (d) lastApiError = { status: 200, message: 'The server sent an unexpected answer.' };

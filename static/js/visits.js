@@ -212,6 +212,7 @@
     }
     function refresh() { if (S.box?.isConnected && S.box.offsetParent) load(); list(); }
 
+    document.addEventListener('ats-changed', ({ detail }) => { if (!detail.again) list(); });
     window.atsVisits = { open(box, name) { S.box = box; S.name = name; load(); } };
     document.querySelectorAll('[data-tab="overview"]').forEach(b => b.addEventListener('click', () => setTimeout(list)));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) list(); });
