@@ -141,7 +141,7 @@ const vwDiskName = x => `${x.model || 'disk'} (${x.device})`;
 const vwTemp = d => (d.cpu_temp && typeof d.cpu_temp.celsius === 'number') ? d.cpu_temp : null;
 const vwTempLimit = t => (typeof t.high === 'number' && t.high > 0 ? t.high : 85);
 const vwTempLevel = t => t.celsius >= vwTempLimit(t) ? 'bad' : t.celsius >= vwTempLimit(t) - 10 ? 'warn' : 'ok';
-const vwDeg = v => `${Math.round(v)} °C`;
+const vwDeg = v => `${Math.round(v)}\u00a0°C`;
 
 function vwDisks(d) {
     const list = Array.isArray(d.disks) && d.disks.length ? d.disks : [d.disk_root, d.disk_storage].filter(Boolean);
@@ -498,7 +498,7 @@ function vwMetrics(d) {
         .concat(vwDisks(d).map(x => [level(x.pct, 75, 90), x.path, `${vwPct(x.pct)} · ${Math.round((x.total - x.used) * 10) / 10} GB free`, 'warning from 75%, failing from 90%']))
         .concat(d.smart === null ? [['warn', 'Disk health', 'not watched', 'install smartmontools']] : vwSmart(d).map(x => {
             const problems = Array.isArray(x.problems) ? x.problems : [];
-            const facts = [x.temperature != null ? `${x.temperature} °C` : '', x.power_on_hours != null ? `${vwNum(x.power_on_hours)} h on` : ''].filter(Boolean).join(' · ');
+            const facts = [x.temperature != null ? `${x.temperature}\u00a0°C` : '', x.power_on_hours != null ? `${vwNum(x.power_on_hours)} h on` : ''].filter(Boolean).join(' · ');
             const state = x.available === false ? (x.reason || 'no SMART data') : problems.length ? problems.map(p => p.text).join('; ') : 'healthy';
             return [problems.some(p => p.level === 'bad') ? 'bad' : problems.length ? 'warn' : 'ok', `Health ${x.device}`, `${state}${facts ? ' · ' + facts : ''}`, `${x.model || ''} · SMART`];
         }))]);

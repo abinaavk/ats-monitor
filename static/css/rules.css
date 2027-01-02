@@ -12,7 +12,7 @@
      card            15    strong    a box inside a part
      item            14    strong    the name of one thing in a list
      text            14    normal    everything that is read; fields, links
-     press           14    medium    buttons, tabs, menus, labels of fields
+     press           14    medium    buttons, tabs, menus, labels of fields (14 on a phone too, where text is 15 and notes 14)
      note            13    normal    what explains or adds to something
      caption         12    medium    names of columns and groups, badges, axes
      code            13    normal    what is typed or copied, and logs: the only text in the second face
@@ -22,11 +22,11 @@
     --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --normal: 400; --medium: 500; --strong: 600;
     --t-title: 1.5rem; --t-section: 1.125rem; --t-card: 0.9375rem; --t-text: 0.875rem; --t-note: 0.8125rem; --t-caption: 0.75rem;
-    --t-field: var(--t-text);
+    --t-field: var(--t-text); --t-press: var(--t-text);
     --control: 2.25rem; --control-row: 1.875rem;        /* what is pressed or filled in; the same inside a row */
     --row: 1px solid var(--line);                        /* between two rows */
 }
-@media (max-width: 900px) { :root { --t-title: 1.25rem; } }
+@media (max-width: 900px) { :root { --t-title: 1.25rem; --t-card: 1rem; --t-text: 0.9375rem; --t-note: 0.875rem; --t-press: 0.875rem; } }          /* a phone is held further from the eyes than its size says: what is read grows by a pixel, what is pressed stays, so rows of buttons still fit */
 @media (max-width: 900px), (pointer: coarse) { :root { --t-field: 1rem; --control: 2.75rem; --control-row: 2.75rem; } }          /* a finger: 44px, so that a thumb hits it, and 16px, so that the phone does not zoom into the field */
 
 /* ── text ── */
@@ -52,7 +52,7 @@ h4, h5, .mg-name, .vw-name, .vw-namebtn, .ai-title, .ai-top-name, .vs-name b, .g
 
 /* ── press: what is pressed, and the label of what is filled in ── */
 .term-btn, .dk-primary, .dk-danger, .login-btn, .logout-btn, .theme-btn, .theme-opt, .nav-link, .nav-find, .fd-tile b, .fd-starts b, .vw-seg-b, .vw-chip, .dk-chip, .mg-ptab, .mg-more-item, .dk-menu button,
-.mg-stepper li > *, .st-back, .skip, details > summary:not(.vw-ev), label, .mg-lbl, .mg-f > label, .term-keys button, .mg-seg span, .mg-sl-btn, .dk-form-actions button { font-size: var(--t-text); font-weight: var(--medium); line-height: 1.35; letter-spacing: 0; text-transform: none; }
+.mg-stepper li > *, .st-back, .skip, details > summary:not(.vw-ev), label, .mg-lbl, .mg-f > label, .term-keys button, .mg-seg span, .mg-sl-btn, .dk-form-actions button { font-size: var(--t-press); font-weight: var(--medium); line-height: 1.35; letter-spacing: 0; text-transform: none; }
 .st-nav .term-btn span, .term-btn > *, .theme-btn > * { font-weight: inherit; }
 .mg-link, .vw-namebtn.vw-inline, .vw-seg-b b, .vw-chip b, .dk-chip b, .dk-count { font-size: inherit; font-weight: inherit; letter-spacing: inherit; }
 /* a choice is read like text */
