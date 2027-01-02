@@ -109,10 +109,10 @@ def pictures(browser):
         ctx.close()
 
 
-OLD = ['general', 'servers', 'balance', 'move', 'integrations', 'account', 'security', 'devices', 'ai', 'people', 'api', 'appearance', 'app']
+OLD = {n: n for n in ('general', 'servers', 'balance', 'move', 'integrations', 'account', 'devices', 'ai', 'people', 'api', 'appearance')} | {'security': 'devices', 'app': 'appearance'}          # every link there ever was, and the part it opens
 NOW_IN = {'fleetAlerts': 'alerts', 'outsideCheck': 'alerts', 'aiNotifyCard': 'alerts', 'intBk': 'backups', 'bvTests': 'backups', 'bvUploads': 'backups', 'bvKeys': 'backups', 'fleetBackup': 'backups', 'intPushes': 'integrations', 'intGitForm': 'integrations',
-          'intCf': 'integrations', 'fleetOverview': 'servers', 'serverList': 'servers', 'versionsBox': 'servers', 'joinForm': 'servers', 'pairCode': 'servers', 'stSoon': 'general', 'stHostTools': 'general', 'stHostOverview': 'general', 'lbForm': 'balance', 'lcForm': 'balance',
-          'mvForm': 'move', 'stPwForm': 'account', 'stDevices': 'devices', 'pwaCard': 'app', 'themeDropdown': 'appearance'}
+          'intCf': 'integrations', 'fleetOverview': 'servers', 'serverList': 'servers', 'versionsBox': 'servers', 'joinForm': 'servers', 'pairCode': 'servers', 'stSoon': 'general', 'stHostTools': 'general', 'stHostOverview': 'general', 'lbForm': 'balance', 'lcForm': 'copies',
+          'mvForm': 'move', 'stPwForm': 'account', 'stDevices': 'devices', 'pwaCard': 'appearance', 'stAudit': 'devices', 'intGithub': 'integrations', 'intUse': 'integrations', 'intTunnel': 'integrations', 'bkHere': 'backups', 'themeDropdown': 'appearance'}
 TAB = "document.querySelector('.tabcontent.active').id.slice(4)"
 SECTION = "[...document.querySelectorAll('.st-panel')].filter(p => p.offsetParent).map(p => p.id.slice(3)).join()"
 
@@ -158,10 +158,12 @@ def everything(browser, width, height):
 
     # Settings: every section from its list, and back
     wrong = []
-    sections = page.evaluate("[...document.querySelectorAll('#stNavList [data-settings]')].map(b => b.dataset.settings)")
-    say(sorted(sections) == sorted(OLD + ['alerts', 'backups']), 'every section there was, and the two new ones')
+    sections = page.evaluate("[...document.querySelectorAll('#tab-settings [data-settings]')].map(b => b.dataset.settings)")
+    say(sorted(sections) == sorted({*OLD.values(), 'alerts', 'backups', 'copies'}), 'every section there is, each once')
     page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
     for name in sections:
+        part = page.locator(f'#st-nav-{name}').get_attribute('data-of')          # one of several on a page: that page first, then the bar on it
+        if part: page.locator(f'#st-page-{part}').click()
         page.locator(f'#st-nav-{name}').click(); page.wait_for_timeout(200)
         if page.evaluate(SECTION) != name or not fits() or not page.url.endswith('#settings/' + name): wrong.append(name)
         if small:
@@ -184,13 +186,16 @@ def everything(browser, width, height):
     say(not lost, f'every part of Settings is there once, in its section {lost}')
     say(page.evaluate("new Set([...document.querySelectorAll('[id]')].map(e => e.id)).size === document.querySelectorAll('[id]').length"), 'no id is used twice')
     wrong = []
-    for name in OLD:
+    for name, now in OLD.items():
         start(page, '#settings/' + name)
-        if page.evaluate(SECTION) != name: wrong.append((name, page.evaluate(SECTION)))
+        if page.evaluate(SECTION) != now: wrong.append((name, page.evaluate(SECTION)))
     say(not wrong, f'every old link opens its section {wrong}')
-    for name, to in (('integrations', 'backups'), ('servers', 'alerts'), ('servers', 'backups')):
-        start(page, '#settings/' + name); page.locator(f'#st-{name} [data-goto={to}]').click(); page.wait_for_timeout(200)
-        say(page.evaluate(SECTION) == to, f'{name} says where {to} went')
+    # parts that belong together are one page with a bar to switch between them
+    for first, others in (('move', ['balance', 'copies']), ('people', ['ai', 'api']), ('account', ['devices'])):
+        start(page, '#settings/' + first)
+        bar = page.evaluate("[...document.querySelectorAll('#stBar [data-settings]')].filter(b => b.offsetParent).map(b => b.dataset.settings)")
+        for other in others: page.locator(f'#stBar [data-settings={other}]').click(); page.wait_for_timeout(150); bar.append(page.evaluate(SECTION))
+        say(bar == [first, *others, *others] and page.locator('#stBar [aria-pressed=true], #stBar .active').count() == 1, f'{first} shares its page with {others} {bar}')
     start(page, '#settings/alerts'); page.fill('#fleetAlerts [name="thresholds.disk"]', '88'); page.evaluate("document.querySelector('#st-nav-alerts').click()"); page.wait_for_timeout(700)
     say(page.input_value('#fleetAlerts [name="thresholds.disk"]') == '88', 'what is being typed on Alerts stays when the page is read again')
     page.locator('#fleetAlerts button[type=submit]').click(); page.wait_for_function("document.querySelector('#stMessage').textContent.includes('Alert settings')")
@@ -223,7 +228,7 @@ def everything(browser, width, height):
     find(); page.fill('#fdInput', 'zzzz'); say('Nothing matches' in page.locator('#finder').inner_text(), 'and says when there is nothing'); page.keyboard.press('Escape')
     find(); heads = page.locator('#finder section h2').all_text_contents(); say('Actions' in heads, f'what can be started is under Actions {heads}'); page.keyboard.press('Escape')
     heads = page.locator('#stNavList .st-group-title').all_text_contents()
-    say(heads == ['Your servers', 'Several servers', 'People and AI', 'Personal'], f'the groups of the settings {heads}')
+    say(heads == ['Your servers', 'People and devices'], f'the groups of the settings {heads}')
 
     # a service
     start(page); page.evaluate("openPanel('shop')"); page.wait_for_selector('#mgLive')
@@ -276,9 +281,9 @@ def someone_else(browser):
         shown = page.evaluate("s => [...document.querySelectorAll(s)].filter(b => b.offsetParent).map(b => b.dataset.tab)", '.tabbar .tb-btn' if phone else '.nav-links .nav-link')
         say(shown == ['overview', 'manage', 'activity', 'databases'] + ([] if phone else ['settings']), f'its pages and no others {shown}')
         page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.wait_for_timeout(500)
-        mine = page.evaluate("[...document.querySelectorAll('#stNavList [data-settings]')].filter(b => b.offsetParent).map(b => b.dataset.settings)")
-        say(sorted(mine) == ['account', 'api', 'app', 'appearance', 'devices', 'security'], f'its settings and no others {mine}')
-        say(page.evaluate("[...document.querySelectorAll('#stNavList .st-group')].filter(g => g.offsetParent).every(g => [...g.querySelectorAll('[data-settings]')].some(b => b.offsetParent))"), 'no empty group')
+        mine = page.evaluate("[...document.querySelectorAll('#stNavList .term-btn')].filter(b => b.offsetParent).map(b => b.firstElementChild.textContent)")
+        say(mine == ['Access', 'Your account', 'This device'], f'its settings and no others {mine}')
+        say(page.evaluate("[...document.querySelectorAll('#stNavList .st-group')].filter(g => g.offsetParent).every(g => [...g.querySelectorAll('.term-btn')].some(b => b.offsetParent))"), 'no empty group')
         say(page.evaluate(SECTION) == ('' if phone else 'account'), 'it starts at its own account, not at a page that is not for it')
         for name in ('servers', 'alerts', 'backups', 'people'):
             start(page, '#settings/' + name)

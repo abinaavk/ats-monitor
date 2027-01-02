@@ -6,11 +6,8 @@
     const $ = id => document.getElementById(id);
     const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
     const btn = (text, className, handler) => { const node = el('button', 'term-btn ' + (className || ''), text); node.type = 'button'; node.addEventListener('click', handler); return node; };
-    const clock = seconds => new Date(seconds * 1000).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
-    const ago = seconds => {
-        const gap = Math.max(0, Math.round(Date.now() / 1000 - seconds));
-        return gap < 90 ? 'just now' : gap < 5400 ? Math.round(gap / 60) + ' min ago' : gap < 172800 ? Math.round(gap / 3600) + ' h ago' : Math.round(gap / 86400) + ' days ago';
-    };
+    const clock = window.atsWhen.full;
+    const ago = window.atsWhen.ago;
     const bytes = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
     const uptime = s => s == null ? '—' : s < 3600 ? Math.round(s / 60) + ' min' : s < 172800 ? Math.round(s / 3600) + ' h' : Math.round(s / 86400) + ' days';
     const heading = (id, title, hint) => { const wrap = el('div', 'fleet-head'); const h = el('h3', '', title); h.id = id; wrap.append(h); if (hint) wrap.append(el('p', 'srv-hint', hint)); return wrap; };
@@ -231,6 +228,7 @@
         form.addEventListener('input', () => { form.dataset.edited = '1'; });
         const field = (label, name, value, type = 'text', extra = {}) => {
             const wrap = el('label', '', label); const input = el('input'); input.name = name; input.type = type; input.value = value || ''; input.autocomplete = 'off'; input.spellcheck = false;
+            if (type === 'secret') atsSecret(input);
             Object.assign(input, extra); wrap.append(input); return wrap;
         };
         const channel = (key, title, fields) => {
@@ -270,9 +268,9 @@
         if (phones.length) phone.append(tryPhone);
         const channels = el('div', 'alert-channels');
         channels.append(phone,
-            channel('ntfy', 'ntfy', [field('Topic address (https://ntfy.sh/your-topic)', 'ntfy.url', config.ntfy.url, 'url'), field('Access token (optional)', 'ntfy.token', config.ntfy.token, 'password')]),
-            channel('telegram', 'Telegram', [field('Bot token', 'telegram.token', config.telegram.token, 'password'), field('Chat ID', 'telegram.chat_id', config.telegram.chat_id)]),
-            channel('webhook', 'Webhook', [field('HTTPS address (receives JSON: title, message, level)', 'webhook.url', config.webhook.url, 'password')]));
+            channel('ntfy', 'ntfy', [field('Topic address (https://ntfy.sh/your-topic)', 'ntfy.url', config.ntfy.url, 'url'), field('Access token (optional)', 'ntfy.token', config.ntfy.token, 'secret')]),
+            channel('telegram', 'Telegram', [field('Bot token', 'telegram.token', config.telegram.token, 'secret'), field('Chat ID', 'telegram.chat_id', config.telegram.chat_id)]),
+            channel('webhook', 'Webhook', [field('HTTPS address (receives JSON: title, message, level)', 'webhook.url', config.webhook.url, 'secret')]));
         form.append(channels);
         const rules = el('div', 'alert-rules');
         const limits = el('fieldset', 'alert-channel alert-limits'); limits.append(el('legend', '', 'When to alert'));
@@ -391,7 +389,7 @@
         else { line.textContent = 'No backup yet. The first is made within an hour of starting; or back up now.'; line.dataset.tone = 'warn'; }
         box.append(line);
         const form = el('form', 'backup-form'); form.autocomplete = 'off';
-        const pass = el('input'); pass.type = 'password'; pass.autocomplete = 'new-password'; pass.minLength = 8; pass.placeholder = 'Passphrase to encrypt (optional, 8+ characters)'; pass.setAttribute('aria-label', 'Passphrase to encrypt the backup (optional)');
+        const pass = atsSecret(el('input')); pass.minLength = 8; pass.placeholder = 'Passphrase to encrypt (optional, 8+ characters)'; pass.setAttribute('aria-label', 'Passphrase to encrypt the backup (optional)');
         const go = el('button', 'term-btn srv-primary', 'Back up now'); go.type = 'submit';
         form.append(pass, go);
         form.addEventListener('submit', async event => {
@@ -408,7 +406,7 @@
             else { const none = el('p', 'fleet-note', 'No copy has left this server yet.'); none.dataset.tone = 'warn'; offsite.append(none); }
             offsite.append(el('p', 'srv-hint', data.passphrase_configured ? 'The daily backup is encrypted and sent to ' + data.destinations.join(', ') + ' automatically.' : 'Copies are always encrypted. Enter a passphrase to send one now; set ATS_REGISTRY_BACKUP_PASSPHRASE_FILE on this server to do it every day without typing it.'));
             const sendForm = el('form', 'backup-form'); sendForm.autocomplete = 'off';
-            const key = el('input'); key.type = 'password'; key.autocomplete = 'new-password'; key.placeholder = data.passphrase_configured ? 'Passphrase (optional, the configured one is used)' : 'Passphrase to encrypt the copy (8+ characters)'; key.setAttribute('aria-label', 'Passphrase to encrypt the copy');
+            const key = atsSecret(el('input')); key.placeholder = data.passphrase_configured ? 'Passphrase (optional, the configured one is used)' : 'Passphrase to encrypt the copy (8+ characters)'; key.setAttribute('aria-label', 'Passphrase to encrypt the copy');
             const send = el('button', 'term-btn', 'Send a copy now'); send.type = 'submit';
             sendForm.append(key, send);
             sendForm.addEventListener('submit', async event => {

@@ -6,7 +6,7 @@
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     const button = (text, run, cls = 'term-btn st-mini') => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', () => run(b)); return b; };
     const say = (text, error = false) => { const m = $('stMessage'); if (m) { m.textContent = text; m.classList.toggle('error', error); } };
-    const when = at => at ? new Date(at * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+    const when = at => at ? atsWhen.full(at) : '';
     const size = n => n == null ? '' : n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
     const madeAt = text => { const m = /^(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)/.exec(text || ''); return m ? when(new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) / 1000) : ''; };
     const WORD = { passed: ['Came back', 'ok'], incomplete: ['Not complete', 'bad'], failed: ['Did not come back', 'bad'], untested: ['Could not be tested', 'warn'] };
@@ -17,8 +17,35 @@
             headers: Object.assign({ 'X-Requested-With': 'ats-monitor' }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
         const data = await r.json().catch(() => ({}));
         if (r.status === 401) { window.atsToLogin?.(); throw new Error('Sign in again to continue.'); }
-        if (!r.ok || data.ok === false) throw new Error(data.error || `Request failed (HTTP ${r.status})`);
+        if (!r.ok || data.ok === false) throw Object.assign(new Error(data.error || `Request failed (HTTP ${r.status})`), { code: data.code });
         return data.data;
+    }
+
+    // ── what the server at the top of the menu has now ───────────────────────
+    async function loadHere() {
+        const box = $('bkHere'), server = await window.atsServerReady.catch(() => null);
+        if (!box || !server) return;
+        const [b, h, v] = await Promise.all(['/backups', '/settings', '/services'].map(p => window.atsServers.get(server.id, '/api/manage' + p).catch(e => ({ ok: false, error: e.message }))));
+        $('bkHereName').textContent = server.name || 'this server';
+        if (!b.ok) { $('bkHereSum').textContent = ''; box.replaceChildren(el('p', 'st-muted', b.error)); return; }
+        const groups = new Map(), drive = h.ok && h.data.gdrive || {};
+        for (const x of v.ok && v.data.services || []) groups.set(x.name, []);
+        for (const x of b.data.backups || []) { const name = x.service || x.service_name || x.name; if (!name) continue; if (!groups.has(name)) groups.set(name, []); groups.get(name).push(x); }
+        const at = x => atsWhen.read(x.timestamp) || 0, rows = [...groups].map(([name, all]) => { all.sort((p, q) => at(q) - at(p)); return { name, all, newest: all[0], sent: all.find(x => x.location === 'gdrive') }; })
+            .sort((p, q) => !p.newest - !q.newest || (q.newest ? at(q.newest) : 0) - (p.newest ? at(p.newest) : 0) || p.name.localeCompare(q.name));
+        const kept = rows.reduce((n, r) => n + r.all.length, 0), bytes = rows.reduce((n, r) => n + r.all.reduce((m, x) => m + (x.size_bytes || 0), 0), 0);
+        $('bkHereSum').textContent = kept ? `${kept} kept, ${size(bytes)}` : '';
+        if (!rows.length) { box.replaceChildren(el('p', 'st-muted', 'No service on this server yet.')); return; }
+        const wrap = el('div', 'mg-tablewrap'), table = el('table', 'mg-mini'), top = el('thead'), head = el('tr'), body = el('tbody'), names = ['Service', 'Newest', 'Size', 'Kept here', 'On Google Drive'];
+        for (const n of names) { const th = el('th', '', n); th.scope = 'col'; head.append(th); }
+        for (const r of rows) {
+            const tr = el('tr'), open = el('button', 'mg-link', r.name); open.type = 'button'; open.addEventListener('click', () => vwOpenService(r.name, 'backups'));
+            const here = r.all.filter(x => x.location !== 'gdrive').length;
+            for (const [i, c] of [open, r.newest ? el('span', '', when(r.newest.timestamp)) : el('span', 'mg-st warn', 'No backup'), r.newest ? size(r.newest.size_bytes) : '—', r.newest ? String(here) : '—', r.sent ? el('span', 'mg-st ok', when(r.sent.timestamp)) : el('span', 'st-muted', 'None')].entries()) { const td = el('td'); td.dataset.label = names[i]; td.append(c); tr.append(td); }
+            body.append(tr);
+        }
+        top.append(head); table.append(top, body); wrap.append(table);
+        box.replaceChildren(wrap, el('p', 'st-muted', drive.remote ? `Uploads of this server go to ${drive.remote} and stay ${drive.retention_days || '?'} days. Change that under This server, Edit host settings.` : 'This server uploads nothing by itself: no Google Drive is set under This server, Edit host settings.'));
     }
 
     // ── test restores, per server ────────────────────────────────────────────
@@ -44,6 +71,7 @@
             (async () => {
                 const r = await window.atsServers.get(s.id, '/api/manage/backups/tests').catch(() => ({ ok: false, error: 'It does not answer.' }));
                 if (!r.ok) { part.lastChild.textContent = /HTTP 404|[Uu]nsupported|unknown operation/.test(r.error + (r.code || '')) ? 'Update ATS on this server to test its backups.' : 'It could not be asked: ' + r.error; return; }
+                if (!r.data.settings) { part.lastChild.textContent = 'Update ATS on this server to test its backups.'; return; }          // one that is older answers something else
                 s.key = r.data.key;
                 const tests = r.data.tests.slice().sort((a, b) => rank(b) - rank(a)), good = tests.filter(t => !rank(t)).length;
                 const top = el('div', 'bv-head'), often = el('select', 'filter-input');
@@ -80,7 +108,7 @@
             : 'You said that you keep these keys somewhere else. Get them again after you add a server.';
     }
     function keyText(keys) {
-        return ['ATS recovery keys, ' + new Date().toLocaleDateString(), '', 'Keep this file somewhere that is not one of your servers, such as a password manager.',
+        return ['ATS recovery keys, ' + atsWhen.date(new Date()) + ' ' + new Date().getFullYear(), '', 'Keep this file somewhere that is not one of your servers, such as a password manager.',
             'Whoever has a key can open the backups made with it.', '', ...keys.filter(k => k.key).flatMap(k => [k.who + ':', k.key, '']),
             'Without a Monitor: put the key in a file called key.txt, then', 'openssl enc -d -aes-256-cbc -pbkdf2 -in BACKUP.enc -out BACKUP -pass file:key.txt', ''].join('\n');
     }
@@ -104,7 +132,7 @@
     function drawKeys() {
         const box = $('bvKeys');
         const form = el('form'), label = el('label', '', 'A key from before'), input = el('input', 'filter-input'), place = el('select', 'filter-input'), go = el('button', 'term-btn', 'Add key');
-        label.htmlFor = input.id = 'bvKeyInput'; input.autocomplete = 'off'; input.spellcheck = false; input.required = true; input.type = 'password'; go.type = 'submit';
+        label.htmlFor = input.id = 'bvKeyInput'; atsSecret(input); input.required = true; go.type = 'submit';
         const where = el('label', '', 'It opens uploads of'); place.id = where.htmlFor = 'bvKeyPlace';
         place.add(new Option('A Monitor I had before', '')); for (const s of servers) place.add(new Option(`A server that ${s.name} replaces`, s.id));
         form.append(el('p', 'st-muted', 'After a disk died: give the new Monitor or the new server the key that you kept, and it opens the older backups again.'), label, input, where, place, go);
@@ -169,7 +197,15 @@
 
     async function load() {
         if (!$('bvTests')) return;
-        try { about = await call(''); } catch (e) { for (const id of ['bvTests', 'bvKeys', 'bvUploads']) $(id).replaceChildren(el('p', 'st-muted', e.message)); return; }
+        loadHere();
+        try { about = await call(''); } catch (e) {
+            // Without control mode there is no central storage and no key of the Monitor; what each server keeps and tests is still asked from it.
+            const none = window.atsControl.missing(e);
+            window.atsControl.show('backups', none, 'One schedule and one storage for all servers, uploads and recovery keys need', ['bkCentral']);
+            if (!none) { for (const id of ['bvTests', 'bvKeys', 'bvUploads']) $(id).replaceChildren(el('p', 'st-muted', e.message)); return; }
+            try { servers = (await (await fetch('/api/servers', { credentials: 'same-origin' })).json()).servers.filter(s => s.local || s.paired && s.connected); } catch { servers = []; }
+            loadTests(); return;
+        }
         servers = about.servers;
         drawKeys(); drawReturns(about.returns); loadTests(); loadUploads();
     }

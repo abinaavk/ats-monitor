@@ -83,7 +83,7 @@ try:
         # ── the dialog ──
         page.locator('#mgs-cf [data-cf=dns-set]').click(); page.wait_for_selector('#mgConfirm[open]')
         field = page.locator('#mgConfirm input[data-field=token]')
-        check(field.get_attribute('type') == 'password', 'the token field is masked')
+        check('secret' in field.get_attribute('class') and field.evaluate("n => getComputedStyle(n).webkitTextSecurity") == 'disc', 'the token field is masked, and no browser fills a saved password into it')
         check('Zone' in page.locator('#mgConfirm').inner_text() and 'DNS' in page.locator('#mgConfirm').inner_text(), 'the dialog says which permissions the token needs')
         before = len(sent)
         field.fill('short'); page.locator('#mgConfirmGo').click()

@@ -5,7 +5,7 @@
     if (!box) return;
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     const number = v => /^v\d+\.\d+\.\d+$/.test(v || '') ? v.slice(1).split('.').reduce((sum, part) => sum * 10000 + +part, 0) : 0;
-    const day = text => { const at = new Date(text + 'T12:00:00'); return Number.isNaN(+at) ? '' : at.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }); };
+    const day = text => { const at = new Date(text + 'T12:00:00'); return Number.isNaN(+at) ? '' : atsWhen.date(at); };
     let data = null;
 
     function changes(list) {
@@ -59,7 +59,7 @@
         if (data.ats.length) ats.append(history(data.ats));
         grid.append(mon, ats); parts.push(grid);
 
-        const foot = el('p', 'fleet-note version-foot', data.error ? `The list could not be read just now. ${data.error}.` : data.checked ? `Looked at GitHub at ${new Date(data.checked * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.` : 'Looking at GitHub for the first time.');
+        const foot = el('p', 'fleet-note version-foot', data.error ? `The list could not be read just now. ${data.error}.` : data.checked ? `Looked at GitHub at ${atsWhen.full(data.checked)}.` : 'Looking at GitHub for the first time.');
         if (data.error) foot.dataset.tone = 'warn';
         const look = el('button', 'term-btn srv-mini', 'Look again'); look.type = 'button';
         look.addEventListener('click', async () => { look.disabled = true; try { await window.atsServers.change('/api/versions/check', {}); await load(); } catch (error) { window.atsServers.show(error.message, true); } look.disabled = false; });

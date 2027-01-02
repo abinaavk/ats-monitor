@@ -17,6 +17,9 @@ const dk = {
 const $ = id => document.getElementById(id);
 
 // ── API ────────────────────────────────────────────────────
+// On a phone a row is a card: every value behind the name of its column (layout.css).
+function dkNamed(id) { const heads = [...$(id).closest('table').querySelectorAll('th')].map(h => h.textContent.trim()); for (const row of $(id).rows) [...row.cells].forEach((c, i) => { if (heads[i]) c.dataset.label = heads[i]; }); }
+
 async function dkApi(url, opts = {}) {
     const o = { method: 'GET', ...opts };
     if (o.method !== 'GET') {
@@ -381,6 +384,7 @@ async function loadImages() {
     $('dkImages').innerHTML = r.images.map(i => `<tr><td>${esc(i.repo)}</td><td>${esc(i.tag)}</td><td class="mono">${esc(i.id)}</td><td>${esc(i.size)}</td><td>${esc(i.created)}</td>
         <td class="dk-act">${i.in_use ? '<span class="dk-badge running">In use</span>' : ''}${delBtn('images', i.id, `${i.repo}:${i.tag}`, i.in_use, 'Used by a container')}</td></tr>`).join('')
         || '<tr><td colspan="6" class="empty-note">No images.</td></tr>';
+    dkNamed('dkImages');
 }
 
 async function loadVolumes() {
@@ -391,6 +395,7 @@ async function loadVolumes() {
         <td>${v.in_use ? '<span class="dk-badge running">In use</span>' : '<span class="dk-sub">unused</span>'}</td>
         <td class="dk-act">${delBtn('volumes', v.name, v.name, v.in_use, 'Mounted by a container')}</td></tr>`).join('')
         || '<tr><td colspan="5" class="empty-note">No volumes.</td></tr>';
+    dkNamed('dkVolumes');
 }
 
 async function loadNetworks() {
@@ -400,6 +405,7 @@ async function loadNetworks() {
     $('dkNetworks').innerHTML = r.networks.map(n => `<tr><td>${esc(n.name)}</td><td class="mono">${esc(n.id)}</td><td>${esc(n.driver)}</td><td>${esc(n.scope)}</td>
         <td class="dk-act">${delBtn('networks', n.id, n.name, n.builtin, 'Built-in network')}</td></tr>`).join('')
         || '<tr><td colspan="5" class="empty-note">No networks.</td></tr>';
+    dkNamed('dkNetworks');
 }
 
 document.addEventListener('click', e => {

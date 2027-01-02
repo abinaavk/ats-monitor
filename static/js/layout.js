@@ -58,7 +58,7 @@
         if (Date.now() < until) setTimeout(() => show(id, until), 150);
     }
     function openSection(name, id) {
-        openTab('settings'); press(`#stNavList [data-settings="${name}"]`);
+        openTab('settings'); press(`#tab-settings [data-settings="${name}"]`);
         window.scrollTo(0, 0);
         if (id) show(id);
     }
@@ -73,16 +73,19 @@
         ['Pages that fail', 'alerts', 'fleetAlerts', 'error alerts 500 site up cloudflare'],
         ['Muted issues', 'alerts', 'fleetAlerts', 'mute unmute'],
         ['AI session alerts', 'alerts', 'aiNotifyCard', 'notification browser'],
-        ['Backup schedules', 'backups', 'intBk', 'rclone google drive every'],
+        ['Backup schedules', 'backups', 'intBkCard', 'rclone google drive every'],
         ['Backup tests', 'backups', 'bvTestsCard', 'restore test come back'],
         ['Uploaded backups', 'backups', 'bvUploadsCard', 'give back remote'],
         ['Recovery keys', 'backups', 'bvKeysCard', 'encrypted key passphrase'],
         ['Registry backup', 'backups', 'fleetBackup', 'monitor itself servers list'],
         ['Pushes and webhooks', 'integrations', 'intPushCard', 'github push missed check webhook'],
-        ['Cloudflare token and DNS records', 'integrations', 'intCf', 'zone record domain'],
-        ['Forgejo and Gitea', 'integrations', 'intGitHosts', 'git host token'],
-        ['Live copies', 'balance', 'lcList', 'secondary primary database failover'],
-        ['Change your password', 'account', 'stPwForm', 'login']
+        ['Cloudflare token and DNS records', 'integrations', 'intCfCard', 'zone record domain'],
+        ['GitHub', 'integrations', 'intGithub', 'connect disconnect account repositories'],
+        ['Forgejo and Gitea', 'integrations', 'intGitCard', 'git host token'],
+        ['Repositories in use', 'integrations', 'intUseCard', 'branch auto update deploy'],
+        ['Change your password', 'account', 'stPwForm', 'login'],
+        ['How long a device stays signed in', 'devices', 'stPolicyStandard', 'security trusted standard session expire'],
+        ['Install the app', 'appearance', 'pwaCard', 'pwa home screen desktop']
     ];
     function places() {
         const pages = all('.nav-links .nav-link').filter(mine).map(b => {
@@ -98,11 +101,14 @@
         if (may('database')) begin('New database', 'postgres mysql create', 'databases', 'dbNewBtn');
         if (!limited) start.push({ group: 'Actions', title: 'Add a server', words: 'join code pair', go: () => { openSection('servers'); setTimeout(() => $('addServerJump').click(), 300); } });
         if (phoneApp) start.push(...APP_SCREENS.map(([title, screen, note, words]) => ({ group: 'This app', title, note, words, go: () => phoneApp.open(screen) })));
-        const settings = all('#stNavList .st-group').flatMap(g => all('[data-settings]', g).filter(mine).map(b => ({ group: g.querySelector('.st-group-title').textContent, settings: true,
-            title: b.querySelector('span').textContent, note: b.querySelector('small').textContent, words: b.dataset.keywords, go: () => openSection(b.dataset.settings) })));
-        const has = new Set(all('#stNavList [data-settings]').filter(mine).map(b => b.dataset.settings));
-        const inside = INSIDE.filter(([, section, card]) => has.has(section) && $(card)).map(([title, section, card, words]) => ({ group: 'Inside Settings', found: true, title, words, note: document.querySelector(`#st-nav-${section} span`).textContent, go: () => openSection(section, card) }));
-        if (has.has('general')) inside.push({ group: 'Inside Settings', found: true, title: 'Cloudflare tunnels', words: 'tunnel route account', note: 'This server', go: () => { openSection('general'); window.openSettings?.('cf'); } },
+        const titleOf = b => (b.querySelector('span') || b.firstChild).textContent.trim();
+        const place = (b, group, note) => ({ group, settings: true, title: titleOf(b), note, words: b.dataset.keywords, go: () => openSection(b.dataset.settings) });
+        // A page of the menu that several parts share gives each of them, under its own name.
+        const settings = all('#stNavList .st-group').flatMap(g => { const group = g.querySelector('.st-group-title').textContent; return all('.term-btn', g).filter(mine).flatMap(b => b.dataset.page
+            ? all(`#stBar [data-of="${b.dataset.page}"]`).filter(mine).map(part => place(part, group, titleOf(b))) : [place(b, group, b.querySelector('small').textContent)]); });
+        const has = new Set(all('#tab-settings [data-settings]').filter(mine).map(b => b.dataset.settings));
+        const inside = INSIDE.filter(([, section, card]) => has.has(section) && $(card)).map(([title, section, card, words]) => ({ group: 'Inside Settings', found: true, title, words, note: titleOf($('st-nav-' + section)), go: () => openSection(section, card) }));
+        if (has.has('general')) inside.push({ group: 'Inside Settings', found: true, title: 'Cloudflare tunnels', words: 'tunnel route account', note: 'Git & DNS', go: () => { openSection('integrations'); window.openSettings?.('cf'); } },
             { group: 'Inside Settings', found: true, title: 'Host settings', words: 'domain storage defaults workers memory runtime', note: 'This server', go: () => { openSection('general'); window.openSettings?.(); } });
         const out = $('hdrSignOut');            // on a phone the bar at the top has no room for it
         if (!out.hidden) inside.push({ group: 'Inside Settings', found: true, title: 'Sign out', words: 'log out leave', note: 'Account', go: () => out.click() });

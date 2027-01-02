@@ -30,7 +30,7 @@ try:
         context.route('https://fonts.googleapis.com/**', lambda r: r.abort()); context.route('https://fonts.gstatic.com/**', lambda r: r.abort())
         context.route('https://cdn.jsdelivr.net/**', lambda r: r.abort()); context.route('https://cdn.socket.io/**', lambda r: r.abort())
         # This Monitor has no control service, so these two answer 409 and their cards say what they need.
-        NO_CONTROL = ('/api/central-backups', '/api/pushes')
+        NO_CONTROL = ('/api/central-backups', '/api/pushes', '/api/moves', '/api/balance', '/api/copies')
         page = context.new_page(); where = {'now': 'login'}
         page.on('console', lambda m: report['console'].add((where['now'], m.type, m.text[:160])) if m.type in ('error', 'warning') and not (m.location or {}).get('url', '').endswith(NO_CONTROL) else None)
         page.on('pageerror', lambda e: report['pageerror'].add((where['now'], str(e)[:200])))
@@ -80,7 +80,7 @@ try:
             for item in r['small']: report['small'].add((label.split('|')[0], tuple(item)))
             if r['overflow']: report['overflow'].add(label)
         TABS = ['overview', 'manage', 'docker', 'activity', 'settings']
-        SECTIONS = ['general', 'alerts', 'backups', 'integrations', 'account', 'security', 'appearance', 'devices', 'servers']
+        SECTIONS = ['general', 'alerts', 'backups', 'integrations', 'account', 'move', 'people', 'appearance', 'devices', 'servers']
         for width, height, theme in [(390, 844, 'jetblack'), (390, 844, 'light'), (1440, 900, 'jetblack'), (1440, 900, 'light'), (1440, 900, 'midnight'), (1440, 900, 'rose')]:
             page.set_viewport_size({'width': width, 'height': height}); page.evaluate('(t)=>setTheme(t)', theme)
             for tab in TABS:

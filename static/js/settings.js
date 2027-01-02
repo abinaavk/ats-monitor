@@ -2,19 +2,17 @@
 (() => {
 const $ = id => document.getElementById(id);
 let settings = null, devices = [], loadedAt = 0, pending = null, busy = false, returnFocus = null;
-const when = value => value ? new Date(value * 1000).toLocaleString() : 'Unavailable';
+const when = value => value ? atsWhen.full(value) : 'Unavailable';
 const trusted = device => device.trusted_until && device.trusted_until > Date.now()/1000 && !device.revoked_at;
 let session = null;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function sessionText() {
     if (!session) return 'Session details are unavailable right now.';
-    if (session.trusted) return `Trusted device: this browser stays signed in until ${new Date(session.expires_at*1000).toLocaleString()}.`;
+    if (session.trusted) return `Trusted device: this browser stays signed in until ${atsWhen.full(session.expires_at)}.`;
     const minutes = Math.max(0, Math.round((session.expires_at*1000 - Date.now())/60000));
     return `Standard session: you will be signed out in ${plural(minutes, 'minute')}. Active use does not extend it.`;
 }
 function showSession() {
-    $('glanceSecurity').textContent = !session ? 'Authentication policies' : session.trusted ? 'Trusted device' : `Standard · ${Math.max(0, Math.round((session.expires_at*1000 - Date.now())/60000))} min left`;
-    $('stSessionInfo').textContent = sessionText();
     $('stSecSession').textContent = sessionText();
     $('stPolicyTrusted').classList.toggle('is-current', !!session?.trusted);
     $('stPolicyStandard').classList.toggle('is-current', !!session && !session.trusted);
@@ -57,7 +55,25 @@ function showList() {
     message(''); remember(null);
     try { history.replaceState(null, '', LIST); } catch(_) { /* a convenience only */ }
 }
+// Some parts share a page of the menu, with a bar on top that goes from one to the next (#stBar). What was a page of its own still opens by its old link.
+const MOVED = { security: 'devices', app: 'appearance' };
+const limited = document.body.classList.contains('limited'), mine = button => !(limited && button.hasAttribute('data-admin'));
+const members = page => [...document.querySelectorAll(`#stBar [data-of="${page}"]`)].filter(mine);
+const lastOf = {};                                         // the part of a page that was open last opens again
+function showBar(name) {
+    const here = document.querySelector(`#stBar [data-settings="${name}"]`), page = here?.dataset.of, parts = page ? members(page) : [];
+    $('stBar').hidden = parts.length < 2;
+    document.querySelectorAll('#stBar [data-settings]').forEach(button => { button.hidden = !parts.includes(button); });
+    document.querySelectorAll('#stNavList [data-page]').forEach(button => {
+        const on = button.dataset.page === page;
+        button.classList.toggle('active', on);
+        if (on) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+    });
+    if (page) lastOf[page] = name;
+}
+const openPage = page => { const parts = members(page), last = parts.find(b => b.dataset.settings === lastOf[page]) || parts[0]; if (last) section(last.dataset.settings); };
 function section(name, again = false) {          // again: the page was loaded anew at this section, which its history has already
+    name = MOVED[name] || name;
     const fromList = !again && small.matches && layout.dataset.view === 'list' && location.hash === LIST, overList = fromList || again || !!history.state?.list;
     layout.dataset.view = 'section';
     document.querySelectorAll('[data-settings]').forEach(button=>{
@@ -65,8 +81,9 @@ function section(name, again = false) {          // again: the page was loaded a
         button.classList.toggle('active',on);
         if(on) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
         $('st-'+button.dataset.settings).hidden=!on;
-        if(on) { const nav=button.closest('.st-nav'), away=button.offsetTop+button.offsetHeight-nav.clientHeight; if(nav.scrollHeight>nav.clientHeight) nav.scrollTop=Math.max(0,away+12); }     // a list longer than the screen shows the one that is open
+        if(on && button.closest('.st-nav')) { const nav=button.closest('.st-nav'), away=button.offsetTop+button.offsetHeight-nav.clientHeight; if(nav.scrollHeight>nav.clientHeight) nav.scrollTop=Math.max(0,away+12); }     // a list longer than the screen shows the one that is open
     });
+    showBar(name);
     message('');
     try { history[fromList ? 'pushState' : 'replaceState'](overList ? { list: true } : null, '', '#settings/'+name); } catch(_) { /* a convenience only */ }     // the phone's Back goes back to the list
     remember(name);     // every way of reaching a section passes through here
@@ -74,19 +91,20 @@ function section(name, again = false) {          // again: the page was loaded a
 }
 // What a section shows, read again: when it is opened, and by the one refresh button at the top of the page.
 function fill(name) {
-    if(name==='devices' || name==='security') loadDevices();
+    if(name==='devices') loadDevices();
     if(name==='general') loadHost();
     if(name==='servers' || name==='alerts') window.atsServers?.refresh?.();
     if(name==='backups') { window.atsIntegrations?.loadBackups(); window.atsServers?.refresh?.(); }
-    if(name==='account' || name==='security') refreshSession();
+    if(name==='account' || name==='devices') refreshSession();
     if(name==='ai') { window.atsAiAccess?.load(); window.atsIntegrations?.loadAiRules(); }
     if(name==='people') window.atsPeople?.load();
     if(name==='move') window.atsMoves?.load();
     if(name==='api') window.atsApi?.load();
     if(name==='integrations') window.atsIntegrations?.load();
-    if(name==='balance') { window.atsBalance?.load(); window.atsCopies?.load(); }
+    if(name==='balance') window.atsBalance?.load();
+    if(name==='copies') window.atsCopies?.load();
 }
-const current = () => document.querySelector('#stNavList [data-settings].active')?.dataset.settings || 'servers';
+const current = () => document.querySelector('#tab-settings [data-settings].active')?.dataset.settings || 'servers';
 let hostLoadedAt = 0;
 window.fetchSettings = async function(force=false) {
     // This server's figures are read when they are first shown, not at page load.
@@ -109,12 +127,11 @@ async function loadDevices() {
         const result=await api('/api/settings/devices'); devices=result.devices;
         const live = devices.filter(device=>!device.revoked_at);
         const trustedCount = live.filter(trusted).length, activeCount = live.filter(device=>device.active_sessions).length;
-        $('stDeviceSummary').textContent = `${plural(live.length,'device')} · ${trustedCount} trusted · ${activeCount} signed in`;
-        $('glanceDevices').textContent = `${plural(live.length,'device')} · ${trustedCount} trusted`;
+        $('glanceDevices').textContent = `Password, ${plural(live.length,'device')}`;
         $('stSecStats').innerHTML = [['Devices',live.length],['Trusted',trustedCount],['Signed in',activeCount],['Other devices',live.filter(device=>!device.current).length]]
             .map(([label,value])=>`<div class="st-stat"><b>${value}</b><span>${label}</span></div>`).join('');
         $('stDevices').innerHTML=devices.length ? devices.map(device=>`<article class="st-device ${device.current?'is-current':''}"><header class="st-dhead"><h3>${esc(device.name)}</h3><div class="st-badges">${device.current?'<span class="st-badge current">This device</span>':''}<span class="st-badge ${trusted(device)?'trusted':''}">${device.revoked_at?'Revoked':device.kind==='app'?('Android app · '+({fingerprint:'unlocks with fingerprint',password:'unlocks with password',off:'lock off'}[device.app_lock]||'locked')):trusted(device)?'Trusted':'Standard security'}</span><span class="st-badge">${device.active_sessions?'Signed in':'Signed out'}</span></div></header><dl class="st-facts">${window.ATS_ME?.admin&&device.account?`<div><dt>Belongs to</dt><dd>${esc(device.account)}</dd></div>`:''}<div><dt>Device</dt><dd>${esc(device.device_type)} · ${esc(device.browser)}</dd></div><div><dt>Network address</dt><dd>${esc(device.ip)}</dd></div><div><dt>Last active</dt><dd>${esc(when(device.last_active))}</dd></div>${device.alerts&&!device.revoked_at?`<div><dt>Alerts</dt><dd>${device.alerts==='now'?'Right away':'Every 15 minutes'}</dd></div>`:''}</dl><div class="st-actions"><button class="term-btn" data-device="${esc(device.id)}" data-device-action="details">Details</button>${device.revoked_at?'':`${device.kind==='app'?'':`<button class="term-btn" data-device="${esc(device.id)}" data-device-action="${trusted(device)?'untrust':'trust'}">${trusted(device)?'Remove trust':'Trust device'}</button>`}<button class="term-btn" data-device="${esc(device.id)}" data-device-action="logout">Log out device</button><button class="term-btn st-sensitive" data-device="${esc(device.id)}" data-device-action="revoke">Revoke access</button>`}</div></article>`).join('') : '<p>No registered devices.</p>';
-        $('stAudit').innerHTML=result.audit.map(entry=>`<li>${esc(entry.action.replaceAll('_',' '))}${entry.detail?` <span class="st-audit-detail">${esc(entry.detail)}</span>`:''}<time>${esc(when(entry.at))} · ${entry.device_name?esc(entry.device_name)+' · ':''}${esc(entry.ip)}</time></li>`).join('') || '<li>No security activity yet.</li>';
+        $('stAudit').innerHTML=result.audit.map(entry=>`<li>${esc(entry.action.charAt(0).toUpperCase()+entry.action.slice(1).replaceAll('_',' '))}${entry.detail?` <span class="st-audit-detail">${esc(entry.detail)}</span>`:''}<time>${esc(when(entry.at))} · ${entry.device_name?esc(entry.device_name)+' · ':''}${esc(entry.ip)}</time></li>`).join('') || '<li>No security activity yet.</li>';
     } catch(error) {
         if(!devices.length) $('stDevices').textContent='Devices could not be loaded. Use the refresh button at the top to try again.';
         message(error.message,true);
@@ -152,12 +169,11 @@ $('stConfirmForm').addEventListener('submit',async event=>{
 $('stCancel').addEventListener('click',closeConfirm);
 $('stDetailsClose').addEventListener('click',()=>$('stDetails').close());
 document.querySelectorAll('[data-settings]').forEach(button=>button.addEventListener('click',()=>section(button.dataset.settings)));
-$('stOpenDevices').addEventListener('click',()=>section('devices'));
-document.addEventListener('click',event=>{ const to=event.target.closest('[data-goto]'); if(to) { section(to.dataset.goto); window.scrollTo(0,0); } });      // what moved says where to
+document.querySelectorAll('#stNavList [data-page]').forEach(button=>button.addEventListener('click',()=>openPage(button.dataset.page)));
 $('stBack').addEventListener('click',()=>{ if(history.state?.list) history.back(); else { showList(); window.scrollTo(0,0); } });
 document.querySelector('.nav-link[data-tab="settings"]').addEventListener('click',()=>{
     // An account that is not an administrator's starts at its own page: the first of the list is not for it.
-    if(document.body.classList.contains('limited') && document.querySelector('#stNavList .active[data-admin]')) section('account');
+    if(limited && document.querySelector('#tab-settings [data-settings].active[data-admin]')) section('account');
     showList();
 });
 $('stLogoutOthers').addEventListener('click',()=>confirmChange('Log out all other devices','All other devices will need to enter the password again. Their trusted access will be removed. This device stays signed in.','/api/settings/logout-others'));
@@ -186,21 +202,18 @@ async function loadHost() {
     window.atsSoonLoad?.(); window.atsLinuxLoad?.();
     const box = $('stHostOverview'); box.setAttribute('aria-busy','true');
     const selected = document.querySelector('#activeServer option:checked')?.textContent;
-    $('stHostTarget').innerHTML = selected ? `Showing settings for <strong>${esc(selected)}</strong>` : '';
+    $('stHostTarget').innerHTML = selected ? `Storage, domains, defaults and host tools of <strong>${esc(selected)}</strong>. Choose another server at the top of the menu.` : '';
     try {
         const reply = await api('/api/manage/settings'); const d = reply.data || reply;
-        const defaults = d.defaults || {}, hook = d.webhook || {}, drive = d.gdrive || {};
-        $('glanceHost').textContent = d.main_domain || 'Storage, Cloudflare, tools';
+        const defaults = d.defaults || {};
+        $('glanceHost').textContent = d.main_domain || 'Storage, domains, tools';
         const card = (title, rows) => `<article class="st-card"><h3>${esc(title)}</h3><dl class="st-facts">${rows.join('')}</dl></article>`;
         box.innerHTML = [
-            card('Deployment', [field('Main domain', code(d.main_domain)), field('Saved domains', (d.domains||[]).map(code).join(' ') || '—'),
+            card('Where sites live', [field('Main domain', code(d.main_domain)), field('Saved domains', (d.domains||[]).map(code).join(' ') || '—'),
                 field('Storage root', code(d.storage_root)), field('Service user', code(d.service_user)), field('ATS home', code(d.ats_home))]),
-            card('Cloudflare tunnel', [field('Config file', code(d.cloudflare_config)), field('Tunnel service', code(d.cloudflared_service))]),
-            ...(hook.domain ? [card('GitHub webhooks', [field('Receiver', code(`${hook.domain}:${hook.port}`))])] : []),
             card('Defaults for new services', [field('Runtime', esc(defaults.runtime ?? '—')), field('Branch', code(defaults.branch)),
                 field('Workers', esc(defaults.workers ?? '—')), field('Memory', esc(defaults.max_memory_mb ? defaults.max_memory_mb+' MB' : '—')),
-                field('CPU quota', esc(defaults.cpu_quota ? defaults.cpu_quota+' %' : '—')), field('Container port', esc(defaults.container_port ?? '—'))]),
-            card('Backups', [field('Google Drive remote', code(drive.remote)), field('Retention', esc(drive.retention_days ? drive.retention_days+' days' : '—'))])
+                field('CPU quota', esc(defaults.cpu_quota ? defaults.cpu_quota+' %' : '—')), field('Container port', esc(defaults.container_port ?? '—'))])
         ].join('');
     } catch (error) {
         box.innerHTML = `<article class="st-card st-error"><h3>Host settings unavailable</h3><p>${esc(error.message)}</p><button class="term-btn" id="stHostRetry" type="button">Try again</button></article>`;
@@ -233,8 +246,9 @@ function filterSections() {
     let shown = 0;
     document.querySelectorAll('#stNavList .st-group').forEach(group => {
         let any = false;
-        group.querySelectorAll('[data-settings]').forEach(button => {
-            const haystack = (button.textContent + ' ' + (button.dataset.keywords || '')).toLowerCase();
+        group.querySelectorAll('[data-settings], [data-page]').forEach(button => {
+            const inside = button.dataset.page ? members(button.dataset.page).map(b => b.textContent + ' ' + b.dataset.keywords).join(' ') : button.dataset.keywords || '';
+            const haystack = (button.textContent + ' ' + inside).toLowerCase();
             const match = words.every(word => haystack.includes(word));
             button.hidden = !match; any = any || match; shown += match ? 1 : 0;
         });
@@ -242,9 +256,15 @@ function filterSections() {
     });
     $('stNoMatch').hidden = shown > 0;
 }
+// Opens what a word was typed for: on a shared page the part that has it.
+function find(button) {
+    const words = $('stSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const part = button.dataset.page && members(button.dataset.page).find(b => words.every(w => (b.textContent + ' ' + b.dataset.keywords).toLowerCase().includes(w)));
+    if (part) section(part.dataset.settings); else if (button.dataset.page) openPage(button.dataset.page); else section(button.dataset.settings);
+}
 $('stSearch').addEventListener('input', filterSections);
 $('stSearch').addEventListener('keydown', event => {
-    if (event.key === 'Enter') { const first = document.querySelector('#stNavList [data-settings]:not([hidden])'); if (first) { section(first.dataset.settings); first.focus(); } }
+    if (event.key === 'Enter') { const first = [...document.querySelectorAll('#stNavList .term-btn:not([hidden])')].filter(mine)[0]; if (first) { find(first); first.focus(); } }
     if (event.key === 'Escape') { $('stSearch').value = ''; filterSections(); $('stSearch').blur(); }
 });
 document.addEventListener('keydown', event => {
@@ -256,7 +276,7 @@ document.addEventListener('keydown', event => {
 function restoreSection() { // Deep links also work when only the URL fragment changes.
     const match = /^#settings\/([a-z]+)$/.exec(location.hash);
     if (location.hash === LIST) { document.querySelector('.nav-link[data-tab="settings"]')?.click(); return; }
-    if (match && !document.querySelector(`[data-settings="${match[1]}"]`)) return;
+    if (match && !document.querySelector(`[data-settings="${MOVED[match[1]] || match[1]}"]`)) return;
     if (match) { const again = !!history.state?.list; document.querySelector('.nav-link[data-tab="settings"]')?.click(); section(match[1], again); }
 }
 window.addEventListener('hashchange', restoreSection);

@@ -6,7 +6,7 @@
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     const button = (text, cls, click) => { const b = el('button', cls || 'term-btn', text); b.type = 'button'; b.addEventListener('click', click); return b; };
     const say = (text, error = false) => { const m = $('stMessage'); if (m) { m.textContent = text; m.classList.toggle('error', error); } };
-    const when = t => t ? new Date(t * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'never';
+    const when = t => t ? atsWhen.full(t) : 'never';
 
     // ── a dialog that asks for the password and then does one thing ──
     // confirmWith({title, text, danger, go, password: false, run: async password => {...}}): run throws to keep the dialog open.
@@ -113,7 +113,7 @@
 
     function render() {
         const body = $('peopleBody');
-        $('stPeopleNav').textContent = data.accounts.length === 1 ? 'Only you' : `${data.accounts.length} people`;
+        $('stPeopleNav').textContent = data.accounts.length;
         body.replaceChildren(...data.accounts.map(card));
     }
 

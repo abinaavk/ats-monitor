@@ -38,10 +38,18 @@ other tabs, and **⋯** in the terminal holds text size, Clear, Reconnect and th
 
 | Group | What is in it |
 | --- | --- |
-| **Your servers** | Servers, This server (with its Linux updates), Alerts, Backups, Git & DNS |
-| **Several servers** | Move a site, Load balancing (and live copies) |
-| **People and AI** | AI access, API and MCP, People |
-| **Personal** | Account, Devices, Security, Appearance, App |
+| **Your servers** | Servers, This server (with its Linux updates), Alerts, Backups, Git & DNS, Moves and copies |
+| **People and devices** | Access, Your account, This device |
+
+Three of them have a bar at the top that switches between parts that belong together:
+
+| Page | Its parts |
+| --- | --- |
+| Moves and copies | Move a site, Load balancing, Live copies |
+| Access | People, AI access, API and MCP |
+| Your account | Profile and password, Devices and security |
+
+Every setting and every button stands in one place. What only control mode can do says so once, at the top of its page, with the steps to turn it on.
 
 ## A service
 
@@ -67,7 +75,12 @@ The **App store** is beside Deploy service on the Services page.
 | Registry backup | Settings > Servers | Settings > **Backups** |
 | Pushes, Git hosts, Cloudflare token and DNS records | Settings > Git, DNS & backups | Settings > **Git & DNS** |
 
-Servers and Git & DNS say where their former parts went. Saved links such as `#settings/integrations` open the same page as before.
+| Security | Settings > Security | Settings > Your account > **Devices and security** |
+| Theme, install as an app | Settings > Appearance, Settings > App | Settings > **This device** |
+| AI access, API and MCP, People | a page each | the parts of Settings > **Access** |
+| Live copies | Settings > Load balancing | Settings > Moves and copies > **Live copies** |
+
+Saved links such as `#settings/integrations`, `#settings/security` and `#settings/app` open the page that has it now.
 
 ## In the Android app
 
@@ -77,7 +90,17 @@ Monitor that is older than this, or while no page loads, the app shows its own b
 ## For whoever adds a feature
 
 A page goes into `.nav-links` and `.tabbar` in the place its use calls for; `static/js/layout.js` moves what does not fit into **More**. A
-section of Settings needs a button in `#stNavList` with `data-keywords` and a panel `st-<name>`. A card inside a section gets a line in
+section of Settings needs a button with `data-settings` and `data-keywords` in `#stNavList`, or in `#stBar` with the page it is `data-of`, and a panel `st-<name>`. A card inside a section gets a line in
 `INSIDE` in `layout.js`. A tab of a service goes into `TAB_GROUPS` in `manage.js`. What is
 used less goes into a `.fold` with a `data-folds` button; tabs that stay in sight on a phone carry `data-main`. What is for administrators carries `data-admin`, and then
 it is in neither the menus nor the list of anyone else. `tests/browser_layout.py` opens everything from the menus and from the list.
+
+## How things look
+
+`static/css/rules.css` is the last stylesheet of every page and the only one that says how text looks: a page has titles, items, text, notes and so on, and each kind has one size, weight
+and face, everywhere. The height of buttons and fields and the line between two rows are there too. Three more things have one place: a time is written by `static/js/when.js`, a box for a
+secret is made by `static/js/secret.js` (a browser never fills a saved password into it), and the card about control mode by `static/js/control.js`.
+
+`tests/test_look.py` fails when a stylesheet, a page or a script goes its own way. `tests/browser_look.py` opens every page, tab and part of Settings with 31 services on two servers, at the
+size of a big screen, a laptop and a phone, in and out of control mode, and fails when a kind looks different somewhere, rows have no line between them, a name is cut although there is room,
+or anything is wider than the screen.

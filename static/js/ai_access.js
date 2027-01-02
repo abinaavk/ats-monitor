@@ -10,10 +10,7 @@
     let data = null, busy = false;
 
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-    const ago = t => {
-        const s = Math.max(0, Math.round(Date.now() / 1000 - t));
-        return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t * 1000).toLocaleString();
-    };
+    const ago = window.atsWhen.ago;
     const say = (text, error = false) => { const m = $('stMessage'); if (m) { m.textContent = text; m.classList.toggle('error', error); } };
     const servers = () => window.atsServers;
     const what = r => `${r.op}${r.service ? ' · ' + r.service : ''}${r.server_name ? ' on ' + r.server_name : ''}`;

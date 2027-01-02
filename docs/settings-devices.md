@@ -1,6 +1,6 @@
 # Settings and device security
 
-Settings centralizes General, Account, Security, Appearance and Devices. The four existing themes and their localStorage keys are preserved. A device belongs to the account that signed in on it and can do what that account may: see [accounts.md](accounts.md). Administrators see every device, anyone else their own.
+Settings centralizes General, Account, Devices and security, and Appearance. The four existing themes and their localStorage keys are preserved. A device belongs to the account that signed in on it and can do what that account may: see [accounts.md](accounts.md). Administrators see every device, anyone else their own.
 
 ## Deployment and migration
 
@@ -43,11 +43,11 @@ Cookie flags follow [Flask security guidance](https://flask.palletsprojects.com/
   current password (rate limited), accepts any nonempty password up to 1024 characters, signs out every other device (including trusted ones) and
   keeps this device signed in. It is recorded in the security activity as `password_changed`; passwords are never logged.
   New installations still start from the first-run default, so change it here.
-- **Security** summarises the current session (standard or trusted, with time left) and device counts, and highlights the policy in effect.
-- **Appearance** previews each theme; the choice is stored in this browser only.
-- **Devices** shows a summary line and a card per device. **Servers** is described in `server-management.md`.
+- **Devices and security** says how long this session lasts and what the policy in effect is, and has a card per device and the security activity.
+- **This device** previews each theme and installs the Monitor as an app; both are for this browser only.
+- **Servers** is described in `server-management.md`.
 
-Up to 1200 pixels wide (phones, tablets, small windows) Settings opens as a list in four groups; a section opens in its place, with **All settings** and the phone's own Back to return. Cards stack in one column and confirmation dialogs open as bottom sheets. Wider windows show a compact, sticky section list beside the section. Search still supports keywords, Enter, Escape and the `/` shortcut. Section links such as `#settings/devices` work on reload and when the URL fragment changes.
+Up to 1200 pixels wide (phones, tablets, small windows) Settings opens as a list in two groups; a section opens in its place, with **All settings** and the phone's own Back to return. Cards stack in one column and confirmation dialogs open as bottom sheets. Wider windows show a compact, sticky section list beside the section. Search still supports keywords, Enter, Escape and the `/` shortcut. Section links such as `#settings/devices` work on reload and when the URL fragment changes.
 
 `tests/browser_settings.py` checks all six sections at 320, 390, 600, 768, 820, 1024, 1280, 1440 and 1920 pixels in all four themes. It checks section navigation bounds, phone touch controls, long paths, profile confirmation, device details, keyboard focus, host-read retry and deep links against temporary fixtures only. Run it with the same dependencies and environment as `tests/browser_servers.py`; optionally set `SETTINGS_CAPTURE_DIR` for screenshots.
 

@@ -88,7 +88,9 @@ try:
         check(rows.count() == 3, 'another server can be added')
         beta.healthy, beta.commit = True, A; beta.fail.clear(); work()
         page.locator('#freshness').click(); page.wait_for_timeout(500)
-        rows.nth(1).get_by_role('button', name='Take out').click(); page.wait_for_timeout(400)
+        rows.nth(1).get_by_role('button', name='Take out').click()
+        try: rows.nth(1).get_by_role('button', name='Put back').wait_for(timeout=10000)
+        except Exception: pass                      # the check below says it
         check(beta.paused and rows.nth(1).get_by_role('button', name='Put back').count() == 1, 'a server can be taken out and put back')
         page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(300)
         check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'nothing is cut off on a phone')

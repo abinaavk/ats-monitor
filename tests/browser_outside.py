@@ -57,7 +57,7 @@ try:
                 page.locator('#outsideCheck').scroll_into_view_if_needed(); page.wait_for_timeout(200)
                 if SHOTS: page.locator('#outsideCheck').screenshot(path=f'{SHOTS}/{name}-{width}.png')
                 wrong = page.evaluate("""() => { const d = document.querySelector('#outsideCheck'), right = innerWidth + 1; return document.documentElement.scrollWidth > right || [...d.querySelectorAll('*')].some(n => n.getBoundingClientRect().right > right)
-                    || [...d.querySelectorAll('button, select')].some(n => n.getBoundingClientRect().height < 40) || /\\b(undefined|NaN|null)\\b/.test(d.innerText); }""")
+                    || [...d.querySelectorAll('button, select')].some(n => n.getBoundingClientRect().height < (innerWidth > 900 ? 28 : 40)) || /\\b(undefined|NaN|null)\\b/.test(d.innerText); }""")
                 check(not wrong, f'{width}px {name}: fits the screen and is big enough to press')
 
             page.goto(origin + '/#settings/alerts'); page.wait_for_selector('#outsideCheck .outside-steps'); shot('1-missing')

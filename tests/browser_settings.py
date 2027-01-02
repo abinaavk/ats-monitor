@@ -60,7 +60,7 @@ try:
             page.set_viewport_size({'width': width, 'height': height})
             for theme in ('jetblack', 'light', 'midnight', 'rose'):
                 page.evaluate('(theme) => setTheme(theme)', theme)
-                for section in ('general', 'alerts', 'backups', 'integrations', 'account', 'security', 'appearance', 'devices', 'servers'):
+                for section in ('general', 'alerts', 'backups', 'integrations', 'account', 'move', 'people', 'appearance', 'devices', 'servers'):
                     page.locator(f'#st-nav-{section}').evaluate('e => e.click()')
                     page.wait_for_selector(f'#st-{section}:not([hidden])')
                     if section == 'devices':
@@ -82,7 +82,7 @@ try:
                         assert page.locator('#stNavList').is_visible() == (width > 1200) and page.locator('#stBack').is_visible() == (width <= 1200), (width, theme, 'one of the two')
                         if width <= 1200: page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")
                         assert page.locator('#stNavList').evaluate('(e) => e.scrollWidth <= e.clientWidth'), (width, theme, 'navigation overflow')
-                        assert page.locator('#stNavList [data-settings]').evaluate_all('''items => items.every(e => {
+                        assert page.locator('#stNavList .term-btn').evaluate_all('''items => items.every(e => {
                             const r=e.getBoundingClientRect(), nav=e.closest('.st-nav').getBoundingClientRect();
                             return r.height >= (innerWidth > 1200 ? 32 : 44) &&      // beside the panel it is a list for a mouse, above it buttons for a thumb
                                  r.left >= nav.left && r.right <= nav.right;
@@ -94,19 +94,19 @@ try:
             # Search, keyboard selection and reset preserve section navigation.
             page.set_viewport_size({'width': 1440, 'height': 1000})
             page.locator('#stSearch').fill('password')
-            assert page.locator('#stNavList [data-settings]:visible').count() == 1
+            assert page.locator('#stNavList button:visible').count() == 1
             page.locator('#stSearch').press('Enter')
             assert page.locator('#st-account').is_visible()
-            assert page.locator('#st-nav-account').get_attribute('aria-current') == 'page'
+            assert page.locator('#st-page-you').get_attribute('aria-current') == 'page'
             page.locator('#stSearch').fill('no matching settings')
             assert page.locator('#stNoMatch').is_visible()
             page.locator('#stSearch').press('Escape')
-            assert page.locator('#stNavList [data-settings]:visible').count() == 15
+            assert page.locator('#stNavList button:visible').count() == 9
             page.keyboard.press('/')
             assert page.locator('#stSearch').evaluate('(e) => e === document.activeElement')
             page.locator('#stSearch').press('Escape')
-            page.locator('#st-nav-security').evaluate('e => e.click()')
-            assert page.locator('#st-security').is_visible()
+            page.locator('#st-nav-devices').evaluate('e => e.click()')
+            assert page.locator('#st-devices').is_visible() and page.locator('#stBar').is_visible() and page.locator('#st-page-you').get_attribute('aria-current') == 'page'
             # The real Settings endpoint remains password-confirmed through the dialog.
             page.locator('#st-nav-account').evaluate('e => e.click()')
             page.locator('#stDisplayName').fill('Layout review')

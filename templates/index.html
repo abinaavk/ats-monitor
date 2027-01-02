@@ -27,6 +27,7 @@
 <meta name="apple-mobile-web-app-title" content="ATS Monitor">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="/static/css/pwa.css">
+<link rel="stylesheet" href="/static/css/rules.css">
 <script src="/static/js/pwa.js" defer></script>
 </head>
 <body{% if not me.admin %} class="limited"{% endif %}>
@@ -117,9 +118,9 @@
 <section class="tabcontent active vw" id="tab-overview">
   <section class="ov-status pending" id="ovStatus" aria-live="polite" aria-label="Status">
     <div class="ov-status-h"><span class="ov-status-icon" aria-hidden="true"></span><div><h2 id="ovStatusTitle">Checking this server…</h2><p id="ovStatusSub"><span class="skel skel-half"></span></p></div>
+      <div class="vw-seg ov-tabs" id="ovTabs" role="tablist" aria-label="Warnings and errors" hidden></div>
       <ul class="ov-net" id="ovNet" aria-label="Connectivity"></ul>
       <button type="button" class="ov-fold" id="ovFold" aria-controls="ovTabs ovIssues" aria-expanded="true" aria-label="Fold warnings and errors" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-    <div class="vw-seg ov-tabs" id="ovTabs" role="tablist" aria-label="Warnings and errors" hidden></div>
     <ul class="ov-issues" id="ovIssues" role="tabpanel" aria-labelledby="ovStatusTitle"></ul>
   </section>
   <div class="vw-kpis ov-kpis" aria-label="Host at a glance">
@@ -411,11 +412,11 @@
 <section class="tabcontent" id="tab-docker">
   <div class="dk-banner" id="dkBanner" hidden></div>
   <div class="dk-empty" id="dkEmpty" hidden></div>
-  <div class="db-subtabs dk-tabs" role="tablist" aria-label="Docker resources">
-    <button class="dk-tab active" role="tab" aria-selected="true" data-dk="containers">CONTAINERS <span class="dk-count" id="dkc-containers"></span></button>
-    <button class="dk-tab" role="tab" aria-selected="false" data-dk="images">IMAGES <span class="dk-count" id="dkc-images"></span></button>
-    <button class="dk-tab" role="tab" aria-selected="false" data-dk="volumes">VOLUMES <span class="dk-count" id="dkc-volumes"></span></button>
-    <button class="dk-tab" role="tab" aria-selected="false" data-dk="networks">NETWORKS <span class="dk-count" id="dkc-networks"></span></button>
+  <div class="vw-seg dk-tabs" role="tablist" aria-label="Docker resources">
+    <button class="dk-tab vw-seg-b active" role="tab" aria-selected="true" data-dk="containers">Containers <span class="dk-count" id="dkc-containers"></span></button>
+    <button class="dk-tab vw-seg-b" role="tab" aria-selected="false" data-dk="images">Images <span class="dk-count" id="dkc-images"></span></button>
+    <button class="dk-tab vw-seg-b" role="tab" aria-selected="false" data-dk="volumes">Volumes <span class="dk-count" id="dkc-volumes"></span></button>
+    <button class="dk-tab vw-seg-b" role="tab" aria-selected="false" data-dk="networks">Networks <span class="dk-count" id="dkc-networks"></span></button>
   </div>
 
   <div class="dk-pane active" id="dk-containers">
@@ -553,45 +554,46 @@
       <label class="st-search"><span class="sr-only">Search settings</span><input id="stSearch" type="search" placeholder="Search settings…" title="Press / to search settings" autocomplete="off" spellcheck="false" aria-controls="stNavList"></label>
       <div id="stNavList">
         <div class="st-group"><p class="st-group-title">Your servers</p>
-          <button class="term-btn active" id="st-nav-servers" aria-controls="st-servers" data-admin data-settings="servers" aria-current="page" data-keywords="servers update version join code pair connect disconnect tunnel passkey id webhook mapping address health test"><span>Servers</span><small id="glanceServers">Join and manage servers</small></button>
-          <button class="term-btn" id="st-nav-general" aria-controls="st-general" data-admin data-settings="general" data-keywords="general this server linux updates security apt patches reboot back soon page down offline error host storage domain cloudflare tunnel defaults google drive webhook receiver service user runtime tools docker rclone install"><span>This server</span><small id="glanceHost">Storage, Cloudflare, tools</small></button>
+          <button class="term-btn active" id="st-nav-servers" aria-controls="st-servers" data-admin data-settings="servers" aria-current="page" data-keywords="servers update version join code pair connect disconnect passkey id webhook mapping address health test"><span>Servers</span><small id="glanceServers">Join and manage servers</small></button>
+          <button class="term-btn" id="st-nav-general" aria-controls="st-general" data-admin data-settings="general" data-keywords="general this server linux updates security apt patches reboot back soon page down offline error host storage domain defaults service user runtime tools docker rclone install"><span>This server</span><small id="glanceHost">Storage, domains, tools</small></button>
           <button class="term-btn" id="st-nav-alerts" aria-controls="st-alerts" data-admin data-settings="alerts" data-keywords="alerts pages failing errors notifications phone ntfy telegram webhook outside check power internet muted issues thresholds disk memory temperature ai session"><span>Alerts</span><small>Where they go, and what about</small></button>
-          <button class="term-btn" id="st-nav-backups" aria-controls="st-backups" data-admin data-settings="backups" data-keywords="backups rclone google drive schedule restore test recovery key encrypted uploads registry monitor copy"><span>Backups</span><small>Schedules, tests, recovery keys</small></button>
-          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-admin data-settings="integrations" data-keywords="integrations pushes push missed catch up git github forgejo gitea repository webhook deploy key cloudflare dns record zone token"><span>Git &amp; DNS</span><small>Pushes, Git hosts, Cloudflare</small></button>
+          <button class="term-btn" id="st-nav-backups" aria-controls="st-backups" data-admin data-settings="backups" data-keywords="backups rclone google drive schedule restore test recovery key encrypted uploads registry monitor copy retention"><span>Backups</span><small>Schedules, tests, recovery keys</small></button>
+          <button class="term-btn" id="st-nav-integrations" aria-controls="st-integrations" data-admin data-settings="integrations" data-keywords="integrations pushes push missed catch up git github forgejo gitea repository webhook receiver deploy key cloudflare tunnel route dns record zone token"><span>Git &amp; DNS</span><small>GitHub, Git hosts, Cloudflare</small></button>
+          <button class="term-btn" id="st-page-several" aria-controls="stBar" data-admin data-page="several"><span>Moves and copies</span><small>A site on another server</small></button>
         </div>
-        <div class="st-group"><p class="st-group-title">Several servers</p>
-          <button class="term-btn" id="st-nav-move" aria-controls="st-move" data-admin data-settings="move" data-keywords="move migrate migration transfer site service database to another server old copy way back"><span>Move a site</span><small>To another server, data included</small></button>
-          <button class="term-btn" id="st-nav-balance" aria-controls="st-balance" data-admin data-settings="balance" data-keywords="load balancing balancer copies replicas failover high availability health version several servers"><span>Load balancing</span><small>Sites on several servers</small></button>
-        </div>
-        <div class="st-group"><p class="st-group-title">People and AI</p>
-          <button class="term-btn" id="st-nav-ai" aria-controls="st-ai" data-admin data-settings="ai" data-keywords="ai access claude codex agent manage create edit deploy delete services approve deny requests ats-ai permissions"><span>AI access</span><small id="stAiNavState">What AI sessions may do</small></button>
-          <button class="term-btn" id="st-nav-api" aria-controls="st-api" data-settings="api" data-keywords="api mcp key token claude connector connect app rest approve approvals requests"><span>API and MCP</span><small id="stApiNav">Keys and connected apps</small></button>
-          <button class="term-btn" id="st-nav-people" aria-controls="st-people" data-admin data-settings="people" data-keywords="people accounts users permissions access admin invite servers services limited role"><span>People</span><small id="stPeopleNav">Who may use what</small></button>
-        </div>
-        <div class="st-group"><p class="st-group-title">Personal</p>
-          <button class="term-btn" id="st-nav-account" aria-controls="st-account" data-settings="account" data-keywords="account profile display name password change session sign in sign out log out"><span>Account</span><small>Profile &amp; password</small></button>
-          <button class="term-btn" id="st-nav-devices" aria-controls="st-devices" data-settings="devices" data-keywords="devices browsers trusted revoke log out sessions activity audit"><span>Devices</span><small id="glanceDevices">Who is signed in where</small></button>
-          <button class="term-btn" id="st-nav-security" aria-controls="st-security" data-settings="security" data-keywords="security authentication policy trusted standard session expire"><span>Security</span><small id="glanceSecurity">Authentication policies</small></button>
-          <button class="term-btn" id="st-nav-appearance" aria-controls="st-appearance" data-settings="appearance" data-keywords="appearance theme dark light colour color graphite paper ink clay"><span>Appearance</span><small>Themes for this browser</small></button>
-          <button class="term-btn" id="st-nav-app" aria-controls="st-app" data-settings="app" data-keywords="app install pwa home screen desktop installed shortcut offline"><span>App</span><small id="stAppNavState">Install on this device</small></button>
+        <div class="st-group"><p class="st-group-title">People and devices</p>
+          <button class="term-btn" id="st-page-access" aria-controls="stBar" data-page="access"><span>Access</span><small>{% if me.admin %}People, AI, API and MCP{% else %}API and MCP{% endif %}</small></button>
+          <button class="term-btn" id="st-page-you" aria-controls="stBar" data-page="you"><span>Your account</span><small id="glanceDevices">Password, devices, sign-in</small></button>
+          <button class="term-btn" id="st-nav-appearance" aria-controls="st-appearance" data-settings="appearance" data-keywords="this device appearance theme dark light colour color graphite paper ink clay app install pwa home screen desktop installed shortcut offline"><span>This device</span><small id="stAppNavState">Theme, and the app</small></button>
         </div>
       </div>
       <p class="st-nomatch" id="stNoMatch" hidden>No settings match your search.</p>
     </nav>
     <div class="st-content">
       <button type="button" class="st-back" id="stBack"><svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4 6.5 10l6 6"/></svg>All settings</button>
+      <!-- Thin parts of Settings share a page; this bar goes from one to the next. data-settings is the part, data-of the page of the menu it belongs to. -->
+      <div class="vw-seg st-bar" id="stBar" role="group" aria-label="Parts of this page" hidden>
+        <button type="button" class="vw-seg-b" id="st-nav-move" aria-controls="st-move" data-of="several" data-admin data-settings="move" data-keywords="move migrate migration transfer site service database to another server old copy way back">Move a site</button>
+        <button type="button" class="vw-seg-b" id="st-nav-balance" aria-controls="st-balance" data-of="several" data-admin data-settings="balance" data-keywords="load balancing balancer replicas failover high availability health version several servers">Load balancing</button>
+        <button type="button" class="vw-seg-b" id="st-nav-copies" aria-controls="st-copies" data-of="several" data-admin data-settings="copies" data-keywords="live copies secondary primary database failover standby several servers">Live copies</button>
+        <button type="button" class="vw-seg-b" id="st-nav-people" aria-controls="st-people" data-of="access" data-admin data-settings="people" data-keywords="people accounts users permissions access admin invite servers services limited role">People<small id="stPeopleNav"></small></button>
+        <button type="button" class="vw-seg-b" id="st-nav-ai" aria-controls="st-ai" data-of="access" data-admin data-settings="ai" data-keywords="ai access claude codex agent manage create edit deploy delete services approve deny requests ats-ai permissions">AI access<small id="stAiNavState"></small></button>
+        <button type="button" class="vw-seg-b" id="st-nav-api" aria-controls="st-api" data-of="access" data-settings="api" data-keywords="api mcp key token claude connector connect app rest approve approvals requests">API and MCP<small id="stApiNav"></small></button>
+        <button type="button" class="vw-seg-b" id="st-nav-account" aria-controls="st-account" data-of="you" data-settings="account" data-keywords="account profile display name password change sign out log out">Profile and password</button>
+        <button type="button" class="vw-seg-b" id="st-nav-devices" aria-controls="st-devices" data-of="you" data-settings="devices" data-keywords="devices browsers trusted standard revoke log out sessions session security authentication policy expire activity audit sign in">Devices and security</button>
+      </div>
       <p id="stMessage" class="st-message" role="status" aria-live="polite"></p>
       <section class="st-panel" id="st-general" aria-labelledby="st-nav-general" hidden>
-        <div class="st-heading"><div><h2>This server</h2><p>Storage, domains, Cloudflare, defaults and host tools of the server you are managing.</p></div>
-          <div class="st-actions"><button class="term-btn" id="stCloudflareSettings" type="button">Tunnels…</button><button class="term-btn srv-primary" id="stHostSettings" type="button">Edit host settings</button></div></div>
-        <p class="st-target" id="stHostTarget"></p>
+        <div class="st-heading"><div><h2>This server</h2><p id="stHostTarget">Storage, domains, defaults and host tools.</p></div>
+          <div class="st-actions"><button class="term-btn srv-primary" id="stHostSettings" type="button">Edit host settings</button></div></div>
+        <div class="st-pair">
         <article class="st-card st-soon st-linux" id="stLinux" aria-labelledby="stLinuxTitle" aria-live="polite" hidden></article>
         <article class="st-card st-soon" id="stSoon" aria-labelledby="stSoonTitle" hidden></article>
+        </div>
         <article class="st-card st-tools" id="stHostTools"><h3>Host tools</h3><p class="st-muted">Programs ATS uses on this server. Optional ones can be installed from here.</p>
           <div class="mg-host-tools expanded" id="mgHostTools"><div class="mg-deps" id="mgDeps" role="list" aria-label="Host tools"><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span><span class="mg-skel mg-skel-chip"></span></div>
           <div class="mg-hints" id="mgHints" hidden></div></div></article>
-        <div id="stHostOverview" class="st-grid" data-pack aria-live="polite" aria-busy="true"><p class="st-muted">Loading host settings…</p></div>
-        <p class="st-note">Host settings apply to the selected server. Appearance preferences are saved in this browser only.</p>
+        <div id="stHostOverview" class="st-pair" aria-live="polite" aria-busy="true"><p class="st-muted">Loading host settings…</p></div>
       </section>
       <section class="st-panel" id="st-balance" aria-labelledby="st-nav-balance" hidden>
         <div class="st-heading"><div><h2>Load balancing</h2><p>Run a site on several servers, so that it stays up when one of them fails.</p></div></div>
@@ -606,7 +608,9 @@
             <button class="term-btn srv-primary" id="lbStart" type="submit" disabled>Start load balancing</button>
           </form></article>
         <p class="st-note">When the site stops working on one server, visitors go to the others within seconds, and that server takes visitors again once its copy is healthy. Cloudflare sends each visitor to the nearest healthy copy, so this keeps a site up but does not split visitors evenly. Pushes update the main server first; the copies follow once it is healthy.</p>
-        <div class="st-heading lc-heading"><div><h2>Live copies</h2><p>For a site that keeps data: a second server follows, ready to take its place.</p></div></div>
+      </section>
+      <section class="st-panel" id="st-copies" aria-labelledby="st-nav-copies" hidden>
+        <div class="st-heading"><div><h2>Live copies</h2><p>For a site that keeps data: a second server follows, ready to take its place.</p></div></div>
         <div id="lcList" aria-live="polite"><p class="st-muted">Loading…</p></div>
         <article class="st-card lb-add" id="lcAdd" hidden><h3>Keep a live copy</h3>
           <form id="lcForm" autocomplete="off">
@@ -637,33 +641,39 @@
         <p class="st-note">The site keeps running while it is copied, is away for a short time at the end, and the old copy stays as a way back until you delete it. If a server or the connection fails half way, the site ends up on exactly one of the two servers: on the old one until the new one has everything and works.</p>
       </section>
       <section class="st-panel" id="st-integrations" aria-labelledby="st-nav-integrations" hidden>
-        <div class="st-heading"><div><h2>Git &amp; DNS</h2><p>Git hosts beside GitHub, and a Cloudflare token for DNS records, for every server.</p></div></div>
-        <p class="st-moved">Backups and the recovery keys are in <button type="button" class="mg-link" data-goto="backups">Backups</button>.</p>
-        <div class="st-grid" data-pack>
-          <article class="st-card" id="intPushCard" hidden><h3>Pushes</h3><p class="st-muted">This Monitor receives every push, checks its signature and hands it to the server that runs the site.</p>
-            <div id="intPushes" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
-          <article class="st-card"><h3>Forgejo and Gitea</h3><p class="st-muted">GitHub is connected from the deploy dialog. Add other Git hosts here with a personal access token that can read repositories and add webhooks and deploy keys.</p>
+        <div class="st-heading"><div><h2>Git &amp; DNS</h2><p>Where your code comes from, and how visitors reach your sites: what is connected, and what is in use now.</p></div></div>
+        <div class="st-cards">
+          <article class="st-card" id="intGithub" aria-live="polite"><div class="st-cardhead"><h3>GitHub</h3></div><p class="st-muted">Loading…</p></article>
+          <article class="st-card" id="intGitCard"><div class="st-cardhead"><h3>Forgejo and Gitea</h3><span class="mg-st" id="intGitState"></span></div>
             <div id="intGitHosts" aria-live="polite"><p class="st-muted">Loading…</p></div>
-            <form id="intGitForm" autocomplete="off"><label for="intGitKind">Kind</label><select class="filter-input" id="intGitKind"><option value="forgejo">Forgejo</option><option value="gitea">Gitea</option></select>
-              <label for="intGitUrl">Address</label><input class="filter-input" id="intGitUrl" type="url" placeholder="https://git.example.com" required>
-              <label for="intGitToken">Access token</label><input class="filter-input" id="intGitToken" type="password" required autocomplete="off">
-              <button class="term-btn srv-primary" type="submit">Connect</button></form></article>
-          <article class="st-card"><h3>Cloudflare DNS</h3><p class="st-muted">A token limited to Zone · DNS · Edit and Zone · Zone · Read. The Monitor then adds, changes and removes DNS records for services on any server. With Zone · Analytics · Read as well, it shows the visits and errors of every site.</p>
-            <div id="intCf" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+            <details id="intGitAdd"><summary>Add a Git host</summary>
+            <form id="intGitForm" autocomplete="off"><p class="st-muted">With a personal access token that can read repositories and add webhooks and deploy keys.</p>
+              <div class="st-fields"><div><label for="intGitKind">Kind</label><select class="filter-input" id="intGitKind"><option value="forgejo">Forgejo</option><option value="gitea">Gitea</option></select></div>
+              <div><label for="intGitUrl">Address</label><input class="filter-input" id="intGitUrl" type="url" placeholder="https://git.example.com" required></div>
+              <div><label for="intGitToken">Access token</label><input class="filter-input" id="intGitToken" data-secret required></div></div>
+              <button class="term-btn srv-primary" type="submit">Connect</button></form></details></article>
+          <article class="st-card" id="intTunnel" aria-live="polite"><div class="st-cardhead"><h3>Cloudflare tunnel</h3><span class="mg-st" id="intTunnelState"></span><button class="term-btn" id="stCloudflareSettings" type="button">Tunnels and routes</button></div><div id="intTunnelBody"><p class="st-muted">Loading…</p></div></article>
         </div>
-        <p class="st-note">With a Git host connected, repositories can be picked and their push webhooks added for you. Tokens stay on this Monitor and are never shown again or sent to servers.</p>
+        <article class="st-card" id="intPushCard" hidden><div class="st-cardhead"><h3>Pushes</h3></div><p class="st-muted">This Monitor receives every push, checks its signature and hands it to the server that runs the site.</p>
+          <div id="intPushes" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+        <article class="st-card" id="intUseCard"><div class="st-cardhead"><h3>Repositories in use</h3><span class="st-muted" id="intUseSum"></span></div><div id="intUse" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+        <article class="st-card" id="intCfCard"><div class="st-cardhead"><h3>Cloudflare DNS</h3><span class="mg-st" id="intCfState"></span></div>
+          <div id="intCf" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+        <p class="st-note">Tokens stay on this Monitor and are never shown again or sent to servers.</p>
       </section>
       <section class="st-panel" id="st-backups" aria-labelledby="st-nav-backups" hidden>
-        <div class="st-heading"><div><h2>Backups</h2><p>Schedules for every server, whether the backups come back, what was uploaded, and the keys to open it. A single service's backups are on its own page, under Backups.</p></div></div>
-        <div class="st-grid" data-pack>
-          <article class="st-card"><h3>Backups for all servers</h3><p class="st-muted">Back up one service or every service on a server on a schedule. Either the server uploads with its own rclone remote, or the Monitor copies the backup off the server, encrypts it and uploads it with one remote set up here, so servers need no storage keys. Services whose database is on another host are skipped.</p>
+        <div class="st-heading"><div><h2>Backups</h2><p>What is backed up, whether it comes back, and the keys to open it. Backups of one service are made and restored on its own page.</p></div></div>
+        <article class="st-card" id="bkHereCard"><div class="st-cardhead"><h3>Backups on <span id="bkHereName">this server</span></h3><span class="st-muted" id="bkHereSum"></span></div><div id="bkHere" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+        <article class="st-card" id="bvTestsCard"><div class="st-cardhead"><h3>Do the backups come back?</h3></div><p class="st-muted">Each server restores its newest backups in a place of their own, opens the databases in them and counts what is there. Your sites and their data are not touched. You get an alert when one fails.</p>
+          <div id="bvTests" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+        <div class="st-pair" id="bkCentral">
+          <article class="st-card" id="intBkCard"><h3>Backups for all servers</h3><p class="st-muted">Back up one service or every service on a server on a schedule. Either the server uploads with its own rclone remote, or the Monitor copies the backup off the server, encrypts it and uploads it with one remote set up here, so servers need no storage keys. Services whose database is on another host are skipped.</p>
             <div id="intBk" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
-          <article class="st-card" id="bvTestsCard"><h3>Do the backups come back?</h3><p class="st-muted">Each server restores its newest backups in a place of their own, opens the databases in them and counts what is there. Your sites and their data are not touched. You get an alert when one fails.</p>
-            <div id="bvTests" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
+          <div class="st-stack">
           <article class="st-card" id="bvUploadsCard"><h3>Uploaded backups</h3><p class="st-muted">What this Monitor uploaded, also from servers that are gone. Give one back to a server and it appears in that server's own list of backups, where you restore it.</p>
             <div id="bvReturns" aria-live="polite"></div><div id="bvUploads" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
           <article class="st-card" id="bvKeysCard"><h3>Recovery keys</h3><p class="st-muted">Uploaded backups are encrypted: the Monitor's with its key, each server's own Google Drive copies with that server's key.</p>
-            <div id="bvKeys"><p class="st-muted">Loading…</p></div></article>
+            <div id="bvKeys"><p class="st-muted">Loading…</p></div></article></div>
         </div>
         <section id="fleetBackup" class="fleet" aria-labelledby="backupTitle"></section>
       </section>
@@ -680,7 +690,7 @@
         <div class="st-heading"><div><h2>AI access</h2><p>What AI sessions on this server may do with your services, kind by kind.</p></div></div>
         <div id="aiAccessBody" aria-live="polite" aria-busy="true"><p class="st-muted">Loading AI access…</p></div>
         <article class="st-card" id="aiBetween" hidden><h3>Between servers</h3><p class="st-muted">Servers that joined this Monitor send every AI request here first. Choose what AI on one server may ask another server to do. Each server's own rules above still apply on top.</p><div id="aiBetweenBody" aria-live="polite"></div></article>
-        <p class="st-note">Claude Code, Codex and others, running as the AI sessions account, use the <code>ats-ai</code> command for this. AI sessions can never update ATS, change the Cloudflare tunnel, restore backups, start other AI sessions or change these settings. Every request is listed below and in Devices → activity.</p>
+        <p class="st-note">Claude Code, Codex and others, running as the AI sessions account, use the <code>ats-ai</code> command for this. AI sessions can never update ATS, change the Cloudflare tunnel, restore backups, start other AI sessions or change these settings. Every request is listed above and in Activity.</p>
       </section>
       <section class="st-panel" id="st-people" aria-labelledby="st-nav-people" hidden>
         <div class="st-heading"><div><h2>People</h2><p>Everyone who can sign in to this Monitor.</p></div>
@@ -694,8 +704,9 @@
         <p class="st-note">Everything a key or app does, or is refused, is in Activity, Full log.</p>
       </section>
       <section class="st-panel" id="st-account" aria-labelledby="st-nav-account" hidden>
-        <div class="st-heading"><div><h2>Your account</h2><p>{% if me.admin %}You are signed in as an administrator: every server and service, and these settings.{% else %}You see and do what an administrator chose for you.{% endif %}</p></div></div>
-        <div class="st-grid">
+        <div class="st-heading"><div><h2>Your account</h2><p>{% if me.admin %}You are signed in as an administrator: every server and service, and these settings.{% else %}You see and do what an administrator chose for you.{% endif %}</p></div>
+          <div class="st-actions"><a class="term-btn st-sign-out" id="stSignOut" href="{{ url_for('logout') }}"{% if not device_trusted %} hidden{% endif %}>Sign out</a></div></div>
+        <div class="st-pair">
           <article class="st-card"><div class="st-profile"><div class="st-avatar" id="stAvatar" aria-hidden="true">A</div><div><h3>{{ me.username }}</h3><p class="st-muted">The name below is shown in the log and to administrators.</p></div></div>
             <form id="stProfile"><label for="stDisplayName">Display name</label><input class="filter-input" id="stDisplayName" maxlength="80" required autocomplete="nickname"><button class="term-btn" type="submit">Save profile</button></form></article>
           <article class="st-card"><h3>Password</h3><p class="st-muted">{% if me.id == "owner" %}Any length, up to 1024 characters.{% else %}At least 10 characters.{% endif %} Changing it signs out every other device; this one stays signed in.</p>
@@ -703,25 +714,11 @@
               <div class="st-meter" aria-hidden="true"><span id="stPwBar"></span></div><p class="st-muted" id="stPwHint">{% if me.id != "owner" %}At least 10 characters. {% endif %}Longer passwords are stronger.</p>
               <label for="stNewPw2">Repeat new password</label><input class="filter-input" id="stNewPw2" type="password" maxlength="1024" required autocomplete="new-password">
               <button class="term-btn" type="submit">Change password…</button></form></article>
-          <article class="st-card"><h3>This session</h3><p id="stSessionInfo" class="st-muted">Checking…</p><a class="term-btn st-sign-out" id="stSignOut" href="{{ url_for('logout') }}"{% if not device_trusted %} hidden{% endif %}>Sign out</a></article>
         </div>
       </section>
-      <section class="st-panel" id="st-security" aria-labelledby="st-nav-security" hidden>
-        <div class="st-heading"><div><h2>Authentication and security</h2><p>How devices sign in and how long they stay signed in.</p></div></div>
-        <article class="st-card st-status"><h3>Right now</h3><p id="stSecSession" class="st-muted">Checking…</p><div class="st-stats" id="stSecStats"></div></article>
-        <div class="st-policy"><article id="stPolicyStandard"><h3>Standard security</h3><p>Password required. Sessions expire after 10 minutes, including while you are active.</p><span class="st-badge">Default for new devices</span></article><article id="stPolicyTrusted"><h3>Trusted device</h3><p>Secure persistent authentication for 30 days. No repeated password entry during that period. Trust can be revoked at any time.</p><span class="st-badge">Enabled per device</span></article></div>
-        <p class="st-note">Trust only devices you own and control. Changing a device&rsquo;s mode requires your password and leaves other devices unchanged. Password attempts are rate limited and every change is recorded in Activity, Full log. Trust, log out or revoke a device in <button type="button" class="mg-link" id="stOpenDevices">Devices</button>.</p>
-      </section>
-      <section class="st-panel" id="st-app" aria-labelledby="st-nav-app" hidden>
-        <h2>App</h2><p>Install ATS Monitor on this device to open it from the home screen or dock, in its own window, like any other app.</p>
-        <article class="st-card pwa-card" id="pwaCard" data-state="checking">
-          <div class="pwa-head"><img src="/static/icons/icon-192.png" alt="" width="48" height="48"><div><h3>ATS Monitor</h3><p class="st-muted" id="pwaStatus">Checking this browser…</p></div>
-            <span class="st-badge pwa-installed" id="pwaInstalledBadge" hidden>✓ Installed</span></div>
-          <button type="button" class="term-btn srv-primary" id="pwaInstallButton" hidden>Install app</button>
-          <ol class="pwa-steps" id="pwaSteps" hidden></ol>
-        </article>
-      </section>
-      <section class="st-panel" id="st-appearance" aria-labelledby="st-nav-appearance" hidden><h2>Appearance</h2><p>Pick the theme for this browser. It applies immediately and is remembered on this device only.</p>        <div class="theme-picker">
+      <section class="st-panel" id="st-appearance" aria-labelledby="st-nav-appearance" hidden>
+        <div class="st-heading"><div><h2>This device</h2><p>The theme and the app. Both are for this browser only.</p></div></div>
+        <article class="st-card" id="themeCard"><h3>Theme</h3><div class="theme-picker">
           <button id="theme-btn" class="theme-btn" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="themeDropdown">
             <span class="theme-swatch" aria-hidden="true"></span>
             <span class="theme-name" id="theme-name">Graphite</span>
@@ -733,12 +730,17 @@
             <button class="theme-opt" data-theme="midnight"><span class="theme-dot t-midnight"></span>Ink</button>
             <button class="theme-opt" data-theme="rose"><span class="theme-dot t-rose"></span>Clay</button>
           </div>
-        </div>
-</section>
+        </div></article>
+        <article class="st-card pwa-card" id="pwaCard" data-state="checking">
+          <div class="pwa-head"><img src="/static/icons/icon-192.png" alt="" width="48" height="48"><div><h3>Install ATS Monitor as an app</h3><p class="st-muted" id="pwaStatus">Checking this browser…</p></div>
+            <span class="st-badge pwa-installed" id="pwaInstalledBadge" hidden>✓ Installed</span></div>
+          <button type="button" class="term-btn srv-primary" id="pwaInstallButton" hidden>Install app</button>
+          <ol class="pwa-steps" id="pwaSteps" hidden></ol>
+        </article>
+      </section>
       <section class="st-panel" id="st-servers" aria-labelledby="st-nav-servers">
         <div class="st-heading"><div><h2>Servers</h2><p>Every server joins with a one-time code and connects out to this Monitor over signed HTTPS. Keys stay on this Monitor and are never saved in the browser.</p></div>
           <div class="st-actions"><button class="term-btn srv-primary" id="addServerJump" type="button">Add a server</button></div></div>
-        <p class="st-moved">Alerts and the outside check are in <button type="button" class="mg-link" data-goto="alerts">Alerts</button>, the registry backup in <button type="button" class="mg-link" data-goto="backups">Backups</button>.</p>
         <p id="serversSummary" class="srv-summary" aria-live="polite"></p>
         <p id="serversMessage" role="status" aria-live="polite"></p>
         <section id="fleetOverview" class="fleet" aria-labelledby="fleetTitle"></section>
@@ -798,7 +800,7 @@
             <li><span>Copy its private pairing file:</span><div class="srv-cmd"><code>sudo cat files/pairing.json</code><button class="term-btn srv-mini" type="button" data-copy="sudo cat files/pairing.json">Copy</button></div><small>It holds that server&rsquo;s ID and passkey. Treat it like a password.</small></li>
             <li><span>Paste the file below. The fields fill in; review them and press <b>Pair and validate</b>.</span></li>
           </ol>
-          <form id="pairServer" autocomplete="off"><label class="paste">Pairing file contents<textarea id="pairPaste" rows="3" spellcheck="false" autocomplete="off" placeholder='{"id": "…", "name": "…", "domain": "https://…", "secret": "…"}'></textarea></label><label>Server name<input name="serverName" required maxlength="64"></label><label>HTTPS API origin<input name="serverDomain" type="url" placeholder="https://api.example.com" required></label><label>Stable server ID<input name="serverId" required pattern="[0-9a-f]{32}"></label><label>Private pairing secret<input id="serverSecret" type="password" required pattern="[0-9a-f]{64}" autocomplete="off"></label><button type="submit" class="term-btn srv-primary">Pair and validate</button></form>
+          <form id="pairServer" autocomplete="off"><label class="paste">Pairing file contents<textarea id="pairPaste" rows="3" spellcheck="false" autocomplete="off" placeholder='{"id": "…", "name": "…", "domain": "https://…", "secret": "…"}'></textarea></label><label>Server name<input name="serverName" required maxlength="64"></label><label>HTTPS API origin<input name="serverDomain" type="url" placeholder="https://api.example.com" required></label><label>Stable server ID<input name="serverId" required pattern="[0-9a-f]{32}"></label><label>Private pairing secret<input id="serverSecret" data-secret required pattern="[0-9a-f]{64}" autocomplete="off"></label><button type="submit" class="term-btn srv-primary">Pair and validate</button></form>
           </div>
           </details>
         </section>
@@ -816,7 +818,13 @@
           <p class="st-note">For a full end-to-end check run <code>sudo python3 app.py server doctor</code> on any server to test its service, tunnel route and adapter.</p>
         </details>
       </section>
-      <section class="st-panel" id="st-devices" aria-labelledby="st-nav-devices" hidden><div class="st-heading"><div><h2>Devices</h2><p>Browsers registered by successful password sign-ins.</p><p class="st-summary" id="stDeviceSummary"></p></div><div class="st-actions"><button class="term-btn st-sensitive" id="stLogoutOthers">Log out all other devices</button></div></div><p class="st-note">Records begin after this update. Browser profiles and private windows register separately. Device descriptions are inferred, not verified identities.</p><div id="stDevices" aria-live="polite"></div><h3>Security activity</h3><ol id="stAudit" class="st-audit" tabindex="0" aria-label="Recent security activity"></ol></section>
+      <section class="st-panel" id="st-devices" aria-labelledby="st-nav-devices" hidden><div class="st-heading"><div><h2>Devices and security</h2><p id="stSecSession">Checking how this browser is signed in…</p></div><div class="st-actions"><button class="term-btn st-sensitive" id="stLogoutOthers">Log out all other devices</button></div></div>
+        <div class="st-stats" id="stSecStats"></div>
+        <div id="stDevices" aria-live="polite"></div>
+        <h3>How devices stay signed in</h3>
+        <div class="st-pair st-policy"><article id="stPolicyStandard"><h3>Standard security</h3><p>Every new device. The password is needed each time, and a session ends after 10 minutes, also while you are active.</p></article><article id="stPolicyTrusted"><h3>Trusted device</h3><p>Chosen for one device, with your password. It stays signed in for 30 days without asking again. You can take the trust back at any time.</p></article></div>
+        <p class="st-note">Trust only devices you own and control. Browser profiles and private windows register separately, and what a device is called is worked out from its browser.</p>
+        <h3>Security activity</h3><ol id="stAudit" class="st-audit" tabindex="0" aria-label="Recent security activity"></ol></section>
     </div>
   </div>
 </section>
@@ -836,6 +844,8 @@
 <script src="/static/vendor/xterm.js"></script>
 <script src="/static/vendor/xterm-addon-fit.js"></script>
 <script src="/static/vendor/socket.io.min.js"></script>
+<script src="/static/js/when.js"></script>
+<script src="/static/js/secret.js"></script>
 <script src="/static/js/servers.js"></script>
 <script src="/static/js/access.js"></script>
 <script src="/static/js/fleet.js"></script>
@@ -863,6 +873,7 @@
 <script src="/static/js/people.js"></script>
 <script src="/static/js/api_access.js"></script>
 <script src="/static/js/fulllog.js"></script>
+<script src="/static/js/control.js"></script>
 <script src="/static/js/pushes.js"></script>
 <script src="/static/js/integrations.js"></script>
 <script src="/static/js/backup_vault.js"></script>

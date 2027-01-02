@@ -52,7 +52,7 @@ try:
         page.locator('[data-hk="reveal"]').click()
         check('•' in page.locator('#hkSecret').inner_text(), 'Reveal / Hide works like a Local service')
         when = page.locator('td[data-label="When"]').first.inner_text()
-        check(when.startswith('16 Dec, 22:42'), f'the delivery at 17:12 UTC shows as 22:42 in India  {when!r}')
+        check('16 Dec' in when and '10:42 PM' in when.replace('\xa0', ' '), f'the delivery at 17:12 UTC shows as 22:42 in India  {when!r}')
         if os.environ.get('SHOTS'): hook.screenshot(path=os.path.join(os.environ['SHOTS'], 'global-hook-after.png'))
         page.on('dialog', lambda d: d.accept())
         page.locator('[data-hk="rotate-central"]').click(); page.locator('.mg-dlg-confirm, dialog[open] button:has-text("Rotate secret")').last.click()

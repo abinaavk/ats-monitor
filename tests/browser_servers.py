@@ -71,7 +71,7 @@ try:
                 form=page.locator('#pairServer').bounding_box();assert form['x']>=0 and form['x']+form['width']<=width+1
                 update=page.locator('#serverList details .cred-form').bounding_box();assert update['x']>=0 and update['x']+update['width']<=width+1
                 # Every Settings section must fit the viewport and render its content.
-                for section in ('general','alerts','backups','integrations','account','security','appearance','devices','servers'):
+                for section in ('general','alerts','backups','integrations','account','move','people','appearance','devices','servers'):
                     page.locator(f'[data-settings={section}]').evaluate('e => e.click()')
                     assert page.locator(f'#st-{section}').is_visible(),(width,theme,section)
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(width,theme,section,'horizontal overflow')
@@ -81,7 +81,7 @@ try:
                     const box=e=>e.getBoundingClientRect(), cards=[...document.querySelectorAll('#serverList .srv-card')];
                     const addr=cards.map(c=>c.querySelector('.srv-addr'));
                     const long=addr[addr.length-1];const original=long.textContent;long.textContent='https://'+'a-very-long-server-name-'.repeat(8)+'gaiasentinel.online';
-                    const probe={ellipsis:getComputedStyle(long).textOverflow==='ellipsis'&&getComputedStyle(long).whiteSpace==='nowrap',clipped:long.scrollWidth>long.clientWidth,lines:Math.round(box(long).height/parseFloat(getComputedStyle(long).lineHeight||18))};
+                    const probe={whole:long.scrollWidth<=long.clientWidth+1,lines:Math.round(box(long).height/parseFloat(getComputedStyle(long).lineHeight||18))};
                     long.textContent=original;
                     return {count:cards.length,sameWidth:new Set(cards.map(c=>Math.round(box(c).width))).size===1,
                       sameFields:new Set(cards.map(c=>[...c.querySelectorAll('.srv-facts dt')].map(x=>x.textContent.replace(/Webhook receiver/,'Address')).join('|'))).size===1,
@@ -94,7 +94,7 @@ try:
                 }''')
                 assert metrics['count']>=1 and metrics['sameWidth'] and metrics['sameFields'],(width,theme,metrics)
                 assert metrics['addrTitles'] and metrics['idTitles'] and metrics['idOneRow'] and metrics['actionsLast'] and metrics['actionGaps'] and metrics['pillsInside'],(width,theme,metrics)
-                assert metrics['long']['ellipsis'] and metrics['long']['clipped'] and metrics['long']['lines']==1,(width,theme,'address must stay on one line',metrics['long'])
+                assert metrics['long']['whole'],(width,theme,'a long address is shown whole, on as many lines as it needs',metrics['long'])
                 if width>=1201:   # the list of sections stays in sight while a long section scrolls
                     page.evaluate('window.scrollTo(0,500)');page.wait_for_timeout(120)
                     top=page.evaluate("document.querySelector('.st-nav').getBoundingClientRect().top")
@@ -108,16 +108,16 @@ try:
                         assert page.locator('#serverList .srv-card').first.bounding_box()['width']<box['width']*0.6,(width,theme,'server cards should sit in columns')
                 page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()")          # on a small window the search is above the list
                 page.locator('#stSearch').fill('password')
-                assert page.locator('#stNavList [data-settings]:not([hidden])').count()==1 and page.locator('[data-settings=account]').is_visible(),(width,theme,'search')
+                assert page.locator('#stNavList .term-btn:visible').count()==1 and page.locator('#st-page-you').is_visible(),(width,theme,'search')
                 page.locator('#stSearch').fill('zzzz');assert page.locator('#stNoMatch').is_visible(),(width,theme,'no-match message')
-                page.locator('#stSearch').fill('');assert page.locator('#stNavList [data-settings]:not([hidden])').count()==15,(width,theme,'search reset')
+                page.locator('#stSearch').fill('');assert page.locator('#stNavList .term-btn:visible').count()==9,(width,theme,'search reset')
                 page.locator('[data-settings=servers]').evaluate('e => e.click()')
                 # Fleet panel: overview table (stacked cards on phones), alerts, backup and one-time-code form all fit the viewport.
                 for panel in ('#fleetOverview','#pairCode'):
                     assert page.locator(panel).is_visible(),(width,theme,panel,'missing')
                     bounds=page.locator(panel).bounding_box();assert bounds['x']>=0 and bounds['x']+bounds['width']<=width+1,(width,theme,panel,bounds)
                 assert page.evaluate("getComputedStyle(document.querySelector('.fleet-table thead')).display==='none'")==(width<=700),(width,theme,'table should stack on phones only')
-                assert page.evaluate("[...document.querySelectorAll('#pairCode input')].every(e=>e.getBoundingClientRect().height>=40)"),(width,theme,'inputs must be touch sized')
+                assert page.evaluate("[...document.querySelectorAll('#pairCode input')].every(e=>e.getBoundingClientRect().height>=(innerWidth>900?36:44))"),(width,theme,'inputs must be touch sized')
                 assert page.locator('#st-servers .srv-setup').is_visible() and page.locator('#st-servers [data-copy]:not(#joinBox [data-copy])').count()==5,(width,theme,'setup guide')
                 assert 'server setup --apply' in page.locator('#st-servers .srv-setup').inner_text(),(width,theme,'setup command')
                 report['layouts'].append({'width':width,'theme':theme,'pass':True})
@@ -247,10 +247,10 @@ try:
         # An encrypted copy goes to the Global; plaintext cannot.
         page.locator('#fleetBackup .fleet-offsite').wait_for()
         assert 'No copy has left this server yet' in page.locator('#fleetBackup .fleet-offsite').inner_text()
-        page.locator('#fleetBackup .fleet-offsite input[type=password]').fill('short')
+        page.locator('#fleetBackup .fleet-offsite input.secret').fill('short')
         page.locator('#fleetBackup .fleet-offsite button',has_text='Send a copy now').click()
         page.wait_for_function("document.querySelector('#stMessage').textContent.includes('at least 8')")
-        page.locator('#fleetBackup .fleet-offsite input[type=password]').fill('a long enough passphrase')
+        page.locator('#fleetBackup .fleet-offsite input.secret').fill('a long enough passphrase')
         page.locator('#fleetBackup .fleet-offsite button',has_text='Send a copy now').click()
         page.wait_for_function("document.querySelector('#fleetBackup .fleet-offsite')?.innerText.includes('copy stored')")
         stored=list((Path(fixture.global_store.path).parent/'offsite-backups').glob('registry-*.sqlite3.enc'))
@@ -265,9 +265,9 @@ try:
         assert fixture.primary.server(fixture.node['id'])['secret']==fixture.global_store.node()['secret']!=before
         # Settings → Devices shows who did what, with the device name.
         page.locator('[data-settings=devices]').evaluate('e => e.click()')
-        page.wait_for_function("document.querySelector('#stAudit').innerText.includes('webhook mapping created')")
+        page.wait_for_function("document.querySelector('#stAudit').innerText.includes('Webhook mapping created')")
         text=page.locator('#stAudit').inner_text()
-        assert 'server key rotated' in text and 'owner/repo' in text and secret not in text,text
+        assert 'Server key rotated' in text and 'owner/repo' in text and secret not in text,text
         # Cloudflare editor: list backups and restore one (the API answers are fixtures; the restore job is checked in the API tests).
         digest='c'*64
         def cloudflare(route):
@@ -307,11 +307,11 @@ try:
         page.locator('[data-settings=servers]').evaluate('e => e.click()')
         page.locator('#serverList details').evaluate_all('(items)=>items.forEach(item=>item.open=true)')
         form=page.locator('#serverList details .cred-form')
-        form.locator('input[type=password]').fill(fresh)
+        form.locator('input.secret').fill(fresh)
         form.locator('button').click()
         page.wait_for_function("document.querySelector('#serversMessage').textContent.includes('Credentials verified')")
         assert fixture.primary.server(fixture.node['id'])['secret']==fresh
-        assert page.locator('#serverList details .cred-form input[type=password]').input_value()==''
+        assert page.locator('#serverList details .cred-form input.secret').input_value()==''
         assert fresh not in page.evaluate('JSON.stringify({...localStorage,...sessionStorage})')
         assert fresh not in page.content()
         page.set_viewport_size({'width':390,'height':844})

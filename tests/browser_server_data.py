@@ -94,13 +94,13 @@ try:
             check(page.locator('#fleetAlerts .alert-form').count() == 1 and page.locator('#fleetBackup .backup-form').count() <= 2 and page.locator('#fleetBackup h3').count() == 1,
                   f'{width}: reading the page again while it is still loading does not add its forms a second time')
             seen = {}
-            for section in page.locator('#stNavList [data-settings]').evaluate_all('a => a.map(b => b.dataset.settings)'):
-                page.locator(f'#stNavList [data-settings={section}]').evaluate('e => e.click()'); page.wait_for_timeout(250)
+            for section in page.locator('#tab-settings [data-settings]').evaluate_all('a => a.map(b => b.dataset.settings)'):
+                page.locator(f'#tab-settings [data-settings={section}]').evaluate('e => e.click()'); page.wait_for_timeout(250)
                 refresh = page.locator('.st-panel:not([hidden]) button:visible').filter(has_text=re.compile('^Refresh$')).count()
                 if refresh: seen[section] = refresh
             check(not seen, f'{width}: one refresh button for the page, none in the sections  {seen}')
             check(page.locator('#freshness').is_visible(), f'{width}: and it is there')
-            page.locator('#stNavList [data-settings=account]').evaluate('e => e.click()'); page.wait_for_timeout(250)          # where a phone has it
+            page.locator('#st-nav-account').evaluate('e => e.click()'); page.wait_for_timeout(250)          # where a phone has it
             outs = page.locator('a:visible').filter(has_text=re.compile('^Sign out$')).count()
             check(outs == 1, f'{width}: one way to sign out at a time ({outs})')
             hidden = page.evaluate("[...document.querySelectorAll('[hidden]')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id || e.className)")
@@ -125,7 +125,7 @@ try:
             page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.wait_for_timeout(500)
             empty = page.evaluate("[...document.querySelectorAll('#tab-settings select')].filter(s => s.closest('#st-balance, #st-move') && !s.options.length).map(s => s.id)")
             check(not empty, f'{width}px: a list with nothing to choose yet says what to choose first  {empty}')
-            page.locator('#st-nav-app').evaluate('e => e.click()'); page.evaluate('scrollTo(0, 0)')
+            page.locator('#st-nav-appearance').evaluate('e => e.click()'); page.evaluate('scrollTo(0, 0)')
             if width > 900:
                 cut = page.evaluate("[...document.querySelectorAll('.st-nav [data-settings]')].filter(b => b.getBoundingClientRect().bottom > innerHeight).map(b => b.dataset.settings)")
                 check(not cut, f'{width}px: the whole list of settings fits on the screen  {cut}')

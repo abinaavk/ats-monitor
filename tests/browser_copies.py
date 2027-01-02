@@ -25,7 +25,7 @@ def check(ok, label):
 
 def shot(page, name):
     if pictures:
-        page.locator('#st-balance').screenshot(path=str(pictures / (name + '.png')))
+        page.locator('#st-copies').screenshot(path=str(pictures / (name + '.png')))
 
 
 monitor = copies._store(); moves._store()
@@ -66,7 +66,7 @@ try:
         page.on('dialog', lambda d: (asked.append(d.message), d.accept()))
         login = ctx.request.get(origin + '/login'); csrf = re.search(r'name="csrf_token" value="([^"]+)"', login.text())[1]
         assert ctx.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
-        page.goto(origin + '/#settings/balance'); page.locator('#lcAdd').wait_for(state='visible')
+        page.goto(origin + '/#settings/copies'); page.locator('#lcAdd').wait_for(state='visible')
         again = lambda: (page.evaluate('atsCopies.load()'), page.wait_for_timeout(500))
         card = page.locator('#lcList article')
         check(page.locator('#lcList').inner_text() == 'No site has a live copy yet.', 'the page says that there is no live copy yet')
@@ -109,7 +109,8 @@ try:
         check(not home.set['auto'] and card.count() == 1, 'and only a person decides again')
         page.get_by_label('How demo saves').select_option('fast'); page.wait_for_timeout(500)
         check(home.set['mode'] == 'fast' and 'last moment can be missing' in asked[-1], 'changing the mode says what it means')
-        page.get_by_role('button', name='Make server-2 the primary').click(); page.wait_for_timeout(300); work(2); again()
+        with page.expect_response(lambda r: r.request.method == 'POST'): page.get_by_role('button', name='Make server-2 the primary').click()
+        work(2); again()
         check(cloud.set['role'] == 'primary' and page.get_by_role('button', name='Make gaiaserver the primary').is_visible(), 'the two change places')
         home.set['in_step'] = False; cloud.set['in_step'] = False; work(); again()
         check(page.get_by_role('button', name='Make gaiaserver the primary').is_disabled() and 'catching up' in card.inner_text(), 'nobody can change places while the copy is catching up')

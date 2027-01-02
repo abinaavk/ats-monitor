@@ -24,7 +24,7 @@ function render() {
     }
     const security = d.packages.filter(p => p.security), other = d.packages.filter(p => !p.security), busy = ui.job && DOING[ui.job.op];
     const head = d.problem ? `<p class="st-soon-bad" role="alert">${esc(d.problem)}.</p>`
-        : security.length ? `<p class="st-soon-bad">${count(security.length, 'security update waits', 'security updates wait')}${d.since ? `, the first since ${esc(new Date(d.since * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}` : ''}.</p>`
+        : security.length ? `<p class="st-soon-bad">${count(security.length, 'security update waits', 'security updates wait')}${d.since ? `, the first since ${esc(atsWhen.date(d.since))}` : ''}.</p>`
         : `<p class="st-linux-ok">${d.marked === false ? (other.length ? `${count(other.length, 'update waits', 'updates wait')}.` : 'Everything is up to date.') : 'No security updates wait.'}</p>`;
     const notes = [];
     if (d.marked === false) notes.push('<p class="st-muted">This Linux does not say which updates are security updates, so all of them are listed together.</p>');
@@ -40,8 +40,8 @@ function render() {
             ${other.length ? `<button type="button" class="term-btn" data-linux="all"${busy ? ' disabled' : ''}>${security.length ? 'Install all ' + d.packages.length : count(other.length, 'update: install it', 'updates: install them')}</button>` : ''}
             <button type="button" class="term-btn" data-linux="check"${busy ? ' disabled' : ''}>Look again</button>
             ${ui.job ? `<button type="button" class="mg-link" data-linux="job">${busy} Show</button>` : ''}</div>
-        ${security.length ? fold('security', `Security updates <b>${security.length}</b>`, rows(security)) : ''}
-        ${other.length ? fold('other', `Other updates <b>${other.length}</b>`, rows(other)) : ''}
+        ${security.length ? fold('security', `Security updates&nbsp;<b>${security.length}</b>`, rows(security)) : ''}
+        ${other.length ? fold('other', `Other updates&nbsp;<b>${other.length}</b>`, rows(other)) : ''}
         ${fold('about', 'What it does and does not do', `<p>apt installs them from the package sources this server already has. Your own changes to settings files stay, nothing is removed, and a held package is left alone.</p>
             <p>Programs in the update that run as a service restart while they are installed. You see which ones before you confirm.</p>
             <p>${d.by_itself ? 'This server also installs security updates by itself (unattended-upgrades), about once a day.' : 'This server does not install anything by itself.'}</p>`)}

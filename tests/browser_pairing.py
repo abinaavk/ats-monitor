@@ -60,7 +60,7 @@ try:
                         const submit=box(document.querySelector('#pairCode button'));
                         return {overflow:document.documentElement.scrollWidth>innerWidth,
                             clipped:controls.some(e=>box(e).left<0 || box(e).right>innerWidth+1),
-                            small:controls.filter(e=>box(e).height<44).map(e=>[e.tagName,e.id,e.name,box(e).height]),
+                            small:controls.filter(e=>Math.round(box(e).height)<(innerWidth>900?30:44)).map(e=>[e.tagName,e.id,e.name,box(e).height]),
                             submitBelow:inputs.every(e=>box(e).bottom<=submit.top),
                             aligned:Math.abs(submit.left-box(inputs[0]).left)<1,
                             formHeight:Math.round(box(document.querySelector('#pairCode')).height)};

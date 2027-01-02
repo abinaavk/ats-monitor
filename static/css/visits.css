@@ -1,18 +1,18 @@
 /* Visits and errors of the sites (visits.js): the tab of a service and the list on the Overview. Bars are neutral; red is for errors only. */
 .vs-card { margin-top: 1.5rem; }
 .vs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
-.vs-head h3 { margin: 0; font-size: 1rem; }
-.vs-range .vw-seg-b { padding: 0.3rem 0.65rem; font-size: 0.75rem; }
+.vs-head h3 { margin: 0; }
+
 .vs-body, .vs-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; transition: opacity 0.15s; }
 .vs-body.busy, .vs-rows.busy { opacity: 0.55; }
 .vs-tiles { margin: 0; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 
 .vs-chart { margin: 0; min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
-.vs-chart figcaption { font-weight: 600; font-size: 0.875rem; margin-bottom: 26px; }
+.vs-chart figcaption { margin-bottom: 26px; }
 .vs-plot { position: relative; height: 150px; margin-left: 44px; }
 .vs-plot.bad { height: 96px; }
-.vs-grid { position: absolute; left: -44px; right: 0; height: 0; border-top: 1px solid var(--line); margin-left: 44px; font-size: 0.6875rem; color: var(--text-3); }
-.vs-grid { text-indent: -44px; line-height: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vs-grid { position: absolute; left: -44px; right: 0; height: 0; border-top: 1px solid var(--line); margin-left: 44px; color: var(--text-3); }
+.vs-grid { text-indent: -44px; line-height: 0; white-space: nowrap; }
 .vs-bars { position: absolute; inset: 0; display: flex; align-items: stretch; border-radius: 4px; touch-action: pan-y; }
 .vs-col { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; }
 .vs-col i { display: block; width: 100%; max-width: 26px; border-radius: 4px 4px 0 0; background: var(--text-2); }
@@ -20,43 +20,42 @@
 .vs-col.on { background: var(--hl-soft); }
 .vs-plot.plain .vs-col.on i { background: var(--hl); }
 .vs-tip { position: absolute; bottom: calc(100% + 2px); transform: translateX(-50%); display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; white-space: nowrap; pointer-events: none;
-    background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-sm); font-size: 0.75rem; }
+    background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-sm); }
 .vs-tip[hidden] { display: none; }
 .vs-tip span { color: var(--text-3); }
-.vs-axis { display: flex; justify-content: space-between; margin: 6px 0 0 44px; font-size: 0.6875rem; color: var(--text-3); }
-.vs-none { margin: 0; color: var(--text-3); font-size: 0.875rem; }
-.vs-table summary, .vs-about summary { cursor: pointer; font-size: 0.8125rem; color: var(--text-2); padding: 6px 0; }
-.vs-table th:not(:first-child), .vs-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
-.vs-about p { margin: 0 0 6px; max-width: 72ch; font-size: 0.8125rem; color: var(--text-3); }
-.vs-missing { padding: 14px 16px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-lg); display: grid; gap: 8px; justify-items: start; font-size: 0.875rem; }
+.vs-axis { display: flex; justify-content: space-between; margin: 6px 0 0 44px; color: var(--text-3); }
+.vs-none { margin: 0; color: var(--text-3); }
+.vs-table summary, .vs-about summary { cursor: pointer; color: var(--text-2); padding: 6px 0; }
+.vs-table th:not(:first-child), .vs-table td:not(:first-child) { text-align: right; }
+.vs-about p { margin: 0 0 6px; max-width: 110ch; color: var(--text-3); }
+.vs-missing { padding: 14px 16px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-lg); display: grid; gap: 8px; justify-items: start; }
 .vs-missing p { margin: 0; }
-.vs-failing { padding: 14px 16px; background: var(--surface); border: 1px solid var(--bad); border-radius: var(--r-lg); display: grid; gap: 6px; font-size: 0.875rem; }
+.vs-failing { padding: 14px 16px; background: var(--surface); border: 1px solid var(--bad); border-radius: var(--r-lg); display: grid; gap: 6px; }
 .vs-failing b { color: var(--bad); }
 .vs-failing p { margin: 0; overflow-wrap: anywhere; }
 .vs-failing small { color: var(--text-3); }
 .vs-missing ol { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; }
 
 .vs-list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
-.vs-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 84px 84px; gap: 16px; align-items: center; width: 100%; padding: 10px 16px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); }
+.vs-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 84px 84px; gap: 16px; align-items: center; width: 100%; padding: 10px 16px; color: inherit; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); }
 .vs-row:first-child { border-top: 0; }
 button.vs-row { cursor: pointer; }
 button.vs-row:hover { background: var(--hl-soft); }
 button.vs-row:focus-visible { outline-offset: -2px; }
 .vs-name { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.vs-name b { font-weight: 500; font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vs-name small { font-size: 0.75rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-name small { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vs-spark { display: flex; align-items: flex-end; gap: 1px; height: 26px; min-width: 0; }
 .vs-spark i { flex: 1 1 0; max-width: 14px; background: var(--text-3); border-radius: 2px 2px 0 0; }
-.vs-num { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
-.vs-num b { font-weight: 600; font-size: 0.9375rem; }
-.vs-num small { font-size: 0.6875rem; color: var(--text-3); }
+.vs-num { display: flex; flex-direction: column; align-items: flex-end; }
+
+.vs-num small { color: var(--text-3); }
 .vs-num.bad b { color: var(--bad); }
 @media (max-width: 900px) {
     .vs-range { width: 100%; }
-    .vs-range .vw-seg-b { flex: 1; min-height: 40px; }
+    .vs-range .vw-seg-b { flex: 1; }
     .vs-tiles { grid-template-columns: 1fr 1fr; }
     .vs-row { grid-template-columns: minmax(0, 1fr) 62px 58px; gap: 4px 10px; min-height: 52px; padding: 10px 14px; }
     .vs-spark { grid-column: 1 / -1; grid-row: 2; height: 20px; }
     .vs-table summary, .vs-about summary { min-height: 44px; display: flex; align-items: center; }
-    .vs-missing .term-btn { min-height: 44px; }
 }

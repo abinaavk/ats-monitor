@@ -86,9 +86,9 @@ try:
         page.evaluate("document.querySelector('.nav-link[data-tab=activity]').click()"); page.evaluate("document.querySelector('#actTabs [data-act-pane=atslog]').click()"); page.wait_for_url('**/login', timeout=15000)
         check('/login' in page.url, 'an expired session sends the user to sign in')
         ctx.close()
-        # Settings -> General -> "Cloudflare settings" opens the Cloudflare tab, not General
+        # Settings -> Git & DNS -> "Tunnels and routes" opens the Cloudflare tab, not General
         ctx, page, errors = new_page(browser)
-        page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.evaluate("document.querySelector('[data-settings=general]').click()"); page.wait_for_timeout(1200)
+        page.evaluate("document.querySelector('.nav-link[data-tab=settings]').click()"); page.evaluate("document.querySelector('[data-settings=integrations]').click()"); page.wait_for_timeout(1200)
         page.locator('#stCloudflareSettings').click(); page.wait_for_function("document.getElementById('mgSettings')?.open", timeout=15000)
         check(page.evaluate("[...document.querySelectorAll('#mgSettings [role=tab]')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.textContent.trim())") == ['Tunnels'], 'the "Tunnels" button opens the Tunnels tab')
         check(not errors, f'and nothing throws while it loads {errors[:1]}')

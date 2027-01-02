@@ -30,20 +30,17 @@
 .dk-primary, .term-btn.term-btn-primary {
     background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
 }
-.vw-meter > i, .bar-fill, .dk-bar i, .mg-meter-bars i, .mg-bar > i, .mg-usebar i, .srv-bar i, .fleet-bar i { background: var(--accent); }
-.mg-meter-bars i { background: linear-gradient(90deg, var(--accent) var(--w), transparent var(--w)); }
-.vw-meter > i.warn, .bar-fill.warn, .mg-meter-bars i.warn { background: var(--warn); }
-.vw-meter > i.bad, .bar-fill.crit, .mg-meter-bars i.bad { background: var(--bad); }
-.mg-meter-bars i.warn { background: linear-gradient(90deg, var(--warn) var(--w), transparent var(--w)); }
-.mg-meter-bars i.bad { background: linear-gradient(90deg, var(--bad) var(--w), transparent var(--w)); }
+.vw-meter > i, .dk-bar i, .fleet-bar i { background: var(--accent); }
+.vw-meter > i.warn { background: var(--warn); }
+.vw-meter > i.bad { background: var(--bad); }
 
 /* ── sidebar: quiet until active ───────────────────────────────────────────────────────── */
 .nav-inner { gap: var(--s4); }
 .nav-links { gap: 2px; }
-.nav-link { padding: 6px 10px; font-weight: 400; color: var(--text-3); border-radius: var(--r-sm); box-shadow: none !important; }
+.nav-link { padding: 6px 10px; color: var(--text-3); border-radius: var(--r-sm); box-shadow: none !important; }
 .nav-link::before { color: var(--text-4); }
 .nav-link:hover { background: var(--hl-soft); color: var(--text-1); }
-.nav-link.active { background: var(--hl-soft); color: var(--text-1); font-weight: 600; }
+.nav-link.active { background: var(--hl-soft); color: var(--text-1); }
 .nav-link.active::before { color: var(--text-3); }
 .nav-link.active::after { content: ''; position: absolute; left: -12px; top: 22%; bottom: 22%; width: 2px; border-radius: 2px; background: var(--accent); }
 .tb-btn.active::before { background: var(--accent); height: 2px; }
@@ -52,54 +49,52 @@
 .server-picker select { border-radius: var(--r); border-color: var(--line-2); background: var(--surface); }
 .server-picker label { color: var(--text-3); }
 .server-picker-icon { color: var(--text-2); }
-#activeServerStatus { border-radius: var(--r); padding: 6px 12px; font-size: 12px; min-height: 32px; }
-.vw-chip, .dk-chip, .pill, .mg-flag, .vw-tag, .srv-badge, .srv-chip, .st-badge, .vw-badge, .ov-net li, .mg-auto, .mg-rt, .fleet-badge { border-radius: var(--r); }
-.vw-chip, .dk-chip { min-height: 30px; padding: 4px 12px; }
+#activeServerStatus { border-radius: var(--r); padding: 6px 12px; min-height: 32px; }
+.pill, .mg-flag, .vw-tag, .srv-badge, .srv-chip, .st-badge, .vw-badge, .ov-net li, .mg-auto, .mg-rt { border-radius: var(--r); }
+
 .vw-chip[aria-pressed="true"], .dk-chip.active { background: var(--hl-soft); color: var(--text-1); border-color: var(--line-3); }
 .vw-chip[aria-pressed="true"] b, .dk-chip.active b { color: var(--text-2); opacity: 1; }
 .vw-seg { border-radius: var(--r); padding: 3px; border-color: var(--line); }
-.vw-seg-b { border-radius: 9px; }
+
 .vw-seg-b.active { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
-.filter-input, .mg-form input, .mg-form select, .mg-form textarea, .st-panel input, .st-panel select, .st-panel textarea, #pairServer input, .server-edit input, .paste textarea {
-    border-radius: var(--r) !important; border-color: var(--line-3);
-}
+
 .filter-input:focus { border-color: var(--hl); }
 
 /* ── buttons: one primary (solid accent) per view, everything else secondary (outline) ───── */
-.term-btn, .dk-primary, .dk-danger, .logout-btn, .theme-btn, .mg-th, .mg-more-item {
-    border-radius: var(--r); min-height: 32px; font-size: 0.8125rem; font-weight: 500; padding: 6px 14px;
+.term-btn, .dk-primary, .dk-danger, .logout-btn, .theme-btn {
+    transition: background 0.15s, border-color 0.15s, color 0.15s, filter 0.15s; }
+.mg-th, .mg-more-item {
+    border-radius: var(--r); min-height: 32px; padding: 6px 14px;
     transition: background 0.15s, border-color 0.15s, color 0.15s, filter 0.15s;
 }
 .term-btn { background: transparent; border: 1px solid var(--line-2); color: var(--text-1); }
 .term-btn:hover:not(:disabled) { background: var(--hl-soft); border-color: var(--line-3); color: var(--text-1); }
-.term-btn.mg-lg, .dk-primary.mg-lg, .dk-danger.mg-lg { min-height: 38px; padding: 8px 16px; }
-.dk-primary { font-weight: 600; }
+
 .dk-primary:hover:not(:disabled) { filter: brightness(1.08); }
 /* former ad-hoc colours become plain secondary buttons */
-.term-btn.srv-primary, .term-btn.mg-del, .term-btn.dk-del, .term-btn.st-sensitive, .mg-btn-danger, .term-btn.mg-btn-danger, .srv-primary {
+.term-btn.srv-primary, .term-btn.mg-del, .term-btn.dk-del, .term-btn.st-sensitive, .srv-primary {
     background: transparent; border: 1px solid var(--line-2); color: var(--text-1);
 }
-.term-btn.srv-primary:hover, .term-btn.mg-del:hover, .term-btn.dk-del:hover, .mg-btn-danger:hover { background: var(--hl-soft); border-color: var(--line-3); color: var(--text-1); }
+.term-btn.srv-primary:hover, .term-btn.mg-del:hover, .term-btn.dk-del:hover { background: var(--hl-soft); border-color: var(--line-3); color: var(--text-1); }
 .mg-more-item.danger { color: var(--text-1); }
 /* red stays only on the final confirmation of something destructive: that is a critical state */
 .dk-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .term-btn[aria-pressed="true"] { background: var(--hl-soft); border-color: var(--line-3); color: var(--text-1); }
 
 /* ── links: underlined text, not accent-coloured ───────────────────────────────────────── */
-.mg-link, .vw-namebtn.vw-inline, .mg-toolsline-go, .vw-domain a, .svc-link, .mg-dom, .mg-dl a, .mg-ph-sub a { color: var(--text-1); }
+.mg-link, .vw-namebtn.vw-inline, .mg-toolsline-go, .vw-domain a, .mg-dom, .mg-dl a, .mg-ph-sub a { color: var(--text-1); }
 .mg-link:hover, .mg-toolsline-go:hover, .vw-domain a:hover, .mg-dom:hover, .mg-dl a:hover, .mg-ph-sub a:hover { color: var(--text-1); text-decoration: underline; text-decoration-color: var(--text-3); }
 .mg-toolsline-go { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-3); }
 
 /* ── cards: one padding, one radius, one label style ───────────────────────────────────── */
-.vw-kpi, .vw-panel, .ov-status, .vw-srv, .vw-summary, .vw-list, .vw-events, .mg-tablewrap, .vw-tablewrap, .st-card, .st-panel, .srv-card,
-.mg-stats, .mg-trend, .dk-card, .dk-empty, .vw-log, .status-banner, .mg-note, .fleet-scroll, .mg-jobbox, .mg-final, .ov-checks > summary, .mg-toolsline {
+.vw-kpi, .vw-panel, .ov-status, .vw-srv, .vw-list, .vw-events, .mg-tablewrap, .vw-tablewrap, .st-card, .st-panel, .srv-card,
+.mg-stats, .mg-trend, .dk-card, .dk-empty, .vw-log, .mg-note, .fleet-scroll, .mg-jobbox, .mg-final, .ov-checks > summary, .mg-toolsline {
     border-radius: var(--r-lg); border-color: var(--line);
 }
 .vw-kpi, .vw-panel, .ov-status, .vw-srv { padding: var(--s3); }
-.vw-kpis, .vw-fleet, .vw-groups, .vw-cards { gap: var(--s2); }
+.vw-kpis, .vw-fleet, .vw-groups { gap: var(--s2); }
 .vw-kpis, .vw-fleet, .ov-status { margin-bottom: var(--s4); }
-.vw-kpi-l, .vw-spark-l, .mg-sum dt, .vw-day, .vw-fact > span:first-child, .ov-sub {
-    font-family: var(--mono); font-size: var(--fs-micro); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
+.vw-kpi-l, .vw-spark-l, .mg-sum dt, .vw-day { color: var(--text-3);
 }
 .vw-srv.current { border-color: var(--line-3); box-shadow: none; background: var(--surface-2); }
 .ov-status { border-left-width: 1px; }
@@ -109,47 +104,41 @@
 .dk-dialog { border-radius: var(--r-lg); }
 
 /* every numeric stat in the monospace face */
-.num, .vw-kpi-v, .vw-dl dd, .vw-disk-top span:last-child, .vw-disk small, .mg-sum dd, .vw-srv-m b, .vw-check-d, .vw-spark-v,
-.mg-stats b, .mg-stat-v, .fleet-table td b, .vw-ev-t, .vw-port, .mg-dl dd code, .vw-fact b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-/* ── lists and tables: no row borders, a quiet hover instead ───────────────────────────── */
-.mg-table td, .vw-table td, .fleet-table td, .mg-mini td, .st-table td { border-bottom: 0 !important; }
+/* ── lists and tables: the line between two rows is in rules.css ───────────────────────── */
+.mg-table td, .vw-table td, .fleet-table td, .mg-mini td, .data-table td { border-bottom: 0; }
 .mg-table th, .vw-table th, .fleet-table th { border-bottom: 1px solid var(--line); }
 .mg-table tbody tr:hover td, .vw-table tbody tr:hover td, .fleet-table tbody tr:hover td { background: var(--hl-soft); }
-.mg-table tbody tr td:first-child, .vw-table tbody tr td:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); }
-.mg-table tbody tr td:last-child, .vw-table tbody tr td:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
-.vw-row, .vw-ev, .ov-issues li, .vw-check { border-bottom: 0 !important; border-top: 0 !important; }
+.vw-row, .vw-ev, .vw-check { border-bottom: 0; }
 .vw-row:hover, .vw-ev:hover { background: var(--hl-soft); }
-.vw-list, .vw-events { padding: 4px; }
-.vw-row, .vw-ev { border-radius: var(--r-sm); }
-.mg-tablewrap { padding: 4px; container-type: inline-size; }
-/* When the list is narrower than its columns (a smaller window), runtime, port and
-   update mode step aside first: all three are in the service panel and the search still matches them. */
+.vw-list, .vw-events { padding: 0; overflow: hidden; }
+.mg-tablewrap { container-type: inline-size; }
+/* When the list is narrower than its columns, runtime and update mode step aside first: both are in the service panel and the search still matches them. */
 @media (min-width: 901px) {
-    @container (max-width: 1020px) { .mg-table .c-rt, .mg-table .c-port, .mg-table .c-auto { display: none; } }
+    .mg-table .c-dom { min-width: 15rem; }
+    @container (max-width: 1180px) { .mg-table .c-rt, .mg-table .c-auto { display: none; } }
 }
 
 /* status: a dot and plain words, the colour only on the dot */
-.mg-st { font-family: var(--sans); font-size: 0.8125rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+.mg-st { color: var(--text-2); }
 .mg-st::before { border-radius: 50%; width: 8px; height: 8px; }
 .mg-st.ok, .mg-st.warn, .mg-st.bad { color: var(--text-1); }
-.mg-st::first-letter { text-transform: uppercase; }
-.vw-tag, .mg-rt { text-transform: none; color: var(--text-2); border-color: var(--line-2); }
-.mg-auto { text-transform: none; font-family: var(--sans); letter-spacing: 0; }
 
-/* compact usage meter (Services list) */
-.mg-meter { display: inline-flex; align-items: center; gap: var(--s1); }
-.mg-meter-bars { display: grid; gap: 3px; width: 72px; }
-.mg-meter-bars i { display: block; height: 3px; border-radius: 2px; background-color: var(--line-2); }
-.mg-meter-v { font-size: 0.75rem; color: var(--text-2); min-width: 3ch; }
+.vw-tag, .mg-rt { color: var(--text-2); border-color: var(--line-2); }
+
+/* what a service uses of what it may: a bar and the figure, CPU over memory */
+.mg-meter { display: grid; grid-template-columns: 64px max-content; gap: 3px 10px; align-items: center; }
+.mg-meter i { display: block; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--w), var(--line-2) var(--w)); }
+.mg-meter i.warn { background: linear-gradient(90deg, var(--warn) var(--w), var(--line-2) var(--w)); }
+.mg-meter i.bad { background: linear-gradient(90deg, var(--bad) var(--w), var(--line-2) var(--w)); }
 
 /* ── service panel: a tighter two-column grid, thin dividers ───────────────────────────── */
-#mgPanel .sec-label { border-top: 1px solid var(--line); padding-top: var(--s3); margin-top: var(--s4); font-size: var(--fs-micro); }
+#mgPanel .sec-label { border-top: 1px solid var(--line); padding-top: var(--s3); margin-top: var(--s4); }
 #mgPanel .sec-label::after { display: none; }
 #mgPanel .mg-cols { gap: var(--s4); }
 #mgPanel .mg-dl { grid-template-columns: 112px minmax(0, 1fr); gap: var(--s1) var(--s3); align-items: baseline; }
-#mgPanel .mg-dl dt { color: var(--text-3); font-size: 0.8125rem; }
-#mgPanel .mg-dl dd { font-size: 0.8125rem; }
+#mgPanel .mg-dl dt { color: var(--text-3); }
+
 #mgPanel .mg-op-section { border-top: 1px solid var(--line); }
 .mg-ph { border-bottom: 1px solid var(--line); }
 
@@ -159,36 +148,31 @@
 .vw-head { margin-bottom: var(--s2); }
 .mg-head { padding-bottom: var(--s3); gap: var(--s3); }
 .mg-toolsline { margin-bottom: var(--s3); }
-.vw-section, .ov-checks { margin-top: var(--s4); }
+.ov-checks { margin-top: var(--s4); }
 @media (max-width: 900px) {
     .page-head { padding-top: var(--s3); padding-bottom: var(--s3); margin-bottom: var(--s3); }
     .nav-link.active::after { display: none; }
-    .vw-chip, .dk-chip { min-height: 44px; }          /* touch targets */
+              /* touch targets */
 }
 
 /* ── packed card grids (static/js/pack.js): no hole under a short card ──────────────────── */
 .vw-groups { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-#stHostOverview { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
 [data-pack].is-packed { grid-auto-rows: 4px; row-gap: 0; grid-auto-flow: row dense; align-items: start; }
 [data-pack].is-packed > * { align-self: start; margin-top: 0; margin-bottom: 0; }
 
 /* ── phones: every control is a comfortable touch target, inputs never trigger iOS zoom ─── */
 @media (max-width: 900px) {
-    .term-btn, .dk-primary, .dk-danger, .vw-seg-b, .mg-more-item, summary.term-btn, .mg-th,
+    .mg-more-item, .mg-th,
     #freshness, .mg-link.mg-sl-btn, #ovAllServices { min-height: 44px !important; }
-    .term-btn, .dk-primary, .dk-danger { padding-inline: 16px; }
     .term-btn.term-btn-sq { min-width: 44px; }
     .vw-seg { flex-wrap: wrap; }
     .vw-seg-b { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; }
-    input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea, .filter-input { font-size: 16px !important; min-height: 44px !important; }
-    textarea { min-height: 88px; }
     /* text-like buttons and links inside lists: a taller hit area without changing the line */
     .vw-namebtn.vw-inline, a.mg-dom, .vw-domain a, .mg-dl a, .mg-ph-sub a, .mg-link {
         display: inline-flex; align-items: center; min-height: 40px; }
     /* their dotted underline is a border: with the taller box it would sit far below the words, so use a text underline */
     a.mg-dom, .vw-domain a, .mg-dl a, .mg-ph-sub a { border-bottom-color: transparent !important; text-decoration: underline dotted var(--text-3); text-underline-offset: 3px; }
     .ov-checks > summary, .mg-more > summary, details > summary { min-height: 44px; display: flex; align-items: center; }
-    .vw-badge, .dk-st-l { font-size: var(--fs-micro); }
     .mg-slider, .mg-slider input { height: 44px !important; min-height: 44px !important; }
     .mg-tick { top: 30px !important; }
     /* breathing room under the fixed bottom tab bar and the home indicator */
@@ -224,7 +208,6 @@
 :root:is([data-theme="jetblack"], [data-theme="midnight"]) .srv-badge[data-tone=warn] { color: color-mix(in srgb, var(--warn) 85%, #fff); }
 :root:is([data-theme="jetblack"], [data-theme="midnight"]) .srv-badge[data-tone=ok] { color: color-mix(in srgb, var(--ok) 85%, #fff); }
 /* nothing smaller than 11px */
-.dk-st-l, .vw-badge, .server-picker label { font-size: var(--fs-micro); }
 
 /* ── fleet table in a narrow card ───────────── */
 .fleet-scroll { container-type: inline-size; }
@@ -235,7 +218,6 @@
     .fleet-table td:nth-child(2) { white-space: normal; max-width: 200px; }
 }
 
-
 /* ── Phone polish (360–430px) ── last in this file, so it settles the layers of earlier mobile rules in one place.
    Only existing tokens are used; the one new value, --fs-micro, lives in style.css :root.
    Checked with tests/browser_mobile.py (no page scrolls sideways, no clipped controls, text ≥ 12px, tap targets ≥ 44px). */
@@ -243,7 +225,7 @@
 /* ── everywhere ─────────────────────────────────────────────────────────────────────────── */
 .dk-form-actions[hidden] { display: none !important; }
 /* Search boxes read like every other input: the AI and Activity ones were monospace, the rest sans. */
-.vw-search { font-family: var(--sans); }
+
 /* Container status stripe: the same left-border accent as the Overview status card, so it follows the card's rounded
    corner instead of a 3px bar that stuck out past it. */
 .dk-card { border-left: 3px solid var(--line-2); }
@@ -252,18 +234,13 @@
 .dk-card.warn, .dk-card.paused { border-left-color: var(--warn); }
 
 @media (max-width: 600px) {
-    :root { --fs-micro: 0.75rem; }                 /* mono caps labels, badges and tags: 12px, never 10–11px on a phone */
 
     /* ── type ── */
-    .nav-link span, .mobile-nav .nav-link span { font-size: 0.75rem; }
-    .st-panel small, .srv-card small, .fleet small, small.srv-muted { font-size: 0.75rem; }
-    dt { font-size: max(0.75rem, 1em); }
 
     /* ── tap targets: 44px, the size a thumb can hit without zooming ── */
     .ov-fold { width: 44px; height: 44px; }
     .ov-issues .ov-more { min-width: 44px; min-height: 44px; }
     .dk-kebab { width: 44px; height: 44px; }
-    .logout-btn, .theme-btn { height: 44px; }
     .dk-tab { min-height: 44px; display: inline-flex; align-items: center; }
     .term-keys button { min-height: 44px; min-width: 44px; }
     .vw-namebtn, .vw-namebtn.vw-inline, .vw-srv-n a, .vw-row a { min-height: 44px; display: inline-flex; align-items: center; }
@@ -273,23 +250,20 @@
     /* ── choice rows: every choice visible at once (no hidden swipe row), as even outlined chips ── */
     #stNavList { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     #stNavList .st-group { display: contents; }
-    #stNavList .term-btn { min-height: 44px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r);
-                           font-size: 0.875rem; font-weight: 600; white-space: normal; line-height: 1.2; }
+    #stNavList .term-btn { min-height: 44px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r); white-space: normal; line-height: 1.2; }
     #stNavList .term-btn.active { border-color: var(--hl); background: var(--hl-soft); }
     #st-nav-app { grid-column: auto; }      /* 9 sections in 3 columns */
     #actTabs, #mgChips { display: flex !important; flex-wrap: wrap; gap: 6px; padding: 0; border: 0; background: none; }
-    #actTabs .vw-seg-b, #mgChips .dk-chip { flex: 1 1 auto; min-height: 44px; padding: 0 12px; white-space: nowrap;
-                                            border: 1px solid var(--line); border-radius: var(--r); font-size: 0.875rem; }
+    #actTabs .vw-seg-b, #mgChips .dk-chip { flex: 1 1 auto; white-space: nowrap;
+                                            border: 1px solid var(--line); }
     #actTabs .vw-seg-b.active { border-color: var(--hl); background: var(--hl-soft); color: var(--text-1); }
 
     /* ── tab strips that scroll: fade the edge so the cut-off tab reads as "more this way" ── */
-    .mg-ptabs, .dk-tabs {
+    .mg-ptabs {
         overflow-x: auto; scrollbar-width: none; padding-inline-end: 28px;
         -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
                 mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
     }
-    .dk-tabs { display: flex; flex-wrap: nowrap; }
-    .dk-tab { flex: none; white-space: nowrap; }
 
     /* ── Overview: server cards side by side instead of a strip that cut the second card mid-word ── */
     .vw-fleet { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible;
@@ -307,14 +281,18 @@
     /* ── Settings → Servers: one button style per card (the Local card's), full width ── */
     .srv-sections { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .srv-sections .srv-section { flex: none; }
-    .srv-sections .srv-section > summary, .srv-sections > .term-btn {
-        width: 100%; justify-content: center; border-radius: var(--r); min-height: 44px; padding: 0 14px; font-size: 0.9375rem;
+    .srv-sections .srv-section > summary {
+        width: 100%; justify-content: center; border-radius: var(--r); min-height: 44px; padding: 0 14px;
     }
+.srv-sections > .term-btn {
+        width: 100%; justify-content: center; }
     .srv-sections .srv-section[open] > summary { display: flex; }
     .srv-danger-actions .term-btn { flex: 1 1 100%; }
     .srv-foot > .srv-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
-    .srv-foot > .srv-actions .term-btn, .srv-sections .srv-section > summary, .srv-sections > .term-btn {
-        width: 100%; margin: 0; border-radius: var(--r); font-weight: 500; font-size: 0.9375rem;
+    .srv-foot > .srv-actions .term-btn, .srv-sections > .term-btn {
+        width: 100%; margin: 0; }
+.srv-sections .srv-section > summary {
+        width: 100%; margin: 0; border-radius: var(--r);
     }
 
     /* ── Fleet cards: every value on the right, under one rule ── */

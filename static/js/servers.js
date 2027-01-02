@@ -52,7 +52,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
         if (text !== undefined) node.textContent = text;
         return node;
     };
-    const clock = at => new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const clock = window.atsWhen.seconds;
     const activeId = () => { try { return localStorage.getItem(selectedKey); } catch (error) { return null; } };
     const BADGES = {local:['Primary','ok'],checking:['Checking…','muted'],online:['Online','ok'],attention:['Needs attention','warn'],
         offline:['Unreachable','bad'],disconnected:['Disconnected','warn'],revoked:['Access revoked','bad'],pending:['Revocation unconfirmed','bad']};
@@ -279,7 +279,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
                     ['id', 'Server ID', server.id, 'text', '[0-9a-f]{32}'],
                     ['secret', 'New private passkey', '', 'password', '[0-9a-f]{64}']]) {
                     const field = el('label', '', text);
-                    const input = el('input'); input.type = type; input.value = value; input.required = true; input.autocomplete = 'off';
+                    const input = el('input'); input.type = type; input.value = value; input.required = true; input.autocomplete = 'off'; if (key === 'secret') atsSecret(input);
                     if (pattern) input.pattern = pattern;
                     if (key === 'name') input.maxLength = 64;
                     fields[key] = input; field.append(input); form.append(field);
@@ -577,7 +577,7 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
                 document.getElementById(name).textContent=command||'';
                 document.getElementById(name).nextElementSibling.dataset.copy=command||'';
             }
-            document.getElementById('joinExpires').textContent='Code '+made.code+' works once, until '+new Date(made.expires*1000).toLocaleString()+'.';
+            document.getElementById('joinExpires').textContent='Code '+made.code+' works once, until '+atsWhen.full(made.expires)+'.';
             document.getElementById('joinResult').hidden=false;
             show('Join code ready. Run one of the commands on the new server; it appears here by itself once its ATS connects.');
             watchForJoin(made.expires*1000);
