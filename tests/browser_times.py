@@ -88,8 +88,8 @@ try:
         check(len(shown) > 1 and shown[1] in (local(1), local(2)), f'Asia/Kolkata: an older entry without a zone shows the local time too ({shown})')
         page.evaluate("document.querySelector('#actTabs [data-act-pane=atslog]').click()")
         page.wait_for_function("document.getElementById('logViewer').innerText.includes('LOG_MARKER')", timeout=8000)
-        logtime = page.locator('#logViewer .vw-ll-t').first.inner_text().strip()
-        check(logtime[:5] in (local(0), local(1)), f'Asia/Kolkata: an ATS log line shows the local time ({logtime})')
+        logtime = page.locator('#logViewer .vw-ll-t').first.inner_text().strip()          # with its seconds, which the other lists leave out
+        check(re.sub(r'^(\d+:\d+):\d+', r'\1', logtime) in (local(0), local(1)), f'Asia/Kolkata: an ATS log line shows the local time ({logtime})')
         title = page.locator('#logViewer .vw-ll-t').first.get_attribute('title') or ''
         check('(server:' in title, f'Asia/Kolkata: and its tooltip keeps the server\'s own time ({title})')
         ctx.close()

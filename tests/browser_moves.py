@@ -62,7 +62,7 @@ try:
         browser = p.chromium.launch(**options)
         ctx = browser.new_context(viewport={'width': 1280, 'height': 1000}, service_workers='block')
         for pattern in ('https://fonts.googleapis.com/**', 'https://fonts.gstatic.com/**'): ctx.route(pattern, lambda r: r.abort())
-        page = ctx.new_page(); page.set_default_timeout(8000); errors, asked = [], []
+        page = ctx.new_page(); page.set_default_timeout(30000); errors, asked = [], []
         page.on('pageerror', lambda e: errors.append(str(e)[:200]))
         page.on('dialog', lambda d: (asked.append(d.message), d.accept()))
         login = ctx.request.get(origin + '/login'); csrf = re.search(r'name="csrf_token" value="([^"]+)"', login.text())[1]

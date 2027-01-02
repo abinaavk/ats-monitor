@@ -209,7 +209,7 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     /* too narrow for the table: two lines a service, in the same columns all the way down */
     .mg-table tbody { display: grid; gap: 8px; }
     .mg-row { grid-template-columns: minmax(0, 1.2fr) 84px minmax(0, 1fr) 136px 160px; grid-template-areas: "name dom dom status quick" "name rt dep res quick"; gap: 4px 12px; align-items: center; padding: 10px 14px; }
-    .mg-row .c-port, .mg-row .c-auto { display: none; }          /* on the service's own page */
+    .mg-row .c-port, .mg-row .c-auto { display: none; } .mg-row .c-rt { display: block; }          /* the first two are on the service's own page */
     .mg-row .c-status, .mg-row .c-rt, .mg-row .c-res { justify-self: start; }
     .mg-row .c-res, .mg-row .c-dep { padding: 0; margin: 0; border: 0; }
     .mg-row .c-res::before, .mg-row .c-dep::before { content: none; }
@@ -236,13 +236,13 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     .mg-row .c-quick .term-btn { padding-inline: 12px; margin: 0; }
     .mg-row .c-rt, .mg-row .c-dep { font-size: 0.75rem; }
     .mg-row .c-rt { max-width: 100px; overflow: hidden; }
+    .mg-row .c-dom .mg-dom { white-space: nowrap; }
     .mg-row .mg-rt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (max-width: 359px) {
     /* the smallest phones: the address and the two shortcuts get a line each */
     .mg-row { grid-template-areas: "name name status" "dom dom dom" "rt dep res" "quick quick quick"; grid-template-columns: auto auto minmax(0, 1fr); }
     .mg-row .c-quick { justify-self: stretch; } .mg-row .c-quick .term-btn { flex: 1; }
-    #mgPanel .mg-acts .mg-lg { padding-inline: 4px; font-size: 0.8125rem; }
     .ov-kpis .vw-kpi { padding-inline: 10px; column-gap: 4px; } .ov-kpis .vw-kpi > .vw-kpi-v { font-size: 0.9375rem; } .ov-kpis .vw-kpi-l { letter-spacing: 0; }
 }
 
@@ -252,6 +252,7 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
 .mg-ph-top { align-items: center; }
 #mgPanel .mg-acts { margin: 0; flex: none; }
 .mg-cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)) !important; }
+@media (min-width: 901px) { .mg-cols .mg-dl { grid-template-columns: 6.5rem minmax(0, 1fr); } }          /* three beside each other: the longest state still fits */
 @media (min-width: 901px) {
     /* the heading over both; the sections on the left, the open one beside them */
     #mgPanel[open] { display: grid; grid-template: "head head" auto "tabs body" minmax(0, 1fr) / 184px minmax(0, 1fr); }
@@ -297,6 +298,8 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     .mg-logrow .toggle-label { margin-right: auto; }
     .mg-logrow .term-btn { padding-inline: 12px; }
 }
+
+@media (max-width: 359px) { #mgPanel .mg-acts .mg-lg { padding-inline: 2px; letter-spacing: -0.01em; } #mgPanel .mg-acts .mg-more > summary { padding-inline: 8px; } }
 
 /* ═════════ Activity ═════════ */
 .vw-subtabs { display: flex; margin-bottom: 12px; }
