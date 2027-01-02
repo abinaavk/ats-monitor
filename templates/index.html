@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-version="{{ monitor_version }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -105,6 +105,7 @@
 <div class="ai-ask-banner" id="keyAskBanner" role="alert" hidden></div>
 
 <!-- Instead of every page that shows a server, while none has joined (servers.js) -->
+<div class="new-version" id="newVersion" role="status" hidden><p>The Monitor was updated. This page is from before that.</p><button class="term-btn srv-primary" type="button" id="newVersionLoad">Load the new one</button></div>
 <section class="mg-state" id="noServers" hidden>
   <h2>No server has joined this Monitor yet</h2>
   <p>Services, databases, Docker, the terminal and the rest are on your servers. ATS on each one connects to this Monitor, and they show up here.</p>
@@ -844,6 +845,7 @@
 <script src="/static/vendor/xterm.js"></script>
 <script src="/static/vendor/xterm-addon-fit.js"></script>
 <script src="/static/vendor/socket.io.min.js"></script>
+<script src="/static/js/fresh.js"></script>
 <script src="/static/js/when.js"></script>
 <script src="/static/js/secret.js"></script>
 <script src="/static/js/servers.js"></script>

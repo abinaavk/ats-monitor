@@ -478,9 +478,11 @@ function loadSettings() {       // shared like loadDeps: the Services page prefe
 }
 
 async function fetchManage(force) {
-    if (mg.loading || (document.hidden && !force)) return;
+    if (document.hidden && !force) return;
+    if (mg.loading) { if (force) mg.again = true; return; }          // part of its answers is from before the change: once more after it
     if (!force && mg.loaded && Date.now() - mg.last < POLL_MS) return;
-    mg.loading = true;
+    mg.loading = true; mg.again = false;
+    window.atsFresh.read('manage');
     const first = !mg.loaded;
     if (first || force && mg.err) renderList();
     const statsReply = fetch('/api/stats').then(r => r.ok ? r.json() : null).catch(() => null);      // live usage + deploy totals
@@ -497,7 +499,7 @@ async function fetchManage(force) {
         mg.services = mg.all.filter(s => !s.test_copy_of);          // a test copy is shown with its service
         $('mgDeployBtn').disabled = false;
         if (!mg.settings) loadSettings();
-        if (!mg.deps || force || Date.now() - mg.depsAt > DEPS_MS) loadDeps();
+        if (!mg.deps || Date.now() - mg.depsAt > DEPS_MS) loadDeps();
     } else {
         mg.err = svc;
         if (!mg.loaded) { renderDeps(); }
@@ -512,10 +514,12 @@ async function fetchManage(force) {
     if (sig !== mg.sig || first) { mg.sig = sig; renderList(); }
     stamp();
     onListRefreshed();
+    if (mg.again) await fetchManage(true);
 }
 window.fetchManage = fetchManage;
+window.mgAskTools = () => { mg.depsAt = 0; };                        // the refresh button asks for the host's tools as well
 // What databases.js builds on: the same requests, jobs, messages and formats as this page.
-window.mgKit = { testWords: t => testWords(t), pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg, envEditorHtml: (...a) => envEditorHtml(...a), readEnv: (...a) => readEnv(...a), bindEnv: (...a) => bindEnv(...a), domainFieldHtml: (...a) => domainFieldHtml(...a), bindDomain: (...a) => bindDomain(...a), loadSettings: () => loadSettings() };
+window.mgKit = { testWords: t => testWords(t), pendingAnswer: (...a) => pendingAnswer(...a), phaseText: j => phaseText(j), phaseButtons: j => phaseButtons(j), answerJob: (...a) => answerJob(...a), follows: id => mg.jobs.has(id), UNFINISHED, GET, POST, PUT, PATCH, DEL, toast, copyText, trackJob: (...a) => trackJob(...a), openJob: (...a) => openJob(...a), jobLabel: j => jobLabel(j), errBlock, emptyBlock, skelRows, fmtBytes, fmtAgo, fmtDate, openDlg, closeDlg, envEditorHtml: (...a) => envEditorHtml(...a), readEnv: (...a) => readEnv(...a), bindEnv: (...a) => bindEnv(...a), domainFieldHtml: (...a) => domainFieldHtml(...a), bindDomain: (...a) => bindDomain(...a), loadSettings: () => loadSettings() };
 window.openPanel = (name, tab) => openPanel(name, tab);           // Overview, Activity and the fleet open a service directly
 window.mgReady = () => mg.loaded && !mg.err;                        // Settings asks before opening the host settings dialog
 window.mgLoadDeps = () => loadDeps();                               // Settings → This server shows the host tools
@@ -594,6 +598,7 @@ function onJobDone(j) {
     const noun = JOB_NOUN[j.op] || 'Operation';
     if (!j.quiet && !(ok && j.op.startsWith('background.'))) toast(ok ? `${noun} of ${j.op === 'system.install' && DEP_INFO[j.name] ? DEP_INFO[j.name][0] : j.name} finished` : j.end === 'cancelled' ? `${noun} of ${j.name} was cancelled` : `${noun} of ${j.name} failed: ${(j.result && j.result.error) || 'see the log'}`, !ok);
     renderJobStrip();
+    window.atsFresh.changed();
     fetchManage(true);
     afterJob(j);
     setTimeout(() => { if (j.status !== 'running') { mg.jobs.delete(j.id); mg.history.unshift({ id: j.id, op: j.op, name: j.name, status: j.status, started: j.started, finished: j.finished }); } }, 60000);
@@ -1047,6 +1052,7 @@ async function showPushWait() {
 
 async function loadDetail() {
     const gen = P.gen, name = P.name;
+    window.atsFresh.read('panel');
     const r = await GET(svcPath(name));
     if (gen !== P.gen) return null;
     if (!r.ok) {
@@ -1086,6 +1092,12 @@ function renderPanelHead() {
     $('mgOpNote').innerHTML = job ? `<div class="mg-opnote"><span class="mg-spin" aria-hidden="true"></span><span><b>${esc(jobLabel(job))}</b> is running for this service.</span><button class="mg-link" data-pa="viewjob">View log</button></div>` : '';
 }
 
+// A change is done: the other tabs of the open service are read again when they are opened, and this one now unless it did that itself.
+document.addEventListener('ats-changed', ({ detail }) => {
+    if (!panelOpen() || detail.again) return;
+    ['config', 'logs', 'visits', 'backups', 'hook', 'operations'].forEach(k => { if (k !== P.tab && !P.dirty[k]) P.inited.delete(k); });
+    if (P.d && window.atsFresh.due('panel')) loadDetail();
+});
 function onListRefreshed() { if (panelOpen() && !$('mgPanel').querySelector('.mg-more[open]')) renderPanelHead(); }
 document.addEventListener('click', e => { document.querySelectorAll('.mg-more[open]').forEach(m => { if (!m.contains(e.target)) m.removeAttribute('open'); }); });
 

@@ -162,7 +162,7 @@ function paintFreshness() {
     button.classList.toggle('old', !staleError && age != null && age > 30);
 }
 setInterval(paintFreshness, 1000);
-document.getElementById('freshness')?.addEventListener('click', () => refreshActive(true));
+document.getElementById('freshness')?.addEventListener('click', () => { window.mgAskTools?.(); refreshActive(true); });
 document.querySelectorAll('.nav-link').forEach(btn => {
     btn.addEventListener('click', () => {
         document.querySelectorAll('.nav-link').forEach(b => b.classList.remove('active'));
@@ -753,18 +753,25 @@ function initTerminal() {
 // slow-changing views (the audit trail, alerts, raw tables) only every 30 seconds unless asked.
 function refreshActive(force = false) {
     if (document.hidden && force !== true) return;
-    force = force === true;
-    if (activeTab === 'overview') fetchOverview();
+    const changed = window.atsFresh.due(activeTab), auto = force !== true;            // something changed since this page was read: read it now, however new it is
+    force = force === true || changed;
+    if (force) window.atsFresh.read(activeTab);
+    if (activeTab === 'overview') fetchOverview(force);
     else if (activeTab !== 'terminal' && typeof askServer === 'function') askServer(force);
     if (activeTab === 'activity') refreshActivity(force);
     if (activeTab === 'docker' && typeof fetchDocker === 'function') fetchDocker();
     if (activeTab === 'manage' && typeof fetchManage === 'function') fetchManage(force);
     if (activeTab === 'databases' && typeof fetchDatabases === 'function') fetchDatabases(force);
-    if (activeTab === 'settings' && typeof fetchSettings === 'function') fetchSettings(force);
+    if (activeTab === 'settings' && typeof fetchSettings === 'function') fetchSettings(force, auto);
     if (activeTab === 'ai' && typeof fetchAiSessions === 'function') fetchAiSessions(force);
 }
 
 setInterval(refreshActive, 5000);
+// fresh.js: a change is done. A part of Settings that asked for its own list again by itself is not asked for twice.
+document.addEventListener('ats-changed', ({ detail }) => {
+    if (activeTab === 'settings') { if (detail.asked) window.atsFresh.read('settings'); if (!detail.again) refreshActive(); }
+    else if (activeTab !== 'terminal') refreshActive(detail.again || undefined);
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshActive(); });
 refreshActive();
 

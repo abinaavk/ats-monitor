@@ -2,6 +2,7 @@
 alert channels and registry backups. Every route is Local-only, needs the anti-CSRF token for changes, and
 never returns a key, token or webhook secret (a new mapping's secret is returned once, on creation).
 """
+import contextlib
 import hashlib
 import http.client
 import hmac
@@ -190,6 +191,46 @@ def update_reasons(metrics, mine, monitor, ats_repo=None, monitor_repo=None):
         found.append(f"Monitor companion {metrics['companion']} → {monitor['short']}")
     return found
 
+UPDATED, LOOKS_AGAIN = 'fleet_updated', 65 * 60          # a server's ATS looks for a new version once an hour
+
+
+def _brought(result):
+    """{'ats': version, 'companion': version} that an Update left a server with, and the parts of it that are the newest there is."""
+    parts = {name: result[name] for name in ('ats', 'companion') if isinstance(result.get(name), dict) and isinstance(result[name].get('after'), str)}
+    # Going back to the version before (a change that brings no commits) leaves the newer one waiting.
+    return {name: part['after'] for name, part in parts.items()}, [name for name, part in parts.items() if not part.get('changed') or part.get('commits') or part.get('release')]
+
+
+def updated(store):
+    """{server: (when, versions, which of them are the newest)} of the updates this Monitor had done lately."""
+    since = time.time() - LOOKS_AGAIN
+    found = [(sid, row['at'], row['result']) for sid, row in store.kv_get(UPDATED, {}).items() if row['at'] > since]
+    if CONTROL:                                                # there an update is a job, and its end is written down with the others
+        import outbox
+        with outbox.table(store).db() as db:
+            for row in db.execute("SELECT server_id,changed,reply FROM outbox WHERE op='ats.update.server' AND state='done' AND changed>?", (since,)):
+                with contextlib.suppress(ValueError, AttributeError):
+                    found.append((row['server_id'], row['changed'], json.loads(row['reply'] or '{}').get('data') or {}))
+    return {sid: (at, *_brought(result)) for sid, at, result in sorted(found, key=lambda x: x[1])}
+
+
+def since_update(metrics, done):
+    """The watcher's figures with what an Update did after them. They are up to a minute old, and what that server says is waiting was found
+    up to an hour ago: after an Update the page went on offering the same one, and pressing it again changed nothing."""
+    if not metrics or not done:
+        return metrics
+    at, versions, newest = done
+    if metrics.get('at', 0) <= at:
+        metrics = dict(metrics, **versions)
+    waiting = metrics.get('update_waiting')
+    if isinstance(waiting, dict):
+        number = lambda name: tuple(map(int, re.findall(r'\d+', name))) if re.fullmatch(r'v\d+\.\d+\.\d+', name or '') else None
+        newer = lambda part: bool(number(waiting[part]) and number(versions[part]) and number(waiting[part]) > number(versions[part]))
+        metrics = dict(metrics, update_waiting={part: None if part in newest and metrics.get(part) == versions[part] and not newer(part) else found
+                                                for part, found in waiting.items()})
+    return metrics
+
+
 @bp.get('/api/fleet')
 @guarded
 def overview():
@@ -199,12 +240,12 @@ def overview():
     mine = {} if CONTROL else status.repo_info(ats_repo)      # in control mode those modules are this Monitor's own copies
     monitor = status.repo_info(monitor_repo)          # this Monitor: what a Global's companion should run
     built = {} if monitor.get('available') else built_version(monitor_repo)      # in a container: no git, so its version is only shown
-    state = store.kv_get('fleet_state', {})
+    state, done = store.kv_get('fleet_state', {}), updated(store)
     now = time.time()
     servers = []
     for summary in store.servers():
         entry = state.get(summary['id']) or {}
-        metrics = entry.get('metrics') or {}
+        metrics = since_update(entry.get('metrics') or {}, done.get(summary['id']))
         reasons = [] if not metrics or summary['local'] and not metrics.get('update_waiting') else update_reasons(metrics, mine, monitor, ats_repo, monitor_repo)
         here = local_update_state() if summary['local'] else {}
         # The watcher looks once a minute. Whether a server is disconnected is known here and now, so the list doesn't wait for it.
@@ -232,8 +273,8 @@ def refresh():
         if wait > 0:
             return jsonify(error=f'Just refreshed; wait {int(wait) + 1} seconds.'), 429
         _refresh['at'] = time.time()
-    found = offload(fleet.snapshot, store)
-    return jsonify(ok=True, servers=found)
+    found, done = offload(fleet.snapshot, store), updated(store)
+    return jsonify(ok=True, servers={sid: dict(s, metrics=since_update(s.get('metrics'), done.get(sid))) for sid, s in found.items()})
 
 
 # ── updates and key rotation ─────────────────────────────────────────────────
@@ -278,6 +319,7 @@ def update_global(sid):
         if exc.code == 'adapter' and 'Unsupported request kind' in str(exc):
             raise ValueError('That Global runs an older ATS that cannot update itself. Update it once by hand (git pull and restart ATS); after that this button works.')
         raise
+    store.kv_set(UPDATED, {**store.kv_get(UPDATED, {}), sid: {'at': time.time(), 'result': {name: result[name] for name in ('ats', 'companion') if result.get(name)}}})
     changed = [name for name in ('ats', 'companion') if (result.get(name) or {}).get('changed')]
     security.record('server_updated', activity.describe(server['name'], ', '.join(changed) or 'already current'))
     return jsonify(ok=True, result=result)

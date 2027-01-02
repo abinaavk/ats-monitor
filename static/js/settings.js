@@ -106,9 +106,9 @@ function fill(name) {
 }
 const current = () => document.querySelector('#tab-settings [data-settings].active')?.dataset.settings || 'servers';
 let hostLoadedAt = 0;
-window.fetchSettings = async function(force=false) {
+window.fetchSettings = async function(force=false, auto=false) {       // auto: nobody pressed the button, so what is half typed stays
     // This server's figures are read when they are first shown, not at page load.
-    if(force) fill(current());
+    if(force) { if(!auto || !window.atsFresh.typed($('st-'+current()))) fill(current()); }
     else if(!$('st-general').hidden && Date.now()-hostLoadedAt>60000) loadHost();
     refreshSession();
     if(!devices.length && !$('stDevices').getAttribute('aria-busy')) loadDevices();
