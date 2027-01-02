@@ -34,7 +34,7 @@ cd android && gradle :core:test :app:assembleRelease
 is changed after signing is not valid any more. `apksigner` asks for the password itself.
 
 ```sh
-version=1.2.0
+version=1.2.1
 zipalign -P 16 -f 4 ats-monitor-$version-unsigned.apk aligned.apk
 apksigner sign --ks /path/to/ats-monitor-release.jks --ks-key-alias <alias> --out ats-monitor-$version.apk aligned.apk
 rm aligned.apk

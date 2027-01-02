@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -72,6 +73,8 @@ fun MonitorWeb(
 
     key(restarts.intValue) { AndroidView(modifier = modifier, onRelease = { it.destroy() }, factory = { context ->
         WebView(context).apply {
+            // Without a height of its own the page is told that the screen is 0 high, and everything sized by it (More, a service, every dialog) is a line.
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true                 // the Monitor is a JavaScript app
             settings.domStorageEnabled = true                 // themes, selected server and tab are kept in localStorage
             settings.allowFileAccess = false
