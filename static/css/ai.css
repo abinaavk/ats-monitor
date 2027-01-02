@@ -37,7 +37,7 @@
 .ai-history-block { grid-area: history; min-width: 0; }
 @media (min-width: 1180px) {
     .ai-layout { grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); grid-template-areas: "tools usage" "active usage" "history usage"; grid-template-rows: auto auto 1fr; }
-    .ai-usage { position: sticky; top: calc(var(--srv-bar-h, 0px) + 1rem); align-self: start; margin-bottom: 0; }
+    .ai-usage { position: sticky; top: 1rem; align-self: start; margin-bottom: 0; }
 }
 
 /* toolbar */

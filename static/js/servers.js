@@ -10,9 +10,6 @@ window.atsToLogin = window.atsToLogin || (() => { if (!window.atsLeaving) { wind
     const selectedKey = 'ats.activeServer';
     let switching = false;
     let control = false;               // a Monitor in control mode: changes are jobs with an id (docs/jobs.md)
-    // The sticky "Target server" bar is taller on some screens; everything that sticks or scrolls below it follows its real height.
-    const bar = document.querySelector('.server-control');
-    if (bar && window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--srv-bar-h', Math.ceil(bar.getBoundingClientRect().height) + 'px')).observe(bar);
     const selector = document.getElementById('activeServer');
     const status = document.getElementById('activeServerStatus');
     const setStatus = (text, state = 'pending') => {

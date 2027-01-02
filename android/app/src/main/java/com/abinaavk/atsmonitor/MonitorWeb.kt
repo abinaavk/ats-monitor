@@ -2,12 +2,14 @@ package com.abinaavk.atsmonitor
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -39,7 +41,10 @@ import kotlinx.coroutines.withContext
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSignInNeeded: () -> Unit, onLeave: () -> Unit, say: (String) -> Unit, modifier: Modifier = Modifier) {
+fun MonitorWeb(
+    client: MonitorClient, sessionId: Int, startPath: String?, onSignInNeeded: () -> Unit, onLeave: () -> Unit, say: (String) -> Unit,
+    onPageMenu: (Boolean) -> Unit, onOpen: (String) -> Unit, modifier: Modifier = Modifier,
+) {
     val address = client.address
     val webHolder = remember { mutableStateOf<WebView?>(null) }
     val pendingUpload = remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -75,7 +80,14 @@ fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSign
             settings.userAgentString = settings.userAgentString + " ATSMonitorApp/1"
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            var hasMenu = false                                // whether the page that is open said that its menu leads to the app's own screens
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) { hasMenu = false }
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) onPageMenu(false)          // no page, no menu of its own
+                }
+
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url.toString()
                     if (Navigation.isSignInPage(address, url)) { onSignInNeeded(); return true }
@@ -85,7 +97,8 @@ fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSign
                 }
 
                 override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
-                    if (request.isForMainFrame && errorResponse.statusCode == 401) onSignInNeeded()
+                    if (!request.isForMainFrame) return
+                    if (errorResponse.statusCode == 401) onSignInNeeded() else onPageMenu(false)
                 }
 
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -96,6 +109,7 @@ fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSign
 
                 override fun onPageFinished(view: WebView, url: String) {
                     if (Navigation.isSignInPage(address, url)) onSignInNeeded()
+                    if (!hasMenu) onPageMenu(false)            // an older Monitor, whose page does not know the app's screens
                 }
             }
             webChromeClient = object : WebChromeClient() {
@@ -106,9 +120,11 @@ fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSign
                     return true
                 }
             }
-            addJavascriptInterface(PageFiles { name, text ->
-                post { pendingSave.value = text; runCatching { saver.launch(name) }.onFailure { say("This phone has no app to save files with.") } }
-            }, "ATSApp")
+            addJavascriptInterface(PageBridge(
+                save = { name, text -> post { pendingSave.value = text; runCatching { saver.launch(name) }.onFailure { say("This phone has no app to save files with.") } } },
+                menu = { post { hasMenu = true; onPageMenu(true) } },
+                show = { screen -> post { onOpen(screen) } },
+            ), "ATSApp")
             webHolder.value = this
         }
     }) }
@@ -129,8 +145,17 @@ fun MonitorWeb(client: MonitorClient, sessionId: Int, startPath: String?, onSign
     }
 }
 
-/** What the Monitor's pages may ask of the app: to save a text as a file, where the person then chooses the place. Nothing else. */
-private class PageFiles(private val save: (String, String) -> Unit) {
+/**
+ * What the Monitor's pages may ask of the app, and nothing else: to save a text as a file, where the person then chooses the place, and to
+ * open one of the app's own screens. A page whose menu has those screens says so, and the app then shows no second bar under it.
+ */
+private class PageBridge(private val save: (String, String) -> Unit, private val menu: () -> Unit, private val show: (String) -> Unit) {
     @JavascriptInterface
     fun saveFile(name: String, type: String, text: String) = save(name.replace(Regex("[^A-Za-z0-9._ -]"), "-").takeLast(120), text)
+
+    @JavascriptInterface
+    fun hasMenu() = menu()
+
+    @JavascriptInterface
+    fun open(screen: String) = show(screen)
 }

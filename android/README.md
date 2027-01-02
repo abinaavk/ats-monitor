@@ -1,8 +1,9 @@
 # ATS Monitor for Android
 
 A native Android app for your ATS Monitor. On first launch it asks for the Monitor's address (change it any time in
-Settings, no reinstall). Every Monitor feature works in the app: the Monitor tab is the full Monitor, and native screens
-handle sign-in, unlocking, the server list and the app's own settings.
+App settings, no reinstall). Every Monitor feature works in the app: it shows the full Monitor, and native screens handle
+sign-in, unlocking, the server list and the app's own settings. Those last two are in the Monitor's **More** menu, so there
+is one bar at the bottom. With an older Monitor, or while its page cannot be loaded, the app shows a bar of its own.
 
 Made by Abinaav K · https://ats.abinaavk.com · MIT licensed.
 

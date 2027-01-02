@@ -1,16 +1,17 @@
 # Where things are
 
-The menus go from what is opened every day to what is set up once. Nobody counts what you open: the order is a judgment about running
+The menus go from what is opened most to what is set up once, in two groups: **Main** and **Manage**. Nobody counts what you open: the order is a judgment about running
 some thirty small sites on a few servers at home.
 
 ## The pages
 
 | | On a computer | On a phone |
 | --- | --- | --- |
-| Overview, Services, AI Sessions, Terminal | **Every day** | the bar at the bottom |
-| Activity | **Every day** | **More** |
-| Databases, Docker | **Now and then** | **More** |
-| Settings | **Now and then** | **More**, and the wheel at the top |
+| Overview, Services, AI Sessions, Terminal | **Main** | the bar at the bottom |
+| Activity | **Main** | **More** |
+| Databases, Docker | **Manage** | **More** |
+| Settings | **Manage** | **More**, and the wheel at the top |
+| The server you are managing | under the name, above the menu | the row at the top |
 
 A phone shows five buttons at most, so that each is wide enough for a thumb. An account that has five pages or fewer has them all there, and
 no **More**.
@@ -18,6 +19,20 @@ no **More**.
 **Find anything** (the box above the menu, **/** or Ctrl+K on a computer, **More** on a phone) finds every page, setting, service and the
 things inside Settings that have no line of their own, such as the recovery keys. It also starts the common things: deploy a service, a new AI
 session, a new database, an app from the store, add a server. It holds only what the account may open.
+
+## On a page
+
+Each figure stands in one place, and a page starts with what is used most.
+
+| Page | From top to bottom |
+| --- | --- |
+| Overview | what is wrong (with Internet, DNS and the tunnel), the host's four tiles with every disk, the other servers, the services, visits, all health checks |
+| Services | search, filters and **Deploy service** in one row, the filters by status, the list |
+| Activity | the logs as tabs, one row to narrow them, the entries |
+| Terminal | one row of buttons, the shell |
+
+On a phone, what is used less folds: **Filters** holds the filters and the order (and says how many are set), **More** beside tabs holds the
+other tabs, and **⋯** in the terminal holds text size, Clear, Reconnect and the like.
 
 ## Settings
 
@@ -30,7 +45,14 @@ session, a new database, an app from the store, add a server. It holds only what
 
 ## A service
 
-Overview, Logs, Visits, Configuration, Deploys & health, Backups, Git & Webhook, Sign-in, Jobs, Test copies.
+| Group | Sections |
+| --- | --- |
+| **Look** | Overview, Logs, Visits |
+| **Set up** | Configuration, Git & Webhook, Sign-in, Jobs |
+| **Versions** | Deploys & health, Backups, Test copies |
+
+A computer shows them on the left of the service. A phone shows Overview, Logs and Configuration, and the rest behind **More**. Restart, Stop and
+Pull & restart are beside the service's name; **More** there has Change source and Delete.
 
 The **App store** is beside Deploy service on the Services page.
 
@@ -47,9 +69,15 @@ The **App store** is beside Deploy service on the Services page.
 
 Servers and Git & DNS say where their former parts went. Saved links such as `#settings/integrations` open the same page as before.
 
+## In the Android app
+
+The app has no bar of its own under the Monitor's: its two screens, **App settings** and **Servers**, are in **More**, under "This app". With a
+Monitor that is older than this, or while no page loads, the app shows its own bar as before.
+
 ## For whoever adds a feature
 
 A page goes into `.nav-links` and `.tabbar` in the place its use calls for; `static/js/layout.js` moves what does not fit into **More**. A
 section of Settings needs a button in `#stNavList` with `data-keywords` and a panel `st-<name>`. A card inside a section gets a line in
-`INSIDE` in `layout.js`. A tab of a service goes into `TAB_ORDER` in `manage.js`. What is for administrators carries `data-admin`, and then
+`INSIDE` in `layout.js`. A tab of a service goes into `TAB_GROUPS` in `manage.js`. What is
+used less goes into a `.fold` with a `data-folds` button; tabs that stay in sight on a phone carry `data-main`. What is for administrators carries `data-admin`, and then
 it is in neither the menus nor the list of anyone else. `tests/browser_layout.py` opens everything from the menus and from the list.

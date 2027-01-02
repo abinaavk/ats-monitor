@@ -6,7 +6,7 @@ push service: the phone asks your own Monitor.
 
 ## Turn it on
 
-In the app: **Settings > Alerts on this phone**.
+In the app: **More > App settings > Alerts on this phone**.
 
 | Choice | What it does |
 | --- | --- |

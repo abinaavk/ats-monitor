@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Settings
@@ -41,6 +44,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -67,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -78,6 +83,7 @@ import com.abinaavk.atsmonitor.core.AlertMode
 import com.abinaavk.atsmonitor.core.AppLock
 import com.abinaavk.atsmonitor.core.MonitorError
 import com.abinaavk.atsmonitor.core.ServerSummary
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.crypto.Cipher
 
@@ -86,6 +92,15 @@ private val Ink = Color(0xFFF0F0F2)
 private val Muted = Color(0xFFB8B8C0)
 private val Good = Color(0xFF4ADE80)
 private val Bad = Color(0xFFF87171)
+
+private const val PAGE_WAIT_MS = 6_000L          // a page that has not said anything by then gets the app's bar
+
+/** The places inside the app: the Monitor itself, and the app's own two screens. [page] is the name the Monitor's page calls a screen by. */
+private enum class HomeTab(val label: String, val icon: ImageVector, val page: String?) {
+    Monitor("Monitor", Icons.Filled.SpaceDashboard, null),
+    Servers("Servers", Icons.Filled.Dns, "servers"),
+    Settings("Settings", Icons.Filled.Settings, "settings"),
+}
 
 class MainActivity : FragmentActivity() {
     private val model get() = (application as AtsApp).model
@@ -177,7 +192,7 @@ class MainActivity : FragmentActivity() {
             message?.let { snackbar.showSnackbar(it); model.clearMessage() }
         }
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = MaterialTheme.colorScheme.background) { inner ->
-            Box(Modifier.padding(inner).fillMaxSize()) {
+            Box(Modifier.padding(inner).consumeWindowInsets(inner).fillMaxSize()) {        // used here once: the screens inside add no second margin
                 when (screen) {
                     Screen.Setup -> SetupScreen(busy)
                     Screen.SignIn -> SignInScreen(busy)
@@ -267,16 +282,18 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun HomeScreen() {
-        var tab by rememberSaveable { mutableStateOf(0) }
+        var tab by rememberSaveable { mutableStateOf(HomeTab.Monitor) }
         val sessionId by model.sessionId.collectAsState()
+        // The Monitor's page has a bar at the bottom already. Once it says that this app's screens are in its menu, the app's own bar goes;
+        // it stays for an older Monitor, and while there is no page. Null: not known yet.
+        var pageMenu by remember { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(pageMenu) { if (pageMenu == null) { delay(PAGE_WAIT_MS); pageMenu = false } }
         LaunchedEffect(Unit) { if (model.pendingFingerprintCredential != null) setUpFingerprint() }
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                NavigationBar {
-                    NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.SpaceDashboard, null) }, label = { Text("Monitor") })
-                    NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.Dns, null) }, label = { Text("Servers") })
-                    NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Filled.Settings, null) }, label = { Text("Settings") })
+                if (pageMenu == false) NavigationBar {
+                    HomeTab.entries.forEach { entry -> NavigationBarItem(tab == entry, { tab = entry }, { Icon(entry.icon, null) }, label = { Text(entry.label) }) }
                 }
             },
         ) { inner ->
@@ -285,18 +302,31 @@ class MainActivity : FragmentActivity() {
                 // The web view stays alive behind the native tabs, so a terminal or a running deploy keeps its page.
                 if (client != null) {
                     MonitorWeb(client, sessionId, null, onSignInNeeded = { model.sessionRejected() }, onLeave = { finish() }, say = { model.say(it) },
-                        modifier = Modifier.fillMaxSize())
+                        onPageMenu = { pageMenu = it }, onOpen = { name -> HomeTab.entries.find { it.page == name }?.let { tab = it } }, modifier = Modifier.fillMaxSize())
                 }
-                when (tab) {
-                    1 -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { ServersScreen() }
-                    2 -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { SettingsScreen() }
+                if (tab != HomeTab.Monitor) {
+                    val back = { tab = HomeTab.Monitor }
+                    BackHandler(onBack = back)                 // after the web view's own, so it is the one that answers
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        if (tab == HomeTab.Servers) ServersScreen(back) else SettingsScreen(back)
+                    }
                 }
             }
         }
     }
 
+    /** The name of one of the app's own screens, with the way back to the Monitor. */
     @Composable
-    private fun ServersScreen() {
+    private fun ScreenTitle(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {}) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to the Monitor", tint = Ink) }
+            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
+            action()
+        }
+    }
+
+    @Composable
+    private fun ServersScreen(onBack: () -> Unit) {
         val scope = rememberCoroutineScope()
         var servers by remember { mutableStateOf<List<ServerSummary>?>(null) }
         var error by remember { mutableStateOf<String?>(null) }
@@ -306,15 +336,12 @@ class MainActivity : FragmentActivity() {
         }
         LaunchedEffect(Unit) { load() }
         Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Servers", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
-                TextButton({ load() }) { Text("Refresh") }
-            }
+            ScreenTitle("Servers", onBack) { TextButton({ load() }) { Text("Refresh") } }
             error?.let { Text(it, color = Bad) }
             val list = servers
             when {
                 list == null && error == null -> CircularProgressIndicator()
-                list != null && list.isEmpty() -> Text("No servers yet. In the Monitor tab, open Settings → Servers → Add a server.", color = Muted)
+                list != null && list.isEmpty() -> Text("No servers yet. In the Monitor, open Settings → Servers → Add a server.", color = Muted)
                 list != null -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(list, key = { it.id }) { server ->
                         Card(Modifier.fillMaxWidth()) {
@@ -337,13 +364,13 @@ class MainActivity : FragmentActivity() {
     }
 
     @Composable
-    private fun SettingsScreen() {
+    private fun SettingsScreen(onBack: () -> Unit) {
         val busy by model.busy.collectAsState()
         var askLock by remember { mutableStateOf<AppLock?>(null) }
         var changing by remember { mutableStateOf(false) }
         var confirmSignOut by remember { mutableStateOf(false) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Text("Settings", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, color = Ink)
+            ScreenTitle("App settings", onBack)
             Spacer(Modifier.height(16.dp))
             Text("Monitor", color = Muted, style = MaterialTheme.typography.labelLarge)
             Text(model.address?.origin ?: "Not set", color = Ink)

@@ -42,16 +42,25 @@
         <div class="brand-host">{{ server_name }}</div>
       </div>
     </div>
+    <div class="server-control" aria-label="Active server">
+      <div class="server-picker">
+        <svg class="server-picker-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4"/></svg>
+        <label for="activeServer">Target server</label>
+        <select id="activeServer" disabled aria-describedby="activeServerStatus"></select>
+        <svg class="server-picker-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8 4 4 4-4"/></svg>
+      </div>
+      <span id="activeServerStatus" role="status" aria-atomic="true" data-state="pending">Connecting</span>
+    </div>
     <button class="nav-find" type="button" data-find aria-haspopup="dialog" aria-keyshortcuts="/ Control+K">
       <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.8" cy="8.8" r="5.3"/><path d="m12.8 12.8 4 4"/></svg><span>Find anything</span><kbd aria-hidden="true">/</kbd></button>
     <nav class="nav-links" aria-label="Sections">
-      <p class="nav-group" aria-hidden="true">Every day</p>
+      <p class="nav-group" aria-hidden="true">Main</p>
       <button class="nav-link active" data-tab="overview" aria-current="page">Overview</button>
       <button class="nav-link" data-tab="manage">Services</button>
       <button class="nav-link" data-admin data-tab="ai">AI Sessions</button>
       <button class="nav-link" data-admin data-tab="terminal">Terminal</button>
       <button class="nav-link" data-tab="activity">Activity<span class="nav-badge" id="activityBadge" hidden></span></button>
-      <p class="nav-group" aria-hidden="true">Now and then</p>
+      <p class="nav-group" aria-hidden="true">Manage</p>
       <button class="nav-link" data-tab="databases">Databases</button>
       <button class="nav-link" data-admin data-tab="docker">Docker</button>
       <button class="nav-link" data-tab="settings">Settings</button>
@@ -69,15 +78,6 @@
     </div>
   </div>
 </header>
-<div class="server-control" aria-label="Active server">
-  <div class="server-picker">
-    <svg class="server-picker-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4"/></svg>
-    <label for="activeServer">Target server</label>
-    <select id="activeServer" disabled aria-describedby="activeServerStatus"></select>
-    <svg class="server-picker-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8 4 4 4-4"/></svg>
-  </div>
-  <span id="activeServerStatus" role="status" aria-atomic="true" data-state="pending">Connecting</span>
-</div>
 
 <nav class="tabbar" id="tabbar" aria-label="Primary">
   <button class="tb-btn active" data-tab="overview" aria-current="page"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="6" height="6"/><rect x="11" y="3" width="6" height="6"/><rect x="3" y="11" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/></svg><span>Overview</span></button>
@@ -100,20 +100,6 @@
   <button class="page-meta fresh" id="freshness" type="button" title="Refresh now" aria-live="polite"><span id="lastUpdated">Loading…</span><span class="fresh-icon" aria-hidden="true">↻</span></button>
 </div>
 
-<!-- "This server": always one glance away (pinned right on wide screens, a collapsible bar on narrow ones) -->
-<aside class="rail" id="serverRail" aria-label="This server">
-  <button class="rail-toggle" id="railToggle" type="button" aria-expanded="false" aria-controls="railBody"><span class="rail-sum" id="railSum">This server</span><span class="rail-chev" aria-hidden="true">▾</span></button>
-  <div class="rail-body" id="railBody">
-    <div class="rail-head"><h2 class="rail-h">This server</h2><span class="rail-name" id="railName"></span></div>
-    <dl class="rail-dl" id="railFacts"><dt>Uptime</dt><dd><span class="skel skel-sub"></span></dd></dl>
-    <h3 class="rail-sub">Storage</h3>
-    <div class="vw-disks" id="railDisks"></div>
-    <h3 class="rail-sub">Connectivity</h3>
-    <ul class="ov-net" id="railNet"></ul>
-  </div>
-</aside>
-
-
 <div class="ai-ask-banner" id="aiAskBanner" role="alert" hidden></div>
 <div class="ai-ask-banner" id="keyAskBanner" role="alert" hidden></div>
 
@@ -127,11 +113,12 @@
   {% else %}<p id="noServersAdd">No server is shared with your account. Ask an administrator.</p>{% endif %}
 </section>
 
-<!-- TAB: OVERVIEW -->
+<!-- TAB: OVERVIEW (what is wrong, the host, the other servers, the services; each figure stands here once) -->
 <section class="tabcontent active vw" id="tab-overview">
-  <div class="vw-fleet" id="ovFleet" hidden aria-label="Servers"></div>
   <section class="ov-status pending" id="ovStatus" aria-live="polite" aria-label="Status">
-    <div class="ov-status-h"><span class="ov-status-icon" aria-hidden="true"></span><div><h2 id="ovStatusTitle">Checking this server…</h2><p id="ovStatusSub"><span class="skel skel-half"></span></p></div><button type="button" class="ov-fold" id="ovFold" aria-controls="ovTabs ovIssues" aria-expanded="true" aria-label="Fold warnings and errors" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div class="ov-status-h"><span class="ov-status-icon" aria-hidden="true"></span><div><h2 id="ovStatusTitle">Checking this server…</h2><p id="ovStatusSub"><span class="skel skel-half"></span></p></div>
+      <ul class="ov-net" id="ovNet" aria-label="Connectivity"></ul>
+      <button type="button" class="ov-fold" id="ovFold" aria-controls="ovTabs ovIssues" aria-expanded="true" aria-label="Fold warnings and errors" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="vw-seg ov-tabs" id="ovTabs" role="tablist" aria-label="Warnings and errors" hidden></div>
     <ul class="ov-issues" id="ovIssues" role="tabpanel" aria-labelledby="ovStatusTitle"></ul>
   </section>
@@ -139,17 +126,14 @@
     <div class="vw-kpi"><span class="vw-kpi-l">Services</span><span class="vw-kpi-v" id="ov-online"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-total"></span><span class="ov-strip" id="ovSvcStrip" aria-hidden="true"></span></div>
     <div class="vw-kpi"><span class="vw-kpi-l">CPU</span><span class="vw-kpi-v" id="ov-cpu"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-load"></span><span class="ov-spark" id="ovCpuSpark" aria-hidden="true"></span></div>
     <div class="vw-kpi"><span class="vw-kpi-l">Memory</span><span class="vw-kpi-v" id="ov-ram-val"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-ram-detail"></span><span class="ov-spark" id="ovRamSpark" aria-hidden="true"></span></div>
-    <div class="vw-kpi"><span class="vw-kpi-l">Fullest disk</span><span class="vw-kpi-v" id="ov-disk-val"><span class="skel skel-val"></span></span><span class="vw-kpi-s" id="ov-disk-detail"></span><span class="vw-meter"><i id="ov-disk-bar"></i></span></div>
+    <div class="vw-kpi"><span class="vw-kpi-l">Storage</span><div class="vw-disks" id="ovDisks"><span class="skel skel-val"></span></div></div>
   </div>
-  <div class="vw-cols vw-cols-one">
-    <div class="vw-col-main">
-      <div class="vw-head"><h2 class="vw-h">Services</h2><button class="mg-link" type="button" id="ovAllServices">Manage services →</button></div>
-      <div class="vw-list" id="ov-services" aria-live="polite">
-        <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
-        <div class="vw-row skel-card"><div class="skel skel-half"></div></div>
-        <div class="vw-row skel-card"><div class="skel skel-third"></div></div>
-      </div>
-    </div>
+  <div class="vw-fleet" id="ovFleet" hidden aria-label="Servers"></div>
+  <div class="vw-head"><h2 class="vw-h">Services</h2><button class="mg-link" type="button" id="ovAllServices">Manage services →</button></div>
+  <div class="vw-list" id="ov-services" aria-live="polite">
+    <div class="vw-row skel-card"><div class="skel skel-full"></div></div>
+    <div class="vw-row skel-card"><div class="skel skel-half"></div></div>
+    <div class="vw-row skel-card"><div class="skel skel-third"></div></div>
   </div>
   <section class="vs-card" id="ovVisits" aria-label="Visits" hidden></section>
   <details class="ov-checks" id="ovChecks">
@@ -159,25 +143,28 @@
 </section>
 
 <section class="tabcontent" id="tab-manage">
-  <div class="mg-head">
-    <dl class="mg-summary" id="svcSummary" aria-label="Services at a glance"></dl>
-    <div class="mg-head-actions">
-      <button class="term-btn mg-lg" id="mgStoreBtn" data-admin data-open-store>App store</button>
-      <button class="dk-primary mg-lg" id="mgDeployBtn">Deploy service</button>
-    </div>
-  </div>
   <button class="mg-toolsline" id="mgToolsToggle" type="button" hidden></button>
   <div class="mg-jobs" id="mgJobs" hidden aria-label="Running operations"></div>
   <div id="mgBody">
     <div class="mg-toolbar">
       <input class="filter-input dk-search" type="search" id="mgSearch" placeholder="Search name, domain, repo, port..." aria-label="Search services" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-      <select class="filter-input" id="mgRuntime" aria-label="Filter by runtime"><option value="all">All runtimes</option><option value="python">Python</option><option value="node">Node</option><option value="static">Static site</option><option value="docker">Docker</option><option value="compose">Docker Compose</option></select>
-      <select class="filter-input mg-sortsel" id="mgSortSel" aria-label="Sort services"><option value="dep" selected>Sort: newest</option><option value="name">Sort: name</option><option value="status">Sort: status</option><option value="runtime">Sort: runtime</option><option value="domain">Sort: domain</option><option value="port">Sort: port</option></select>
+      <button class="term-btn fold-btn" type="button" data-folds="mgFilters" aria-controls="mgFilters" aria-expanded="false">Filters<b hidden></b></button>
+      <div class="fold" id="mgFilters">
+        <select class="filter-input" id="mgRuntime" aria-label="Filter by runtime"><option value="all" selected>All runtimes</option><option value="python">Python</option><option value="node">Node</option><option value="static">Static site</option><option value="docker">Docker</option><option value="compose">Docker Compose</option></select>
+        <select class="filter-input mg-sortsel" id="mgSortSel" data-not-a-filter aria-label="Sort services"><option value="dep" selected>Sort: newest</option><option value="name">Sort: name</option><option value="status">Sort: status</option><option value="runtime">Sort: runtime</option><option value="domain">Sort: domain</option><option value="port">Sort: port</option></select>
+      </div>
+      <div class="mg-head-actions">
+        <button class="term-btn mg-lg" id="mgStoreBtn" data-admin data-open-store>App store</button>
+        <button class="dk-primary mg-lg" id="mgDeployBtn">Deploy service</button>
+      </div>
     </div>
-    <div class="dk-chips" id="mgChips" role="group" aria-label="Filter by status"></div>
-    <div class="mg-results">
-      <span id="mgResultCount" role="status" aria-live="polite"></span>
-      <button class="mg-link" id="mgClearFilters" data-act="clear-filters" hidden>Clear filters</button>
+    <div class="mg-line">
+      <div class="dk-chips" id="mgChips" role="group" aria-label="Filter by status"></div>
+      <div class="mg-results">
+        <span id="mgResultCount" role="status" aria-live="polite"></span>
+        <button class="mg-link" id="mgClearFilters" data-act="clear-filters" hidden>Clear filters</button>
+      </div>
+      <p class="mg-totals" id="svcSummary"></p>
     </div>
     <div id="mgList" aria-live="polite"></div>
   </div>
@@ -321,14 +308,14 @@
 
 <!-- TAB: ACTIVITY (audit trail, alerts, logs, raw tables) -->
 <section class="tabcontent vw" id="tab-activity">
-  <div class="vw-seg vw-subtabs" role="tablist" aria-label="Activity" id="actTabs">
-    <button class="vw-seg-b active" role="tab" aria-selected="true" aria-controls="act-full" data-act-pane="full">Full log</button>
-    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-alerts" data-act-pane="alerts">Alerts <b id="alertCount"></b></button>
-    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-audit" data-act-pane="audit" data-admin>Audit trail</button>
+  <div class="tabs-fold vw-subtabs"><div class="vw-seg" role="tablist" aria-label="Activity" id="actTabs">
+    <button class="vw-seg-b active" role="tab" aria-selected="true" aria-controls="act-full" data-act-pane="full" data-main>Full log</button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-alerts" data-act-pane="alerts" data-main>Alerts <b id="alertCount"></b></button>
+    <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-audit" data-act-pane="audit" data-admin data-main="3">Audit trail</button>
     <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-logs" data-act-pane="atslog" data-admin>ATS log</button>
     <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-logs" data-act-pane="seclog" data-admin>Security log</button>
     <button class="vw-seg-b" role="tab" aria-selected="false" aria-controls="act-tables" data-act-pane="tables" data-admin>Raw tables</button>
-  </div>
+  </div><button class="vw-seg-b tabs-more" type="button" data-admin aria-expanded="false" aria-controls="actTabs">More</button></div>
   <div class="vw-pane" id="act-full" role="tabpanel">
     <div class="vw-toolbar fl-bar">
       <div class="vw-seg" role="group" aria-label="Which log" id="flSource">
@@ -336,10 +323,13 @@
         <button type="button" class="vw-seg-b" data-source="server" aria-pressed="false">ATS on this server</button>
       </div>
       <input class="filter-input vw-search" type="search" id="flSearch" placeholder="Search action, service, person…" aria-label="Search the log" autocomplete="off" spellcheck="false">
-      <select class="filter-input" id="flWho" aria-label="Who"></select>
-      <select class="filter-input" id="flState" aria-label="Result"></select>
-      <select class="filter-input" id="flSince" aria-label="Since"><option value="">Any time</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
-      <select class="filter-input" id="flExport" aria-label="Export what is shown"><option value="">Export…</option><option value="csv">CSV, for a spreadsheet</option><option value="json">JSON</option></select>
+      <button class="term-btn fold-btn" type="button" data-folds="flFilters" aria-controls="flFilters" aria-expanded="false">Filters<b hidden></b></button>
+      <div class="fold" id="flFilters">
+        <select class="filter-input" id="flWho" aria-label="Who"></select>
+        <select class="filter-input" id="flState" aria-label="Result"></select>
+        <select class="filter-input" id="flSince" aria-label="Since"><option value="" selected>Any time</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+        <select class="filter-input" id="flExport" data-not-a-filter aria-label="Export what is shown"><option value="" selected>Export…</option><option value="csv">CSV, for a spreadsheet</option><option value="json">JSON</option></select>
+      </div>
     </div>
     <p class="vw-muted fl-note" id="flNote"></p>
     <div class="vw-timeline" id="flList" aria-live="polite"><div class="vw-row skel-card"><div class="skel skel-full"></div></div></div>
@@ -500,20 +490,21 @@
     <button class="term-btn" id="term-ai-back" type="button" hidden title="Back to the AI Sessions list">&larr; AI Sessions</button>
     <span class="term-status" id="term-status">DISCONNECTED</span>
     <span class="term-target" id="termTarget" aria-live="polite"></span>
-    <button class="term-btn" id="term-reconnect-btn" title="Start a new shell session">Reconnect</button>
-    <button class="term-btn" id="term-shell-btn" type="button" hidden title="Leave this session running and open a plain shell">Shell</button>
-    <button class="term-btn mg-del" id="term-ai-stop" type="button" hidden title="End this session on the server">End session</button>
+    <button class="term-btn term-extra" id="term-reconnect-btn" title="Start a new shell session">Reconnect</button>
+    <button class="term-btn term-extra" id="term-shell-btn" type="button" hidden title="Leave this session running and open a plain shell">Shell</button>
+    <button class="term-btn mg-del term-extra" id="term-ai-stop" type="button" hidden title="End this session on the server">End session</button>
     <span class="term-sep" aria-hidden="true"></span>
     <button class="term-btn" id="term-copy-btn" title="Copy selected text (Ctrl+Shift+C)">Copy</button>
     <button class="term-btn" id="term-paste-btn" title="Paste from clipboard (Ctrl+Shift+V)">Paste</button>
-    <button class="term-btn" id="term-clear-btn" title="Clear the screen">Clear</button>
+    <button class="term-btn term-extra" id="term-clear-btn" title="Clear the screen">Clear</button>
     <span class="term-sep" aria-hidden="true"></span>
-    <span class="term-group" role="group" aria-label="Font size">
+    <span class="term-group term-extra" role="group" aria-label="Font size">
       <button class="term-btn term-btn-sq" id="term-font-down" title="Smaller text" aria-label="Smaller text">A&minus;</button>
       <button class="term-btn term-btn-sq" id="term-font-up" title="Larger text" aria-label="Larger text">A+</button>
     </span>
     <button class="term-btn" id="term-keys-btn" aria-pressed="false" title="Show or hide the on-screen key bar">Keys</button>
     <button class="term-btn" id="term-full-btn" aria-pressed="false" title="Hide the sidebar and fill the screen">Expand</button>
+    <button class="term-btn" id="term-more-btn" type="button" aria-expanded="false" aria-label="More terminal buttons">⋯</button>
     <span style="flex:1"></span>
     <span class="term-hint">bash · {{ server_name }}</span>
   </div>
@@ -591,7 +582,7 @@
       <button type="button" class="st-back" id="stBack"><svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4 6.5 10l6 6"/></svg>All settings</button>
       <p id="stMessage" class="st-message" role="status" aria-live="polite"></p>
       <section class="st-panel" id="st-general" aria-labelledby="st-nav-general" hidden>
-        <div class="st-heading"><div><h2>This server</h2><p>Storage, domains, deployment defaults, Cloudflare and host tools for the server you are managing. This is the one place to change them.</p></div>
+        <div class="st-heading"><div><h2>This server</h2><p>Storage, domains, Cloudflare, defaults and host tools of the server you are managing.</p></div>
           <div class="st-actions"><button class="term-btn" id="stCloudflareSettings" type="button">Tunnels…</button><button class="term-btn srv-primary" id="stHostSettings" type="button">Edit host settings</button></div></div>
         <p class="st-target" id="stHostTarget"></p>
         <article class="st-card st-soon st-linux" id="stLinux" aria-labelledby="stLinuxTitle" aria-live="polite" hidden></article>
@@ -603,7 +594,7 @@
         <p class="st-note">Host settings apply to the selected server. Appearance preferences are saved in this browser only.</p>
       </section>
       <section class="st-panel" id="st-balance" aria-labelledby="st-nav-balance" hidden>
-        <div class="st-heading"><div><h2>Load balancing</h2><p>Run a site on several servers. When it stops working on one of them, visitors go to the others within seconds, and that server takes visitors again once its copy is healthy.</p></div></div>
+        <div class="st-heading"><div><h2>Load balancing</h2><p>Run a site on several servers, so that it stays up when one of them fails.</p></div></div>
         <p class="st-message error" id="lbIdle" role="status" hidden>The Monitor's control service has not reported for a while, so nothing here is being set up or kept in step. Servers still take failing copies out by themselves.</p>
         <div id="lbGroups" aria-live="polite"><p class="st-muted">Loading…</p></div>
         <article class="st-card lb-add" id="lbAdd" hidden><h3>Balance a site</h3>
@@ -614,8 +605,8 @@
             <fieldset class="lb-copies" id="lbCopies" disabled><legend>Servers that get a copy</legend></fieldset>
             <button class="term-btn srv-primary" id="lbStart" type="submit" disabled>Start load balancing</button>
           </form></article>
-        <p class="st-note">Cloudflare sends each visitor to the nearest healthy copy, so this keeps a site up but does not split visitors evenly. Pushes update the main server first; the copies follow once it is healthy.</p>
-        <div class="st-heading lc-heading"><div><h2>Live copies</h2><p>For a site that keeps data. A primary server runs it, and a secondary follows with its database, files and settings, ready to take its place: when you say so, or by itself when the primary cannot be reached.</p></div></div>
+        <p class="st-note">When the site stops working on one server, visitors go to the others within seconds, and that server takes visitors again once its copy is healthy. Cloudflare sends each visitor to the nearest healthy copy, so this keeps a site up but does not split visitors evenly. Pushes update the main server first; the copies follow once it is healthy.</p>
+        <div class="st-heading lc-heading"><div><h2>Live copies</h2><p>For a site that keeps data: a second server follows, ready to take its place.</p></div></div>
         <div id="lcList" aria-live="polite"><p class="st-muted">Loading…</p></div>
         <article class="st-card lb-add" id="lcAdd" hidden><h3>Keep a live copy</h3>
           <form id="lcForm" autocomplete="off">
@@ -629,10 +620,10 @@
             <div class="lc-auto" id="lcAutoRow" hidden><label class="lb-choice"><input type="checkbox" id="lcAuto"> <span><strong>Switch by itself</strong> <small id="lcAutoText"></small></span></label></div>
             <button class="term-btn srv-primary" id="lcStart" type="submit" disabled>Start the live copy</button>
           </form></article>
-        <p class="st-note">Only PostgreSQL databases made by ATS are copied as they change. SQLite, files and everything a Docker Compose app keeps follow about once a minute. Backups are made on the primary only.</p>
+        <p class="st-note">A primary server runs the site, and a secondary follows with its database, files and settings. It takes over when you say so, or by itself when the primary cannot be reached. Only PostgreSQL databases made by ATS are copied as they change. SQLite, files and everything a Docker Compose app keeps follow about once a minute. Backups are made on the primary only.</p>
       </section>
       <section class="st-panel" id="st-move" aria-labelledby="st-nav-move" hidden>
-        <div class="st-heading"><div><h2>Move a site</h2><p>Bring a site to another server with its code, settings, files, databases, backups and address. It keeps running while it is copied, is away for a short time at the end, and the old copy stays as a way back until you delete it.</p></div></div>
+        <div class="st-heading"><div><h2>Move a site</h2><p>Bring a site to another server with its code, settings, files, databases, backups and address.</p></div></div>
         <p class="st-message error" id="mvIdle" role="status" hidden>The Monitor's control service has not reported for a while, so nothing here is started or followed. A move that is going on finishes on its servers.</p>
         <div id="mvList" aria-live="polite"><p class="st-muted">Loading…</p></div>
         <article class="st-card lb-add" id="mvAdd" hidden><h3>Move a site</h3>
@@ -643,10 +634,10 @@
             <div id="mvCheck" aria-live="polite"></div>
             <button class="term-btn srv-primary" id="mvStart" type="submit" disabled>Move this site</button>
           </form></article>
-        <p class="st-note">If a server or the connection fails half way, the site ends up on exactly one of the two servers: on the old one until the new one has everything and works.</p>
+        <p class="st-note">The site keeps running while it is copied, is away for a short time at the end, and the old copy stays as a way back until you delete it. If a server or the connection fails half way, the site ends up on exactly one of the two servers: on the old one until the new one has everything and works.</p>
       </section>
       <section class="st-panel" id="st-integrations" aria-labelledby="st-nav-integrations" hidden>
-        <div class="st-heading"><div><h2>Git &amp; DNS</h2><p>Connections this Monitor uses for every server: Git hosts beside GitHub, so repositories can be picked and their push webhooks added for you, and a Cloudflare token for DNS records. Tokens stay on this Monitor and are never shown again or sent to servers.</p></div></div>
+        <div class="st-heading"><div><h2>Git &amp; DNS</h2><p>Git hosts beside GitHub, and a Cloudflare token for DNS records, for every server.</p></div></div>
         <p class="st-moved">Backups and the recovery keys are in <button type="button" class="mg-link" data-goto="backups">Backups</button>.</p>
         <div class="st-grid" data-pack>
           <article class="st-card" id="intPushCard" hidden><h3>Pushes</h3><p class="st-muted">This Monitor receives every push, checks its signature and hands it to the server that runs the site.</p>
@@ -660,6 +651,7 @@
           <article class="st-card"><h3>Cloudflare DNS</h3><p class="st-muted">A token limited to Zone · DNS · Edit and Zone · Zone · Read. The Monitor then adds, changes and removes DNS records for services on any server. With Zone · Analytics · Read as well, it shows the visits and errors of every site.</p>
             <div id="intCf" aria-live="polite"><p class="st-muted">Loading…</p></div></article>
         </div>
+        <p class="st-note">With a Git host connected, repositories can be picked and their push webhooks added for you. Tokens stay on this Monitor and are never shown again or sent to servers.</p>
       </section>
       <section class="st-panel" id="st-backups" aria-labelledby="st-nav-backups" hidden>
         <div class="st-heading"><div><h2>Backups</h2><p>Schedules for every server, whether the backups come back, what was uploaded, and the keys to open it. A single service's backups are on its own page, under Backups.</p></div></div>
@@ -685,16 +677,16 @@
         </article>
       </section>
       <section class="st-panel" id="st-ai" aria-labelledby="st-nav-ai" hidden>
-        <div class="st-heading"><div><h2>AI access</h2><p>Let AI sessions on this server (Claude Code, Codex and others, running as the AI sessions account) create, change and run your services for you, with the <code>ats-ai</code> command. Choose what each kind of action needs.</p></div></div>
+        <div class="st-heading"><div><h2>AI access</h2><p>What AI sessions on this server may do with your services, kind by kind.</p></div></div>
         <div id="aiAccessBody" aria-live="polite" aria-busy="true"><p class="st-muted">Loading AI access…</p></div>
         <article class="st-card" id="aiBetween" hidden><h3>Between servers</h3><p class="st-muted">Servers that joined this Monitor send every AI request here first. Choose what AI on one server may ask another server to do. Each server's own rules above still apply on top.</p><div id="aiBetweenBody" aria-live="polite"></div></article>
-        <p class="st-note">AI sessions can never update ATS, change the Cloudflare tunnel, restore backups, start other AI sessions or change these settings. Every request is listed below and in Devices → activity.</p>
+        <p class="st-note">Claude Code, Codex and others, running as the AI sessions account, use the <code>ats-ai</code> command for this. AI sessions can never update ATS, change the Cloudflare tunnel, restore backups, start other AI sessions or change these settings. Every request is listed below and in Devices → activity.</p>
       </section>
       <section class="st-panel" id="st-people" aria-labelledby="st-nav-people" hidden>
-        <div class="st-heading"><div><h2>People</h2><p>Everyone who can sign in to this Monitor. A limited account sees and does only what you give it, service by service; the same limits hold in the Android app, the API and MCP.</p></div>
+        <div class="st-heading"><div><h2>People</h2><p>Everyone who can sign in to this Monitor.</p></div>
           <div class="st-actions"><button class="term-btn srv-primary" id="peopleAdd" type="button">Add a person</button></div></div>
         <div id="peopleBody" class="acc-list" aria-live="polite" aria-busy="true"><p class="st-muted">Loading…</p></div>
-        <p class="st-note">The terminal, Docker, AI sessions, Cloudflare tunnels, joining servers and these settings are for administrators only: each of them can reach everything on a server. Locked out? On the Monitor's own server, <code>python3 accounts_cli.py reset-password</code> sets a new password for the owner.</p>
+        <p class="st-note">A limited account sees and does only what you give it, service by service; the same limits hold in the Android app, the API and MCP. The terminal, Docker, AI sessions, Cloudflare tunnels, joining servers and these settings are for administrators only: each of them can reach everything on a server. Locked out? On the Monitor's own server, <code>python3 accounts_cli.py reset-password</code> sets a new password for the owner.</p>
       </section>
       <section class="st-panel" id="st-api" aria-labelledby="st-nav-api" hidden>
         <div class="st-heading"><div><h2>API and MCP</h2><p>Let Claude and your own programs see and manage your services from anywhere, within limits you set.</p></div></div>

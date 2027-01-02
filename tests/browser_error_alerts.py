@@ -30,7 +30,8 @@ def test(t):
     switch, level = box.get_by_label('A site is up but its pages fail'), box.get_by_label('Pages fail when')
     t.check(switch.is_checked() and level.input_value() == 'some', 'the switch and how strict it is are in the alert settings')
     level.select_option('few'); t.shot('settings', '.alert-watch')
-    page.get_by_role('button', name='Save alert settings').click(); page.wait_for_timeout(500)
+    page.get_by_role('button', name='Save alert settings').click()
+    page.get_by_text('Alert settings saved.').first.wait_for()          # two requests, one after the other: a busy machine takes its time
     t.check(t.sent == [('PUT', '/error-alerts', {'on': True, 'level': 'few'})], f'the choice is saved {t.sent}')
     switch.uncheck(); t.check(level.is_disabled(), 'off needs no level')
 

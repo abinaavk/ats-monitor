@@ -95,16 +95,14 @@ try:
                 assert metrics['count']>=1 and metrics['sameWidth'] and metrics['sameFields'],(width,theme,metrics)
                 assert metrics['addrTitles'] and metrics['idTitles'] and metrics['idOneRow'] and metrics['actionsLast'] and metrics['actionGaps'] and metrics['pillsInside'],(width,theme,metrics)
                 assert metrics['long']['ellipsis'] and metrics['long']['clipped'] and metrics['long']['lines']==1,(width,theme,'address must stay on one line',metrics['long'])
-                if width>=1201:   # the vertical rail sticks below the target bar on wide desktops
+                if width>=1201:   # the list of sections stays in sight while a long section scrolls
                     page.evaluate('window.scrollTo(0,500)');page.wait_for_timeout(120)
-                    gap=page.evaluate("document.querySelector('.st-nav').getBoundingClientRect().top-document.querySelector('.server-control').getBoundingClientRect().bottom")
+                    top=page.evaluate("document.querySelector('.st-nav').getBoundingClientRect().top")
                     page.evaluate('window.scrollTo(0,0)')
-                    assert gap>=0,(width,theme,'section list is under the sticky header',gap)
+                    assert 0<=top<=40,(width,theme,'the list of sections does not stay',top)
                 assert page.locator('#glanceServers').inner_text() if width>1200 else True,(width,theme,'the server count is beside its section')
-                assert page.locator('.rail').is_hidden(),(width,theme,'the figures panel leaves Settings its width')
                 if width>=1440:   # a PC uses the whole page, not a narrow column
                     box=page.locator('#st-servers').bounding_box();right=page.evaluate("document.querySelector('.main').getBoundingClientRect().right")
-                    # the content area ends where the pinned "This server" panel begins
                     assert box['x']+box['width']>=right-80,(width,theme,'content does not reach the right edge',box,right)
                     if width>=1800:
                         assert page.locator('#serverList .srv-card').first.bounding_box()['width']<box['width']*0.6,(width,theme,'server cards should sit in columns')

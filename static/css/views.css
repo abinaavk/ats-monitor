@@ -24,9 +24,6 @@
 .vw-meter > i.warn { background: var(--warn); }
 .vw-meter > i.bad { background: var(--bad); }
 
-/* ── two-column layout (Overview) ──────────────────────── */
-.vw-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.5rem; align-items: start; }
-.vw-col-side { position: sticky; top: 1rem; }
 
 /* ── service rows ──────────────────────────────────────── */
 .vw-list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
@@ -179,15 +176,9 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
 .vw-err { font-family: var(--mono); font-size: 0.75rem; color: var(--bad); background: var(--bad-soft); border-radius: var(--r); padding: 0.4rem 0.6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── responsive ────────────────────────────────────────── */
-@media (max-width: 1200px) {
-    .vw-cols { grid-template-columns: minmax(0, 1fr); }
-    .vw-col-side { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-    .vw-col-side .vw-panel + .vw-panel { margin-top: 0; }
-}
 @media (max-width: 900px) {
     .vw-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .vw-groups { grid-template-columns: minmax(0, 1fr); }
-    .vw-col-side { grid-template-columns: minmax(0, 1fr); }
     .vw-row { grid-template-columns: 10px minmax(0, 1fr) auto 18px; grid-template-areas: "dot name tag go" "dot domain port go"; row-gap: 0.15rem; }
     .vw-row .vw-dot { grid-area: dot; } .vw-row .vw-name { grid-area: name; } .vw-row .vw-domain { grid-area: domain; }
     .vw-row .vw-tag { grid-area: tag; justify-self: end; } .vw-row .vw-port { grid-area: port; } .vw-row .vw-go { grid-area: go; }
@@ -305,23 +296,12 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
 .dk-empty p { color: var(--text-3); max-width: 520px; margin: 0 auto 1.1rem; font-size: 0.875rem; }
 
 @media (max-width: 900px) {
-    /* compact header: the server picker is one slim row with its status beside it */
-    .server-control { flex-wrap: nowrap; gap: 8px; padding: 8px var(--pad); }
-    .server-picker { flex: 1 1 auto; }
-    .server-picker label { display: none; }
-    .server-picker select { min-height: 40px; padding: 6px 30px 6px 40px; border-radius: 8px; font-size: 15px; }
-    .server-picker-icon { top: 10px; left: 11px; width: 18px; height: 18px; }
-    .server-picker-chevron { top: 12px; right: 10px; }
-    #activeServerStatus { margin-left: 0; flex: none; padding: 4px 8px; font-size: var(--fs-micro); }
     .page-sub { display: none; }
     .page-head { padding-top: 0.9rem; }
     .mg-trends { grid-template-columns: minmax(0, 1fr); }
     .mg-summary { gap: 0.4rem 1.1rem; }
     .mg-sum dd { font-size: 1rem; }
     .vw-fleet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 600px) {
-    .server-picker { flex-basis: auto; }
 }
 @media (max-width: 900px) {
     .fresh { min-height: 34px; }
@@ -333,9 +313,6 @@ button.vw-row:hover .vw-go { color: var(--hl); transform: translateX(2px); }
 .dk-off .dk-tabs, .dk-off .dk-pane, .dk-off .dk-toolbar { display: none !important; }
 .dk-empty[hidden] { display: none; }
 @media (max-width: 900px) {
-    /* Services header on a phone: the summary first, then a full-width Deploy button */
-    #tab-manage .mg-head-actions { order: 0; }
-    #tab-manage .mg-summary { width: 100%; }
     .mg-toolsline { flex-wrap: wrap; row-gap: 0.25rem; }
     .mg-toolsline-go { margin-left: 16px; width: 100%; }
     #mgChips { display: flex; flex-wrap: wrap; }

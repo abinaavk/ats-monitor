@@ -294,5 +294,6 @@
         }, 4000);
     }
     window.atsCopies = {load};
+    if ($('lcForm')) { fillServers(); pickedServer(); }          // the lists say what to choose first, never nothing
     if (!$('st-balance').hidden && $('tab-settings').classList.contains('active')) load();
 })();

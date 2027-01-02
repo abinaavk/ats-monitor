@@ -281,7 +281,9 @@ async function runOp(id, okMsg, fn) {
 
 // ── DIALOG HELPERS ─────────────────────────────────────────
 document.querySelectorAll('.dk-dialog').forEach(d => {
-    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    // A click beside a dialog closes it, but not one with a form in it: what was typed would be gone. The service panel asks first (manage.js).
+    const keeps = d.matches('#mgPanel, .mg-wide, .mg-confirm');
+    d.addEventListener('click', e => { if (e.target === d && !keeps || e.target.closest('[data-close]')) d.close(); });
 });
 
 function confirmDialog(title, msg, offerForce, onGo, verb) {

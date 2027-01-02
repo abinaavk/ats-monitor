@@ -20,6 +20,34 @@
     };
     window.atsBar();
 
+    // ── what folds on a phone ──
+    // Tabs: the ones used most and the open one stay in sight, "More" shows the rest. Filters: one button, which says how many are set.
+    // A computer has room for all of them, so there the buttons are not shown (layout.css).
+    const fold = (button, open) => button.setAttribute('aria-expanded', String(open));
+    document.addEventListener('click', event => {
+        const tabs = event.target.closest?.('.tabs-fold'), filters = event.target.closest?.('[data-folds]');
+        if (tabs) {
+            const button = tabs.querySelector('.tabs-more'), open = event.target === button && !tabs.classList.contains('open');
+            tabs.classList.toggle('open', open); fold(button, open);
+            if (open) (tabs.querySelector('[role=tab]:not([data-main]):not([hidden])') || button).focus({ preventScroll: true });
+        }
+        if (filters) { const open = filters.getAttribute('aria-expanded') !== 'true'; fold(filters, open); $(filters.dataset.folds).classList.toggle('open', open); }
+        countFilters();
+    });
+    const changed = select => select.selectedIndex > Math.max(0, [...select.options].findIndex(o => o.defaultSelected));
+    const countFilters = () => requestAnimationFrame(() => all('[data-folds]').forEach(button => {
+        const n = all('select:not([data-not-a-filter])', $(button.dataset.folds)).filter(changed).length, mark = button.querySelector('b');
+        mark.hidden = !n; mark.textContent = n || '';
+    }));
+    document.addEventListener('change', countFilters);
+    const termMore = $('term-more-btn');
+    termMore.addEventListener('click', () => { const open = termMore.getAttribute('aria-expanded') !== 'true'; fold(termMore, open); termMore.closest('.term-toolbar').classList.toggle('open', open); termFit(); });
+
+    // In the Android app, its own two screens are in the list too. The app then needs no bar of its own under this one.
+    const phoneApp = typeof window.ATSApp?.hasMenu === 'function' ? window.ATSApp : null;
+    if (phoneApp) phoneApp.hasMenu();
+    const APP_SCREENS = [['App settings', 'settings', 'Address, alerts on this phone, lock, sign out', 'notification fingerprint password'], ['Servers', 'servers', 'Which are online, at a glance', 'status']];
+
     // ── the places ──
     const press = selector => document.querySelector(selector)?.click();
     const openTab = tab => press(`.nav-link[data-tab="${tab}"]`);
@@ -69,12 +97,15 @@
         if (!limited) begin('New AI session', 'claude codex antigravity start', 'ai', 'aiNewBtn');
         if (may('database')) begin('New database', 'postgres mysql create', 'databases', 'dbNewBtn');
         if (!limited) start.push({ group: 'Start something', title: 'Add a server', words: 'join code pair', go: () => { openSection('servers'); setTimeout(() => $('addServerJump').click(), 300); } });
+        if (phoneApp) start.push(...APP_SCREENS.map(([title, screen, note, words]) => ({ group: 'This app', title, note, words, go: () => phoneApp.open(screen) })));
         const settings = all('#stNavList .st-group').flatMap(g => all('[data-settings]', g).filter(mine).map(b => ({ group: g.querySelector('.st-group-title').textContent, settings: true,
             title: b.querySelector('span').textContent, note: b.querySelector('small').textContent, words: b.dataset.keywords, go: () => openSection(b.dataset.settings) })));
         const has = new Set(all('#stNavList [data-settings]').filter(mine).map(b => b.dataset.settings));
         const inside = INSIDE.filter(([, section, card]) => has.has(section) && $(card)).map(([title, section, card, words]) => ({ group: 'Inside Settings', found: true, title, words, note: document.querySelector(`#st-nav-${section} span`).textContent, go: () => openSection(section, card) }));
         if (has.has('general')) inside.push({ group: 'Inside Settings', found: true, title: 'Cloudflare tunnels', words: 'tunnel route account', note: 'This server', go: () => { openSection('general'); window.openSettings?.('cf'); } },
             { group: 'Inside Settings', found: true, title: 'Host settings', words: 'domain storage defaults workers memory runtime', note: 'This server', go: () => { openSection('general'); window.openSettings?.(); } });
+        const out = $('hdrSignOut');            // on a phone the bar at the top has no room for it
+        if (!out.hidden) inside.push({ group: 'Inside Settings', found: true, title: 'Sign out', words: 'log out leave', note: 'Account', go: () => out.click() });
         const panes = all('#actTabs [data-act-pane]').filter(mine).map(b => ({ group: 'Inside a page', found: true, title: b.firstChild.textContent.trim(), note: 'Activity', go: () => { openTab('activity'); window.vwShowActPane(b.dataset.actPane); } }));
         if (pages.some(p => p.tab === 'docker')) panes.push(...all('.dk-tab').map(b => ({ group: 'Inside a page', found: true, title: b.firstChild.textContent.trim().toLowerCase().replace(/^./, c => c.toUpperCase()), note: 'Docker', go: () => { openTab('docker'); b.click(); } })));
         const services = [...vwKnownServices].sort((a, b) => a.localeCompare(b)).map(name => ({ group: 'Services', found: true, title: name, go: () => vwOpenService(name) }));
