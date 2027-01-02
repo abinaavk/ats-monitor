@@ -99,6 +99,13 @@ ExecStart={sys.executable} -m gunicorn --worker-class geventwebsocket.gunicorn.w
         except OSError:
             return None
 
+    def live(self, origin):
+        """What the switched Monitor answers a page that opens the terminal: the tunnel brings the public address over plain http."""
+        request = urllib.request.Request(f'http://127.0.0.1:{self.port}/socket.io/?EIO=4&transport=polling', headers={
+            'Host': 'monitor.invalid', 'Origin': origin, 'X-Forwarded-Proto': 'https', 'CF-Connecting-IP': '203.0.113.9'})
+        with urllib.request.build_opener(urllib.request.ProxyHandler({}), NoError()).open(request, timeout=10) as answer:
+            return answer.status
+
     def wait(self, port, status):
         for _ in range(100):
             if self.join_status(port) == status:
@@ -159,6 +166,7 @@ with app.app_context(), security.database() as db:
         out = self.tool('switch', '--yes')
         self.assertIn('Copied 1 other servers, 1 push mappings', out)
         self.assertEqual((self.join_status(self.port), self.join_status(self.trial)), (400, None))
+        self.assertEqual((self.live('https://monitor.invalid'), self.live('https://other.invalid')), (200, 400))
         self.assertEqual(self.inside("import sqlite3; print(sqlite3.connect('/data/security.sqlite3').execute(\"SELECT value FROM security_meta WHERE key='later'\").fetchone()[0])"), 'yes')
         self.assertEqual(self.inside('import os; print(os.getuid(), oct(os.stat("/data/control.sqlite3").st_mode & 0o777), os.path.exists("/var/run/docker.sock"))'), '10001 0o600 False')
         self.assertEqual(self.allowed(key), before)                                               # accounts, what they may use, and API keys
