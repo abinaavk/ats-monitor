@@ -41,13 +41,13 @@ other tabs, and **⋯** in the terminal holds text size, Clear, Reconnect and th
 | **Your servers** | Servers, This server (with its Linux updates), Alerts, Backups, Git & DNS |
 | **Several servers** | Move a site, Load balancing (and live copies) |
 | **People and AI** | AI access, API and MCP, People |
-| **You and this device** | Account, Devices, Security, Appearance, App |
+| **Personal** | Account, Devices, Security, Appearance, App |
 
 ## A service
 
 | Group | Sections |
 | --- | --- |
-| **Look** | Overview, Logs, Visits |
+| **Status** | Overview, Logs, Visits |
 | **Set up** | Configuration, Git & Webhook, Sign-in, Jobs |
 | **Versions** | Deploys & health, Backups, Test copies |
 

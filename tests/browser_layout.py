@@ -221,11 +221,15 @@ def everything(browser, width, height):
                              ('photos', 'manage', lambda: page.locator('#mgPanelTitle').inner_text() == 'photos'), ('deploy a', 'manage', lambda: page.locator('#mgDeploy').is_visible()), ('new ai', 'ai', lambda: page.locator('#aiNewDialog').is_visible())):
         go(words); say(page.evaluate(TAB) == tab and more(), f'"{words}" leads there')
     find(); page.fill('#fdInput', 'zzzz'); say('Nothing matches' in page.locator('#finder').inner_text(), 'and says when there is nothing'); page.keyboard.press('Escape')
+    find(); heads = page.locator('#finder section h2').all_text_contents(); say('Actions' in heads, f'what can be started is under Actions {heads}'); page.keyboard.press('Escape')
+    heads = page.locator('#stNavList .st-group-title').all_text_contents()
+    say(heads == ['Your servers', 'Several servers', 'People and AI', 'Personal'], f'the groups of the settings {heads}')
 
     # a service
     start(page); page.evaluate("openPanel('shop')"); page.wait_for_selector('#mgLive')
     tabs = page.evaluate("[...document.querySelectorAll('#mgPTabs .mg-ptab')].map(b => b.dataset.tab)")
     say(tabs == ['overview', 'logs', 'visits', 'config', 'hook', 'private', 'jobs', 'operations', 'backups', 'tests'], f'the tabs of a service, in their groups {tabs}')
+    heads = page.locator('#mgPTabs .mg-ptab-group').all_text_contents(); say(heads == ['Status', 'Set up', 'Versions'], f'named by what is in them {heads}')
     wrong = []
     for t in tabs:
         if not page.locator(f'#mgt-{t}').is_visible(): page.locator('#mgPanel .tabs-more').click()

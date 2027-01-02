@@ -1009,7 +1009,7 @@ const TAB_ALIAS = { resources: 'config' };      // Resources is a section of Con
 const P = { name: null, gen: 0, tab: 'overview', d: null, busy: null, inited: new Set(), dirty: {}, timers: {}, logs: null, bk: null, hook: null, dp: null };
 let panelReturn = null;
 // The groups they are shown in, and their order. A tab that is not named here comes last, in the last group.
-const TAB_GROUPS = [['Look', ['overview', 'logs', 'visits']], ['Set up', ['config', 'hook', 'private', 'jobs']], ['Versions', ['operations', 'backups', 'tests']]];
+const TAB_GROUPS = [['Status', ['overview', 'logs', 'visits']], ['Set up', ['config', 'hook', 'private', 'jobs']], ['Versions', ['operations', 'backups', 'tests']]];
 const TAB_ORDER = TAB_GROUPS.flatMap(([, keys]) => keys), TAB_MAIN = ['overview', 'logs', 'config'];      // TAB_MAIN stay in sight on a phone
 TABS.sort((a, b) => (TAB_ORDER.indexOf(a[0]) + 1 || 99) - (TAB_ORDER.indexOf(b[0]) + 1 || 99));
 const tabsHtml = current => TABS.map(([k, l]) => {
