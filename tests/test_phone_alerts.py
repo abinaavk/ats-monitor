@@ -163,3 +163,21 @@ class PhoneAlertsTests(test_fleet_api.FleetBase):
 
 if __name__ == '__main__':
     unittest.main()
+
+    def test_the_monitor_shows_what_was_sent_newest_first_a_page_at_a_time(self):
+        for n in range(60):
+            phone_alerts.keep(self.primary, f'Alert {n}', f'message {n}', 'down' if n % 3 == 0 else 'warn')
+        first = self.client.get('/api/alerts/sent').json['data']
+        self.assertEqual([a['title'] for a in first['alerts'][:2]], ['Alert 59', 'Alert 58'])
+        self.assertEqual((len(first['alerts']), first['more'], first['kept_days']), (50, True, phone_alerts.KEEP_DAYS))
+        rest = self.client.get('/api/alerts/sent', query_string={'before': first['alerts'][-1]['id']}).json['data']
+        self.assertEqual(([a['title'] for a in rest['alerts']][-1], len(rest['alerts']), rest['more']), ('Alert 0', 10, False))
+        down = self.client.get('/api/alerts/sent', query_string={'level': 'down'}).json['data']['alerts']
+        self.assertEqual({a['level'] for a in down}, {'down'})
+        self.assertEqual(len(down), 20)
+        self.assertEqual(self.client.get('/api/alerts/sent', query_string={'level': 'loud'}).status_code, 400)
+
+    def test_only_an_administrator_reads_what_was_sent(self):
+        import access
+        self.assertEqual(access.rule('phone_alerts.sent', 'GET'), access.ADMIN)
+        self.assertNotIn('phone_alerts.sent', access.PUBLIC)
