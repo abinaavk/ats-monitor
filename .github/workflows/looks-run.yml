@@ -1,4 +1,4 @@
-# Helper branch for the redesign: takes pictures of today's pages and of the looks to choose from. Made-up data only. Not meant to be merged.
+# Helper branch for the layout change: pictures of the pages before and after, and the browser tests. Made-up data only. Not meant to be merged.
 name: looks-run
 on:
   push:
@@ -9,38 +9,54 @@ concurrency:
   group: looks-run
   cancel-in-progress: true
 jobs:
-  pictures:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    outputs: {jobs: "${{ steps.p.outputs.jobs }}"}
     steps:
       - uses: actions/checkout@v4
-        with: {path: ats-monitor, fetch-depth: 0}
-      - id: what
-        run: echo "what=$(cat ats-monitor/looks/RUN)" >> "$GITHUB_OUTPUT"
+      - id: p
+        run: echo "jobs=$(tr -d '\n' < looks/jobs.json)" >> "$GITHUB_OUTPUT"
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: {job: "${{ fromJson(needs.plan.outputs.jobs) }}"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: ats-monitor, ref: "${{ matrix.job.ref }}", fetch-depth: 0}
+      - uses: actions/checkout@v4
+        with: {path: helper}
+      - uses: actions/checkout@v4
+        with: {repository: abinaavk/ats, path: ats, ref: main}
       - uses: actions/setup-python@v5
         with: {python-version: '3.13'}
-      - if: contains(steps.what.outputs.what, 'today')
-        uses: actions/checkout@v4
-        with: {repository: abinaavk/ats, path: ats, ref: main}
-      - if: contains(steps.what.outputs.what, 'today')
-        working-directory: ats-monitor
+      - working-directory: ats-monitor
+        env: {KIND: "${{ matrix.job.kind }}", ONLY: "${{ matrix.job.only }}"}
         run: |
           python -m pip install -q -r requirements.txt pyyaml prometheus_client requests websocket-client playwright
           python -m playwright install --with-deps chromium > /dev/null
           export ATS_MODULE_DIR="$GITHUB_WORKSPACE/ats" PYTHONPATH=".:$GITHUB_WORKSPACE/ats:tests" OUT="$GITHUB_WORKSPACE/out"
-          mkdir -p "$OUT/today"
-          SHOTS="$OUT/today" timeout 500 python looks/today.py > "$OUT/today.log" 2>&1 || tail -30 "$OUT/today.log"
-          one() { n=$(basename "$1" .py); mkdir -p "$OUT/$n"; SHOTS="$OUT/$n" timeout 400 python "$1" > "$OUT/$n.log" 2>&1; echo "$? $n" | tee -a "$OUT/results.txt"; }
-          export -f one
-          grep -lE 'SHOTS|browser_kit' tests/browser_*.py | grep -v -e kit.py -e layout.py | xargs -P 4 -I{} bash -c 'one {}'
-      - if: contains(steps.what.outputs.what, 'looks')
-        working-directory: ats-monitor
-        run: |
-          python -m pip install -q playwright
-          for l in bench rack line; do LOOK=$l OUT="$GITHUB_WORKSPACE/out" python looks/shoot.py > "$GITHUB_WORKSPACE/$l.log" 2>&1 & done; wait; cat "$GITHUB_WORKSPACE"/{bench,rack,line}.log | tee "$GITHUB_WORKSPACE/looks.log"
-          mkdir -p "$GITHUB_WORKSPACE/out"; cp "$GITHUB_WORKSPACE/looks.log" "$GITHUB_WORKSPACE/out/"
-      - if: always()
-        run: |
-          cd ats-monitor; git checkout -q --orphan pictures; git rm -rqf . ; rm -rf ./*; cp -r ../out/. . ; git add -A
-          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Pictures of a redesign run"
+          mkdir -p "$OUT"; cp -r "$GITHUB_WORKSPACE/helper/looks" .
+          if [ "$KIND" = pictures ]; then mkdir -p "$OUT/p"; SHOTS="$OUT/p" timeout 600 python looks/today.py > "$OUT/log.txt" 2>&1 || true; grep -vE 'gevent|Error on request' "$OUT/log.txt" | tail -40; fi
+          if [ "$KIND" = tests ]; then
+            one() { n=$(basename "$1" .py); mkdir -p "$OUT/shots/$n"; s=$(date +%s); SHOTS="$OUT/shots/$n" timeout 500 python "$1" > "$OUT/$n.log" 2>&1; echo "$? $n $(( $(date +%s) - s ))s" | tee -a "$OUT/results.txt"; }
+            export -f one
+            ls tests/browser_*.py | grep -v kit.py | grep -E "$ONLY" | xargs -r -P 3 -I{} bash -c 'one {}'; rm -rf "$OUT/shots"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "${{ matrix.job.name }}", path: out, retention-days: 3}
+  keep:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: out}
+      - run: |
+          git checkout -q --orphan pictures; git rm -rqf . ; rm -rf looks; cp -r out/. . ; rm -rf out; git add -A
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Pictures and results of a layout run"
           git push -qf origin HEAD:refs/heads/claude/monitor-looks-pictures
