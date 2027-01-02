@@ -91,12 +91,12 @@
                 badge: tab === 'activity' && !$('activityBadge').hidden ? $('activityBadge').textContent : '', go: () => openTab(tab) };
         });
         const may = window.atsAccess?.mayCreate || (() => true), start = [];
-        const begin = (title, words, tab, id) => start.push({ group: 'Start something', title, words, go: () => { openTab(tab); $(id)?.click(); } });
+        const begin = (title, words, tab, id) => start.push({ group: 'Actions', title, words, go: () => { openTab(tab); $(id)?.click(); } });
         if (may('service')) begin('Deploy a service', 'new site app repository', 'manage', 'mgDeployBtn');
         if (!limited) begin('Install an app', 'app store jellyfin music films passwords', 'manage', 'mgStoreBtn');
         if (!limited) begin('New AI session', 'claude codex antigravity start', 'ai', 'aiNewBtn');
         if (may('database')) begin('New database', 'postgres mysql create', 'databases', 'dbNewBtn');
-        if (!limited) start.push({ group: 'Start something', title: 'Add a server', words: 'join code pair', go: () => { openSection('servers'); setTimeout(() => $('addServerJump').click(), 300); } });
+        if (!limited) start.push({ group: 'Actions', title: 'Add a server', words: 'join code pair', go: () => { openSection('servers'); setTimeout(() => $('addServerJump').click(), 300); } });
         if (phoneApp) start.push(...APP_SCREENS.map(([title, screen, note, words]) => ({ group: 'This app', title, note, words, go: () => phoneApp.open(screen) })));
         const settings = all('#stNavList .st-group').flatMap(g => all('[data-settings]', g).filter(mine).map(b => ({ group: g.querySelector('.st-group-title').textContent, settings: true,
             title: b.querySelector('span').textContent, note: b.querySelector('small').textContent, words: b.dataset.keywords, go: () => openSection(b.dataset.settings) })));
@@ -143,7 +143,7 @@
         list.replaceChildren(...[...groups].map(([name, rows]) => {
             const section = document.createElement('section'), lines = document.createElement('div');
             if (name) { const h = document.createElement('h2'); h.textContent = name; section.append(h); section.setAttribute('aria-label', name); }
-            lines.className = !query && rows[0].icon ? 'fd-tiles' : !query && name === 'Start something' ? 'fd-starts' : 'fd-rows';
+            lines.className = !query && rows[0].icon ? 'fd-tiles' : !query && name === 'Actions' ? 'fd-starts' : 'fd-rows';
             lines.append(...rows.map(row)); section.append(lines);
             return section;
         }));
