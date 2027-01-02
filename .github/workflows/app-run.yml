@@ -58,10 +58,10 @@ jobs:
           yes | sdkmanager --install emulator platform-tools 'system-images;android-34;google_apis;x86_64' > /dev/null 2>&1 || true
           mkdir -p "$HOME/avd"; export ANDROID_AVD_HOME="$HOME/avd"
           echo no | avdmanager create avd -n p -k 'system-images;android-34;google_apis;x86_64' -d pixel_6 > /dev/null
-          nohup emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > out/emulator.log 2>&1 &
+          nohup emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 > out/emulator.log 2>&1 &
           date > out/times.txt; sleep 5; emulator -list-avds; timeout 150 adb wait-for-device; for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 10
           date >> out/times.txt; timeout 100 adb install -r signed.apk 2>&1 | tee -a out/times.txt; adb shell pm grant com.abinaavk.atsmonitor android.permission.POST_NOTIFICATIONS || true
-          date; timeout 300 python -u helper/looks/phone.py out 2>&1 | tee out/results.txt; exit ${PIPESTATUS[0]}
+          date; timeout 300 python -u helper/looks/phone.py out 2>&1 | tee out/results.txt; (free -m; nproc; pgrep -fa qemu | cut -c1-80; adb devices; sudo dmesg | grep -iE 'oom|killed' | tail -3) >> out/times.txt 2>&1; exit ${PIPESTATUS[0]}
       - name: Keep
         if: always()
         run: |
