@@ -7,7 +7,7 @@ The Monitor shows these lines in Settings > Servers > Versions.
 
 The first numbered version. From here on the Monitor is updated to versions like this one, and no longer to whatever was merged last.
 
-- The menus go from what is used every day to what is set up once, on a phone and a computer. Settings has pages of its own for alerts and for backups, and **More** (or / on a computer) finds any page, setting or service.
+- The menus have two groups, **Main** and **Manage**, in the same order on a phone and a computer. Settings has pages of its own for alerts and for backups, and **More** (or / on a computer) finds any page, setting or service.
 - The pages are arranged anew, in the same style. Every figure stands in one place, the column "This server" is gone, and the server you manage is picked above the menu. Services use the whole width, a service opens beside its own menu, Settings has one level of boxes, and a phone has one row at the top, with filters, tabs and terminal buttons that fold.
 - The Android app has one bar at the bottom. Its own settings and server list are in **More**.
 - Settings > Servers shows the version of the Monitor and of every server, what is out, and what changed in it.

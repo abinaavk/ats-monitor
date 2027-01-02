@@ -54,13 +54,13 @@
     <button class="nav-find" type="button" data-find aria-haspopup="dialog" aria-keyshortcuts="/ Control+K">
       <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.8" cy="8.8" r="5.3"/><path d="m12.8 12.8 4 4"/></svg><span>Find anything</span><kbd aria-hidden="true">/</kbd></button>
     <nav class="nav-links" aria-label="Sections">
-      <p class="nav-group" aria-hidden="true">Every day</p>
+      <p class="nav-group" aria-hidden="true">Main</p>
       <button class="nav-link active" data-tab="overview" aria-current="page">Overview</button>
       <button class="nav-link" data-tab="manage">Services</button>
       <button class="nav-link" data-admin data-tab="ai">AI Sessions</button>
       <button class="nav-link" data-admin data-tab="terminal">Terminal</button>
       <button class="nav-link" data-tab="activity">Activity<span class="nav-badge" id="activityBadge" hidden></span></button>
-      <p class="nav-group" aria-hidden="true">Now and then</p>
+      <p class="nav-group" aria-hidden="true">Manage</p>
       <button class="nav-link" data-tab="databases">Databases</button>
       <button class="nav-link" data-admin data-tab="docker">Docker</button>
       <button class="nav-link" data-tab="settings">Settings</button>
@@ -490,15 +490,15 @@
     <button class="term-btn" id="term-ai-back" type="button" hidden title="Back to the AI Sessions list">&larr; AI Sessions</button>
     <span class="term-status" id="term-status">DISCONNECTED</span>
     <span class="term-target" id="termTarget" aria-live="polite"></span>
-    <button class="term-btn term-now-and-then" id="term-reconnect-btn" title="Start a new shell session">Reconnect</button>
-    <button class="term-btn term-now-and-then" id="term-shell-btn" type="button" hidden title="Leave this session running and open a plain shell">Shell</button>
-    <button class="term-btn mg-del term-now-and-then" id="term-ai-stop" type="button" hidden title="End this session on the server">End session</button>
+    <button class="term-btn term-extra" id="term-reconnect-btn" title="Start a new shell session">Reconnect</button>
+    <button class="term-btn term-extra" id="term-shell-btn" type="button" hidden title="Leave this session running and open a plain shell">Shell</button>
+    <button class="term-btn mg-del term-extra" id="term-ai-stop" type="button" hidden title="End this session on the server">End session</button>
     <span class="term-sep" aria-hidden="true"></span>
     <button class="term-btn" id="term-copy-btn" title="Copy selected text (Ctrl+Shift+C)">Copy</button>
     <button class="term-btn" id="term-paste-btn" title="Paste from clipboard (Ctrl+Shift+V)">Paste</button>
-    <button class="term-btn term-now-and-then" id="term-clear-btn" title="Clear the screen">Clear</button>
+    <button class="term-btn term-extra" id="term-clear-btn" title="Clear the screen">Clear</button>
     <span class="term-sep" aria-hidden="true"></span>
-    <span class="term-group term-now-and-then" role="group" aria-label="Font size">
+    <span class="term-group term-extra" role="group" aria-label="Font size">
       <button class="term-btn term-btn-sq" id="term-font-down" title="Smaller text" aria-label="Smaller text">A&minus;</button>
       <button class="term-btn term-btn-sq" id="term-font-up" title="Larger text" aria-label="Larger text">A+</button>
     </span>

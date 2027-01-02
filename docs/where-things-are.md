@@ -1,16 +1,16 @@
 # Where things are
 
-The menus go from what is opened every day to what is set up once. Nobody counts what you open: the order is a judgment about running
+The menus go from what is opened most to what is set up once, in two groups: **Main** and **Manage**. Nobody counts what you open: the order is a judgment about running
 some thirty small sites on a few servers at home.
 
 ## The pages
 
 | | On a computer | On a phone |
 | --- | --- | --- |
-| Overview, Services, AI Sessions, Terminal | **Every day** | the bar at the bottom |
-| Activity | **Every day** | **More** |
-| Databases, Docker | **Now and then** | **More** |
-| Settings | **Now and then** | **More**, and the wheel at the top |
+| Overview, Services, AI Sessions, Terminal | **Main** | the bar at the bottom |
+| Activity | **Main** | **More** |
+| Databases, Docker | **Manage** | **More** |
+| Settings | **Manage** | **More**, and the wheel at the top |
 | The server you are managing | under the name, above the menu | the row at the top |
 
 A phone shows five buttons at most, so that each is wide enough for a thumb. An account that has five pages or fewer has them all there, and
@@ -31,7 +31,7 @@ Each figure stands in one place, and a page starts with what is used most.
 | Activity | the logs as tabs, one row to narrow them, the entries |
 | Terminal | one row of buttons, the shell |
 
-On a phone, what is used now and then folds: **Filters** holds the filters and the order (and says how many are set), **More** beside tabs holds the
+On a phone, what is used less folds: **Filters** holds the filters and the order (and says how many are set), **More** beside tabs holds the
 other tabs, and **⋯** in the terminal holds text size, Clear, Reconnect and the like.
 
 ## Settings
@@ -79,5 +79,5 @@ Monitor that is older than this, or while no page loads, the app shows its own b
 A page goes into `.nav-links` and `.tabbar` in the place its use calls for; `static/js/layout.js` moves what does not fit into **More**. A
 section of Settings needs a button in `#stNavList` with `data-keywords` and a panel `st-<name>`. A card inside a section gets a line in
 `INSIDE` in `layout.js`. A tab of a service goes into `TAB_GROUPS` in `manage.js`. What is
-used now and then goes into a `.fold` with a `data-folds` button; tabs that stay in sight on a phone carry `data-main`. What is for administrators carries `data-admin`, and then
+used less goes into a `.fold` with a `data-folds` button; tabs that stay in sight on a phone carry `data-main`. What is for administrators carries `data-admin`, and then
 it is in neither the menus nor the list of anyone else. `tests/browser_layout.py` opens everything from the menus and from the list.

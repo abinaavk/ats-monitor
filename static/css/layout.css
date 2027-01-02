@@ -332,8 +332,8 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     #term-more-btn[aria-expanded="true"] { background: var(--hl-soft); border-color: var(--line-3); }
     .term-toolbar .term-target { flex: 1 1 0; }
     .term-toolbar .term-btn { padding-inline: 12px; }
-    .term-toolbar > .term-now-and-then { order: 4; }
-    .term-toolbar:not(.open) > .term-now-and-then { display: none !important; }
+    .term-toolbar > .term-extra { order: 4; }
+    .term-toolbar:not(.open) > .term-extra { display: none !important; }
     .term-toolbar.open::after { content: ''; order: 3; flex: 0 0 100%; }
     .term-toolbar.open #term-clear-btn { display: inline-block; }
     .term-status { font-size: 0; gap: 0; margin: 0 2px 0 4px; }      /* the dot; its word stays for a screen reader */

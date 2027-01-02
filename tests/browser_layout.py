@@ -124,7 +124,8 @@ def everything(browser, width, height):
     start(page)
     # the pages, each from what is on the screen
     pages = page.evaluate("[...document.querySelectorAll('.nav-links .nav-link')].map(b => b.dataset.tab)")
-    say(pages == ['overview', 'manage', 'ai', 'terminal', 'activity', 'databases', 'docker', 'settings'], f'the pages, from every day to now and then {pages}')
+    say(pages == ['overview', 'manage', 'ai', 'terminal', 'activity', 'databases', 'docker', 'settings'], f'the pages, in their order {pages}')
+    heads = page.locator('.nav-group').all_text_contents(); say(heads == ['Main', 'Manage'], f'in two groups {heads}')
     wrong = []
     for tab in pages:
         if not phone: page.locator(f'.nav-link[data-tab={tab}]').click()
