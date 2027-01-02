@@ -4,6 +4,4 @@
 {"name": "t3", "kind": "tests", "ref": "claude/layout-2", "only": "browser_(li|lo|mobile|moves)"},
 {"name": "t4", "kind": "tests", "ref": "claude/layout-2", "only": "browser_(layout|o|pass|priv)"},
 {"name": "t5", "kind": "tests", "ref": "claude/layout-2", "only": "browser_(nav|pair|rem|server|sett)"},
-{"name": "t6", "kind": "tests", "ref": "claude/layout-2", "only": "browser_(so|st|t|u|w)"},
-{"name": "before", "kind": "pictures", "ref": "main"},
-{"name": "m1", "kind": "tests", "ref": "main", "only": "browser_(balance|copies|moves|pairing|server_data|times)"}]
+{"name": "t6", "kind": "tests", "ref": "claude/layout-2", "only": "browser_(so|st|t|u|w)"}]
