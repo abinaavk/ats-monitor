@@ -144,7 +144,6 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 .mg-back:hover { color: var(--text-1); border-color: var(--line-2); }
 .mg-ico-back { display: none; }
 .mg-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 1rem 0 0.9rem; }
-.mg-actsep { width: 1px; height: 22px; background: var(--line-2); margin: 0 4px; }
 .mg-btn-danger { background: transparent; border: 1px solid var(--bad); color: var(--bad); border-radius: var(--r); font-weight: 500; cursor: pointer; transition: background 0.15s; }
 .mg-btn-danger:hover:not(:disabled) { background: var(--bad-soft); }
 .mg-btn-danger:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -467,7 +466,6 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
     .mg-ph-title h2 { font-size: 1.125rem; }
     #mgPhSt { padding-top: 4px; }
     .mg-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .mg-acts .mg-actsep { display: none; }
     .mg-acts .mg-lg { width: 100%; padding: 0 6px; }
     .mg-ptabs { position: sticky; top: 0; z-index: 3; background: var(--surface); border-bottom: 1px solid var(--line); margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); }
     .mg-ptab { padding: 0 0.85rem; min-height: 46px; }
@@ -596,19 +594,15 @@ body:has(dialog.mg-panel[open], dialog.mg-wide[open]) { overflow: hidden; }
 .mg-results [hidden] { display: none; }
 #mgAttention { color: var(--warn); min-height: 36px; }
 #mgAttention[aria-pressed="true"] { border-color: var(--warn); background: var(--surface-2); }
-.mg-shortcuts { display: none; }
 @media (max-width: 900px) {
     .mg-results { gap: 0.25rem 0.5rem; }
     #mgResultCount { flex: 1 0 100%; }
     #mgAttention, #mgClearFilters { min-height: 44px; padding: 0 10px; }
     .mg-row.mg-attention { border-left: 3px solid var(--warn); }
-    .mg-shortcuts { display: flex; gap: 0.5rem; padding-top: 0.5rem; }
-    .mg-shortcuts .term-btn { min-height: 44px; flex: 1; }
     .mg-row { grid-template-areas: "name status" "dom dom" "rt port" "res res" "dep auto" "quick quick"; }
     .mg-row .c-name { display: contents; }
     .mg-name { grid-area: name; }
     .mg-sub { display: none; }
-    .mg-shortcuts { grid-area: quick; border-top: 1px solid var(--line); }
     .mg-ph-title h2 { white-space: normal; overflow-wrap: anywhere; }
     .mg-row:focus-within { outline: 2px solid var(--text-2); outline-offset: 2px; }
 }

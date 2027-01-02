@@ -55,7 +55,7 @@ try:
                 if page.locator(f'#ovStatus [data-tab-key="{tab}"]').count(): page.locator(f'#ovStatus [data-tab-key="{tab}"]').click()
             said = page.evaluate("document.getElementById('ovStatus').innerText") + ' ' + (page.evaluate("JSON.stringify(vwIssues(vwLast, vwHistory(vwLast)).map(i => [i.tone, i.text]))"))
             page.evaluate("document.getElementById('ovChecks').open = true")
-            checks, rail, services = page.locator('#mtGroups').inner_text(), page.locator('#railNet').inner_text(), page.locator('#ov-services').inner_text()
+            checks, rail, services = page.locator('#mtGroups').inner_text(), page.locator('#ovNet').inner_text(), page.locator('#ov-services').inner_text()
             ctx.close()
             return said, checks, rail, services
         said, checks, rail, services = overview(with_())

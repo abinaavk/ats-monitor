@@ -392,14 +392,11 @@ function renderSummary() {
     const box = $('svcSummary');
     if (!box) return;
     if (!mg.loaded) { box.innerHTML = ''; return; }
-    const c = { running: 0, stopped: 0, failed: 0 };
-    mg.services.forEach(s => { c[groupOf(s)]++; });
-    const g = mg.statsGlobal || {};
-    const item = (label, value, tone) => `<div class="mg-sum${tone ? ' ' + tone : ''}"><dt>${label}</dt><dd>${value}</dd></div>`;
-    box.innerHTML = item('Services', mg.services.length) + item('Running', c.running, c.running && c.running === mg.services.length ? 'ok' : '') +
-        (c.failed ? item('Failed', c.failed, 'bad') : '') + (c.stopped ? item('Stopped', c.stopped) : '') +
-        (g.total_deployments ? item('Deploy success', g.deployment_success_rate + '%', g.deployment_success_rate >= 90 ? 'ok' : g.deployment_success_rate >= 70 ? 'warn' : 'bad') : '') +
-        (g.total_deployments != null ? item('Deploys', g.total_deployments) : '') + (g.total_backups != null ? item('Backups', g.total_backups) : '');
+    // How many run, stopped or failed is on the filters beside this; here stands only what they do not say.
+    const g = mg.statsGlobal || {}, n = (count, word) => `<span><b>${num(count)}</b> ${word}${count === 1 ? '' : 's'}</span>`;
+    const rate = g.deployment_success_rate, tone = rate >= 90 ? 'ok' : rate >= 70 ? 'warn' : 'bad';
+    box.innerHTML = (g.total_deployments != null ? n(g.total_deployments, 'deploy') : '') + (g.total_deployments ? `<span class="${tone}"><b>${num(rate)}%</b> succeeded</span>` : '') +
+        (g.total_backups != null ? n(g.total_backups, 'backup') : '');
 }
 
 function lastDeployCell(s) {
@@ -416,13 +413,14 @@ function rowHtml(s) {
     const link = s.domain ? `<a href="https://${esc(s.domain)}" target="_blank" rel="noopener noreferrer" class="mg-dom" title="Open ${esc(s.domain)}">${esc(s.domain)}</a>` : '<span class="mg-muted">none</span>';
     return `<tr class="mg-row${needsAttention(s) ? ' mg-attention' : ''}" data-name="${esc(s.name)}">
         <td class="c-status" data-label="Status">${stHtml(s)}</td>
-        <td class="c-name" data-label="Service"><button class="mg-name" data-open="${esc(s.name)}" aria-label="Open ${esc(s.name)}">${esc(s.name)}</button><span class="mg-sub">${esc(repoShort(s.repo_url))} · ${esc(s.branch)}</span>${copiesChip(s)}<div class="mg-shortcuts"><button class="term-btn" data-service-tab="logs" aria-label="View logs for ${esc(s.name)}">Logs</button><button class="term-btn" data-service-tab="config" aria-label="Edit configuration and resources for ${esc(s.name)}">Configure</button></div></td>
+        <td class="c-name" data-label="Service"><button class="mg-name" data-open="${esc(s.name)}" aria-label="Open ${esc(s.name)}">${esc(s.name)}</button><span class="mg-sub">${esc(repoShort(s.repo_url))} · ${esc(s.branch)}</span>${copiesChip(s)}</td>
         <td class="c-rt" data-label="Runtime">${rtBadge(s.runtime)}</td>
         <td class="c-dom" data-label="Domain">${link}</td>
         <td class="c-port" data-label="Port">${num(s.port)}</td>
         <td class="c-res c-usage" data-label="Usage">${usageCell(s)}</td>
         <td class="c-dep" data-label="Last deploy">${lastDeployCell(s)}</td>
         <td class="c-auto" data-label="Updates">${s.auto_update ? '<span class="mg-auto on" title="Redeploys on every push to the tracked branch">auto</span>' : '<span class="mg-auto" title="Updates only when you trigger them">manual</span>'}</td>
+        <td class="c-quick"><button class="term-btn" data-service-tab="logs" aria-label="View logs for ${esc(s.name)}">Logs</button><button class="term-btn" data-service-tab="config" aria-label="Edit configuration and resources for ${esc(s.name)}">Configure</button></td>
     </tr>`;
 }
 
@@ -449,7 +447,7 @@ function renderList() {
         el.innerHTML = banner + emptyBlock('No services match', 'Nothing matches the current search and filters.', '<button class="term-btn mg-lg" data-act="clear-filters">Clear filters</button>');
         return;
     }
-    const th = COLS.map(([k, l]) => `<th scope="col" class="c-${k === 'runtime' ? 'rt' : k === 'domain' ? 'dom' : k}" aria-sort="${mg.sort.key === k ? (mg.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="mg-th" data-sort="${k}">${l}<i aria-hidden="true">${mg.sort.key === k ? (mg.sort.dir > 0 ? '&#9650;' : '&#9660;') : ''}</i></button></th>`).join('');
+    const th = COLS.map(([k, l]) => `<th scope="col" class="c-${k === 'runtime' ? 'rt' : k === 'domain' ? 'dom' : k}" aria-sort="${mg.sort.key === k ? (mg.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="mg-th" data-sort="${k}">${l}<i aria-hidden="true">${mg.sort.key === k ? (mg.sort.dir > 0 ? '&#9650;' : '&#9660;') : ''}</i></button></th>`).join('') + '<th scope="col" class="c-quick"><span class="sr-only">Shortcuts</span></th>';
     el.innerHTML = banner + `<div class="mg-tablewrap"><table class="mg-table"><thead><tr>${th}</tr></thead><tbody>${rows.map(rowHtml).join('')}</tbody></table></div>`;
 }
 
@@ -1010,9 +1008,15 @@ const TABS = [['overview', 'Overview'], ['config', 'Configuration'], ['logs', 'L
 const TAB_ALIAS = { resources: 'config' };      // Resources is a section of Configuration now
 const P = { name: null, gen: 0, tab: 'overview', d: null, busy: null, inited: new Set(), dirty: {}, timers: {}, logs: null, bk: null, hook: null, dp: null };
 let panelReturn = null;
-// The order they are shown in, from what is opened most to what is set up once. One that is not named here comes last.
-const TAB_ORDER = ['overview', 'logs', 'visits', 'config', 'operations', 'backups', 'hook', 'private', 'jobs', 'tests'];
+// The groups they are shown in, and their order. A tab that is not named here comes last, in the last group.
+const TAB_GROUPS = [['Look', ['overview', 'logs', 'visits']], ['Set up', ['config', 'hook', 'private', 'jobs']], ['Versions', ['operations', 'backups', 'tests']]];
+const TAB_ORDER = TAB_GROUPS.flatMap(([, keys]) => keys), TAB_MAIN = ['overview', 'logs', 'config'];      // TAB_MAIN stay in sight on a phone
 TABS.sort((a, b) => (TAB_ORDER.indexOf(a[0]) + 1 || 99) - (TAB_ORDER.indexOf(b[0]) + 1 || 99));
+const tabsHtml = current => TABS.map(([k, l]) => {
+    const group = TAB_GROUPS.find(([, keys]) => keys[0] === k);
+    return (group ? `<span class="mg-ptab-group" aria-hidden="true">${group[0]}</span>` : '') +
+        `<button role="tab" class="mg-ptab" id="mgt-${k}" data-tab="${k}"${TAB_MAIN.includes(k) ? ` data-main="${TAB_MAIN.indexOf(k) + 1}"` : ''} aria-controls="mgp-${k}" aria-selected="${k === current}" tabindex="${k === current ? 0 : -1}">${l}</button>`;
+}).join('');
 const panelOpen = () => !!P.name && $('mgPanel').open;
 const curSvc = () => {
     const s = mg.all.find(x => x.name === P.name) || {};
@@ -1033,13 +1037,12 @@ async function openPanel(name, tab = 'overview') {
                 <button class="mg-back" data-close aria-label="Close service panel"><svg class="mg-ico-back" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg><svg class="mg-ico-x" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
                 <div class="mg-ph-title"><h2 id="mgPanelTitle">${esc(name)}</h2><div class="mg-ph-sub" id="mgPhSub"></div></div>
                 <span id="mgPhSt"></span>
+                <div class="mg-acts" id="mgActs" role="group" aria-label="Service actions"></div>
             </div>
-            <div class="mg-acts" id="mgActs" role="group" aria-label="Service actions"></div>
             <div id="mgOpNote"></div>
             <div id="mgPushWait" aria-live="polite"></div>
-            <div class="mg-ptabs" role="tablist" aria-label="Service sections">${TABS.map(([k, l]) =>
-                `<button role="tab" class="mg-ptab" id="mgt-${k}" data-tab="${k}" aria-controls="mgp-${k}" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}">${l}</button>`).join('')}</div>
         </header>
+        <div class="mg-ptabs-box tabs-fold"><div class="mg-ptabs" id="mgPTabs" role="tablist" aria-label="Service sections">${tabsHtml(tab)}</div><button type="button" class="mg-ptab tabs-more" aria-expanded="false" aria-controls="mgPTabs">More</button></div>
         <div class="mg-pbody" id="mgPBody">${TABS.map(([k]) =>
             `<section class="mg-pane" id="mgp-${k}" role="tabpanel" aria-labelledby="mgt-${k}" tabindex="0"${k === tab ? '' : ' hidden'}><div class="mg-pane-skel">${skelRows(5)}</div></section>`).join('')}</div>`;
     renderPanelHead();
@@ -1093,14 +1096,14 @@ function renderPanelHead() {
     const btn = (k, cls, text, dis, why) => `<button class="${cls} mg-lg" data-pa="${k}"${dis ? ' disabled' : ''}${dis && why ? ` title="${esc(why)}"` : ''}>${text}</button>`;
     const why = job ? 'An operation is running' : '';
     // Only the actions that make sense now: a running service can be stopped or restarted, a stopped one started.
+    const app = /^ats-app:/.test(s.repo_url || '');
     $('mgActs').innerHTML =
-        (run ? btn('stop', 'term-btn', label('stop', 'Stop', 'Stopping...'), off, why) + btn('restart', 'dk-primary', label('restart', 'Restart', 'Restarting...'), off, why)
+        (run ? btn('restart', 'dk-primary', label('restart', 'Restart', 'Restarting...'), off, why) + btn('stop', 'term-btn', label('stop', 'Stop', 'Stopping...'), off, why)
              : btn('start', 'dk-primary', label('start', 'Start', 'Starting...'), off, why)) +
-        '<span class="mg-actsep" aria-hidden="true"></span>' +
-        (/^ats-app:/.test(s.repo_url || '') ? (window.ATS_ME && !window.ATS_ME.admin ? '' : btn('app-update', 'term-btn', 'Update app', off, why || 'Make a backup and get the newest version')) :
-        btn('update', 'term-btn', 'Pull &amp; restart', off, why || 'Pull the latest code of the tracked branch and restart') +
-        btn('redeploy', 'term-btn', 'Change source…', off, why || 'Deploy again from another repository or branch')) +
-        `<details class="mg-more"><summary class="term-btn mg-lg" aria-label="More actions">More</summary><div class="mg-more-menu" role="menu">
+        (app ? (window.ATS_ME && !window.ATS_ME.admin ? '' : btn('app-update', 'term-btn', 'Update app', off, why || 'Make a backup and get the newest version')) :
+        btn('update', 'term-btn', 'Pull &amp; restart', off, why || 'Pull the latest code of the tracked branch and restart')) +
+        `<details class="mg-more${app ? ' mg-more-app' : ''}"><summary class="term-btn mg-lg" aria-label="More actions">More</summary><div class="mg-more-menu" role="menu">
+            ${app ? '' : `<button class="mg-more-item" role="menuitem" data-pa="redeploy"${off ? ' disabled' : ''}>Change source…</button>`}
             <button class="mg-more-item danger" role="menuitem" data-pa="delete"${off ? ' disabled' : ''}>Delete service…</button></div></details>`;
     $('mgOpNote').innerHTML = job ? `<div class="mg-opnote"><span class="mg-spin" aria-hidden="true"></span><span><b>${esc(jobLabel(job))}</b> is running for this service.</span><button class="mg-link" data-pa="viewjob">View log</button></div>` : '';
 }
@@ -1132,7 +1135,7 @@ function afterJob(j) {
 function showTab(tab, rerender) {
     const changed = P.tab !== tab;
     P.tab = tab;
-    qsa('.mg-ptab', $('mgPanel')).forEach(b => { const on = b.dataset.tab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    qsa('.mg-ptab[data-tab]', $('mgPanel')).forEach(b => { const on = b.dataset.tab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     qsa('.mg-pane', $('mgPanel')).forEach(p => { p.hidden = p.id !== 'mgp-' + tab; });
     if (changed) $('mgPanel').querySelector('.mg-pbody').scrollTop = 0;
     stopLive(); stopFollow();
@@ -1143,7 +1146,7 @@ function showTab(tab, rerender) {
 }
 
 $('mgPanel').addEventListener('click', e => {
-    const t = e.target.closest('.mg-ptab');
+    const t = e.target.closest('.mg-ptab[data-tab]');
     if (t) { showTab(t.dataset.tab); return; }
     const a = e.target.closest('[data-pa]');
     if (a) { a.closest('details')?.removeAttribute('open'); panelAction(a.dataset.pa); return; }
@@ -1151,11 +1154,11 @@ $('mgPanel').addEventListener('click', e => {
     if (r) loadDetail();
 });
 $('mgPanel').addEventListener('keydown', e => {
-    const t = e.target.closest('.mg-ptab');
-    if (!t || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const t = e.target.closest('.mg-ptab[data-tab]');
+    if (!t || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
-    const tabs = qsa('.mg-ptab', $('mgPanel')), i = tabs.indexOf(t);
-    const n = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    const tabs = qsa('.mg-ptab[data-tab]', $('mgPanel')).filter(b => b.offsetParent), i = tabs.indexOf(t);
+    const n = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : tabs[(i + (['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : -1) + tabs.length) % tabs.length];
     n.focus(); showTab(n.dataset.tab);
 });
 
@@ -1325,8 +1328,14 @@ PANES.overview = {
             <div class="mg-trends" id="mgTrends" aria-live="polite"></div>
             <div class="mg-cols">
                 <section>
+                    <div class="sec-label">Last deploy</div>
+                    <div id="mgLastDeploy">${ld ? dl([['Result', flag(ld.status === 'success' ? 'ok' : ld.status === 'failed' ? 'bad' : 'warn', esc(ld.status))], ['When', esc(fmtDate(ld.timestamp)) + ' <span class="mg-muted">' + esc(fmtAgo(ld.timestamp)) + '</span>'], ['Duration', esc(fmtDur(ld.duration_seconds) || '—')]]) : '<p class="mg-muted">This service has not been deployed through ats yet.</p>'}</div>
+                    <div class="sec-label">Recent operations</div>
+                    <div id="mgOps"></div>
+                </section>
+                <section>
                     <div class="sec-label">Service</div>
-                    ${dl([['Runtime', esc(RT[d.runtime] || d.runtime)], ['Domain', d.domain ? `<a href="https://${esc(d.domain)}" target="_blank" rel="noopener noreferrer">${esc(d.domain)}</a>` : '—'],
+                    ${dl([['Runtime', esc(RT[d.runtime] || d.runtime)],
                         ['Port', num(d.port) + (d.docker ? ' &rarr; container ' + num(d.docker.container_port) : d.compose ? ` &rarr; <code>${esc(d.compose.web)}</code> ` + num(d.compose.port) : '')], ['Path', `<code>${esc(d.path)}</code>`],
                         d.build_command ? ['Build', `<code>${esc(d.build_command)}</code>`] : null, d.start_command ? ['Start', `<code>${esc(d.start_command)}</code>`] : null,
                         d.runtime === 'static' ? ['Serves', d.static_dir && d.static_dir !== '.' ? `the folder <code>${esc(d.static_dir)}</code>` : 'the repository as it is'] : null, d.app_server === 'asgi' ? ['Server', 'ASGI (uvicorn workers)'] : null,
@@ -1338,15 +1347,11 @@ PANES.overview = {
                     <div class="sec-label">Source</div>
                     ${dl([['Repository', `<code>${esc(repoShort(d.repo_url))}</code>`], ['Branch', `<code>${esc(d.branch)}</code>`],
                         ['Commit', g.commit ? `<code>${esc(g.commit)}</code> ${esc(g.subject || '')}` : '—'], ['Working tree', gitFlags]])}
-                    <div class="sec-label">Cloudflare route</div>
-                    ${dl([['Hostname', esc(d.domain || '—')], ['Route', cfHtml]])}
+                    <div class="sec-label">Cloudflare</div>
+                    ${dl([['Route', cfHtml]])}
                 </section>
             </div>
             ${composeHtml(d)}
-            <div class="sec-label">Last deploy</div>
-            <div id="mgLastDeploy">${ld ? dl([['Result', flag(ld.status === 'success' ? 'ok' : ld.status === 'failed' ? 'bad' : 'warn', esc(ld.status))], ['When', esc(fmtDate(ld.timestamp)) + ' <span class="mg-muted">' + esc(fmtAgo(ld.timestamp)) + '</span>'], ['Duration', esc(fmtDur(ld.duration_seconds) || '—')]]) : '<p class="mg-muted">This service has not been deployed through ats yet.</p>'}</div>
-            <div class="sec-label">Recent operations</div>
-            <div id="mgOps"></div>
             <div class="sec-label">Systemd unit</div>
             <details class="mg-details"><summary>${['docker', 'compose'].includes(d.runtime) ? `Show unit file (wraps the container${d.runtime === 'compose' ? 's' : ''})` : 'Show unit file'}</summary><pre class="mg-pre" tabindex="0">${esc(d.unit_file || 'No unit file reported.')}</pre></details>
             <div class="sec-label">${d.runtime === 'docker' ? 'Container status' : 'Service status'}<button class="mg-link mg-sl-btn" data-act="ov-status">Refresh</button></div>

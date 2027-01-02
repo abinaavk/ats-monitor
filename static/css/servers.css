@@ -1,10 +1,8 @@
 /* The native select keeps keyboard and mobile platform behavior. */
 .server-control {
-    display:flex; align-items:center; flex-wrap:wrap; gap:12px 20px;
-    padding:12px var(--pad); border-bottom:1px solid var(--line);
-    background:var(--surface);
+    display:flex; flex-direction:column; gap:8px; min-width:0;      /* in the header: under the name on a computer, beside it on a phone (layout.css) */
 }
-.server-picker { position:relative; flex:0 1 340px; min-width:0; max-width:100%; }
+.server-picker { position:relative; min-width:0; max-width:100%; }
 .server-picker label {
     position:absolute; top:8px; left:52px; z-index:1; pointer-events:none;
     color:var(--text-2); font-size:var(--fs-micro); font-weight:600; line-height:14px;
@@ -29,7 +27,7 @@
     color:var(--text-2); pointer-events:none;
 }
 #activeServerStatus {
-    display:inline-flex; align-items:center; gap:7px; max-width:100%; margin-left:auto;
+    display:inline-flex; align-items:center; gap:7px; max-width:100%; align-self:flex-start;
     padding:5px 10px; border:1px solid var(--line); border-radius:999px;
     color:var(--text-2); background:var(--bg); font-size:12px; line-height:18px;
     overflow-wrap:anywhere;
@@ -38,12 +36,6 @@
 #activeServerStatus[data-state=online] { color:var(--ok); background:var(--ok-soft); border-color:transparent; }
 #activeServerStatus[data-state=attention] { color:var(--warn); background:var(--warn-soft); border-color:transparent; }
 #activeServerStatus[data-state=offline] { color:var(--bad); background:var(--bad-soft); border-color:transparent; }
-@media(max-width:600px) {
-    .server-control { gap:10px; }
-    .server-picker { flex-basis:100%; }
-    .server-picker select { font-size:16px; }
-    #activeServerStatus { margin-left:0; }
-}
 @media(forced-colors:active) {
     .server-picker select { appearance:auto; }
     .server-picker-chevron { display:none; }
@@ -53,10 +45,6 @@
 #pairServer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:720px}#pairServer label{display:flex;flex-direction:column;gap:6px;min-width:0}#pairServer input{width:100%;box-sizing:border-box;min-height:44px;padding:10px;color:var(--text-1);background:var(--bg);border:1px solid var(--line);border-radius:5px}#serversMessage{min-height:1.5em;overflow-wrap:anywhere}#serverList{margin-top:20px}#serverList button{margin:4px 8px 4px 0}.error{color:var(--bad)}
 @media(max-width:600px){#pairServer{grid-template-columns:1fr}}
 
-@media(min-width:901px){.server-control{margin-left:var(--side-w);position:sticky;top:0;z-index:20}
-    /* the terminal starts under the bar, so that it can be seen, and changed, which server it is on */
-    #tab-terminal:not(.full){top:var(--srv-bar-h)}}
-@media(max-width:900px){#tab-terminal:not(.full,.kb-open){top:calc(var(--head-h, 61px) + var(--srv-bar-h))}}      /* the keyboard needs the room, so then it is covered */
 
 .server-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0;max-width:720px}.server-edit label{display:flex;flex-direction:column;gap:6px;min-width:0}.server-edit input{width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:10px;color:var(--text-1);background:var(--bg);border:1px solid var(--line);border-radius:5px}.server-edit button{justify-self:start;min-height:44px}#serverList p{overflow-wrap:anywhere}@media(max-width:600px){.server-edit{grid-template-columns:1fr}#serverList button{min-height:44px}}
 
@@ -165,7 +153,6 @@
 @media(min-width:1700px) { .srv-list { grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr)); } }
 
 /* ── Servers page layout fixes ── */
-:root { --srv-bar-h: 53px; }                       /* kept exact by servers.js (ResizeObserver) */
 
 /* Cards share a width, but each follows its own content height. */
 .srv-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items: start; gap: 14px; }
@@ -188,10 +175,10 @@
 
 /* The vertical Settings rail is used on wide desktops only. */
 @media (min-width: 901px) {
-  #tab-settings [id], #tab-settings .srv-card, #tab-settings .st-panel { scroll-margin-top: calc(var(--srv-bar-h) + 16px); }
+  #tab-settings [id], #tab-settings .srv-card, #tab-settings .st-panel { scroll-margin-top: 16px; }
 }
 @media (min-width: 1201px) {
-  #tab-settings .st-nav { top: calc(var(--srv-bar-h) + 16px); max-height: calc(100dvh - var(--srv-bar-h) - 32px); overflow-y: auto; overscroll-behavior: contain; z-index: 5; }
+  #tab-settings .st-nav { top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; z-index: 5; }
 }
 @media (max-width: 800px) { .srv-summary { margin-top: 14px; } }
 
@@ -338,7 +325,7 @@
 #noServers h2 { font-size: 1.125rem; margin-bottom: 8px; }
 #noServers p { margin: 10px 0; }
 body.no-servers:is([data-tab="activity"], [data-tab="settings"]) #noServers { display: none; }
-body.no-servers :is(#tab-overview, #tab-manage, #tab-databases, #tab-docker, #tab-terminal, #tab-ai, #serverRail, #freshness, #act-audit, #act-alerts, #act-logs, #act-tables, #actTabs, #flSource, #stHostSettings, #stCloudflareSettings, #stHostTools) { display: none; }
+body.no-servers :is(#tab-overview, #tab-manage, #tab-databases, #tab-docker, #tab-terminal, #tab-ai, #freshness, #act-audit, #act-alerts, #act-logs, #act-tables, #actTabs, #flSource, #stHostSettings, #stCloudflareSettings, #stHostTools) { display: none; }
 
 /* What a server card is rarely needed for, behind one button. */
 .srv-more > summary { display: inline-flex; align-items: center; min-height: 42px; cursor: pointer; list-style: none; }

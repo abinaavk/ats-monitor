@@ -136,6 +136,25 @@ def everything(browser, width, height):
     say(not wrong, f'every page opens from the menu and fits the screen {wrong}')
     if phone: say(page.locator('.tabbar .tb-btn:visible').count() == 5, 'five buttons at the bottom')
 
+    # each figure once, and what is opened for on the first screen
+    page.evaluate("document.querySelector('.nav-link[data-tab=overview]').click(); scrollTo(0, 0)"); page.wait_for_timeout(700)
+    first = page.evaluate("document.querySelector('#ov-services .vw-row').getBoundingClientRect().top"); room = page.evaluate("document.querySelector('.tabbar').offsetParent === null && getComputedStyle(document.querySelector('.tabbar')).display === 'none' ? innerHeight : document.querySelector('.tabbar').getBoundingClientRect().top")
+    say(first < room, f'the first service is on the first screen of the Overview ({first:.0f} of {room:.0f})')
+    say(page.evaluate("document.getElementById('ovDisks').innerText").count('%') == len(OVERVIEW['disks']) and page.locator('#ovNet li').count() == 3, 'the Overview has every disk, and Internet, DNS and the tunnel')
+    if phone:
+        say(page.evaluate("document.querySelector('.site-header').getBoundingClientRect().height") <= 64, 'one row at the top')
+        for tab, button, inside in (('manage', '[data-folds=mgFilters]', '#mgRuntime'), ('activity', '[data-folds=flFilters]', '#flWho')):
+            page.evaluate(f"document.querySelector('.nav-link[data-tab={tab}]').click()"); page.wait_for_timeout(300)
+            closed = page.locator(inside).is_visible(); page.locator(button).click(); opened = page.locator(inside).is_visible()
+            page.locator(inside).select_option(index=1); page.wait_for_timeout(100); count = page.locator(button).inner_text().split(); page.locator(inside).select_option(index=0); page.locator(button).click()
+            say(not closed and opened and count[-1] == '1' and not page.locator(inside).is_visible(), f'the filters of {tab} fold, and say how many are set {count}')
+        page.locator('#tab-activity .tabs-more').click(); page.locator('#actTabs [data-act-pane=tables]').click(); page.wait_for_timeout(200)
+        say(page.locator('#act-tables').is_visible() and page.locator('#actTabs [data-act-pane=tables]').is_visible() and not page.locator('#actTabs [data-act-pane=seclog]').is_visible(), 'a tab behind More opens, and stays in sight')
+        page.evaluate("document.querySelector('.nav-link[data-tab=terminal]').click()"); page.wait_for_timeout(400)
+        row = page.evaluate("document.querySelector('.term-toolbar').getBoundingClientRect().height"); page.locator('#term-more-btn').click()
+        say(row <= 64 and page.locator('#term-font-up').is_visible() and page.locator('#term-reconnect-btn').is_visible(), f'the terminal has one row of buttons, the rest behind the last one ({row:.0f}px)')
+        page.locator('#term-more-btn').click()
+
     # Settings: every section from its list, and back
     wrong = []
     sections = page.evaluate("[...document.querySelectorAll('#stNavList [data-settings]')].map(b => b.dataset.settings)")
@@ -204,14 +223,33 @@ def everything(browser, width, height):
 
     # a service
     start(page); page.evaluate("openPanel('shop')"); page.wait_for_selector('#mgLive')
-    tabs = page.evaluate("[...document.querySelectorAll('.mg-ptab')].map(b => b.dataset.tab)")
-    say(tabs == ['overview', 'logs', 'visits', 'config', 'operations', 'backups', 'hook', 'private', 'jobs', 'tests'], f'the tabs of a service, from most used to set up once {tabs}')
+    tabs = page.evaluate("[...document.querySelectorAll('#mgPTabs .mg-ptab')].map(b => b.dataset.tab)")
+    say(tabs == ['overview', 'logs', 'visits', 'config', 'hook', 'private', 'jobs', 'operations', 'backups', 'tests'], f'the tabs of a service, in their groups {tabs}')
     wrong = []
     for t in tabs:
+        if not page.locator(f'#mgt-{t}').is_visible(): page.locator('#mgPanel .tabs-more').click()
         page.locator(f'#mgt-{t}').click(); page.wait_for_timeout(120)
+        if phone and (page.locator('#mgPTabs .mg-ptab:visible').count() > 3 or not page.locator(f'#mgt-{t}').is_visible()): wrong.append(t + ', the row of tabs')
         if not page.locator(f'#mgp-{t}').is_visible(): wrong.append(t)
     say(not wrong, f'and each opens {wrong}')
+    acts = page.evaluate("[...document.querySelectorAll('#mgActs > *')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.top), r.left >= 0 && r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1]; })")
+    say(len({top for top, _ in acts}) == 1 and all(ok for _, ok in acts), f'its buttons are one row, none cut {acts}')
+    page.locator('#mgActs .mg-more > summary').click(); say(page.locator('#mgActs [data-pa=redeploy]').is_visible() and page.locator('#mgActs [data-pa=delete]').is_visible(), 'changing its source and deleting it are behind More')
     say(not errors, f'no script errors {errors}'); ctx.close()
+
+
+def in_the_app(browser):
+    """The Android app: its two screens are in the list, and the page tells it so. An app that is older than this hears nothing."""
+    ctx, page, errors = signed_in(browser, 390, 844)
+    page.add_init_script("window.said = []; window.ATSApp = { saveFile() {}, hasMenu() { said.push('menu'); }, open(screen) { said.push(screen); } }")
+    start(page); page.locator('#tbMore').click()
+    for title, screen in (('App settings', 'settings'), ('Servers', 'servers')):
+        if not page.locator('#finder').is_visible(): page.locator('#tbMore').click()
+        page.locator('#finder section[aria-label="This app"] .fd-row', has_text=title).click(); check(page.evaluate('said').pop() == screen, f'in the app: {title} opens from More')
+    check(page.evaluate('said')[0] == 'menu' and not errors, f'and the page says that it has them {errors}'); ctx.close()
+    ctx, page, errors = signed_in(browser, 390, 844)
+    page.add_init_script("window.ATSApp = { saveFile() {} }"); start(page); page.locator('#tbMore').click()
+    check(not page.locator('#finder section[aria-label="This app"]').count() and not errors, f'an older app keeps its own bar {errors}'); ctx.close()
 
 
 def someone_else(browser):
@@ -251,7 +289,7 @@ try:
         if SHOTS: pictures(browser)
         if not ONLY_PICTURES:
             for size in ((1440, 900), (1024, 768), (390, 844)): everything(browser, *size)
-            someone_else(browser)
+            someone_else(browser); in_the_app(browser)
         browser.close()
 finally:
     server.shutdown(); fixture.doCleanups()

@@ -257,7 +257,7 @@
             }
             phone.append(list);
         }
-        phone.append(el('p', 'fleet-note', phones.length ? 'These phones ask this Monitor for news themselves. No other service is involved.' : 'Open the app, go to Settings and choose when this phone gets alerts. No other service or account is needed.'));
+        phone.append(el('p', 'fleet-note', phones.length ? 'These phones ask this Monitor for news themselves. No other service is involved.' : 'In the app, open More, App settings and choose when this phone gets alerts. No other service or account is needed.'));
         const tryPhone = btn('Send test', 'srv-mini', async () => {
             tryPhone.disabled = true;
             try { await api.change('/api/alerts/test', {channel: 'phone'}); say(phones.some(p => p.mode !== 'now') ? 'Test alert is out. Phones that look every 15 minutes show it then.' : 'Test alert is out. It shows on your phone in a few seconds.'); }
@@ -271,7 +271,7 @@
             channel('webhook', 'Webhook', [field('HTTPS address (receives JSON: title, message, level)', 'webhook.url', config.webhook.url, 'password')]));
         form.append(channels);
         const rules = el('div', 'alert-rules');
-        const limits = el('fieldset', 'alert-channel'); limits.append(el('legend', '', 'When to alert'));
+        const limits = el('fieldset', 'alert-channel alert-limits'); limits.append(el('legend', '', 'When to alert'));
         limits.append(field('Down after this many failed checks (1 per minute)', 'thresholds.failures', config.thresholds.failures, 'number', {min: 1, max: 20}),
             field('Disk full at (%)', 'thresholds.disk', config.thresholds.disk, 'number', {min: 50, max: 99}),
             field('Memory full at (%)', 'thresholds.memory', config.thresholds.memory, 'number', {min: 50, max: 99}));

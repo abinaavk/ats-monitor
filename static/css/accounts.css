@@ -4,12 +4,12 @@
 .limited [data-admin] { display:none !important; }
 .limited #dbBody [data-act="setup"], .limited #dbBody [data-act="address"], .limited #dbBody [data-act="start"], .limited #dbBody [data-act="restart"], .limited #dbBody [data-act="rewind"], .limited #dbReviveBtn, .limited #dd-gh { display:none; }
 .no-new-service #mgDeployBtn, .no-new-service #mgList [data-act="deploy"], .no-new-database #dbNewBtn, .no-new-database #dbBody [data-act="new"] { display:none; }
-.no-control [data-pa="start"], .no-control [data-pa="stop"], .no-control [data-pa="restart"], .no-deploy .mg-actsep, .no-control #bkLocal, .no-control #bkDrive, .no-control [data-do="backup"],
+.no-control [data-pa="start"], .no-control [data-pa="stop"], .no-control [data-pa="restart"], .no-control #bkLocal, .no-control #bkDrive, .no-control [data-do="backup"],
 .no-deploy [data-pa="update"], .no-deploy [data-pa="redeploy"], .no-deploy [data-op-rollback], .no-deploy [data-hk="test"], .no-deploy [data-hk="pull"],
 .no-edit #cf-save, .no-edit #cf-discard, .no-edit #rs-save, .no-edit #mgOperationsForm [type="submit"], .no-edit [data-hk="connect"], .no-edit [data-hk="add-hook"], .no-edit [data-hk="rotate"], .no-edit [data-hk="rotate-central"], .no-edit [data-env-add],
 .no-edit [data-do="link"], .no-edit [data-do="other"], .no-edit [data-do="public"], .no-edit [data-do="limits"], .no-edit [data-do="rename"], .no-edit [data-other-off],
 .no-control [data-need="control"], .no-deploy [data-need="deploy"],
-.no-delete .mg-more, .no-delete [data-bk], .no-delete #mgLogClear, .no-delete [data-do="delete"], .no-delete.no-secrets [data-do="rewind"], .no-delete [data-restore], .no-delete [data-bdel],
+.no-delete [data-pa="delete"], .no-delete.no-deploy .mg-more, .no-delete .mg-more-app, .no-delete [data-bk], .no-delete #mgLogClear, .no-delete [data-do="delete"], .no-delete.no-secrets [data-do="rewind"], .no-delete [data-restore], .no-delete [data-bdel],
 .no-data [data-do="tables"], .no-secrets [data-hk="reveal"], .no-secrets [data-hk="copy-central-secret"], .no-secrets [data-hk="rotate-central"], .no-secrets [data-hk="copy-secret"], .no-secrets [data-hk="rotate"], .no-secrets [data-secret], .no-secrets [data-secret-off] { display:none; }
 
 /* ── people and keys ── */

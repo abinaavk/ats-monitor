@@ -754,8 +754,8 @@ function initTerminal() {
 function refreshActive(force = false) {
     if (document.hidden && force !== true) return;
     force = force === true;
-    if (activeTab === 'overview') fetchOverview();                    // also feeds the "This server" panel
-    else if (activeTab !== 'terminal' && typeof refreshRail === 'function') refreshRail(force);
+    if (activeTab === 'overview') fetchOverview();
+    else if (activeTab !== 'terminal' && typeof askServer === 'function') askServer(force);
     if (activeTab === 'activity') refreshActivity(force);
     if (activeTab === 'docker' && typeof fetchDocker === 'function') fetchDocker();
     if (activeTab === 'manage' && typeof fetchManage === 'function') fetchManage(force);

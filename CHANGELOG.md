@@ -8,10 +8,12 @@ The Monitor shows these lines in Settings > Servers > Versions.
 The first numbered version. From here on the Monitor is updated to versions like this one, and no longer to whatever was merged last.
 
 - The menus go from what is used every day to what is set up once, on a phone and a computer. Settings has pages of its own for alerts and for backups, and **More** (or / on a computer) finds any page, setting or service.
+- The pages are arranged anew, in the same style. Every figure stands in one place, the column "This server" is gone, and the server you manage is picked above the menu. Services use the whole width, a service opens beside its own menu, Settings has one level of boxes, and a phone has one row at the top, with filters, tabs and terminal buttons that fold.
+- The Android app has one bar at the bottom. Its own settings and server list are in **More**.
 - Settings > Servers shows the version of the Monitor and of every server, what is out, and what changed in it.
 - A server can go back to the version it ran before, with one button.
 - `sudo python3 docker/update.py` updates the Monitor itself, and puts the old version back when the new one does not work.
-- The Android app shows alerts: Settings > Alerts on this phone, right away or every 15 minutes. It needs no other app or account.
+- The Android app shows alerts: App settings > Alerts on this phone, right away or every 15 minutes. It needs no other app or account.
 - In the Android app, logs and recovery keys are saved as files: the phone asks where.
 - Visits and errors of every site over time, on the Overview and in a service's Visits tab, as Cloudflare counted them. The token needs one more permission: Zone > Analytics > Read.
 - Databases > Rewind: a database goes back to any minute of the last days.
