@@ -32,6 +32,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import textwrap
 import time
 from urllib.parse import urlsplit
 
@@ -49,8 +50,21 @@ class Stop(Exception):
     """A reason to stop, written for the operator."""
 
 
+def fitted(text):
+    """Long lines broken between words at the width of the terminal, and set in as far as they started. Left alone when it is not one."""
+    if not sys.stdout.isatty():
+        return text
+    width, lines = min(shutil.get_terminal_size().columns, 110) - 1, []
+    for line in str(text).split('\n'):
+        column = re.match(r'\s*(?:(?:try|switch|join|back)\s+)?', line)[0]
+        lines.append(line if len(line) <= width or line.lstrip().startswith(('scp ', 'ssh ', 'sudo ')) else
+                     textwrap.fill(line.strip(), width, initial_indent=line[:len(line) - len(line.lstrip())], subsequent_indent=' ' * len(column),
+                                   break_long_words=False, break_on_hyphens=False))
+    return '\n'.join(lines)
+
+
 def say(text=''):
-    print(text, flush=True)
+    print(fitted(text), flush=True)
 
 
 def run(*argv, check=True, timeout=120, stdin=None, show_output=False, **kwargs):
@@ -325,11 +339,11 @@ def confirm(question, yes):
         return
     if not sys.stdin.isatty():
         raise Stop('Run it in a terminal so it can ask you, or add --yes. Nothing was changed.')
-    if input(f'\n{question} Type yes to go on: ').strip().lower() != 'yes':
+    if input(fitted(f'\n{question}') + '\nType yes to go on: ').strip().lower() != 'yes':
         raise Stop('Nothing was changed.')
 
 
-def look(args):
+def look(args, explain=True):
     m = find(args.unit)
     old = registry(m)
     say(f"The Monitor here is {m['unit']}, {'running' if m['active'] else 'NOT running'} on port {m['port']}, in {m['folder']}.")
@@ -338,14 +352,15 @@ def look(args):
             f", with {old['routes']} push mappings" + (f" that arrive at {old['webhook']}" if old['webhook'] else '') + '.')
     elif old['role'] == 'monitor':
         say(f"It already runs in control mode with {len(old['servers'])} servers; they come along as they are.")
+    if not explain:
+        return m, old
     say(f"""
-try     builds the new Monitor in {HERE}, copies the data and starts it on port {args.port}, beside the old one.
-        The old one keeps running and keeps the public address. Changes you make in the copy are not kept.
+try     builds the new Monitor in {HERE}, copies the data and starts it on port {args.port}, beside the old one. The old one keeps running and keeps the public address. Changes you make in the copy are not kept.
 switch  stops {m['unit']}, copies the data again and starts the new Monitor on port {m['port']}. Expect under a minute without a Monitor.
 join    makes the ATS on this machine a server of the new Monitor, which then receives the pushes too. Your apps keep running.
 back    undoes join and switch: {m['unit']} runs again, as before.""")
     if old['role'] == 'local':
-        say(f"\nAfter the switch {old['name']} is out of the Monitor's reach until its ATS joins too. Its apps keep running and pushes keep\n"
+        say(f"\nAfter the switch {old['name']} is out of the Monitor's reach until its ATS joins too. Its apps keep running and pushes keep "
             'deploying, because its ATS goes on receiving them until you do that step. docs/docker.md has the steps in order.')
     return m, old
 
@@ -357,7 +372,7 @@ def build():
 
 def attempt(args):
     needs_docker()
-    m, old = look(args)
+    m, old = look(args, explain=False)
     url = public_url(args.url or settings().get('MONITOR_PUBLIC_URL'))
     if recall().get('switched'):
         raise Stop('The new Monitor already took over once; its own data is the one that counts now. Use switch or back.')
@@ -378,13 +393,17 @@ def attempt(args):
     say(f"""
 The copy works. The old Monitor still serves {url}.
 To look at the copy, run this on your own computer and open http://localhost:{args.port} there (same password):
+
   ssh -L {args.port}:127.0.0.1:{args.port} YOU@THIS-SERVER
-Then: sudo python3 docker/move.py switch""")
+
+Then:
+
+  sudo python3 docker/move.py switch""")
 
 
 def inside(unit):
     with contextlib.suppress(OSError):
-        return any(f'/{unit}' in line for line in open('/proc/self/cgroup'))
+        return f'/{unit}' in Path('/proc/self/cgroup').read_text()
     return False
 
 
@@ -427,7 +446,7 @@ def switch(args):
     say(f'\nThe new Monitor runs on port {m["port"]}. ' + (f'{url} reaches it, and servers can join.' if reach == 400 else
         f'But {url}/agent/v1/join did not answer as it should from here. If you can open {url} in a browser, something in front of it '
         '(a Cloudflare Access page or bot protection) has to let /agent/v1/ through before a server can join.'))
-    say(f"{m['unit']} is stopped and kept. Do not remove it in ATS yet: docs/docker.md says when.\nBack to it: sudo python3 docker/move.py back")
+    say(f"{m['unit']} is stopped and kept. Do not remove it in ATS yet: docs/docker.md says when.\n\nBack to it:\n\n  sudo python3 docker/move.py back")
 
 
 def new_problem_now(port):
@@ -451,6 +470,9 @@ def back(args):
     state = recall()
     if not state.get('unit'):
         raise Stop('Nothing was switched on this machine')
+    if not is_monitor(shown(state['unit'], 'WorkingDirectory')['WorkingDirectory'].lstrip('-!')):
+        raise Stop(f"{state['unit']} was removed from this machine, so there is nothing to go back to. Nothing was changed: the new Monitor runs on. "
+                   'To bring the old one back, restore a backup that holds it.')
     joined = state.get('joined')
     if not joined and registry({'control': None, 'registry': str(Path(find(state['unit'])['registry']))})['role'] == 'global':
         raise Stop('The ATS here was converted by hand, so the old Monitor would find no servers. Put the copy of /etc/ats from before that back first.')
@@ -593,10 +615,15 @@ def join(args):
         raise Stop(f"The ATS here is the primary Local again and receives the pushes. The new Monitor runs.") from None
     remember(joined=int(time.time()), ats=found, registry=str(path.parent), kept=str(kept))
     with contextlib.suppress(Stop):                                           # an address of its own, once nothing can go back any more
-        say('\n' + ats(found, 'address', '--first').strip())
+        said = ats(found, 'address', '--first').splitlines()
+        say('\n' + '\n'.join(x for x in said if not re.match(r'\d{4}-\d\d-\d\d .*\|', x)).strip())       # its answer, without its log
     say(f"""
 {old['name']} has joined, and the Monitor receives the pushes.
-Push a small change to one site and see it arrive in Activity, Full log. Back to before: sudo python3 docker/move.py back""")
+Push a small change to one site and see it arrive in Activity, Full log.
+
+Back to before:
+
+  sudo python3 docker/move.py back""")
 
 
 def main(argv=None):
@@ -612,7 +639,7 @@ def main(argv=None):
             raise Stop('Run it as root: sudo python3 docker/move.py ' + args.action)
         {'look': look, 'try': attempt, 'switch': switch, 'join': join, 'back': back}[args.action](args)
     except (Stop, OSError, sqlite3.Error, json.JSONDecodeError) as exc:
-        print(f'\n{exc}', file=sys.stderr)
+        print(fitted(f'\n{exc}'), file=sys.stderr)
         raise SystemExit(1) from None
 
 

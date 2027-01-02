@@ -185,6 +185,11 @@ with app.app_context(), security.database() as db:
         self.assertIn('converted by hand', self.tool('back', '--yes', code=1))
         self.assertEqual(self.join_status(self.port), 400)
 
+        # The old Monitor was deleted since: nothing to go back to, and the new one must go on running.
+        shutil.move(self.old, self.root / 'deleted')
+        self.assertIn('nothing to go back to', self.tool('back', '--yes', code=1))
+        self.assertEqual(self.join_status(self.port), 400)
+
     def test_a_new_monitor_that_does_not_work_puts_the_old_one_back(self):
         self.tool('try', '--url', 'https://monitor.invalid', '--port', str(self.trial))
         path = self.new / 'compose.yml'

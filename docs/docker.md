@@ -79,6 +79,9 @@ This keeps your password, trusted devices, people and what they may use, API key
 servers and push mappings. The old Monitor is stopped at the switch, never
 changed or removed. Do it over SSH, not in the Monitor's own terminal. Nothing here stops your sites.
 
+**0. Make a backup** of this server and copy it somewhere else: `sudo python3 docker/server.py backup`, from the clone of step 2
+([below](#backing-up-and-restoring-a-whole-server)).
+
 **1. Update ATS first**, on every server: Settings → Servers → Update, or `git pull` in its folder and restart it. From this
 version on ATS brings its own copy of what the Monitor needs on a server, so removing the Monitor there later does no harm.
 
@@ -130,6 +133,30 @@ needs no code: `sudo python3 app.py server join --monitor https://monitor.exampl
 **If you already run the separate push receiver** (`ats-webhook`): it is not needed any more. Update the Monitor and put
 `MONITOR_HOOKS_PORT=9999` in its `.env`, then run `docker compose down --remove-orphans && docker compose up -d --build`. The Monitor
 answers where the receiver did. The addresses and secrets stay the same.
+
+Once the old Monitor is deleted, `back` says so and changes nothing.
+
+## Backing up and restoring a whole server
+
+`docker/server.py` has one short command for each step, on any server that runs ATS. It finds the folders and services itself.
+
+```sh
+cd /opt/ats-monitor-docker
+sudo python3 docker/server.py look                     # what runs here; changes nothing
+sudo python3 docker/server.py backup                   # one private folder in your home folder
+sudo python3 docker/server.py update                   # the newest ATS; stops when its files were changed on this server
+sudo python3 docker/server.py restore settings         # ATS, its settings, the tunnel and a Monitor outside Docker
+sudo python3 docker/server.py restore site NAME        # one site's files
+sudo python3 docker/server.py restore monitor          # the data of the Monitor in Docker
+sudo python3 docker/server.py restore machine          # everything, on a new system disk with the same user, Docker and cloudflared
+```
+
+The backup holds the sites' data and files, the PostgreSQL databases of ATS, ATS with its settings and keys, the tunnel, the old
+Monitor if there is one and the data of the Monitor in Docker. ATS and the Monitor stop while they are copied, your sites do not
+(those on a database of ATS wait a moment). It checks that every file opens, and ends with the command that copies the folder to your
+own computer. Packages (`venv`, `node_modules`) and Docker images are left out, because a deploy makes them again. A restore uses the
+newest backup in your home folder, or the one you name with `--backup FOLDER`, checks it first, and moves what it replaces to a folder
+in `/root`.
 
 ## What is different from a Monitor on the host
 
