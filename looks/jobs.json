@@ -1,1 +1,8 @@
-[{"name":"after","kind":"pictures","ref":"claude/layout-2"}]
+[{"name":"after","kind":"pictures","ref":"claude/layout-2"},
+{"name":"t1","kind":"tests","ref":"claude/layout-2","only":"browser_(access|acc|ai|app)"},
+{"name":"t2","kind":"tests","ref":"claude/layout-2","only":"browser_[b-i]"},
+{"name":"t3","kind":"tests","ref":"claude/layout-2","only":"browser_[j-o]"},
+{"name":"t4","kind":"tests","ref":"claude/layout-2","only":"browser_(p|q|r|se)"},
+{"name":"t5","kind":"tests","ref":"claude/layout-2","only":"browser_(sh|st|so|t|u|v|w)"},
+{"name":"m1","kind":"tests","ref":"main","only":"browser_[a-i]"},
+{"name":"m2","kind":"tests","ref":"main","only":"browser_[j-z]"}]
