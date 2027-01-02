@@ -16,11 +16,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {n: c, img: 'system-images;android-34;google_apis;x86_64', gpu: '-gpu swangle_indirect', web: ''}
-          - {n: d, img: 'system-images;android-35;google_apis;x86_64', gpu: '-gpu swangle_indirect', web: ''}
+          - {n: c1, img: 'system-images;android-34;google_apis;x86_64', gpu: '-gpu swangle_indirect', web: ''}
+          - {n: c2, img: 'system-images;android-34;google_apis;x86_64', gpu: '-gpu swangle_indirect', web: ''}
+          - {n: c3, img: 'system-images;android-34;google_apis;x86_64', gpu: '-gpu swangle_indirect', web: ''}
+          - {n: c4, img: 'system-images;android-34;google_apis;x86_64', gpu: '-gpu swangle_indirect', web: ''}
+          - {n: d1, img: 'system-images;android-35;google_apis;x86_64', gpu: '-gpu swangle_indirect', web: ''}
     steps:
       - uses: actions/checkout@v4
-        with: {path: app, ref: claude/app-dialogs}
+        with: {path: app, ref: main}
       - uses: actions/checkout@v4
         with: {path: ats-monitor, ref: claude/fresh-after-changes, fetch-depth: 0}
       - uses: actions/checkout@v4
@@ -68,7 +71,7 @@ jobs:
           date > out/times.txt; sleep 5; emulator -list-avds; timeout 150 adb wait-for-device; for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 10
           [ -n '${{ matrix.web }}' ] && adb shell 'echo "_ ${{ matrix.web }}" > /data/local/tmp/webview-command-line; chmod 644 /data/local/tmp/webview-command-line'
           date >> out/times.txt; timeout 100 adb install -r signed.apk 2>&1 | tee -a out/times.txt; adb shell pm grant com.abinaavk.atsmonitor android.permission.POST_NOTIFICATIONS || true
-          date; timeout 300 python -u helper/looks/phone.py out 2>&1 | tee out/results.txt; (free -m; nproc; pgrep -fa qemu | cut -c1-80; adb devices; sudo dmesg | grep -iE 'oom|killed' | tail -3) >> out/times.txt 2>&1; exit ${PIPESTATUS[0]}
+          date; (adb logcat -b all -v time > out/stream.txt 2>/dev/null &); timeout 240 python -u helper/looks/phone.py out 2>&1 | tee out/results.txt; (free -m; nproc; pgrep -fa qemu | cut -c1-80; adb devices; sudo dmesg | grep -iE 'oom|killed' | tail -3) >> out/times.txt 2>&1; exit ${PIPESTATUS[0]}
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "${{ matrix.n }}", path: out, retention-days: 3}

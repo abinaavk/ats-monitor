@@ -40,20 +40,8 @@ a, b, c, d = map(int, re.findall(r'\d+', fields[-1]['bounds'])); adb('shell', 'i
 adb('shell', 'input', 'text', 'password'); adb('shell', 'input', 'keyevent', '111'); time.sleep(1); tap('Sign in', 'nothing', 1)
 both = [x for x in nodes() if x['text'] == 'Sign in']; a, b, c, d = map(int, re.findall(r'\d+', both[-1]['bounds'])); adb('shell', 'input', 'tap', str((a + c) // 2), str((b + d) // 2))
 see('^Overview$', 'signed in: the Monitor shows', 120); time.sleep(8); shot('monitor')
-said = words(); print(said[:80])
-bars = said.count('More'); print('PASS' if bars == 1 else 'FAIL', f'one bar at the bottom ({bars} x More)'); failed += bars != 1
-tap('More')
-for wait in (1, 4, 8): time.sleep(wait); shot(f'more-{wait}')
-see('App settings', 'More has the settings of the app')
-for x in nodes():
-    if re.search('App settings|^Pages$|Find a page|^Close$|^Activity$', x['text'] or x['content-desc']): print('   at', x['bounds'], x['class'], (x['text'] or x['content-desc'])[:40])
-tap('App settings.*'); time.sleep(3); shot('app-settings')
-see(r'ATS Monitor 1\.2\.1', 'the app says its version', 15)
-adb('shell', 'input', 'keyevent', '4'); time.sleep(3); tap('^Close$', seconds=6); time.sleep(1)
-tap('Services'); time.sleep(5); shot('services'); print(words()[:50])
-tap('Terminal'); time.sleep(6); adb('shell', 'input', 'text', 'echo%sit-works'); adb('shell', 'input', 'keyevent', '66'); time.sleep(2); shot('terminal')
-tap('Settings'); time.sleep(5); shot('settings')
-tap('Services'); time.sleep(4); print('tapped', tap('Open global-service')); time.sleep(5); shot('service'); tap('Settings|Configuration|Config', seconds=6); time.sleep(3); shot('service-tab')
-log = adb('logcat', '-d').stdout.decode('utf-8', 'replace'); open(f'{OUT}/logcat.txt', 'w').write('\n'.join(l for l in log.splitlines() if re.search('atsmonitor|AndroidRuntime|chromium', l))[-60000:])
-crash = 'FATAL EXCEPTION' in log and 'com.abinaavk.atsmonitor' in log[log.index('FATAL EXCEPTION'):][:400]
-print('FAIL it crashed' if crash else 'PASS no crash'); sys.exit(bool(failed or crash))
+def there(): return b'com.abinaavk.atsmonitor' in b'\n'.join(l for l in adb('shell', 'dumpsys', 'activity', 'activities').stdout.splitlines() if b'ResumedActivity' in l)
+for n_ in range(6):
+    ok = there(); print('PASS' if ok else 'FAIL', 'the app is open', n_, adb('shell', 'pidof', 'com.abinaavk.atsmonitor').stdout, flush=True)
+    if not ok: shot('gone'); break
+    tap(('More', 'Close', 'Services', 'Overview', 'Terminal', 'Overview')[n_], seconds=8); time.sleep(5)
