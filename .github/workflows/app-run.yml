@@ -1,0 +1,67 @@
+# Helper: the release build of the app on a virtual phone, signed with a key that is thrown away. Not meant to be merged.
+name: app-run
+on:
+  push:
+    branches: [claude/monitor-looks-run]
+permissions:
+  contents: write
+concurrency:
+  group: app-run
+  cancel-in-progress: true
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: app, ref: claude/android-release}
+      - uses: actions/checkout@v4
+        with: {path: ats-monitor, ref: claude/fresh-after-changes, fetch-depth: 0}
+      - uses: actions/checkout@v4
+        with: {path: helper}
+      - uses: actions/checkout@v4
+        with: {repository: abinaavk/ats, path: ats, ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.14'}
+      - name: A certificate that only this test build trusts
+        run: |
+          mkdir -p tls out && cd tls
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 3 -subj /CN=test-ca -addext basicConstraints=critical,CA:TRUE
+          openssl req -newkey rsa:2048 -nodes -keyout s.key -out s.csr -subj /CN=10.0.2.2
+          printf 'subjectAltName=IP:10.0.2.2\nextendedKeyUsage=serverAuth\n' > ext; openssl x509 -req -in s.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 3 -extfile ext -out s.pem
+          res=../app/android/app/src/main/res; mkdir -p $res/raw; cp ca.pem $res/raw/testca.pem
+          sed -i 's#<base-config cleartextTrafficPermitted="false" />#<base-config cleartextTrafficPermitted="false"><trust-anchors><certificates src="system"/><certificates src="@raw/testca"/></trust-anchors></base-config>#' $res/xml/network_security_config.xml
+          grep -c testca $res/xml/network_security_config.xml
+      - name: Build, align and sign as the guide says
+        run: |
+          set -e; (cd app/android && gradle -q :app:assembleRelease); T=$(ls -d $ANDROID_HOME/build-tools/3[5-9]* | tail -1); echo "$T"
+          $T/zipalign -P 16 -f 4 app/android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          keytool -genkeypair -keystore t.jks -alias t -keyalg RSA -keysize 2048 -validity 3 -storepass throwaway -keypass throwaway -dname CN=t
+          echo throwaway | $T/apksigner sign --ks t.jks --ks-key-alias t --out signed.apk aligned.apk
+          ($T/zipalign -c -P 16 4 signed.apk && echo aligned; $T/apksigner verify --verbose --print-certs signed.apk; $T/aapt2 dump badging signed.apk | head -1; ls -l signed.apk) | tee out/sign.txt
+      - name: The Monitor
+        working-directory: ats-monitor
+        run: |
+          python -m pip install -q -r requirements.txt pyyaml prometheus_client requests websocket-client
+          export ATS_MODULE_DIR="$GITHUB_WORKSPACE/ats" PYTHONPATH=".:$GITHUB_WORKSPACE/ats:tests:$GITHUB_WORKSPACE/helper/looks"
+          nohup python ../helper/looks/serve_tls.py ../tls/s.pem ../tls/s.key > ../out/server.log 2>&1 &
+          for i in $(seq 40); do curl -sk https://127.0.0.1:8443/login -o /dev/null && break; sleep 1; done; curl -skI https://127.0.0.1:8443/login | head -3
+      - name: The phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          S=$ANDROID_HOME/cmdline-tools/latest/bin; export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$S:$PATH"
+          yes | sdkmanager --install emulator platform-tools 'system-images;android-34;google_apis;x86_64' > /dev/null 2>&1 || true
+          echo no | avdmanager create avd -n p -k 'system-images;android-34;google_apis;x86_64' -d pixel_6 > /dev/null
+          nohup emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > out/emulator.log 2>&1 &
+          timeout 300 adb wait-for-device; for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 10
+          adb install -r signed.apk; adb shell pm grant com.abinaavk.atsmonitor android.permission.POST_NOTIFICATIONS || true
+          python helper/looks/phone.py out 2>&1 | tee out/results.txt; exit ${PIPESTATUS[0]}
+      - name: Keep
+        if: always()
+        run: |
+          cd helper; git checkout -q --orphan pictures; git rm -rqf . ; rm -rf ./*; cp -r ../out/. .; git add -A
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "The app on a virtual phone"; git push -qf origin HEAD:refs/heads/claude/monitor-app-pictures
