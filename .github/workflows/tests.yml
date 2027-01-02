@@ -81,7 +81,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
           failed=0
-          for page in $(grep -l browser_kit.run tests/browser_*.py) tests/browser_layout.py; do
+          for page in $(grep -l browser_kit.run tests/browser_*.py) tests/browser_layout.py tests/browser_fresh.py; do
             echo "== $page"
             ATS_MODULE_DIR="$GITHUB_WORKSPACE/ats" PYTHONPATH=".:$GITHUB_WORKSPACE/ats:tests" SHOTS="$RUNNER_TEMP/shots" python "$page" || failed=1
           done

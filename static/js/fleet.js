@@ -26,6 +26,7 @@
         return cell;
     };
     let fleet = null, live = null, timer = null;
+    const working = new Map();                // servers that are being updated from this page, and what the row says meanwhile
     const opened = new Set();                 // servers whose "What … brings" is open, kept while the table is drawn again
     const partName = b => b.part === 'ats' ? 'ATS' : 'Monitor companion';
     const row = (server, live) => {
@@ -57,7 +58,8 @@
         const version = el('td'); version.dataset.label = 'Version';
         if (metrics?.ats) version.append(el('code', 'srv-mono', metrics.ats));
         else version.append(el('span', 'srv-muted', metrics?.legacy ? 'older ATS' : metrics ? 'unknown' : '—'));
-        if (server.outdated) {
+        if (working.has(server.id)) { const now = el('span', 'srv-badge', working.get(server.id)); now.dataset.tone = 'muted'; version.append(' ', now); }
+        else if (server.outdated) {
             // An unknown version or an old Monitor companion needs the update as much as a different ATS commit does.
             const next = metrics?.update_waiting?.ats, named = /^v\d/.test(next || '');       // a published version has a name worth reading; a commit has none
             const flag = el('span', 'srv-badge', named ? `${next} is out` : 'Update available'); flag.dataset.tone = 'warn'; flag.title = (server.outdated_reasons || []).join('\n'); version.append(' ', flag);
@@ -138,6 +140,7 @@
     };
     async function loadFleet() {
         try { fleet = await api.json('/api/fleet'); } catch (error) { fleet = null; $('fleetOverview').replaceChildren(heading('fleetTitle', 'Fleet overview'), el('p', 'fleet-note', error.message)); return; }
+        if (live && fleet.watcher.last_run > live.at) live = null;               // the background check has looked since
         renderOverview();
     }
     async function refreshNow() {
@@ -145,7 +148,7 @@
         try {
             const result = await api.change('/api/fleet/refresh', {});
             live = {servers: result.servers, at: Date.now() / 1000};
-            if (fleet) { renderOverview(); }
+            await loadFleet();
             say('');
         } catch (error) { say(error.message, true); }
         finally { const again = $('fleetRefresh'); if (again) again.disabled = false; }
@@ -182,6 +185,7 @@
             ? `Update ATS and this Monitor on ${server.name}? It gets ${what} and the newest Monitor, checks they start, then restarts both (about 10 seconds; the page reconnects by itself). Nothing changes if the check fails.`
             : `Update ATS on ${server.name}? It gets ${what}, checks it, then restarts ATS there (a few seconds). Your sites keep running. If it does not stay up, the version before is put back by itself.`;
         if (!confirm(question)) return;
+        working.set(server.id, back ? 'Going back…' : 'Updating…'); renderOverview();
         say(back ? `Going back on ${server.name}…` : `Updating ${server.name}…`);
         try {
             const reply = await api.change(`/api/servers/${server.id}/update`, back ? {back: true} : {targets: 'both'});
@@ -192,12 +196,12 @@
                 const own = done.monitor || {};
                 if (own.error) alert(`This Monitor was not updated: ${own.error}`);
                 if (done.restart) { say(`${server.name}: ATS ${ats.changed ? `${ats.before} → ${ats.after}` : 'already current'}${own.changed ? `, this Monitor ${own.before} → ${own.after}` : ''}.`); return reconnect(server.name); }
-                say(`${server.name}: ATS${done.monitor && !own.error ? ' and this Monitor are' : ' is'} already current and running the latest code.`); live = null; setTimeout(loadFleet, 500); return;
+                say(`${server.name}: ATS${done.monitor && !own.error ? ' and this Monitor are' : ' is'} already current and running the latest code.`); return;
             }
             const parts = ['ats', 'companion'].filter(k => done[k]).map(k => done[k].changed ? `${k}: ${done[k].before} → ${done[k].after}` : `${k}: already current`);
             say(`${server.name} updated (${parts.join('; ')})${done.restart ? '. ATS is restarting there.' : '.'}`);
-            live = null; setTimeout(loadFleet, done.restart ? 6000 : 500);
         } catch (error) { say(error.message, true); }
+        finally { working.delete(server.id); live = null; loadFleet(); }               // the Monitor knows what the update did before the next check of that server
     }
     document.addEventListener('ats-versions', () => { if (fleet) renderOverview(); });       // the notes of a version may come after the table
     const poll = () => {
@@ -205,7 +209,7 @@
         const panel = $('st-servers');
         const open = $('tab-settings').classList.contains('active');
         if (open && panel && !panel.hidden && document.visibilityState === 'visible') {
-            if (!live) loadFleet();
+            loadFleet();
         }
         if (open && !$('st-alerts').hidden && document.visibilityState === 'visible' && $('fleetMutes')) renderMutes($('fleetAlerts'));       // muted from the Overview, maybe on another device
         timer = setTimeout(poll, 30000);
@@ -428,7 +432,7 @@
     // ── per-server tools, added to each card ───────────────────────────────────
     const section = (title, ...content) => { const details = el('details', 'srv-section'); details.append(el('summary', '', title), ...content); return details; };
     const secretBox = (info, close) => {
-        const box = el('div', 'fleet-secret'); box.setAttribute('role', 'alert');
+        const box = el('div', 'fleet-secret'); box.setAttribute('role', 'alert'); box.dataset.keep = '';
         box.append(el('b', '', 'Add this webhook to the repository now. The secret is shown only once.'));
         const rows = [['Payload URL', info.payload_url || '(set a webhook host first)'], ['Content type', info.content_type], ['Secret', info.secret], ['Events', info.events]];
         const dl = el('dl', 'fleet-secret-rows');

@@ -17,6 +17,18 @@ SMALL = 1000                    # below this, compressing gains nothing
 _marks, _packed = {}, {}
 
 
+def version_of(app):
+    """A mark of everything a page is made of. Each answer carries it, so that a page which is open learns that the Monitor was updated."""
+    seen = hashlib.sha256()
+    for folder in (app.template_folder, app.static_folder):
+        for path, _, names in sorted(os.walk(os.path.join(app.root_path, folder))):
+            for name in sorted(names):
+                if name.endswith(('.html', '.js', '.css')):
+                    with open(os.path.join(path, name), 'rb') as stream:
+                        seen.update(name.encode() + b'\0' + hashlib.sha256(stream.read()).digest())
+    return seen.hexdigest()[:12]
+
+
 def mark(app, name):
     """A short mark of what the file holds, or None when there is no such file. Read again only when the file changed."""
     path = os.path.normpath(os.path.join(app.static_folder, name))
@@ -34,20 +46,25 @@ def mark(app, name):
 
 
 def init_app(app):
+    version = version_of(app)
+    app.context_processor(lambda: {'monitor_version': version})
+
     def named(match):
-        found = mark(app, match[1].removeprefix('/static/'))
-        return f'{match[1]}?v={found}' if found else match[1]
+        of = mark(app, match[1].removeprefix('/static/'))
+        return f'{match[1]}?v={of}' if of else match[1]
 
     # Registered before every other after_request, so it runs last, on the finished answer.
     @app.after_request
     def deliver(response):
         static = request.endpoint == 'static'
+        if not static:
+            response.headers['X-Monitor-Version'] = version
         if response.status_code != 200 or request.method != 'GET' or response.headers.get('Content-Encoding') or response.is_streamed and not static:
             return response
-        version = None
+        found = None
         if static:
-            version = mark(app, (request.view_args or {}).get('filename', ''))
-            if version and request.args.get('v') == version:
+            found = mark(app, (request.view_args or {}).get('filename', ''))
+            if found and request.args.get('v') == found:
                 response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
         elif response.mimetype == 'text/html':
             response.set_data(NAMED.sub(named, response.get_data(as_text=True)))
@@ -60,9 +77,9 @@ def init_app(app):
             return response
         if static:
             key = (request.view_args or {}).get('filename')
-            if _packed.get(key, (None,))[0] != version or not version:
+            if _packed.get(key, (None,))[0] != found or not found:
                 response.direct_passthrough = False
-                _packed[key] = (version, gzip.compress(response.get_data(), 9, mtime=0))
+                _packed[key] = (found, gzip.compress(response.get_data(), 9, mtime=0))
             response.close()                                    # the file it opened to send
             body = _packed[key][1]
         else:

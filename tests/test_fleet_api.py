@@ -65,6 +65,44 @@ class AccessTests(FleetBase):
 
 
 class OverviewTests(FleetBase):
+    def test_an_update_settles_what_the_server_found_before_it(self):
+        row = lambda: {s['id']: s for s in self.client.get('/api/fleet').json['servers']}[self.sid]
+        was = lambda at, **more: self.primary.kv_set('fleet_state', {self.sid: {'status': 'up', 'last_ok': at, 'metrics': dict({'at': at, 'ats': 'aaaaaaa', 'companion': 'ccccccc', 'update_waiting': {'ats': 'bbbbbbb', 'companion': None}}, **more)}})
+        part = lambda before, after, changed=True, **more: dict({'changed': changed, 'before': before, 'after': after, 'commits': ['One'] if changed else []}, **more)
+        was(time.time() - 30)
+        self.assertEqual(row()['outdated_reasons'], ['ATS aaaaaaa → bbbbbbb'])
+        with patch.object(fleet_api, 'remote', return_value={'ats': part('aaaaaaa', 'ddddddd'), 'companion': part('ccccccc', 'ccccccc', False), 'restart': True}):
+            self.assertEqual(self.post(f'/api/servers/{self.sid}/update').status_code, 200)
+        self.assertEqual((row()['metrics']['ats'], row()['outdated']), ('ddddddd', False))                       # at once, before that server was looked at again
+        was(time.time() + 1, ats='ddddddd')
+        self.assertFalse(row()['outdated'])                                                                     # it repeats for up to an hour what it found before
+        was(time.time() + 1, ats='aaaaaaa')
+        self.assertTrue(row()['outdated'])                                                                      # the new version did not stay up and was put back
+        kept = self.primary.kv_get('fleet_updated', {})
+        self.primary.kv_set('fleet_updated', {sid: dict(one, at=one['at'] - fleet_api.LOOKS_AGAIN - 5) for sid, one in kept.items()})
+        was(time.time(), ats='ddddddd', update_waiting={'ats': 'eeeeeee'})
+        self.assertEqual(row()['outdated_reasons'], ['ATS ddddddd → eeeeeee'])                                  # by now it looked again
+
+    def test_in_control_mode_the_end_of_the_job_settles_it(self):
+        import outbox
+        now, reply = time.time(), {'ok': True, 'data': {'ats': {'changed': True, 'before': 'aaaaaaa', 'after': 'bbbbbbb', 'commits': ['One']}}}
+        with outbox.table(self.primary).db() as db:
+            for name, state, at in (('one', 'done', now), ('two', 'sent', now + 1)):
+                db.execute("INSERT INTO outbox(id,server_id,method,path,who,name,op,state,created,until,changed,reply) VALUES(?,?,'POST','/api/manage/ats/update','Administrator','ATS','ats.update.server',?,?,?,?,?)",
+                           (name, self.sid, state, now, now + 600, at, json.dumps(reply) if state == 'done' else None))
+        self.assertEqual(fleet_api.updated(self.primary), {})                                                   # beside ATS there are no such jobs
+        with patch.object(fleet_api, 'CONTROL', True):
+            self.assertEqual(fleet_api.updated(self.primary), {self.sid: (now, {'ats': 'bbbbbbb'}, ['ats'])})
+
+    def test_going_back_and_a_newer_version_are_still_offered(self):
+        done = lambda result, waiting, **runs: fleet_api.since_update(dict({'at': 10, 'update_waiting': waiting}, **runs), (5, *fleet_api._brought(result)))['update_waiting']
+        back = {'ats': {'changed': True, 'before': 'bbbbbbb', 'after': 'aaaaaaa', 'commits': []}}
+        self.assertEqual(done(back, {'ats': 'bbbbbbb'}, ats='aaaaaaa'), {'ats': 'bbbbbbb'})
+        release = {'ats': {'changed': True, 'before': 'v1.1.0', 'after': 'v1.2.0', 'commits': [], 'release': True}}
+        self.assertEqual(done(release, {'ats': 'v1.2.0'}, ats='v1.2.0'), {'ats': None})
+        self.assertEqual(done(release, {'ats': 'v1.10.0'}, ats='v1.2.0'), {'ats': 'v1.10.0'})
+        self.assertEqual(fleet_api.since_update(None, None), None)
+
     def test_overview_reports_state_age_and_which_servers_are_outdated(self):
         now = time.time()
         local = self.primary.node()['id']

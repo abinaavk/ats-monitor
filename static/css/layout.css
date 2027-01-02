@@ -457,3 +457,8 @@ body:not(.limited) .tabbar [data-tab]:nth-child(n+5), .limited .tb-more { displa
     .main:has(#stLayout[data-view="section"]) #tab-settings { margin-top: -44px; }
     .st-back { margin-bottom: 8px; }
 }
+
+/* The page is from before an update of the Monitor (fresh.js). */
+.new-version { position: sticky; top: calc(var(--head-h, 0px) + 8px); z-index: 20; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 14px; margin-bottom: 16px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); }
+.new-version[hidden] { display: none; }
+.new-version p { margin: 0 auto 0 0; }
