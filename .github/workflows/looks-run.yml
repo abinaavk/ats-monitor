@@ -43,7 +43,7 @@ jobs:
           if [ "$KIND" = tests ]; then
             one() { n=$(basename "$1" .py); mkdir -p "$OUT/shots/$n"; s=$(date +%s); SHOTS="$OUT/shots/$n" timeout 500 python "$1" > "$OUT/$n.log" 2>&1; echo "$? $n $(( $(date +%s) - s ))s" | tee -a "$OUT/results.txt"; }
             export -f one
-            ls tests/browser_*.py | grep -v kit.py | grep -E "$ONLY" | xargs -r -P 3 -I{} bash -c 'one {}'; rm -rf "$OUT/shots"
+            ls tests/browser_*.py | grep -v kit.py | grep -E "$ONLY" | xargs -r -P 3 -I{} bash -c 'one {}'; (cd "$OUT/shots" && for d in *; do case "$d" in *ai_usable*|*databases*|*docker_space*|*mobile*|*linux*|*private*|*store*) ;; *) rm -rf "$d";; esac; done)
           fi
       - uses: actions/upload-artifact@v4
         if: always()
