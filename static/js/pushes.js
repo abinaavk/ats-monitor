@@ -7,7 +7,7 @@
     if (!card) return;
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     const say = (text, error = false) => { const m = $('stMessage'); if (m) { m.textContent = text; m.classList.toggle('error', error); } };
-    const when = at => new Date(at * 1000).toLocaleString();
+    const when = window.atsWhen.full;
     const STATES = { right: 'Webhook is right', old: 'Calls the old address', off: 'Webhook is turned off', missing: 'No webhook', unknown: 'Could not be checked' };
     const RESULTS = { updated: 'updated', dispatched: 'handed over', accepted: 'waiting', skipped: 'updates are off', failed: 'failed', busy: 'busy', ignored: 'nothing to do', waiting: 'waiting for its checks', held: 'not live' };
     const MODES = { wait: 'Wait until the checks pass', go: 'Wait, but go live when GitHub cannot run them', off: 'Go live at once' };

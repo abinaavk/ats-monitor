@@ -6,13 +6,21 @@ A fake ATS reports a deploy made two hours ago. In Asia/Kolkata (UTC+5:30) and A
 "2h ago", and the tooltip must show the same local clock time the browser itself would show for that moment.
 Runs against a temporary ATS home only. Exit status: 0 all pass, 1 a case failed.
 """
-import datetime, json, os, re, shlex, sqlite3, sys, tempfile, threading
+import datetime, json, os, re, shlex, sqlite3, sys, tempfile, threading, zoneinfo
 from pathlib import Path
 
 home = Path(tempfile.mkdtemp(prefix='ats-times-'))
 deployed = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=2)
 stamp = deployed.strftime('%Y-%m-%d %H:%M:%S')                    # exactly how SQLite CURRENT_TIMESTAMP writes it
 ago = lambda **delta: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(**delta)).strftime('%Y-%m-%d %H:%M:%S')
+clock = lambda t: f'{t.hour % 12 or 12}:{t.minute:02d} {"AM" if t.hour < 12 else "PM"}'
+
+
+def spelled(moment, zone):
+    t = moment.replace(tzinfo=moment.tzinfo or datetime.timezone.utc).astimezone(zoneinfo.ZoneInfo(zone)); now = datetime.datetime.now(zoneinfo.ZoneInfo(zone))
+    return f'{t.day} {t:%b}{"" if t.year == now.year else " " + str(t.year)}, {clock(t)}'
+
+
 others = [('aaa-old', ago(days=3)), ('zzz-fresh', ago(minutes=10)), ('mmm-never', None)]
 fake = home / 'fake_ats.py'
 fake.write_text(f'''import json, sys
@@ -63,11 +71,11 @@ try:
             page.wait_for_selector('.mg-row .mg-dep', timeout=8000)
             cell = page.locator('.mg-row[data-name="web"] .mg-dep')
             check(cell.inner_text().strip() == '2h ago', f'{zone}: Last deploy says "2h ago" (shows "{cell.inner_text().strip()}")')
-            # The tooltip's clock time is the browser's own local rendering of the real moment.
-            expected = page.evaluate("(iso) => new Date(iso).toLocaleString([], {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'})", deployed.isoformat())
-            check(expected in (cell.get_attribute('title') or ''), f'{zone}: the tooltip shows {expected} ({cell.get_attribute("title")})')
+            # The tooltip's clock time is that moment on the reader's own clock, in the one way the Monitor writes a time.
+            expected = spelled(deployed, zone)
+            check(expected in (cell.get_attribute('title') or '').replace('\xa0', ' '), f'{zone}: the tooltip shows {expected} ({cell.get_attribute("title")})')
             page.evaluate("openPanel('web')"); page.wait_for_selector('#mgLastDeploy', timeout=8000)
-            panel = page.locator('#mgPanel').inner_text()
+            panel = page.locator('#mgPanel').inner_text().replace('\xa0', ' ')
             check('2h ago' in page.locator('#mgLastDeploy').inner_text(), f'{zone}: the service panel agrees')
             check(expected in panel, f'{zone}: and its Created date shows the same local time')
             check(not errors, f'{zone}: no uncaught JavaScript errors {errors}')
@@ -82,13 +90,13 @@ try:
         page.evaluate("document.querySelector('.nav-link[data-tab=activity]').click()")
         page.evaluate("document.querySelector('#actTabs [data-act-pane=audit]').click()")
         page.wait_for_selector('#auditList .vw-ev-t', timeout=8000)
-        local = lambda minutes: page.evaluate("(m) => new Date(Date.now() - m * 60000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})", minutes)
-        shown = page.evaluate("[...document.querySelectorAll('#auditList .vw-ev-t')].map(e => e.innerText.trim())")
+        local = lambda minutes: clock(datetime.datetime.now(zoneinfo.ZoneInfo('Asia/Kolkata')) - datetime.timedelta(minutes=minutes))
+        shown = page.evaluate("[...document.querySelectorAll('#auditList .vw-ev-t')].map(e => e.innerText.trim().replace(/\\u00a0/g, ' '))")
         check(shown and shown[0] in (local(0), local(1)), f'Asia/Kolkata: a new audit entry shows the local time {local(0)} ({shown})')
         check(len(shown) > 1 and shown[1] in (local(1), local(2)), f'Asia/Kolkata: an older entry without a zone shows the local time too ({shown})')
         page.evaluate("document.querySelector('#actTabs [data-act-pane=atslog]').click()")
         page.wait_for_function("document.getElementById('logViewer').innerText.includes('LOG_MARKER')", timeout=8000)
-        logtime = page.locator('#logViewer .vw-ll-t').first.inner_text().strip()          # with its seconds, which the other lists leave out
+        logtime = page.locator('#logViewer .vw-ll-t').first.inner_text().strip().replace('\xa0', ' ')          # with its seconds, which the other lists leave out
         check(re.sub(r'^(\d+:\d+):\d+', r'\1', logtime) in (local(0), local(1)), f'Asia/Kolkata: an ATS log line shows the local time ({logtime})')
         title = page.locator('#logViewer .vw-ll-t').first.get_attribute('title') or ''
         check('(server:' in title, f'Asia/Kolkata: and its tooltip keeps the server\'s own time ({title})')

@@ -46,8 +46,8 @@ try:
         browser = p.chromium.launch(**options)
         for width in (360, 390):
             for target, screens in ((fixture.node['id'], ['overview', 'manage', 'docker', 'activity', 'panel']),
-                                    (fixture.primary.node()['id'], ['settings', 'settings:general', 'settings:servers', 'settings:alerts', 'settings:backups', 'settings:account', 'settings:security',
-                                                                     'settings:devices', 'settings:appearance', 'settings:app'])):
+                                    (fixture.primary.node()['id'], ['settings', 'settings:general', 'settings:servers', 'settings:alerts', 'settings:backups', 'settings:account', 'settings:move',
+                                                                     'settings:devices', 'settings:appearance', 'settings:people'])):
                 ctx = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=True, has_touch=True, service_workers='block')
                 for pattern in ('https://fonts.googleapis.com/**', 'https://fonts.gstatic.com/**'): ctx.route(pattern, lambda r: r.abort())
                 ctx.add_init_script(f"localStorage.setItem('ats.activeServer', '{target}')")

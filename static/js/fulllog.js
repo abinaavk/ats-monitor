@@ -60,15 +60,24 @@
         if (S.error) { list.innerHTML = `<div class="vw-events"><div class="vw-empty"><b>Nothing to show</b>${esc(S.error)}</div></div>`; return; }
         if (!S.entries.length) { list.innerHTML = `<div class="vw-events"><div class="vw-empty"><b>Nothing here</b>${$('flSearch').value.trim() || $('flWho').value || $('flState').value || Number($('flSince').value) ? 'Change the search or the filters.' : 'What happens from now on appears here.'}</div></div>`; return; }
         let day = '';
-        list.innerHTML = S.entries.map(e => {
-            const at = new Date(e.at * 1000), name = at.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), head = name === day ? '' : `${day ? '</div>' : ''}<div class="vw-day">${esc(name)}</div><div class="vw-events">`;
+        list.innerHTML = folded(S.entries).map(group => {
+            const e = group[0], at = new Date(e.at * 1000), name = atsWhen.day(at), head = name === day ? '' : `${day ? '</div>' : ''}<div class="vw-day">${esc(name)}</div><div class="vw-events">`;
             day = name;
-            const facts = [['Who', `${e.who || 'Unknown'} (${(KINDS[e.kind] || e.kind || '').toLowerCase()}${e.via ? ', ' + e.via : ''})`], ['On', [e.on, e.where].filter(Boolean).join(' · ')], ['Result', [OUTCOMES[e.state] || e.state, took(e.ms)].filter(Boolean).join(', ')], ['Why', e.error], ...e.more, ['Name in the log', e.raw]].filter(([, v]) => v);
-            return `${head}<details class="fl-ev"><summary class="vw-ev"><span class="vw-ev-t" title="${esc(at.toLocaleString())}">${esc(at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }))}</span><span class="vw-dot ${TONES[e.state] || ''}" aria-hidden="true"></span>
-                <span class="vw-ev-a ${e.state === 'failed' ? 'bad' : ''}">${esc(e.what)}${e.state && !['ok', 'event'].includes(e.state) ? ` <span class="vw-muted">· ${esc((OUTCOMES[e.state] || e.state).toLowerCase())}</span>` : ''}</span><span class="vw-ev-s">${esc(e.on || e.where || '')}</span><span class="vw-ev-d">${esc([e.who, took(e.ms)].filter(Boolean).join(' · '))}</span></summary>
-                <dl class="fl-more">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}${e.steps.length ? `<div><dt>Steps</dt><dd><ol>${e.steps.map(s => `<li>${esc(words(s.op))} <span class="vw-muted">${esc(Object.entries(s.detail || {}).slice(0, 4).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join(' · '))}</span></li>`).join('')}</ol></dd></div>` : ''}</dl></details>`;
+            const what = [...new Set(group.map(x => x.what))].reverse(), about = e.error || e.more[0][1] || e.via || '';
+            return `${head}<details class="fl-ev"><summary class="vw-ev"><span class="vw-ev-t" title="${esc(atsWhen.full(at))}">${esc(atsWhen.time(at))}</span><span class="vw-dot ${TONES[e.state] || ''}" aria-hidden="true"></span>
+                <span class="vw-ev-a ${e.state === 'failed' ? 'bad' : ''}">${esc(what.map((w, i) => i ? w.charAt(0).toLowerCase() + w.slice(1) : w).join(', '))}${group.length > 1 ? ` <span class="vw-muted">· ${group.length} entries</span>` : ''}${e.state && !['ok', 'event'].includes(e.state) ? ` <span class="vw-muted">· ${esc((OUTCOMES[e.state] || e.state).toLowerCase())}</span>` : ''}</span>
+                <span class="vw-ev-s">${esc([e.on, e.where].filter(Boolean).join(' · '))}</span><span class="vw-ev-m">${esc(about)}</span><span class="vw-ev-d">${esc([e.who, group.length === 1 ? took(e.ms) : ''].filter(Boolean).join(' · '))}</span></summary>
+                ${group.map(x => facts(x, group.length > 1)).join('')}</details>`;
         }).join('') + '</div>';
     }
+    // The same thing done again and again is one line: the terminal opened and closed six times, one service restarted four times.
+    function folded(entries) {
+        const out = [], same = e => [atsWhen.day(new Date(e.at * 1000)), /^terminal/i.test(e.raw) ? 'terminal' : e.raw, e.on, e.where, e.who, e.state].join('\n');
+        for (const e of entries) { const last = out[out.length - 1]; if (last && same(last[0]) === same(e)) last.push(e); else out.push([e]); }
+        return out;
+    }
+    const facts = (e, many) => `<dl class="fl-more">${[['When', many && atsWhen.full(new Date(e.at * 1000))], ['Who', `${e.who || 'Unknown'} (${(KINDS[e.kind] || e.kind || '').toLowerCase()}${e.via ? ', ' + e.via : ''})`], ['On', [e.on, e.where].filter(Boolean).join(' · ')], ['Result', [OUTCOMES[e.state] || e.state, took(e.ms)].filter(Boolean).join(', ')], ['Why', e.error], ...e.more, ['Name in the log', e.raw]]
+        .filter(([, v]) => v).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}${e.steps.length ? `<div class="fl-steps"><dt>Steps</dt><dd><ol>${e.steps.map(s => `<li>${esc(words(s.op))} <span class="vw-muted">${esc(Object.entries(s.detail || {}).slice(0, 4).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join(' · '))}</span></li>`).join('')}</ol></dd></div>` : ''}</dl>`;
 
     // ── export: what the filters show, all pages of it ──
     async function collect() {

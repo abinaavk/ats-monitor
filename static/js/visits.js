@@ -19,11 +19,11 @@
     }
     const query = () => `?range=${range()}&offset=${-new Date().getTimezoneOffset() * 60}`;
 
-    const date = (at, options) => new Date(at * 1000).toLocaleString(undefined, options);
+    const { time, date, full: stamp, short: month, weekday } = window.atsWhen;
     function when(at, span, long) {
-        if (span === 'day') return date(at, { hour: '2-digit', minute: '2-digit' });
-        if (span === 'year') { const to = date(at + 6 * 86400, { day: 'numeric', month: 'short' }); return long ? `${date(at, { day: 'numeric', month: 'short' })} to ${to}` : date(at, { month: 'short', year: '2-digit' }); }
-        return date(at, long ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' });
+        if (span === 'day') return time(at);
+        if (span === 'year') { const d = new Date(at * 1000); return long ? `${date(at)} to ${date(at + 6 * 86400)}` : `${month(d)} ${d.getFullYear()}`; }
+        return long ? `${weekday(at)}, ${date(at)}` : date(at);
     }
     /** The axis ends at a round number that the eye can halve. */
     function top(most) {
@@ -121,7 +121,7 @@
             'A visit is someone who comes from another site or types the address. It is not a number of different people, and search engines and bots are in it.',
             'Errors are answers of 500 and up: the site failed, or Cloudflare could not reach it. Refused are answers from 400 to 499, such as a page that does not exist.',
             'Who opens the site at home without going through Cloudflare is not counted. On a busy site Cloudflare estimates from a sample.']) box.append(el('p', '', text));
-        if (data.since) box.append(el('p', '', `Counted since ${date(data.since, { day: 'numeric', month: 'long', year: 'numeric' })}. Last read ${date(data.source.at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`));
+        if (data.since) box.append(el('p', '', `Counted since ${date(data.since)}. Last read ${stamp(data.source.at)}.`));
         return box;
     }
 
@@ -131,21 +131,21 @@
         const box = el('div', 'vs-failing'); box.setAttribute('role', 'status');
         box.append(el('b', '', f.down ? 'This site is down' : 'Pages of this site are failing'), el('p', '', f.text));
         const mins = Math.max(1, Math.round(Date.now() / 60000 - f.since / 60));
-        box.append(el('small', '', `Since ${date(f.since, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${mins < 120 ? ` (${plural(mins, 'minute', 'minutes')})` : ''}. The Logs tab may show why.`));
+        box.append(el('small', '', `Since ${stamp(f.since)}${mins < 120 ? ` (${plural(mins, 'minute', 'minutes')})` : ''}. The Logs tab may show why.`));
         return box;
     }
 
     // ── the tab of a service ──────────────────────────────────────────────────
     function draw(data) {
         const box = S.box, site = data?.sites[0], parts = [];
-        const head = el('div', 'vs-head'); head.append(el('h3', '', 'Visits'), ranges(load)); parts.push(head);
+        const head = el('div', 'vs-head'); head.append(el('h3', '', 'Visits'), ...(data ? [ranges(load)] : [])); parts.push(head);
         const body = el('div', 'vs-body'); body.id = 'vsBody'; parts.push(body);
         box.replaceChildren(...parts);
         fill(body, data, site);
     }
     function fill(body, data, site) {
         body.classList.remove('busy');
-        if (!data) { body.replaceChildren(el('p', 'mg-muted', 'Visits are shown by a Monitor in control mode.')); return; }
+        if (!data) { body.replaceChildren(window.atsControl.note('Visits need')); return; }
         const bars = site?.bars, why = missing(data.source, site?.host, bars?.some(b => b[REQUESTS]));
         if (!site) { body.replaceChildren(!data.source.connected && why || el('p', 'mg-muted', 'No numbers for this service. It has no address of its own yet, or it is a test copy. A new site shows up within the hour.')); return; }
         if (why && !bars.some(b => b[REQUESTS])) { body.replaceChildren(why); return; }

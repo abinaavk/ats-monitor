@@ -1,4 +1,4 @@
-// GitHub repository picker for the deploy dialog.
+// GitHub: the repository picker of the deploy dialog, and the sign-in, which Settings, Git & DNS starts too.
 // The sign-in is GitHub's OAuth device flow and the token is kept on the Monitor (github_api.py): this file only ever sees
 // whether you are connected, your login, and repository names. It never receives, stores or sends a token.
 (() => {
@@ -23,11 +23,6 @@
     // `autofocus` is ignored for content added after a dialog has opened, so put the keyboard where the user will type.
     const render = html => { dlg().innerHTML = html; const first = dlg().querySelector('[autofocus]'); if (first) first.focus(); };
     const note = (text, bad) => `<p class="mg-form-err gh-note" role="${bad ? 'alert' : 'status'}"${text ? '' : ' hidden'}>${esc(text || '')}</p>`;
-    const ago = iso => {
-        const t = Date.parse(iso || ''); if (!t) return '';
-        const d = Math.max(0, (Date.now() - t) / 86400000);
-        return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 60 ? Math.floor(d) + ' days ago' : d < 700 ? Math.floor(d / 30) + ' months ago' : Math.floor(d / 365) + ' years ago';
-    };
 
     // ── states ──
     function setupView(message) {
@@ -91,7 +86,15 @@
         }
     }
 
+    async function disconnect() {
+        if (!await window.confirmDlg({ title: 'Disconnect GitHub?', danger: true, confirm: 'Disconnect',
+            body: '<p>The saved sign-in is deleted from this Monitor. Services already deployed keep working.</p><p>To revoke it on GitHub as well, remove the app at <a href="https://github.com/settings/applications" target="_blank" rel="noopener noreferrer">github.com/settings/applications</a>.</p>' })) return null;
+        const r = await call('DELETE', '/connection'); S.status = r.data || S.status; S.query = '';
+        return r;
+    }
+
     async function listView() {
+        if (S.signInOnly) { finish(null); return; }                 // Settings wanted the account, not a repository
         S.token++;
         render(`${head('Choose a repository', `<span class="gh-who">@${esc(S.status.login || '')}</span>`)}
             <div class="mg-cbody gh-body">
@@ -100,9 +103,8 @@
             </div>
             <div class="dk-form-actions"><button type="button" class="term-btn mg-lg" id="gh-disconnect">Disconnect GitHub</button><button type="button" class="term-btn mg-lg" data-close>Cancel</button></div>`);
         $('gh-disconnect').addEventListener('click', async () => {
-            if (!await window.confirmDlg({ title: 'Disconnect GitHub?', danger: true, confirm: 'Disconnect',
-                body: '<p>The saved sign-in is deleted from this Monitor. Services already deployed keep working.</p><p>To revoke it on GitHub as well, remove the app at <a href="https://github.com/settings/applications" target="_blank" rel="noopener noreferrer">github.com/settings/applications</a>.</p>' })) return;
-            const r = await call('DELETE', '/connection'); S.status = r.data || S.status; S.query = ''; S.token++; setupView(r.ok ? '' : r.error);
+            const r = await disconnect(); if (!r) return;
+            S.token++; setupView(r.ok ? '' : r.error);
         });
         let debounce = null;
         const load = async () => {
@@ -120,7 +122,7 @@
                         <span class="gh-name">${esc(x.full_name)}</span>
                         ${x.private ? '<span class="mg-flag warn">private</span>' : ''}${x.fork ? '<span class="mg-flag">fork</span>' : ''}${x.archived ? '<span class="mg-flag">archived</span>' : ''}
                         ${x.description ? `<span class="gh-desc">${esc(x.description)}</span>` : ''}
-                        <span class="gh-meta">${[x.language, x.pushed_at ? 'updated ' + ago(x.pushed_at) : '', 'branch ' + x.default_branch].filter(Boolean).map(esc).join(' · ')}</span></button></li>`).join('')}</ul>
+                        <span class="gh-meta">${[x.language, x.pushed_at ? 'updated ' + atsWhen.ago(x.pushed_at) : '', 'branch ' + x.default_branch].filter(Boolean).map(esc).join(' · ')}</span></button></li>`).join('')}</ul>
                    ${total > repos.length ? `<p class="mg-hint">Showing ${repos.length} of ${total}. Type in the search box to narrow it down.</p>` : ''}
                    ${truncated ? '<p class="mg-hint">Only your 1000 most recently pushed repositories are searched.</p>' : ''}`
                 : `<p class="mg-muted">${S.query ? 'No repository matches that search.' : 'This GitHub account has no repositories it can list.'}</p>`;
@@ -146,9 +148,9 @@
     let resolve = null;
     function finish(choice) { const r = resolve; resolve = null; S.token++; if (dlg().open) dlg().close(); if (r) r(choice); }
 
-    window.pickGithubRepo = async function pickGithubRepo() {
+    async function open(signInOnly) {
         const d = dlg();
-        S.list = null; S.query = '';
+        S.list = null; S.query = ''; S.signInOnly = signInOnly;
         render(`${head('GitHub')}<div class="mg-cbody gh-body"><p class="mg-muted"><span class="mg-spin" aria-hidden="true"></span> Checking GitHub...</p></div>`);
         const done = new Promise(res => { resolve = res; });
         d.addEventListener('close', () => { S.token++; clearTimeout(S.timer); if (resolve) { const r = resolve; resolve = null; r(null); } }, { once: true });
@@ -161,5 +163,7 @@
         else if (S.status.client_id) beginSignIn();
         else setupView('');
         return done;
-    };
+    }
+    window.pickGithubRepo = () => open(false);
+    window.atsGithub = { call, connect: () => open(true), disconnect: async () => { const r = await disconnect(); return !!(r && r.ok); } };
 })();

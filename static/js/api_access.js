@@ -155,7 +155,7 @@
     const what = w => `${w.op}${w.target ? ' · ' + w.target : ''}`;
     function request(w) {
         const row = el('div', 'ai-acc-req'), info = el('div', 'ai-acc-req-what');
-        info.append(el('b', '', what(w)), el('small', 'st-muted', [w.key, w.account, w.server, `until ${new Date(w.expires_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`].filter(Boolean).join(' · ')));
+        info.append(el('b', '', what(w)), el('small', 'st-muted', [w.key, w.account, w.server, `until ${atsWhen.time(w.expires_at)}`].filter(Boolean).join(' · ')));
         if (w.summary) info.append(el('code', 'ai-acc-args', w.summary));
         const acts = el('div', 'st-actions'), decide = approve => async () => { for (const b of acts.children) b.disabled = true; try { await change('/api/keys/approvals/' + w.id, 'POST', { approve }); say(approve ? 'Approved. It happens when the app sends the request again.' : 'Denied.'); } catch (error) { say(error.message, true); } await Promise.all([load(), poll()]); };
         acts.append(button('Deny', 'term-btn st-sensitive', decide(false)), button('Approve', 'term-btn srv-primary', decide(true)));

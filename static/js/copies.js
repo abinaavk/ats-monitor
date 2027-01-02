@@ -6,7 +6,7 @@
     const say = (text, error = false) => { const m = $('stMessage'); if (m) { m.textContent = text; m.classList.toggle('error', error); } };
     const list = names => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
     const bytes = n => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + ' GB' : n >= 1024 ** 2 ? Math.round(n / 1024 ** 2) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-    const ago = at => { const s = Math.max(0, Math.round(Date.now() / 1000 - at)); return s < 90 ? `${s} seconds ago` : s < 5400 ? `${Math.round(s / 60)} minutes ago` : new Date(at * 1000).toLocaleString(); };
+    const ago = at => { const s = Math.max(0, Math.round(Date.now() / 1000 - at)); return s < 90 ? `${s} seconds ago` : s < 5400 ? `${Math.round(s / 60)} minutes ago` : atsWhen.full(at); };
     const MODES = {
         safe: ['Safe', 'A save counts only once both servers have it, so a server that dies takes nothing with it. Saving is a little slower, and waits a few seconds when the second server drops out.'],
         fast: ['Fast', 'Saving does not wait for the second server. What was saved in the last moment can be missing there if the primary dies.'],
@@ -24,7 +24,7 @@
             body: body ? JSON.stringify(body) : undefined});
         const data = await r.json().catch(() => ({}));
         if (r.status === 401) { window.atsToLogin?.(); throw new Error('Sign in again to continue.'); }
-        if (!r.ok || data.ok === false) throw new Error(data.error || `Request failed (HTTP ${r.status})`);
+        if (!r.ok || data.ok === false) throw Object.assign(new Error(data.error || `Request failed (HTTP ${r.status})`), { code: data.code });
         return data.data;
     }
     const act = (s, action, more = {}) => call(`copies/${s.id}/action`, 'POST', Object.assign({action}, more));
@@ -73,7 +73,7 @@
                 typed(s, 'Run it here anyway', async name => { await act(s, 'alone', {confirm: name}); say(`Starting ${s.service} on ${x.name}.`); }));
         }
         if (x.kept) {
-            row.append(el('p', '', `${x.name} was the primary when ${main ? s.secondary.name : s.primary.name} took over. What it held then is kept there, set aside (${new Date(x.kept * 1000).toLocaleString()}).`),
+            row.append(el('p', '', `${x.name} was the primary when ${main ? s.secondary.name : s.primary.name} took over. What it held then is kept there, set aside (${atsWhen.full(x.kept)}).`),
                 typed(s, 'Delete what was set aside', async name => { await act(s, 'aside', {confirm: name, server: x.id}); say('Deleted.'); }));
         }
         return row;
@@ -180,7 +180,7 @@
             const d = el('details', 'lb-log'); d.dataset.id = s.id;
             d.append(el('summary', '', 'Recent activity'));
             const l = el('ul');
-            for (const x of s.log) l.append(el('li', x.level === 'warn' ? 'lb-warn' : '', `${new Date(x.at * 1000).toLocaleString()} · ${x.text}`));
+            for (const x of s.log) l.append(el('li', x.level === 'warn' ? 'lb-warn' : '', `${atsWhen.full(x.at)} · ${x.text}`));
             d.append(l); box.append(d);
         }
         return box;
@@ -191,7 +191,7 @@
         if (!box) return;
         let data;
         try { data = await call('copies'); }
-        catch (e) { drawn = ''; $('lcAdd').hidden = true; box.replaceChildren(el('p', 'st-muted', e.message)); return; }
+        catch (e) { drawn = ''; $('lcAdd').hidden = true; const none = window.atsControl.missing(e); window.atsControl.show('copies', none, 'Keeping a live copy on a second server needs', ['lcList']); if (none) { clearInterval(timer); timer = null; } else box.replaceChildren(el('p', 'st-muted', e.message)); return; }
         const known = JSON.stringify(servers);
         servers = data.servers;
         $('lcAdd').hidden = servers.length < 2;
@@ -289,11 +289,11 @@
         refresh();
         clearInterval(timer);
         timer = setInterval(() => {
-            if ($('st-balance').hidden || !$('tab-settings').classList.contains('active')) { clearInterval(timer); timer = null; return; }
+            if ($('st-copies').hidden || !$('tab-settings').classList.contains('active')) { clearInterval(timer); timer = null; return; }
             if (!document.hidden) refresh();
         }, 4000);
     }
     window.atsCopies = {load};
     if ($('lcForm')) { fillServers(); pickedServer(); }          // the lists say what to choose first, never nothing
-    if (!$('st-balance').hidden && $('tab-settings').classList.contains('active')) load();
+    if (!$('st-copies').hidden && $('tab-settings').classList.contains('active')) load();
 })();

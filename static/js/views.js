@@ -4,27 +4,8 @@
    Everything here is prefixed vw so it never collides with manage.js or docker.js. */
 
 // ── formatting ─────────────────────────────────────────────
-function vwDate(value) {
-    if (value == null || value === '') return null;
-    const text = String(value);
-    // SQLite CURRENT_TIMESTAMP is UTC without a zone ("2026-12-10 11:40:36"); an ISO time without a zone is local.
-    const d = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(text) ? new Date(text.replace(' ', 'T') + 'Z') : new Date(text);
-    return isNaN(d) ? null : d;
-}
-function vwAgo(value) {
-    const d = vwDate(value);
-    if (!d) return value ? String(value) : 'never';
-    const s = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
-    if (s < 45) return 'just now';
-    if (s < 3600) return Math.round(s / 60) + 'm ago';
-    if (s < 86400) return Math.round(s / 3600) + 'h ago';
-    if (s < 86400 * 30) return Math.round(s / 86400) + 'd ago';
-    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-function vwStamp(value) {
-    const d = vwDate(value);
-    return d ? d.toLocaleString([], { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : String(value ?? '');
-}
+const vwDate = atsWhen.read, vwAgo = atsWhen.ago, vwStamp = atsWhen.full;
+const VW_RUNTIMES = { python: 'Python', node: 'Node', static: 'Static site', docker: 'Docker', compose: 'Docker Compose', next: 'Next.js' };          // the same words as on Services
 function vwBytes(n) {
     if (n == null || n === '' || isNaN(n)) return '—';
     const units = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0, v = Number(n);
@@ -207,7 +188,7 @@ async function vwLoadMutes(force = false) {
 const vwMuteOf = (sid, key) => (key && sid ? vwMutes.find(m => m.server_id === sid && m.key === key) : null) || null;
 const vwIsMuted = (sid, key, tone) => { const m = vwMuteOf(sid, key); return !!m && (VW_RANK[tone] || 1) <= (VW_RANK[m.tone] || 1); };
 const vwUntil = m => m.until === 'fixed' ? 'until fixed'
-    : 'until ' + new Date(m.until * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    : 'until ' + atsWhen.full(m.until);
 try { localStorage.removeItem('ats.mutedIssues'); localStorage.removeItem('ats.ovIssuesMin'); } catch { /* old per-browser hiding */ }
 
 // What the fleet watcher found wrong on a server, as issue keys, and how many of those are not muted.
@@ -456,7 +437,7 @@ function vwOverview(d) {
             <span class="vw-dot ${is.tone}" aria-hidden="true"></span>
             <span class="vw-name">${esc(s.name)}${is.tone === 'ok' ? '' : `<small>${is.word}</small>`}</span>
             <span class="vw-domain">${s.domain ? `<a href="https://${esc(s.domain)}" target="_blank" rel="noopener noreferrer">${esc(s.domain)}</a>` : '—'}</span>
-            <span class="vw-tag">${esc(s.runtime || 'python')}</span>
+            <span class="vw-tag">${esc(VW_RUNTIMES[s.runtime] || s.runtime || 'Python')}</span>
             <span class="vw-port">:${esc(s.port)}</span>
             <span class="vw-go" aria-hidden="true">›</span></div>`;
     }).join('') : `<div class="vw-empty"><b>No services yet</b>${window.ATS_ME && !window.ATS_ME.admin ? 'None on this server is shared with your account.' : 'Deploy one from the Services page.'}</div>`);
@@ -557,8 +538,8 @@ function vwParseLog(line, type, zonedStamp) {
         const lvl = m[3] === 'ERROR' || m[3] === 'CRITICAL' ? 'error' : m[3].startsWith('WARN') ? 'warn' : 'info';
         // The server writes its own local time; with the zoned time it also sends, show the reader's local time instead.
         const at = zonedStamp ? new Date(zonedStamp) : null, ok = at && !isNaN(at);
-        return { stamp: ok ? at.toLocaleString([], { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' (server: ' + m[1] + ')' : m[1],
-                 time: ok ? at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : m[2],
+        return { stamp: ok ? `${atsWhen.date(at)}, ${atsWhen.seconds(at)}` + ' (server: ' + m[1] + ')' : m[1],
+                 time: ok ? atsWhen.seconds(at) : m[2],
                  label: m[3] === 'WARNING' ? 'WARN' : m[3], level: lvl, text: m[4] };
     }
     const lvl = /\b(error|failed|traceback|exception|critical)\b/i.test(line) ? 'error' : /\bwarn(ing)?\b/i.test(line) ? 'warn' : 'info';
@@ -721,13 +702,7 @@ function renderAudit() {
         list.innerHTML = `<div class="vw-events"><div class="vw-empty"><b>${all.length ? 'Nothing matches' : 'No audit records yet'}</b>${all.length ? 'Change the search or the filter.' : 'Deploys, updates, backups and configuration changes appear here.'}</div></div>`;
         return;
     }
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const dayName = d => {
-        if (!d) return 'Undated';
-        const day = new Date(d); day.setHours(0, 0, 0, 0);
-        const diff = Math.round((today - day) / 86400000);
-        return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: day.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
-    };
+    const dayName = d => d ? atsWhen.day(d) : 'Undated';
     const groups = [];
     shown.slice(0, 300).forEach(e => {
         const when = vwDate(e.timestamp), name = dayName(when);
@@ -737,9 +712,9 @@ function renderAudit() {
     list.innerHTML = groups.map(([name, items]) => `<div class="vw-day">${esc(name)}</div><div class="vw-events">${items.map(([e, when]) => {
         const tone = e.kinds.fail ? 'bad' : e.kinds.delete ? 'warn' : /SUCCESS|^UPDATE$|^DEPLOYED|RESTORE_SUCCESS|VERIFIED|CREATED/.test(String(e.action)) ? 'ok' : '';
         const detail = vwAuditDetail(e);
-        return `<div class="vw-ev"><span class="vw-ev-t" title="${esc(e.timestamp || '')}">${when ? esc(when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : '—'}</span>
+        return `<div class="vw-ev"><span class="vw-ev-t" title="${esc(e.timestamp || '')}">${when ? esc(atsWhen.time(when)) : '—'}</span>
             <span class="vw-dot ${tone}" aria-hidden="true"></span><span class="vw-ev-a ${tone === 'bad' ? 'bad' : ''}" title="${esc(e.action)}">${vwHighlight(vwActionLabel(e.action), needle)}</span>
-            <span class="vw-ev-s">${vwKnownServices.has(e.target) ? `<button type="button" class="vw-namebtn vw-inline vw-mono" data-svc="${esc(e.target)}" title="Open ${esc(e.target)}">${vwHighlight(e.target, needle)}</button>` : vwHighlight(e.target || 'system', needle)}${e.user ? ` <span class="vw-muted">· ${vwHighlight(e.user, needle)}</span>` : ''}</span>
+            <span class="vw-ev-s">${vwKnownServices.has(e.target) ? `<button type="button" class="vw-namebtn vw-inline" data-svc="${esc(e.target)}" title="Open ${esc(e.target)}">${vwHighlight(e.target, needle)}</button>` : vwHighlight(e.target || 'system', needle)}${e.user ? ` <span class="vw-muted">· ${vwHighlight(e.user, needle)}</span>` : ''}</span>
             <span class="vw-ev-d" title="${esc(detail)}">${vwHighlight(detail, needle)}</span></div>`;
     }).join('')}</div>`).join('') + (shown.length > 300 ? `<p class="vw-muted" style="margin-top:.75rem">Showing the newest 300. Search to find older entries.</p>` : '');
 }

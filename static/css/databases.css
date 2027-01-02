@@ -1,24 +1,23 @@
 /* ==========================================================
    DATABASES PAGE  (databases.js). Built on manage.css: buttons, notes, dialogs, lists and the drawer are the same ones.
    ========================================================== */
-#tab-databases code, #tab-databases .mg-mono { font-family: var(--mono); font-size: 0.75rem; }
 
-.db-engine { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; padding: 0.85rem 1rem; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font-size: 0.8125rem; }
+.db-engine { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; padding: 0.85rem 1rem; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
 .db-engine > div { min-width: 0; }
-.db-engine dt { color: var(--text-3); font-size: 0.75rem; margin-bottom: 0.15rem; }
+.db-engine dt { color: var(--text-3); margin-bottom: 0.15rem; }
 .db-engine dd { color: var(--text-1); overflow-wrap: anywhere; }
 .db-engine .mg-link { margin-left: 0.4rem; }
 
-.db-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0.75rem; }
-.db-card { display: flex; flex-direction: column; gap: 0.55rem; text-align: left; padding: 1rem; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text-2); font: inherit; font-size: 0.8125rem; cursor: pointer; min-width: 0; }
+.db-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.75rem; }
+.db-card { display: flex; flex-direction: column; gap: 0.55rem; text-align: left; padding: 1rem; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text-2); cursor: pointer; min-width: 0; }
 .db-card:hover { border-color: var(--line-2); background: var(--surface-2); }
 .db-card-h { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
-.db-card-h b { color: var(--text-1); font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
+.db-card-h b { color: var(--text-1); overflow-wrap: anywhere; }
 .db-card-u { overflow-wrap: anywhere; }
 .db-card-m { display: flex; justify-content: space-between; gap: 0.75rem; color: var(--text-3); margin-top: auto; }
 
 .db-wheres { list-style: none; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
-.db-where { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr) auto; gap: 0.35rem 1.25rem; align-items: start; padding: 0.8rem 1rem; border-bottom: 1px solid var(--line); font-size: 0.8125rem; }
+.db-where { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr) auto; gap: 0.35rem 1.25rem; align-items: start; padding: 0.8rem 1rem; border-bottom: 1px solid var(--line); }
 .db-where:last-child { border-bottom: 0; }
 .db-where-h { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; min-width: 0; }
 .db-where-h b { color: var(--text-1); overflow-wrap: anywhere; }
@@ -26,7 +25,6 @@
 .db-where-b p { color: var(--text-1); overflow-wrap: anywhere; }
 .db-where-b p + p { margin-top: 0.2rem; }
 .db-where-b .mg-muted { color: var(--text-3); } .db-where-b p.mg-warn, #tab-databases .mg-warn { color: var(--warn); }
-
 
 .db-where-do { display: flex; flex-direction: column; align-items: stretch; gap: 0.4rem; }
 .db-look { margin-bottom: 1.1rem; }
@@ -36,11 +34,11 @@
 .tb-dialog { width: min(1240px, calc(100vw - 2rem)); height: min(860px, calc(100dvh - 2rem)); max-width: none; max-height: none; padding: 0; overflow: hidden; }
 .tb-dialog[open] { display: flex; flex-direction: column; }
 .tb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.15rem 0.85rem; }
-.tb-head h2 { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
-.tb-head p { color: var(--text-3); font-size: 0.75rem; margin-top: 3px; }
+.tb-head h2 { overflow-wrap: anywhere; }
+.tb-head p { color: var(--text-3); margin-top: 3px; }
 .tb-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; padding: 0 1.15rem 0.9rem; }
 .tb-bar label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.tb-bar label > span { color: var(--text-3); font-size: 0.75rem; }
+.tb-bar label > span { color: var(--text-3); }
 .tb-bar select { max-width: 22rem; }
 .tb-bar form { overflow: visible; flex-direction: row; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
 .tb-cond { display: flex; align-items: center; gap: 0.5rem; }
@@ -48,26 +46,26 @@
 .tb-scroll { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--line); overscroll-behavior: contain; }
 .tb-scroll.busy .tb-table { opacity: 0.5; }
 .tb-scroll > .mg-form-err { margin: 1rem 1.15rem; }
-.tb-table { border-collapse: separate; border-spacing: 0; font-size: 0.8125rem; min-width: 100%; }
-.tb-table th { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--line-2); text-align: left; padding: 0; font-weight: 500; }
-.tb-table th button { display: block; width: 100%; background: none; border: 0; color: var(--text-1); font: inherit; font-weight: 600; text-align: left; padding: 0.55rem 0.9rem; cursor: pointer; white-space: nowrap; }
+.tb-table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+.tb-table th { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--line-2); text-align: left; padding: 0; }
+.tb-table th button { display: block; width: 100%; background: none; border: 0; color: var(--text-1); text-align: left; padding: 0.55rem 0.9rem; cursor: pointer; white-space: nowrap; }
 .tb-table th button:disabled { cursor: default; }
 .tb-table th button:not(:disabled):hover { background: var(--surface-2); }
-.tb-table th small { display: block; color: var(--text-3); font-family: var(--mono); font-size: 0.6875rem; font-weight: 400; }
-.tb-table th i { font-style: normal; color: var(--text-3); font-size: 0.6875rem; font-weight: 400; margin-left: 6px; }
+.tb-table th small { display: block; color: var(--text-3); }
+.tb-table th i { color: var(--text-3); margin-left: 6px; }
 .tb-table th[aria-sort="ascending"] button::after { content: '▲'; } .tb-table th[aria-sort="descending"] button::after { content: '▼'; }
-.tb-table th button::after { float: right; margin: -1.9em 0 0 0.6rem; font-size: 0.625rem; color: var(--hl); }
-.tb-table td { padding: 0.5rem 0.9rem; border-bottom: 1px solid var(--line); max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.tb-table th button::after { float: right; margin: -1.9em 0 0 0.6rem; color: var(--hl); }
+.tb-table td { padding: 0.5rem 0.9rem; border-bottom: 1px solid var(--line); max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); }
 .tb-table tbody tr { cursor: pointer; }
 .tb-table tbody tr:hover td { background: var(--surface-2); }
 .tb-table tbody tr:focus-visible { outline: 2px solid var(--hl); outline-offset: -2px; }
 .tb-none { color: var(--text-3); }
-.tb-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 1.15rem; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--text-2); }
+.tb-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 1.15rem; border-top: 1px solid var(--line); color: var(--text-2); }
 .tb-pages { display: flex; gap: 0.5rem; }
 .tb-one dl { padding: 0 1.15rem; }
-.tb-one dl > div { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr); gap: 0.25rem 1.25rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); font-size: 0.8125rem; }
-.tb-one dt { color: var(--text-1); font-weight: 600; overflow-wrap: anywhere; }
-.tb-one dt small { display: block; color: var(--text-3); font-family: var(--mono); font-size: 0.6875rem; font-weight: 400; }
+.tb-one dl > div { display: grid; grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr); gap: 0.25rem 1.25rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.tb-one dt { color: var(--text-1); overflow-wrap: anywhere; }
+.tb-one dt small { display: block; color: var(--text-3); }
 .tb-one dd { margin: 0; display: flex; gap: 1rem; justify-content: space-between; align-items: flex-start; }
 .tb-value { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; color: var(--text-1); }
 @media (max-width: 900px) {
@@ -75,8 +73,6 @@
     .tb-bar { flex-direction: column; align-items: stretch; }
     .tb-bar select { max-width: none; width: 100%; }
     .tb-bar form, .tb-cond { flex-direction: column; align-items: stretch; }
-    .tb-bar .filter-input { font-size: 16px; min-height: 44px; }
-    .tb-dialog .term-btn { min-height: 44px; }
     .tb-foot { padding-bottom: calc(0.7rem + env(safe-area-inset-bottom)); }
     .tb-table td { max-width: 15rem; padding: 0.7rem 0.9rem; }
     .tb-one dl > div { grid-template-columns: minmax(0, 1fr); }
@@ -86,7 +82,7 @@
 #dbPanel .mg-domlist li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 #dbPanel .mg-domlist .mg-btnrow { margin: 0; flex-wrap: nowrap; }
 .db-backups { max-height: 22rem; overflow: auto; }
-.db-more { margin: 0.75rem 0; border: 1px solid var(--line); border-radius: var(--r); padding: 0 0.9rem; font-size: 0.8125rem; }
+.db-more { margin: 0.75rem 0; border: 1px solid var(--line); border-radius: var(--r); padding: 0 0.9rem; }
 .db-more summary { padding: 0.65rem 0; cursor: pointer; color: var(--text-1); }
 .db-more[open] { padding-bottom: 0.9rem; }
 .db-more .mg-f + .mg-f, .db-more .mg-hint { margin-top: 0.7rem; }
@@ -95,7 +91,7 @@
 
 @media (min-width: 901px) { .db-form { width: min(540px, calc(100vw - 2rem)); } }
 .db-form [hidden] { display: none !important; }
-.db-form .mg-warn { font-size: 0.8125rem; }
+
 .db-form [data-for] > .mg-warn + .mg-f { margin-top: 0.8rem; }
 .db-form select.filter-input { width: 100%; }
 .db-self { align-self: flex-start; }
@@ -109,8 +105,6 @@
     .db-where { grid-template-columns: minmax(0, 1fr); }
     .db-where-h { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
     .db-where-do { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
-    .db-where-do .term-btn { min-height: 44px; }
     #dbPanel .mg-domlist .mg-btnrow { flex-wrap: wrap; }
-    .db-form .filter-input { font-size: 16px; min-height: 44px; }
     .db-more summary { padding: 0.85rem 0; }
 }

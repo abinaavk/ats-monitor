@@ -1,0 +1,116 @@
+/* ═════════════════════════════════════════════════════════════════════════════════════════
+   THE RULES. Every size, weight and face of text, the height of everything that is pressed or filled in, and the line between
+   two rows are here and nowhere else. It is the last stylesheet of every page.
+
+   A new part of a page gets one of these kinds by its tag or its class. It never sets a font of its own: tests/test_look.py fails
+   when another stylesheet, a template or a script does, and tests/browser_look.py when a page shows a kind in another way.
+
+     kind            size  weight    what it is
+     title           24    strong    the name of the page, one each
+     figure          24    strong    the number a tile is about
+     section         18    strong    a part of a page, a dialog, a service
+     card            15    strong    a box inside a part
+     item            14    strong    the name of one thing in a list
+     text            14    normal    everything that is read; fields, links
+     press           14    medium    buttons, tabs, menus, labels of fields
+     note            13    normal    what explains or adds to something
+     caption         12    medium    names of columns and groups, badges, axes
+     code            13    normal    what is typed or copied, and logs: the only text in the second face
+   ═════════════════════════════════════════════════════════════════════════════════════════ */
+:root {
+    --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --normal: 400; --medium: 500; --strong: 600;
+    --t-title: 1.5rem; --t-section: 1.125rem; --t-card: 0.9375rem; --t-text: 0.875rem; --t-note: 0.8125rem; --t-caption: 0.75rem;
+    --t-field: var(--t-text);
+    --control: 2.25rem; --control-row: 1.875rem;        /* what is pressed or filled in; the same inside a row */
+    --row: 1px solid var(--line);                        /* between two rows */
+}
+@media (max-width: 900px) { :root { --t-title: 1.25rem; } }
+@media (max-width: 900px), (pointer: coarse) { :root { --t-field: 1rem; --control: 2.75rem; --control-row: 2.75rem; } }          /* a finger: 44px, so that a thumb hits it, and 16px, so that the phone does not zoom into the field */
+
+/* ── text ── */
+body { font: var(--normal) var(--t-text)/1.5 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+button, input, select, textarea, optgroup, option { font: inherit; letter-spacing: inherit; text-transform: none; }
+b, strong { font-weight: var(--strong); }
+em, i, dfn, cite { font-style: normal; }
+
+/* ── title, figure ── */
+h1, .page-title { font-size: var(--t-title); font-weight: var(--strong); line-height: 1.2; letter-spacing: -0.02em; }
+.vw-kpi-v, .ai-usage-n, .ai-tok-n, .st-stat b { font-size: var(--t-title); font-weight: var(--strong); line-height: 1.15; letter-spacing: -0.02em; }
+
+.login-headline { font-size: clamp(1.5rem, 3.2vw, 2.75rem); font-weight: var(--strong); letter-spacing: -0.03em; line-height: 1.08; }          /* the one line beside the sign-in */
+
+/* ── section ── */
+h2, .mg-live-v, .vw-spark-v, .mg-sum dd, .version-now, .ai-stat b, .ai-sel-n, .mg-op-stats b, .vs-num b, .st-avatar { font-size: var(--t-section); font-weight: var(--strong); line-height: 1.3; letter-spacing: -0.01em; }
+
+/* ── card ── */
+h3, legend, .vw-h, .dk-dhead h2, .mg-config-res-h, .mg-hook-title, .term-overlay-title, .brand-name, .vw-empty b { font-size: var(--t-card); font-weight: var(--strong); line-height: 1.4; letter-spacing: -0.005em; }
+
+/* ── item ── */
+h4, h5, .mg-name, .vw-name, .vw-namebtn, .ai-title, .ai-top-name, .vs-name b, .gh-name, .fd-row b, .mg-rtc-t, .bv-head > b, .mg-cmsg p { font-size: var(--t-text); font-weight: var(--strong); line-height: 1.4; letter-spacing: 0; }
+
+/* ── press: what is pressed, and the label of what is filled in ── */
+.term-btn, .dk-primary, .dk-danger, .login-btn, .logout-btn, .theme-btn, .theme-opt, .nav-link, .nav-find, .fd-tile b, .fd-starts b, .vw-seg-b, .vw-chip, .dk-chip, .mg-ptab, .mg-more-item, .dk-menu button,
+.mg-stepper li > *, .st-back, .skip, details > summary:not(.vw-ev), label, .mg-lbl, .mg-f > label, .term-keys button, .mg-seg span, .mg-sl-btn, .dk-form-actions button { font-size: var(--t-text); font-weight: var(--medium); line-height: 1.35; letter-spacing: 0; text-transform: none; }
+.st-nav .term-btn span, .term-btn > *, .theme-btn > * { font-weight: inherit; }
+.mg-link, .vw-namebtn.vw-inline, .vw-seg-b b, .vw-chip b, .dk-chip b, .dk-count { font-size: inherit; font-weight: inherit; letter-spacing: inherit; }
+/* a choice is read like text */
+label:has(> input:is([type=checkbox], [type=radio])), .toggle-label, .mg-switch, .mg-ccheck, .ai-pick, .mg-switch span { font-weight: var(--normal); }
+
+/* ── fields ── */
+input, select, textarea, .filter-input { font-family: var(--sans); font-size: var(--t-field); font-weight: var(--normal); line-height: 1.4; letter-spacing: 0; }
+
+/* ── note ── */
+small, .page-sub, .login-sub, .login-foot, .login-error, .cn-note, .cn-hint, .cn-error, .st-muted, .vw-muted, .mg-muted, .srv-muted, .st-note, .st-summary, .st-target, .st-moved, .srv-hint, .srv-note, .srv-role, .srv-detail, .fleet-note, .fleet-why, .fleet-why-update, .mg-hint, .mg-bkhint, .mg-sub, .mg-results, .mg-totals,
+.mg-dom-prev, .mg-fstate, .mg-jnote, .mg-lead, .mg-opnote, .mg-logfoot, .mg-rtc-d, .mg-rtc-why, .mg-ferr, .mg-live-s, .mg-def, .mg-opt, .dk-opt, .dk-sub, .dk-form-err, .mg-form-err, .acc-warn, .acc-error, .bv-sum, .lb-facts, .gh-desc, .gh-meta, .bg-fact, .bg-next,
+.vw-kpi-s, .vw-logmeta, .vw-port, .vw-srv-m, .vw-srv-f, .vw-disk-top, .vw-ev-t, .vw-ev-s, .vw-ev-m, .vw-ev-d, .vw-check-d, .ov-status-h p, .ov-net li, .fresh, .term-target, .term-status, .term-hint, .ai-meta, .ai-sub, .ai-last, .ai-when, .ai-note, .ai-usage-note, .ai-ctx, .ai-models, .ai-split,
+.ai-sel, .ai-tool-row, .db-where, .tb-foot, .fl-note, .fl-foot, .st-audit time, .fleet-events time, .mg-meter-v, .st-nav .term-btn small, .st-nomatch, .term-overlay-sub, .dk-count, #activeServerStatus { font-size: var(--t-note); font-weight: var(--normal); line-height: 1.45; letter-spacing: 0; text-transform: none; }
+dt { font-size: var(--t-note); font-weight: var(--normal); line-height: 1.5; letter-spacing: 0; text-transform: none; }
+
+/* ── caption ── */
+th, .mg-th, .nav-group, .st-group-title, .mg-ptab-group, .vw-day, .ai-day, .sec-label, .vw-kpi-l, .vw-spark-l, .dk-st-l, .ai-stat-l, .ai-usage-h, .mg-sum dt, .mg-logbar, .mg-diff-g .k, .server-picker label, .fd h2,
+.mg-bktable td::before, .mg-evtable td::before, .mg-cftable td::before, .fleet-table td::before, .mg-row > td::before { font-family: var(--sans); font-size: var(--t-caption); font-weight: var(--medium); line-height: 1.4; letter-spacing: 0.02em; text-transform: none; }
+.srv-badge, .srv-chip, .st-badge, .vw-badge, .vw-tag, .nav-badge, .mg-flag, .mg-rt, .mg-auto, .mg-loc, .mg-sw, .mg-copies, .ai-tool, .ai-ats, .ai-cut-tag, .ai-delta, .ai-chart-axis, .vs-axis, .vs-grid, .vs-tip, .fold-btn b, .tb-btn, .nav-find kbd,
+.ov-spark small, .vw-disk small, .vw-spark-v small, .cmp-web, .cmp-img, .mg-unit, .mg-range, .mg-tick, .vw-ll-l, .st-policy article.is-current::after { font-family: var(--sans); font-size: var(--t-caption); font-weight: var(--medium); line-height: 1.35; letter-spacing: 0; text-transform: none; }
+
+/* ── code ── */
+code, pre, kbd, samp, .mg-mono, .vw-mono, .srv-mono, .mg-pre, .dk-pre, .vw-log, .log-viewer, .mg-joblog, .mv-lines, .acc-secret, .ai-acc-args, .ai-acc-code, .mg-cfe-text, .mg-env-k, .mg-env-v, .pr textarea, .paste textarea, .vw-ll { font-family: var(--mono); font-size: var(--t-note); font-weight: var(--normal); line-height: 1.55; letter-spacing: 0; }
+.vw-log .vw-empty, .nav-find kbd { font-family: var(--sans); }
+@media (max-width: 900px), (pointer: coarse) { .mg-env-k, .mg-env-v, .mg-cfe-text, .pr textarea, .paste textarea { font-size: var(--t-field); } }
+
+/* ── tables: what is in them is text, one size ── */
+td { font-size: var(--t-note); font-weight: var(--normal); line-height: 1.45; }
+.mg-st, .mg-dep, .dk-badge { font-size: var(--t-note); font-weight: var(--normal); line-height: 1.45; }
+td b, td .mg-dom, td .vw-muted, td .mg-muted, td .mg-link, td .st-link { font-size: inherit; }
+
+/* ── signs: no text, so they have sizes of their own ── */
+.mg-th i, .tb-table th i, .theme-opt.active::after { font-size: 0.5rem; }
+#stMessage::after { font-size: 1.25rem; }
+.gh-code { font: var(--strong) 2rem/1.3 var(--mono); letter-spacing: 0.14em; }
+@media (max-width: 900px) { .term-toolbar .term-status { font-size: 0; } }          /* its dot is enough there; the word stays for a screen reader */
+
+/* ═════════ what is pressed, what is filled in ═════════ */
+.term-btn, .dk-primary, .dk-danger, .login-btn, .logout-btn, .theme-btn, .mg-more-item, .dk-form-actions button { min-height: var(--control); padding: 0 14px; border-radius: var(--r-sm); }
+a.term-btn, label.term-btn, summary.term-btn { display: inline-flex; align-items: center; justify-content: center; }
+.term-btn.term-btn-sq { min-width: var(--control); padding: 0 8px; }
+input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, .filter-input { min-height: var(--control); padding: 0 12px; border: 1px solid var(--line-3); border-radius: var(--r-sm); background: var(--surface); color: var(--text-1); }
+textarea, textarea.filter-input { min-height: 5.5rem; padding: 8px 12px; border: 1px solid var(--line-3); border-radius: var(--r-sm); background: var(--surface); color: var(--text-1); }
+select { padding-right: 8px; }
+:is(input, select, textarea):focus { border-color: var(--hl); }
+.vw-chip, .dk-chip, .vw-seg-b { min-height: var(--control-row); padding: 0 12px; border-radius: var(--r-sm); }
+.vw-seg { border-radius: var(--r); }
+input.secret { -webkit-text-security: disc; }          /* secret.js */
+/* inside a row they are as high as the row allows */
+:is(.srv-mini, .mg-table .term-btn, .ov-issues .term-btn, .mg-job-pill .term-btn, .mg-bkact .term-btn, .mg-env .term-btn, .st-row .term-btn, .st-mini, .vw-ev .term-btn, .ai-row .term-btn, .ai-acts .term-btn, .dk-card .term-btn, .srv-cmd .term-btn) { min-height: var(--control-row); padding: 0 12px; }
+summary { min-height: var(--control); }
+/* what opens to show more: the same mark before it everywhere. Those that are a button, a row or a menu look like one instead. */
+details > summary:not(.term-btn, .vw-ev, .as-button) { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; color: var(--text-2); }
+details > summary:not(.term-btn, .vw-ev, .as-button)::-webkit-details-marker { display: none; }
+details > summary:not(.term-btn, .vw-ev, .as-button)::before { content: ''; flex: none; width: 6px; height: 6px; margin: 0 2px; border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(-45deg); }
+details[open] > summary:not(.term-btn, .vw-ev, .as-button)::before { transform: rotate(45deg) translate(-1px, -1px); }
+details > summary:hover { color: var(--text-1); }
+
+/* ═════════ a line between two rows ═════════ */
+.mg-table tbody tr + tr > td, .vw-table tbody tr + tr > td, .fleet-table tbody tr + tr > td, .mg-mini tbody tr + tr > td, .data-table tbody tr + tr > td, .tb-table tbody tr + tr > td, .int-ai tbody tr + tr > td { border-top: var(--row); }
+.vw-events > * + *, .vw-list:not(#ov-services) > * + *, .ov-issues > li + li, .vw-panel > .vw-check + .vw-check, .ai-list > * + *, .st-list > * + *, .mg-domlist > li + li, .rows > * + * { border-top: var(--row); }

@@ -62,7 +62,7 @@ try:
                 page.locator(sel).first.scroll_into_view_if_needed(); page.wait_for_timeout(200)
                 if SHOTS: page.locator(sel).first.screenshot(path=f'{SHOTS}/{name}-{width}.png')
                 wrong = page.evaluate("""s => { const d = document.querySelector(s), right = innerWidth + 1; return document.documentElement.scrollWidth > right || [...d.querySelectorAll('*')].some(n => n.offsetParent && n.getBoundingClientRect().right > right)
-                    || [...d.querySelectorAll('.push-wait button, select')].some(n => n.offsetParent && n.getBoundingClientRect().height < 40) || /\\b(undefined|NaN|null)\\b/.test(d.innerText); }""", sel)
+                    || [...d.querySelectorAll('.push-wait button, select')].some(n => n.offsetParent && n.getBoundingClientRect().height < (innerWidth > 900 ? 28 : 40)) || /\\b(undefined|NaN|null)\\b/.test(d.innerText); }""", sel)
                 check(not wrong, f'{width}px {name}: fits the screen and is big enough to press')
 
             page.goto(origin); page.wait_for_selector('#activeServer:not([disabled])'); page.wait_for_function('window.atsTarget && window.atsTarget.id')

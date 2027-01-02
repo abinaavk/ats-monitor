@@ -25,7 +25,7 @@ def check(ok, label):
 
 def shot(page, name):
     if pictures:
-        page.locator('#st-balance').screenshot(path=str(pictures / (name + '.png')))
+        page.locator('#st-copies').screenshot(path=str(pictures / (name + '.png')))
 
 
 monitor = copies._store(); moves._store()
@@ -66,7 +66,7 @@ try:
         page.on('dialog', lambda d: (asked.append(d.message), d.accept()))
         login = ctx.request.get(origin + '/login'); csrf = re.search(r'name="csrf_token" value="([^"]+)"', login.text())[1]
         assert ctx.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
-        page.goto(origin + '/#settings/balance'); page.locator('#lcAdd').wait_for(state='visible')
+        page.goto(origin + '/#settings/copies'); page.locator('#lcAdd').wait_for(state='visible')
         again = lambda: (page.evaluate('atsCopies.load()'), page.wait_for_timeout(500))
         card = page.locator('#lcList article')
         check(page.locator('#lcList').inner_text() == 'No site has a live copy yet.', 'the page says that there is no live copy yet')

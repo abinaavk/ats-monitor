@@ -205,8 +205,7 @@ function aiDay(s) {
     const days = Math.floor((start - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
     if (days <= 0) return 'Today';
     if (days === 1) return 'Yesterday';
-    if (days < 7) return d.toLocaleDateString('en-GB', { weekday: 'long' });
-    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    return days < 7 ? atsWhen.weekday(d) : atsWhen.date(d);
 }
 
 // ── token use ──────────────────────────────────────────────
@@ -255,8 +254,8 @@ function aiBars(hist, range) {
             const m = new Date(now.getFullYear(), now.getMonth() - i, 1);
             const key = aiDayKey(m).slice(0, 7);
             const sum = aiPeriodSum(hist, key + '-01', aiDayKey(new Date(m.getFullYear(), m.getMonth() + 1, 0)));
-            bars.push(Object.assign(sum, { label: m.toLocaleDateString('en-GB', { month: 'narrow' }),
-                title: m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) + (i === 0 ? ' so far' : ''), now: i === 0, tick: true }));
+            bars.push(Object.assign(sum, { label: atsWhen.short(m)[0],
+                title: atsWhen.month(m) + (i === 0 ? ' so far' : ''), now: i === 0, tick: true }));
         }
         return bars;
     }
@@ -264,9 +263,9 @@ function aiBars(hist, range) {
     for (let i = n - 1; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
         const sum = aiPeriodSum(hist, aiDayKey(d), aiDayKey(d));
-        const label = n <= 7 ? d.toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2) : String(d.getDate());
+        const label = n <= 7 ? atsWhen.weekday(d).slice(0, 2) : String(d.getDate());
         bars.push(Object.assign(sum, { label, now: i === 0, tick: n <= 7 || i % 5 === 0,
-            title: i === 0 ? 'Today' : i === 1 ? 'Yesterday' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) }));
+            title: i === 0 ? 'Today' : i === 1 ? 'Yesterday' : atsWhen.day(d) }));
     }
     return bars;
 }
@@ -337,7 +336,7 @@ function renderAiUsage() {
     // the two money tiles: estimated cost when ATS prices it, else tokens (an older ATS, or only unpriced models)
     const day = aiPeriodSum(hist, today, today);
     const priced = month.cost > 0 || day.cost > 0;
-    const monthName = now.toLocaleDateString('en-GB', { month: 'long' });
+    const monthName = atsWhen.month(now);
     vwSet('aiTokToday', esc(aiTok(day.total)));
     vwSet('aiTokTodaySub', esc(priced ? `tokens · ${aiMoney(day.cost)} at API prices` : 'tokens, cache included'));
     vwSet('aiTokMonth', esc(aiTok(month.total)));
@@ -717,7 +716,7 @@ function aiAlertPaint() {
     btn.disabled = !supported || denied;
     btn.textContent = aiAlert.on ? 'Turn off' : 'Turn on';
     btn.setAttribute('aria-pressed', String(aiAlert.on));
-    if (state) state.textContent = !supported ? 'This browser cannot show notifications. On an iPhone, install the app first (Settings, App), then turn this on there.'
+    if (state) state.textContent = !supported ? 'This browser cannot show notifications. On an iPhone, install the app first (Settings, This device), then turn this on there.'
         : denied ? 'Notifications are blocked for this site in the browser settings. Allow them there, then come back.'
         : aiAlert.on ? 'On for this device: you get a notification when an AI session finishes its work or waits for your reply, while the Monitor is open here (also in the background).'
         : 'Get a notification on this device when an AI session finishes its work or waits for your reply, while the Monitor is open here (also in the background).';

@@ -25,34 +25,31 @@
             mask-image: linear-gradient(180deg, transparent, #000 40%, transparent);
 }
 .login-aside > * { position: relative; }
-.login-headline { font-size: clamp(1.75rem, 3.2vw, 2.75rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.08; max-width: 14ch; }
+.login-headline { max-width: 14ch; }
 .login-headline span { color: var(--text-3); }
-.login-foot { font-family: var(--mono); font-size: 0.75rem; color: var(--text-3); display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.login-foot { color: var(--text-3); display: flex; gap: 1.5rem; flex-wrap: wrap; }
 .login-main { display: flex; align-items: center; justify-content: center; padding: 2rem; }
 .login-card { width: 100%; max-width: 340px; animation: rise 0.4s var(--ease) both; }
-.login-card h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
-.login-sub { font-size: 0.875rem; color: var(--text-3); margin: 0.35rem 0 1.75rem; }
-.login-label { display: block; font-family: var(--mono); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin-bottom: 0.45rem; }
+.login-sub { color: var(--text-3); margin: 0.35rem 0 1.75rem; }
+.login-label { display: block; color: var(--text-2); margin-bottom: 0.45rem; }
 .login-input {
-    width: 100%; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r);
-    color: var(--text-1); font-family: var(--mono); font-size: 0.9375rem; padding: 0.7rem 0.8rem; outline: none;
+    width: 100%; outline: none;
     transition: border-color 0.15s, box-shadow 0.15s; margin-bottom: 1rem;
 }
 .login-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .login-btn {
-    width: 100%; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--r);
-    font-size: 0.875rem; font-weight: 600; padding: 0.75rem; cursor: pointer; transition: filter 0.15s, transform 0.1s;
+    width: 100%; background: var(--accent); color: var(--accent-ink); border: 0;
+    cursor: pointer; transition: filter 0.15s, transform 0.1s;
 }
 .login-btn:hover { filter: brightness(1.08); }
 .login-btn:active { transform: translateY(1px); }
 .login-error {
     margin-top: 1rem; padding: 0.6rem 0.75rem; border: 1px solid var(--bad); background: var(--bad-soft);
-    color: var(--bad); font-size: 0.8125rem; border-radius: var(--r);
+    color: var(--bad); border-radius: var(--r);
 }
 @media (max-width: 800px) {
     .login-wrap { grid-template-columns: 1fr; }
     .login-aside { border-right: 0; border-bottom: 1px solid var(--line); padding: 1.5rem; gap: 2rem; }
-    .login-headline { font-size: 1.5rem; }
     .login-foot { display: none; }
 }
 </style>
@@ -62,6 +59,7 @@
 <meta name="apple-mobile-web-app-title" content="ATS Monitor">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="/static/css/pwa.css">
+<link rel="stylesheet" href="/static/css/rules.css">
 <script src="/static/js/pwa.js" defer></script>
 </head>
 <body>

@@ -14,7 +14,7 @@
             body: body ? JSON.stringify(body) : undefined});
         const data = await r.json().catch(() => ({}));
         if (r.status === 401) { window.atsToLogin?.(); throw new Error('Sign in again to continue.'); }
-        if (!r.ok || data.ok === false) throw new Error(data.error || `Request failed (HTTP ${r.status})`);
+        if (!r.ok || data.ok === false) throw Object.assign(new Error(data.error || `Request failed (HTTP ${r.status})`), { code: data.code });
         return data.data;
     }
     const button = (text, work, cls = '') => {
@@ -96,7 +96,7 @@
             const d = el('details', 'lb-log'); d.dataset.id = m.id;
             d.append(el('summary', '', 'Recent activity'));
             const l = el('ul');
-            for (const x of m.log) l.append(el('li', x.level === 'warn' ? 'lb-warn' : '', `${new Date(x.at * 1000).toLocaleString()} · ${x.text}`));
+            for (const x of m.log) l.append(el('li', x.level === 'warn' ? 'lb-warn' : '', `${atsWhen.full(x.at)} · ${x.text}`));
             d.append(l); box.append(d);
         }
         return box;
@@ -107,7 +107,7 @@
         if (!box) return;
         let data;
         try { data = await call('moves'); }
-        catch (e) { drawn = ''; $('mvAdd').hidden = true; box.replaceChildren(el('p', 'st-muted', e.message)); return; }
+        catch (e) { drawn = ''; $('mvAdd').hidden = true; const none = window.atsControl.missing(e); window.atsControl.show('move', none, 'Moving a site to another server needs', ['mvList']); if (none) { clearInterval(timer); timer = null; } else box.replaceChildren(el('p', 'st-muted', e.message)); return; }
         const known = JSON.stringify(servers);
         servers = data.servers;
         $('mvIdle').hidden = data.working;

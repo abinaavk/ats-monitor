@@ -86,31 +86,9 @@ function fmtBytes(n) {
     return (i === 0 || v >= 100 ? Math.round(v) : v.toFixed(1)) + ' ' + u[i];
 }
 function fmtMem(mb) { if (mb == null || mb === '' || !Number.isFinite(+mb)) return '—'; mb = +mb; return mb >= 1024 && mb % 1024 === 0 ? (mb / 1024) + ' GB' : mb + ' MB'; }
-// ATS's database stamps rows with SQLite CURRENT_TIMESTAMP: UTC, written without a zone ("2026-12-10 09:30:00"). A browser reads a
-// zoneless time as LOCAL time, so in India every deploy looked 5 h 30 min older than it was (and the Overview, which already read
-// it as UTC, disagreed with this page). Times with a zone (the Monitor's jobs: "...+00:00") are read as they are.
-function tsOf(value) {
-    if (value == null || value === '') return NaN;
-    if (typeof value === 'number') return value < 1e11 ? value * 1000 : value;          // epoch seconds or milliseconds
-    const text = String(value).trim();
-    const sqlite = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text) && text.includes(' ');
-    return new Date(sqlite ? text.replace(' ', 'T') + 'Z' : text).getTime();
-}
-function fmtAgo(iso) {
-    if (!iso) return 'never';
-    const t = tsOf(iso);
-    if (isNaN(t)) return String(iso);
-    const s = Math.max(0, Math.round((Date.now() - t) / 1000));
-    if (s < 45) return 'just now';
-    if (s < 3600) return Math.round(s / 60) + 'm ago';
-    if (s < 86400) return Math.round(s / 3600) + 'h ago';
-    if (s < 86400 * 30) return Math.round(s / 86400) + 'd ago';
-    return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-function fmtDate(iso) {
-    const d = new Date(tsOf(iso));
-    return isNaN(d) ? String(iso || '—') : d.toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
+// Times are written by when.js, which also knows that ATS's database stamps its rows in UTC without saying so.
+const tsOf = value => { const d = atsWhen.read(value); return d ? d.getTime() : NaN; };
+const fmtAgo = atsWhen.ago, fmtDate = atsWhen.full;
 function fmtUptime(s) {
     s = Math.max(0, Math.round(s || 0));
     const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
@@ -120,7 +98,7 @@ function fmtDur(s) { return s == null ? '' : s >= 60 ? Math.floor(s / 60) + 'm '
 function repoShort(url) {
     return String(url || '').replace(/^ats-app:/, 'App store: ').replace(/^https?:\/\/(?:[^@/]*@)?/, '').replace(/^git@([^:]+):/, '$1/').replace(/\.git$/, '');
 }
-const RT = { python: 'Python', node: 'Node', static: 'Static site', docker: 'Docker', compose: 'Docker Compose' };
+const RT = { python: 'Python', node: 'Node', static: 'Static site', docker: 'Docker', compose: 'Docker Compose', next: 'Next.js' };
 const rtBadge = r => `<span class="mg-rt">${esc(RT[r] || r || '—')}</span>`;
 
 function stInfo(s) {
@@ -204,7 +182,7 @@ function confirmDlg({ title, body, confirm = 'Confirm', danger = false, type = n
             <div class="mg-cbody">
                 <div class="mg-cmsg">${body || ''}</div>
                 ${checks.map(c => `<label class="toggle-label mg-ccheck"><input type="checkbox" data-check="${esc(c.id)}"${c.checked ? ' checked' : ''}><span>${esc(c.label)}</span></label>`).join('')}
-                ${fields.map((f, i) => `<div class="mg-f"><label for="mgcf-${i}">${esc(f.label)}</label><input class="filter-input" id="mgcf-${i}"${f.type === 'password' ? ' type="password"' : ''} data-field="${esc(f.id)}" value="${esc(f.value || '')}" spellcheck="false" autocapitalize="off" autocomplete="off"${f.inputmode ? ` inputmode="${f.inputmode}"` : ''}${i === 0 ? ' autofocus' : ''}></div>`).join('')}
+                ${fields.map((f, i) => `<div class="mg-f"><label for="mgcf-${i}">${esc(f.label)}</label><input class="filter-input${f.type === 'password' ? ' secret' : ''}" id="mgcf-${i}" ${ATS_SECRET} data-field="${esc(f.id)}" value="${esc(f.value || '')}"${f.inputmode ? ` inputmode="${f.inputmode}"` : ''}${i === 0 ? ' autofocus' : ''}></div>`).join('')}
                 <p class="mg-form-err" id="mgConfirmErr" role="alert" hidden></p>
                 ${type ? `<label class="mg-ctype" for="mgConfirmType">Type <b>${esc(type)}</b> to confirm</label>
                 <input class="filter-input" id="mgConfirmType" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="mgConfirmTitle" autofocus>` : ''}
@@ -338,7 +316,7 @@ function renderJobStrip() {
 // ═══════════════════════════════════════════════════════════
 //   SERVICE LIST
 // ═══════════════════════════════════════════════════════════
-const COLS = [['status', 'Status'], ['name', 'Service'], ['runtime', 'Runtime'], ['domain', 'Domain'], ['port', 'Port'], ['usage', 'Use of limits'], ['dep', 'Last deploy'], ['auto', 'Updates']];
+const COLS = [['status', 'Status'], ['name', 'Service'], ['runtime', 'Runtime'], ['domain', 'Domain'], ['port', 'Port'], ['usage', 'CPU and memory'], ['dep', 'Last deploy'], ['auto', 'Updates']];
 const ST_ORDER = { failed: 0, activating: 1, active: 2, inactive: 3, unknown: 4 };
 
 function sortVal(s, k) {
@@ -382,10 +360,9 @@ function usageCell(s) {
     const tone = p => p >= 90 ? 'bad' : p >= 75 ? 'warn' : '';
     const detail = `CPU ${(Math.round((u.cpu || 0) * 10) / 10)}% of its ${s.cpu_quota}% limit · memory ${Math.round(u.ram_mb || 0)} of ${fmtMem(s.max_memory_mb)}` +
         (u.at ? ` · sampled ${fmtAgo(u.at)}` : '');
-    // One compact meter (CPU over memory, each against the service's own limit); the figures are in the tooltip.
-    return `<div class="mg-meter" role="img" aria-label="${esc(detail)}" title="${esc(detail)}">
-        <span class="mg-meter-bars"><i class="${tone(cpuPct)}" style="--w:${cpuPct.toFixed(1)}%"></i><i class="${tone(memPct)}" style="--w:${memPct.toFixed(1)}%"></i></span>
-        <span class="mg-meter-v num">${Math.round(Math.max(cpuPct, memPct))}%</span></div>`;
+    // Both against the service's own limit, with their figures: a bar alone does not say what it is.
+    const line = (pct, text) => `<i class="${tone(pct)}" style="--w:${pct.toFixed(1)}%"></i><span class="mg-meter-v num">${text}</span>`;
+    return `<div class="mg-meter" role="img" aria-label="${esc(detail)}" title="${esc(detail)}">${line(cpuPct, `${Math.round((u.cpu || 0) * 10) / 10}% CPU`)}${line(memPct, `${Math.round(u.ram_mb || 0)} of ${fmtMem(s.max_memory_mb)}`)}</div>`;
 }
 
 function renderSummary() {
@@ -403,7 +380,7 @@ function lastDeployCell(s) {
     const d = s.last_deploy;
     if (!d) return '<span class="mg-muted">never</span>';
     const cls = d.status === 'success' ? 'ok' : d.status === 'failed' ? 'bad' : 'warn';
-    return `<span class="mg-dep ${cls}" title="${esc(d.status + (d.duration_seconds != null ? ', took ' + fmtDur(d.duration_seconds) : '') + ', ' + fmtDate(d.timestamp))}">${esc(fmtAgo(d.timestamp))}</span>`;
+    return `<span class="mg-dep ${cls}" title="${esc(d.status + (d.duration_seconds != null ? ', took ' + fmtDur(d.duration_seconds) : '') + ', ' + fmtDate(d.timestamp))}">${esc(fmtAgo(d.timestamp))}</span><span class="mg-sub">${esc([d.status === 'success' ? '' : d.status, d.duration_seconds != null ? 'took ' + fmtDur(d.duration_seconds) : ''].filter(Boolean).join(', '))}</span>`;
 }
 
 const copiesOf = name => mg.all.filter(s => s.test_copy_of === name).length;
@@ -413,7 +390,7 @@ function rowHtml(s) {
     const link = s.domain ? `<a href="https://${esc(s.domain)}" target="_blank" rel="noopener noreferrer" class="mg-dom" title="Open ${esc(s.domain)}">${esc(s.domain)}</a>` : '<span class="mg-muted">none</span>';
     return `<tr class="mg-row${needsAttention(s) ? ' mg-attention' : ''}" data-name="${esc(s.name)}">
         <td class="c-status" data-label="Status">${stHtml(s)}</td>
-        <td class="c-name" data-label="Service"><button class="mg-name" data-open="${esc(s.name)}" aria-label="Open ${esc(s.name)}">${esc(s.name)}</button><span class="mg-sub">${esc(repoShort(s.repo_url))} · ${esc(s.branch)}</span>${copiesChip(s)}</td>
+        <td class="c-name" data-label="Service"><button class="mg-name" data-open="${esc(s.name)}" aria-label="Open ${esc(s.name)}">${esc(s.name)}</button><span class="mg-sub">${esc(repoShort(s.repo_url).replace(/^github\.com\//, ''))} · ${esc(s.branch)}</span>${copiesChip(s)}</td>
         <td class="c-rt" data-label="Runtime">${rtBadge(s.runtime)}</td>
         <td class="c-dom" data-label="Domain">${link}</td>
         <td class="c-port" data-label="Port">${num(s.port)}</td>
@@ -885,7 +862,7 @@ function bindDomain(root, ns, current, onChange) {
 // -- environment variable editor (values masked unless revealed) --
 const envRow = (k, v, reveal) => `<div class="mg-env-row" role="group" aria-label="Environment variable">
     <input class="filter-input mg-env-k" aria-label="Name" placeholder="KEY" value="${esc(k)}" autocapitalize="off" autocomplete="off" spellcheck="false">
-    <input class="filter-input mg-env-v" type="${reveal ? 'text' : 'password'}" aria-label="Value" placeholder="value" value="${esc(v)}" autocomplete="new-password" data-1p-ignore data-lpignore="true" spellcheck="false">
+    <input class="filter-input mg-env-v${reveal ? '' : ' secret'}" ${ATS_SECRET} aria-label="Value" placeholder="value" value="${esc(v)}">
     <button type="button" class="term-btn mg-env-rm" data-env-rm aria-label="Remove variable">Remove</button></div>`;
 
 function envEditorHtml(ns, env) {
@@ -935,7 +912,7 @@ function bindEnv(root, ns, onChange) {
         }
     });
     box.addEventListener('change', e => {
-        if (e.target.matches('[data-env-reveal]')) qsa('.mg-env-v', box).forEach(i => { i.type = e.target.checked ? 'text' : 'password'; });
+        if (e.target.matches('[data-env-reveal]')) qsa('.mg-env-v', box).forEach(i => { i.classList.toggle('secret', !e.target.checked); });
     });
     box.addEventListener('input', () => onChange && onChange());
     sync();
@@ -1172,7 +1149,9 @@ async function requestClosePanel() {
     closeDlg($('mgPanel'));
 }
 $('mgPanel').addEventListener('cancel', e => { if (Object.values(P.dirty).some(Boolean)) { e.preventDefault(); requestClosePanel(); } });
-$('mgPanel').addEventListener('close', () => { clearPanelTimers(); P.gen++; P.name = null;
+$('mgPanel').addEventListener('close', () => {
+    if ($('mgPanel').open) return;          // another service was opened right after this one was closed: the browser says so only now
+    clearPanelTimers(); P.gen++; P.name = null;
     if (panelReturn?.fromList) {
         const row = qsa('.mg-row').find(r => r.dataset.name === panelReturn.name);
         const target = panelReturn.tab === 'overview' ? row?.querySelector('[data-open]') : row?.querySelector(`[data-service-tab="${panelReturn.tab}"]`);
@@ -1859,7 +1838,7 @@ async function loadLogs(manual) {
         : `<div class="log-empty">${L.grep ? 'No lines match the filter.' : 'This log is empty.'}</div>`;
     if (L.first || atEnd || L.follow) view.scrollTop = view.scrollHeight;
     L.first = false;
-    $('mgLogFoot').textContent = `${lines.length} lines shown${L.grep ? ' (filtered)' : ''} · file size ${fmtBytes(r.data.size_bytes)} · updated ${new Date().toLocaleTimeString('en-GB')}`;
+    $('mgLogFoot').textContent = `${lines.length} lines shown${L.grep ? ' (filtered)' : ''} · file size ${fmtBytes(r.data.size_bytes)} · updated ${atsWhen.time(new Date())}`;
     if (before && fresh) qs('.dk-chip.active', $('mgSrcs'))?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('mgLogClear').disabled = L.source === 'journal';
     $('mgLogClear').title = L.source === 'journal' ? 'The journal is managed by systemd and cannot be cleared here' : '';
@@ -2124,7 +2103,7 @@ function renderHook() {
                     : `<dd class="mg-copyrow"><code id="hkSecret">${P.hookReveal ? esc(s.secret) : mask}</code>
                     <span class="mg-secret-actions"><button class="term-btn" data-hk="reveal" aria-controls="hkSecret" aria-label="${P.hookReveal ? 'Hide' : 'Reveal'} webhook secret" aria-pressed="${!!P.hookReveal}">${P.hookReveal ? 'Hide' : 'Reveal'}</button><button class="term-btn" data-hk="copy-secret" aria-label="Copy webhook secret">Copy</button><button class="term-btn mg-del" data-hk="rotate">Rotate secret</button></span></dd>`}
                 ${s.mapped === undefined || s.mapped === null ? '' : `<dt>Central receiver</dt><dd>${s.mapped ? flag('ok', 'mapped') + ` <span class="mg-muted">${esc(s.mapped_repository || '')}</span>` : flag('bad', 'not mapped: deliveries are rejected')}</dd>`}
-                <dt>Listener</dt><dd>${flag(l.active ? 'ok' : 'bad', l.active ? 'active' : 'not running')} <span class="mg-muted">${esc(l.bind || '')}:${esc(l.port || '')}</span>${l.route_present === false ? ' ' + flag('warn', 'no Cloudflare route') : ''}</dd>
+                <dt>Listener</dt><dd>${flag(l.active ? 'ok' : 'bad', l.active ? 'active' : 'not running')} <span class="mg-muted">${esc(l.bind || '')}:${esc(l.port || '')}</span>${l.route_present === false && !ev.some(x => x.event !== 'test') ? ' ' + flag('warn', 'no Cloudflare route') : ''}</dd>
             </dl>
             ${s.mapped === false ? `<div class="mg-hook-warn" role="note"><b>Not connected to the webhook receiver yet.</b> GitHub deliveries for this service are rejected until it is mapped. Either open <b>Settings → Servers</b>, find this server's card and use <b>Add a webhook mapping</b> (it creates a new secret, shown once), or, to keep the secret above so an existing GitHub webhook needs no change, run on this server:
                 <span class="mg-copyrow"><code>sudo python3 app.py server map --from-service ${esc(P.name)}</code><button class="term-btn" data-hk="copy-map" aria-label="Copy the map command">Copy</button></span></div>` : ''}`;
@@ -3234,7 +3213,7 @@ async function loadCfBackups(d, f, area) {
     box.innerHTML = `<ul class="mg-cfe-list">${list.map(b => {
         const hosts = b.hostnames.length ? b.hostnames.slice(0, 4).map(esc).join(', ') + (b.hostnames.length > 4 ? ` +${b.hostnames.length - 4} more` : '') : 'no hostnames';
         const same = b.sha256 === f.sha256;
-        return `<li><div><b>${esc(new Date(b.at * 1000).toLocaleString())}</b>${same ? ' ' + flag('ok', 'same as current') : ''}<small>${hosts} · ${b.size} bytes</small></div><button class="term-btn" data-cf-restore="${esc(b.name)}" ${same ? 'disabled' : ''}>Restore</button></li>`;
+        return `<li><div><b>${esc(atsWhen.full(b.at))}</b>${same ? ' ' + flag('ok', 'same as current') : ''}<small>${hosts} · ${b.size} bytes</small></div><button class="term-btn" data-cf-restore="${esc(b.name)}" ${same ? 'disabled' : ''}>Restore</button></li>`;
     }).join('')}</ul>`;
     box.querySelectorAll('[data-cf-restore]').forEach(btn => btn.addEventListener('click', async () => {
         const unsaved = area.value !== f.content;
@@ -3295,7 +3274,7 @@ $('mgSettings').addEventListener('click', async e => {
 });
 
 // Operations uses the existing service dialog, job transport and confirmation UI.
-const opTime = n => n ? new Date(n * 1000).toLocaleString() : '—';
+const opTime = atsWhen.full;
 const opEmpty = text => `<p class="mg-muted">${esc(text)}</p>`;
 function collectorHtml(c) {
     c = c || { at: null, stale: true, errors: [] };

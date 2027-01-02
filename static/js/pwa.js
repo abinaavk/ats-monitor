@@ -1,4 +1,4 @@
-// The service worker, and Settings → App: install ATS Monitor on this device, or see that it is installed.
+// The service worker, and Settings → This device: install ATS Monitor on this device, or see that it is installed.
 (() => {
     'use strict';
     if ('serviceWorker' in navigator && window.isSecureContext) {
@@ -36,11 +36,11 @@
         steps.replaceChildren(...list.map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
         steps.hidden = !list.length;
         const nav = $('stAppNavState');
-        if (nav) nav.textContent = state === 'installed' ? 'Installed' : 'Install on this device';
+        if (nav) nav.textContent = state === 'installed' ? 'Theme. The app is installed' : 'Theme, and the app';
     }
 
     addEventListener('beforeinstallprompt', event => {
-        event.preventDefault();          // no browser banner: installing is offered in Settings → App
+        event.preventDefault();          // no browser banner: installing is offered in Settings → This device
         prompt = event;
         remember(false);                 // the browser only offers this when the app is not installed
         render();
