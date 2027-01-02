@@ -64,6 +64,9 @@ macOS, or `[Convert]::ToBase64String([IO.File]::ReadAllBytes("ats-monitor-releas
 job in `.github/workflows/android.yml` then uploads `ats-monitor-release-apk`; it can also be run by hand from the
 Actions tab. Without the secrets the job only leaves a notice.
 
+Every build also has the release APK without a signature (`ats-monitor-release-unsigned`). [PUBLISH.md](PUBLISH.md) says how to sign it and
+put it into Gaia Store.
+
 ## Layout
 
 - `core/`: Monitor address rules, the app API client, lock policy, navigation rules and what decides about alerts, with unit tests.

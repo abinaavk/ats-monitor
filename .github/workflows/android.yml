@@ -35,6 +35,20 @@ jobs:
         with:
           name: ats-monitor-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+      # The app as it is published, still without a signature: whoever has the key signs this file (android/PUBLISH.md).
+      - name: Unsigned release APK
+        run: |
+          gradle :app:assembleRelease
+          name="ats-monitor-$(sed -n 's/^versionName=//p' version.properties)-unsigned.apk"
+          mkdir -p "$RUNNER_TEMP/unsigned"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned/$name"
+          cd "$RUNNER_TEMP/unsigned"
+          sha256sum "$name" | tee "$name.sha256"
+          printf 'Unsigned release APK, to sign as `android/PUBLISH.md` says:\n\n```\n%s\n```\n' "$(cat "$name.sha256")" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ats-monitor-release-unsigned
+          path: ${{ runner.temp }}/unsigned/*
 
   release:
     # A release APK signed with the app's own key. It runs only on main (or by hand) and only once the four
