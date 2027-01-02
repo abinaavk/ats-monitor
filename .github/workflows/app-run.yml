@@ -16,9 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {n: a, img: 'system-images;android-34;google_apis;x86_64', gpu: '-gpu swiftshader_indirect -feature -Vulkan', web: '--disable-gpu'}
-          - {n: b, img: 'system-images;android-30;google_apis;x86_64', gpu: '-gpu swiftshader_indirect -feature -Vulkan', web: ''}
+          - {n: a, img: 'system-images;android-34;google_apis;x86_64', gpu: '-gpu swiftshader_indirect -feature -Vulkan', web: ''}
           - {n: c, img: 'system-images;android-34;google_apis;x86_64', gpu: '-gpu swangle_indirect', web: ''}
+          - {n: d, img: 'system-images;android-35;google_apis;x86_64', gpu: '-gpu swangle_indirect', web: ''}
     steps:
       - uses: actions/checkout@v4
         with: {path: app, ref: claude/android-release}
@@ -73,8 +73,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "${{ matrix.n }}", path: out, retention-days: 3}
+  old:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: ats-monitor, ref: main}
+      - uses: actions/checkout@v4
+        with: {repository: abinaavk/ats, path: ats, ref: main}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - working-directory: ats-monitor
+        run: |
+          mkdir -p ../out/shots; python -m pip install -q -r requirements.txt pyyaml prometheus_client requests websocket-client playwright==1.33.0
+          python -m playwright install --with-deps chromium > /dev/null 2>&1; export ATS_MODULE_DIR="$GITHUB_WORKSPACE/ats" PYTHONPATH=".:$GITHUB_WORKSPACE/ats:tests"
+          (STATE=normal WIDTHS=390 SHOTS=../out/shots timeout 500 python tests/browser_look.py > ../out/look.txt 2>&1 || true) &
+          (timeout 500 python tests/browser_layout.py > ../out/layout.txt 2>&1 || true) & wait
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: old, path: out, retention-days: 3}
   keep:
-    needs: phone
+    needs: [phone, old]
     if: always()
     runs-on: ubuntu-latest
     steps:

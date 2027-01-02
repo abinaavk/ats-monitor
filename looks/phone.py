@@ -21,6 +21,9 @@ def tap(what, kind=None, seconds=40):
                 a, b, c, d = map(int, re.findall(r'\d+', x['bounds'])); adb('shell', 'input', 'tap', str((a + c) // 2), str((b + d) // 2)); return True
         time.sleep(2)
     return False
+def version(): print('web view', re.findall(r'versionName=(\S+)', adb('shell', 'dumpsys', 'package', 'com.google.android.webview').stdout.decode())[:2], flush=True)
+import atexit
+atexit.register(lambda: open(f'{OUT}/logcat-all.txt', 'wb').write(adb('logcat', '-d').stdout[-400000:]))
 def see(what, label, seconds=60):
     global failed; end = time.time() + seconds; said = []
     while time.time() < end:
@@ -28,7 +31,7 @@ def see(what, label, seconds=60):
         if any(re.search(what, w) for w in said): print('PASS', label); return True
         time.sleep(2)
     failed += 1; print('FAIL', label, said[:60]); return False
-adb('logcat', '-c'); adb('shell', 'am', 'start', '-W', '-n', 'com.abinaavk.atsmonitor/.MainActivity')
+version(); adb('logcat', '-c'); adb('shell', 'am', 'start', '-W', '-n', 'com.abinaavk.atsmonitor/.MainActivity')
 see("Enter your Monitor's address", 'the app starts and asks for the address'); shot('address')
 tap('', 'EditText'); time.sleep(1); adb('shell', 'input', 'text', '10.0.2.2:8443'); adb('shell', 'input', 'keyevent', '111'); tap('Connect')
 see('Monitor password', 'it finds the Monitor over https'); shot('sign-in')
@@ -39,7 +42,13 @@ both = [x for x in nodes() if x['text'] == 'Sign in']; a, b, c, d = map(int, re.
 see('^Overview$', 'signed in: the Monitor shows', 120); time.sleep(8); shot('monitor')
 said = words(); print(said[:80])
 bars = said.count('More'); print('PASS' if bars == 1 else 'FAIL', f'one bar at the bottom ({bars} x More)'); failed += bars != 1
-tap('More'); time.sleep(3); shot('more'); see('App settings', 'More has the settings of the app'); tap('.*App settings.*'); time.sleep(3); shot('app-settings')
+tap('More')
+for wait in (1, 4, 8): time.sleep(wait); shot(f'more-{wait}')
+see('App settings', 'More has the settings of the app')
+for x in nodes():
+    if re.search('App settings|^Pages$|Find a page|^Close$|^Activity$', x['text'] or x['content-desc']): print('   at', x['bounds'], x['class'], (x['text'] or x['content-desc'])[:40])
+adb('shell', 'input', 'swipe', '540', '1500', '540', '1200', '300'); time.sleep(2); shot('more-moved')
+adb('shell', 'input', 'keyevent', '111'); time.sleep(2); tap('.*App settings.*'); time.sleep(3); shot('app-settings')
 see(r'ATS Monitor 1\.2\.0', 'the app says its version')
 log = adb('logcat', '-d').stdout.decode('utf-8', 'replace'); open(f'{OUT}/logcat.txt', 'w').write('\n'.join(l for l in log.splitlines() if re.search('atsmonitor|AndroidRuntime|chromium', l))[-60000:])
 crash = 'FATAL EXCEPTION' in log and 'com.abinaavk.atsmonitor' in log[log.index('FATAL EXCEPTION'):][:400]
