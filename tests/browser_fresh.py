@@ -7,7 +7,7 @@
 
     PYTHONPATH=<deps>:.:../ats:tests python3 tests/browser_fresh.py     (BROWSER_EXECUTABLE may select Chromium)
 """
-import copy, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+import copy, os, re, shutil, subprocess, sys, tempfile, threading, time, traceback, urllib.request
 from pathlib import Path
 from unittest.mock import patch
 from playwright.sync_api import sync_playwright
@@ -46,7 +46,7 @@ STILL = {'terminal', 'deploy', 'store', 'find', 'settings', 'settings-appearance
 def places(page):
     js = page.evaluate
     shut = lambda: js("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
-    tab = lambda name: (shut(), js(f"document.querySelector('.nav-link[data-tab={name}]').click()"))
+    tab = lambda name: (shut(), js(f"document.querySelector('.nav-link[data-tab={name}]:not(.active)')?.click()"))
     for name in ('overview', 'manage', 'ai', 'databases', 'docker'): yield name, lambda name=name: tab(name)
     for t in ('overview', 'config', 'hook', 'backups'): yield 'service-' + t, lambda t=t: (shut(), js("([n, t]) => openPanel(n, t)", ['community-hall-bookings', t]))
     for p in js("[...document.querySelectorAll('#actTabs [data-act-pane]')].map(b => b.dataset.actPane)"): yield 'activity-' + p, lambda p=p: (tab('activity'), js('p => vwShowActPane(p)', p))
@@ -101,7 +101,7 @@ def pressed(browser, origin, ids):
     # The list is being read when Stop is pressed: that answer says "Running" and arrives afterwards.
     page.evaluate("openPanel('community-hall-bookings')"); page.wait_for_selector('#mgActs [data-pa=stop]')
     state['slow'] = 1; page.evaluate('void fetchManage(true)'); page.wait_for_timeout(200)
-    page.click('#mgActs [data-pa=stop]'); page.locator('.mg-confirm[open] .dk-primary, .mg-confirm[open] .danger, .mg-confirm[open] [data-go]').last.click()
+    page.click('#mgActs [data-pa=stop]'); page.get_by_role('button', name='Stop service').click()
     page.wait_for_timeout(500)
     for route, said in state.pop('held', []): ok(route, {'services': said})
     soon(page, f"/Stopped/.test({row})", 'a service that was stopped says so in the list, though the list was being read at that moment')
@@ -179,14 +179,21 @@ def updating(browser, origin, fixture):
 
 # ── from one version of the Monitor to the next ────────────────────────────
 NEXT = '''import sys
+from pathlib import Path
+from unittest.mock import patch
 from werkzeug.serving import make_server
+from cluster_support import Store
+import servers_api
+root = Path(sys.argv[2])                                                     # the data of the test, as in test_servers.py
+patch.object(servers_api, 'Store', return_value=Store(root / 'primary.db')).start()
+patch('ats_server_cli.default_pairing_path', return_value=root / 'pairing' / 'pairing.json').start()
 import app
 print('ready', flush=True)
 make_server('127.0.0.1', int(sys.argv[1]), app.app, threaded=True).serve_forever()
 '''
 
 
-def next_version(number, port):
+def next_version(number, port, data):
     """The same Monitor as its next version: one script and one page changed. It takes over the port and the data, as an update does."""
     folder = Path(tempfile.mkdtemp(prefix='next-version-'))
     for entry in ROOT.iterdir():
@@ -195,7 +202,7 @@ def next_version(number, port):
     script = folder / 'static/js/main.js'; text = script.read_text(); assert 'Health of this server' in text
     script.write_text(text.replace('Health of this server', f'Version {number} of this page'))
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(folder), *(str(Path(p).resolve()) for p in os.environ.get('PYTHONPATH', '').split(os.pathsep) if p and Path(p).resolve() not in (ROOT, ROOT / 'tests'))]))
-    process = subprocess.Popen([sys.executable, '-c', NEXT, str(port)], cwd=folder, env=env, stdout=subprocess.PIPE, text=True)
+    process = subprocess.Popen([sys.executable, '-c', NEXT, str(port), str(data)], cwd=folder, env=env, stdout=subprocess.PIPE, text=True)
     assert process.stdout.readline().strip() == 'ready'
     for _ in range(100):
         try: urllib.request.urlopen(f'http://127.0.0.1:{port}/login', timeout=2).read(); break
@@ -203,7 +210,7 @@ def next_version(number, port):
     return process, folder
 
 
-def versions(browser, server, origin):
+def versions(browser, server, origin, data):
     port, left = server.server_port, []
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True); page = sign_in(ctx, origin); typing = ctx.new_page()          # with the service worker, as in the app
     page.goto(origin + '/'); page.wait_for_selector('#activeServer:not([disabled])')
@@ -213,7 +220,7 @@ def versions(browser, server, origin):
     process = None
     try:
         server.shutdown(); server.server_close()
-        process, folder = next_version(2, port); left.append(folder)
+        process, folder = next_version(2, port, data); left.append(folder)
         page.bring_to_front()
         soon(page, "/Version 2/.test(document.querySelector('#pageSub')?.textContent || '')", 'a page that is open moves to the new version by itself', 40)
         typing.bring_to_front()
@@ -221,7 +228,7 @@ def versions(browser, server, origin):
         check(typing.locator('#stDisplayName').input_value() == 'Half typed', 'and keeps what was typed')
         typing.click('#newVersionLoad'); typing.evaluate("document.querySelector('.nav-link[data-tab=overview]').click()")
         soon(typing, "/Version 2/.test(document.querySelector('#pageSub')?.textContent || '') && !document.querySelector('#newVersion').checkVisibility()", 'pressing it loads the new version')
-        process.terminate(); process.wait(20); process, folder = next_version(3, port); left.append(folder)
+        process.terminate(); process.wait(20); process, folder = next_version(3, port, data); left.append(folder)
         fresh = ctx.new_page(); fresh.goto(origin + '/')
         soon(fresh, "/Version 3/.test(document.querySelector('#pageSub')?.textContent || '')", 'and the one after that shows on the next ordinary load')
     finally:
@@ -241,9 +248,9 @@ try:
         options = {'headless': True, 'args': ['--no-sandbox']}
         if os.environ.get('BROWSER_EXECUTABLE'): options['executable_path'] = os.environ['BROWSER_EXECUTABLE']
         browser = p.chromium.launch(**options)
-        for step in (lambda: every_place(browser, origin, ids, True), lambda: pressed(browser, origin, ids), lambda: updating(browser, origin, fixture), lambda: versions(browser, server, origin)):
+        for step in (lambda: every_place(browser, origin, ids, True), lambda: pressed(browser, origin, ids), lambda: updating(browser, origin, fixture), lambda: versions(browser, server, origin, fixture.root)):
             try: step()
-            except Exception as error: check(False, f'stopped: {str(error).splitlines()[0][:300]} (line {error.__traceback__.tb_next.tb_lineno if error.__traceback__.tb_next else "?"})')
+            except Exception as error: check(False, f'stopped: {str(error).splitlines()[0][:300]} (line {[f.lineno for f in traceback.extract_tb(error.__traceback__) if f.filename == __file__][-1]})')
         browser.close()
 finally:
     with __import__('contextlib').suppress(Exception): server.shutdown()
