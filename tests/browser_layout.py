@@ -232,8 +232,11 @@ def everything(browser, width, height):
         if phone and (page.locator('#mgPTabs .mg-ptab:visible').count() > 3 or not page.locator(f'#mgt-{t}').is_visible()): wrong.append(t + ', the row of tabs')
         if not page.locator(f'#mgp-{t}').is_visible(): wrong.append(t)
     say(not wrong, f'and each opens {wrong}')
-    acts = page.evaluate("[...document.querySelectorAll('#mgActs > *')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.top), r.left >= 0 && r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1]; })")
-    say(len({top for top, _ in acts}) == 1 and all(ok for _, ok in acts), f'its buttons are one row, none cut {acts}')
+    for w in ((width, 320) if phone else (width,)):          # the smallest phone too
+        page.set_viewport_size({'width': w, 'height': height}); page.wait_for_timeout(150)
+        acts = page.evaluate("[...document.querySelectorAll('#mgActs > *')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.top), r.left >= 0 && r.right <= innerWidth && b.scrollWidth <= b.clientWidth + 1]; })")
+        say(len({top for top, _ in acts}) == 1 and all(ok for _, ok in acts), f'its buttons are one row at {w}, none cut {acts}')
+    page.set_viewport_size({'width': width, 'height': height})
     page.locator('#mgActs .mg-more > summary').click(); say(page.locator('#mgActs [data-pa=redeploy]').is_visible() and page.locator('#mgActs [data-pa=delete]').is_visible(), 'changing its source and deleting it are behind More')
     say(not errors, f'no script errors {errors}'); ctx.close()
 
