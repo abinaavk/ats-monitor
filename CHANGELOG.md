@@ -7,6 +7,7 @@ The Monitor shows these lines in Settings > Servers > Versions.
 
 The first numbered version. From here on the Monitor is updated to versions like this one, and no longer to whatever was merged last.
 
+- The Android app, its Gaia Store entry and the Monitor installed from the browser have the Monitor's own mark as their icon: the outlined square with the orange one in it, as on every page.
 - The menus have two groups, **Main** and **Manage**, in the same order on a phone and a computer. Settings has pages of its own for alerts and for backups, and **More** (or / on a computer) finds any page, setting or service.
 - The pages are arranged anew, in the same style. Every figure stands in one place, the column "This server" is gone, and the server you manage is picked above the menu. Services use the whole width, a service opens beside its own menu, Settings has one level of boxes, and a phone has one row at the top, with filters, tabs and terminal buttons that fold.
 - Every page follows the same rules: one size, weight and font for each kind of text, one way to write a time, lines between rows, and names and addresses in full where there is room.
