@@ -349,7 +349,20 @@
     <div class="vw-row skel-card"><div class="skel skel-half"></div></div>
   </div>
 </div>
-  <div class="vw-pane" id="act-alerts" role="tabpanel" hidden><div id="actAlerts" aria-live="polite"><div class="skel skel-full"></div></div></div>
+  <div class="vw-pane" id="act-alerts" role="tabpanel" hidden>
+    <div class="vw-toolbar al-bar" data-admin>
+      <div class="vw-seg" role="group" aria-label="Which alerts" id="alWhich">
+        <button type="button" class="vw-seg-b active" data-al="open" aria-pressed="true">Open now</button>
+        <button type="button" class="vw-seg-b" data-al="sent" aria-pressed="false">Sent to you</button>
+      </div>
+      <select class="filter-input" id="alLevel" aria-label="Which level" hidden><option value="" selected>All levels</option><option value="down">Down</option><option value="warn">Warning</option><option value="recovered">Fixed</option><option value="info">Information</option></select>
+    </div>
+    <div id="actAlerts" aria-live="polite"><div class="skel skel-full"></div></div>
+    <div id="actSent" hidden>
+      <div class="vw-timeline" id="alList" aria-live="polite"></div>
+      <div class="fl-foot"><button type="button" class="term-btn" id="alMore" hidden>Show older</button><span class="vw-muted" id="alKeep"></span></div>
+    </div>
+  </div>
   <div class="vw-pane" id="act-logs" role="tabpanel" hidden>
   <div class="vw-toolbar">
     <div class="vw-seg" role="group" aria-label="File" id="logFiles">
@@ -875,6 +888,7 @@
 <script src="/static/js/people.js"></script>
 <script src="/static/js/api_access.js"></script>
 <script src="/static/js/fulllog.js"></script>
+<script src="/static/js/sent.js"></script>
 <script src="/static/js/control.js"></script>
 <script src="/static/js/pushes.js"></script>
 <script src="/static/js/integrations.js"></script>

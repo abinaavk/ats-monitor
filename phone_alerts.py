@@ -76,6 +76,23 @@ def after(store, seen):
         return [dict(r) for r in reversed(rows)], total - len(rows), newest
 
 
+def history(store, before=None, level=None, most=50):
+    """A page of the list, newest first, for Activity → Alerts: {alerts, more, kept_days, kept_rows}. `before`: the id of the
+    oldest alert already shown."""
+    where, args = [], []
+    if before is not None:
+        where.append('id<?')
+        args.append(before)
+    if level:
+        where.append('level=?')
+        args.append(level)
+    with store.db() as db:
+        _table(db)
+        rows = db.execute('SELECT id,at,level,title,message FROM phone_alerts' + (' WHERE ' + ' AND '.join(where) if where else '') + ' ORDER BY id DESC LIMIT ?',
+                          (*args, most + 1)).fetchall()
+    return {'alerts': [dict(r) for r in rows[:most]], 'more': len(rows) > most, 'kept_days': KEEP_DAYS, 'kept_rows': KEEP_ROWS}
+
+
 # ── the phones ──────────────────────────────────────────────────────────────
 def _phone(db, key):
     """The registered phone a key belongs to, while its person may have alerts."""
@@ -120,6 +137,21 @@ def choose():
                    (None if mode == 'off' else mode, security.digest('alerts:' + key) if key else None, device['id']))
         security.audit(db, 'app_alerts_' + mode, device['id'])
     return jsonify(ok=True, mode=mode, key=key, last=start)
+
+
+@bp.get('/api/alerts/sent')
+def sent():
+    """Every alert this Monitor sent, newest first: the list the phones read, whatever channel it also went to. Administrators only,
+    as everything access.py was told nothing about. A Monitor that watches no servers sends none: then data is null."""
+    import fleet_api
+    before, level = request.args.get('before', type=int), request.args.get('level') or None
+    if level is not None and level not in LEVELS:
+        return jsonify(ok=False, error='level must be one of: ' + ', '.join(LEVELS), code='validation'), 400
+    try:
+        store = _list()
+    except fleet_api.Unavailable as exc:
+        return jsonify(ok=True, data=None, why=str(exc))
+    return jsonify(ok=True, data=history(store, before, level))
 
 
 @bp.get('/api/app/alerts/new')
