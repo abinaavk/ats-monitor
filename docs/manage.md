@@ -66,6 +66,13 @@ passwordless Python or shell access. Configure instance variables such as
 The monitor's existing login protects the management endpoints; management access
 allows server changes and must be restricted to trusted administrators.
 
+
+**Ready before it is asked.** Starting Python for every figure on a page is slow on a small server. So one ATS stays loaded beside the
+Monitor and answers what only reads (`warm.py`); on a paired server the Monitor's own adapter does too. Each answer comes from a fresh
+copy of it, which is gone afterwards. It ends after 15 minutes without a question and as soon as a file of ATS, of the Monitor or the
+settings changed. Everything that changes something starts ATS as before, and so does every question when it is not there.
+`ATS_MONITOR_WARM=0` switches it off.
+
 ## Supported controls
 
 Select a service to view its status, resources, configuration, logs, backups,

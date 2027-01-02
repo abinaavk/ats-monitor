@@ -5,7 +5,7 @@ individual features answer "Update ATS on this Local server" instead of failing.
 
 | Piece | What it does |
 | --- | --- |
-| **Fleet overview** | CPU (with its temperature), memory, fullest disk, uptime and ATS version for every server, plus badges for failed services, disks that are not mounted, disk health (SMART) problems and other problems (hover for names), from the ATS daemon's one-minute checks. *Check now* probes immediately and saves nothing. On phones each server is a stacked card. |
+| **Fleet overview** | CPU (with its temperature), memory, fullest disk, uptime and ATS version for every server, plus badges for programs of the server that failed (by name; Services counts only what ATS runs), disks that are not mounted, disk health (SMART) problems and other problems (hover for names), from the ATS daemon's one-minute checks. *Check now* probes immediately and saves nothing. On phones each server is a stacked card. |
 | **Update** | Shown beside a server when an update is waiting, with what it brings: each server looks which version is published ([releases.md](releases.md)) and reports the one it would get (an older ATS, which does not report it, is compared with this Local). **Check for update** tries it anyway. On this Local it updates ATS and the Monitor's own git checkout, then restarts both. Fast-forward only, refused for a dirty checkout, checked before it is kept, rolled back on failure, then ATS restarts there. |
 | **Go back** | Puts the version the server ran before back. A new version that does not stay up is put back by itself, and the row says so. |
 | **Versions** | What this Monitor runs and what is out for it, the newest ATS, and what changed in each version. Read from GitHub at most once an hour. |

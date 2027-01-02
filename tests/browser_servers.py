@@ -203,8 +203,8 @@ try:
         rows=page.locator('#fleetOverview tbody tr');assert rows.count()==2,rows.count()
         assert page.locator('#fleetOverview .srv-badge',has_text='Online').count()==2
         assert page.locator('#fleetOverview [role=meter][aria-valuenow]').count()>=6      # CPU, memory and disk for both servers
-        badge=page.locator('#fleetOverview .fleet-flags .srv-badge',has_text='1 failed service')
-        assert badge.count()==2 and badge.first.get_attribute('title')=='demo.service',badge.count()      # both servers report it, with the unit name on hover
+        badge=page.locator('#fleetOverview .fleet-flags .srv-badge',has_text='Failed: demo')
+        assert badge.count()==2 and 'demo.service' in badge.first.get_attribute('title'),badge.count()      # both servers report it, with the unit name on hover
         # Create a webhook mapping: the secret is shown once, in the page only, and never listed afterwards.
         page.locator('#serverList details').evaluate_all('(items)=>items.forEach(item=>item.open=true)')
         card=page.locator('#serverList .srv-card[data-local="0"]')
