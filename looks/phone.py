@@ -1,7 +1,7 @@
 import re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 OUT = sys.argv[1]; n = 0; failed = 0
-adb = lambda *a, **k: subprocess.run(['adb', *a], capture_output=True, **k)
+adb = lambda *a, **k: subprocess.run(['timeout', '25', 'adb', *a], capture_output=True, **k)
 def nodes():
     for _ in range(5):
         adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); raw = adb('shell', 'cat', '/sdcard/u.xml').stdout.decode('utf-8', 'replace')

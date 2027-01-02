@@ -51,6 +51,7 @@ jobs:
           nohup python ../helper/looks/serve_tls.py ../tls/s.pem ../tls/s.key > ../out/server.log 2>&1 &
           for i in $(seq 40); do curl -sk https://127.0.0.1:8443/login -o /dev/null && break; sleep 1; done; curl -skI https://127.0.0.1:8443/login | head -3
       - name: The phone
+        timeout-minutes: 12
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           S=$ANDROID_HOME/cmdline-tools/latest/bin; export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$S:$PATH"
@@ -58,9 +59,9 @@ jobs:
           mkdir -p "$HOME/avd"; export ANDROID_AVD_HOME="$HOME/avd"
           echo no | avdmanager create avd -n p -k 'system-images;android-34;google_apis;x86_64' -d pixel_6 > /dev/null
           nohup emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > out/emulator.log 2>&1 &
-          sleep 5; emulator -list-avds; timeout 150 adb wait-for-device; for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 10
-          adb install -r signed.apk; adb shell pm grant com.abinaavk.atsmonitor android.permission.POST_NOTIFICATIONS || true
-          python helper/looks/phone.py out 2>&1 | tee out/results.txt; exit ${PIPESTATUS[0]}
+          date > out/times.txt; sleep 5; emulator -list-avds; timeout 150 adb wait-for-device; for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 10
+          date >> out/times.txt; timeout 100 adb install -r signed.apk 2>&1 | tee -a out/times.txt; adb shell pm grant com.abinaavk.atsmonitor android.permission.POST_NOTIFICATIONS || true
+          date; timeout 300 python -u helper/looks/phone.py out 2>&1 | tee out/results.txt; exit ${PIPESTATUS[0]}
       - name: Keep
         if: always()
         run: |
