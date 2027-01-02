@@ -53,7 +53,7 @@ adb('shell', 'input', 'keyevent', '4'); time.sleep(3); tap('^Close$', seconds=6)
 tap('Services'); time.sleep(5); shot('services'); print(words()[:50])
 tap('Terminal'); time.sleep(6); adb('shell', 'input', 'text', 'echo%sit-works'); adb('shell', 'input', 'keyevent', '66'); time.sleep(2); shot('terminal')
 tap('Settings'); time.sleep(5); shot('settings')
-tap('Services'); time.sleep(4); tap('.*Configure.*'); time.sleep(5); shot('service')
+tap('Services'); time.sleep(4); print('tapped', tap('Open global-service')); time.sleep(5); shot('service'); tap('Settings|Configuration|Config', seconds=6); time.sleep(3); shot('service-tab')
 log = adb('logcat', '-d').stdout.decode('utf-8', 'replace'); open(f'{OUT}/logcat.txt', 'w').write('\n'.join(l for l in log.splitlines() if re.search('atsmonitor|AndroidRuntime|chromium', l))[-60000:])
 crash = 'FATAL EXCEPTION' in log and 'com.abinaavk.atsmonitor' in log[log.index('FATAL EXCEPTION'):][:400]
 print('FAIL it crashed' if crash else 'PASS no crash'); sys.exit(bool(failed or crash))
