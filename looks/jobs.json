@@ -1,1 +1,2 @@
-[{"name":"t1","kind":"tests","ref":"claude/layout-2","only":"browser_(error)"}]
+[{"name":"after","kind":"pictures","ref":"claude/layout-2"},
+{"name":"t1","kind":"tests","ref":"claude/layout-2","only":"browser_(layout|nav|ai|terminal)"}]
