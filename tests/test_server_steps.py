@@ -6,7 +6,6 @@ import io
 import json
 import os
 from pathlib import Path
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -106,6 +105,46 @@ class Steps(unittest.TestCase):
         self.assertEqual(self.calls[-1][0], 'start')                           # ATS runs again although its part failed
         self.assertTrue(next(self.home.glob('*-backup-*/sites-files.tgz')).is_file())
 
+    def test_a_large_copy_is_packed_in_pieces_that_read_as_one(self):
+        big = self.disk / 'api' / 'shop' / 'big.bin'
+        big.write_bytes(os.urandom(300_000) + b'x' * 700_000)
+        with patch.object(server, 'PIECE', 65536):
+            self.step('backup')
+        folder = self.kept()
+        out = subprocess.run(['tar', '-xzOf', str(folder / server.FILES), str(big).lstrip('/')], capture_output=True)
+        self.assertEqual((out.returncode, out.stdout == big.read_bytes()), (0, True))
+        self.assertEqual(subprocess.run(['sha256sum', '-c', '--quiet', 'checksums.txt'], cwd=folder, capture_output=True).returncode, 0)
+
+    def test_a_disk_that_gives_back_something_else_is_noticed(self):
+        real = server.pack
+
+        def worn(target, *argv, **given):
+            digest = real(target, *argv, **given)
+            if target.name == server.FILES:
+                with open(target, 'r+b') as stream:
+                    stream.seek(20); stream.write(b'?')
+            return digest
+        with patch.object(server, 'pack', worn):
+            self.assertIn('sites-files.tgz is not what was written', self.step('backup', stops=True))
+
+    def test_a_backup_that_was_stopped_is_not_used(self):
+        with patch.object(server, 'checksum', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.step('backup')
+        self.assertEqual(server.backups(), [])
+        self.assertIn('No backup folder', self.step('restore', stops=True, what='settings'))
+
+    def test_it_says_how_far_it_is(self):
+        shown, clock = [], iter([0, 2, 2.5, 100, 190])
+        with patch.object(server, 'working', lambda name, text: shown.append(text)), patch.object(server.time, 'monotonic', lambda: next(clock)):
+            progress = server.Progress('Files', 20 * 1024 ** 3)
+            for number in (1, 1, 8, 9):
+                progress.add(number * 1024 ** 3)
+        self.assertEqual(shown, ['5%, 1.0 GB of 20 GB', '50%, 10 GB of 20 GB, about 2 min left', '95%, 19 GB of 20 GB, almost done'])
+
+    def test_every_mark_can_be_shown_by_any_console(self):
+        for args in (['look'], ['backup']):
+            self.assertTrue(self.step(*args).isascii())
+
     def test_ats_that_does_not_come_back_is_said(self):
         self.running = False
         self.assertIn('Not running again', self.step('backup', stops=True))
@@ -137,7 +176,8 @@ class Steps(unittest.TestCase):
             target.write(b'x')
         self.assertIn('damaged', self.step('restore', stops=True, what='settings'))
         self.assertFalse((self.root / 'before').exists())
-        self.assertIn('has no new-monitor.tgz', self.step('restore', stops=True, what='monitor') if shutil.which('docker') else 'has no new-monitor.tgz')
+        with patch.object(move, 'needs_docker'):
+            self.assertIn('has no new-monitor.tgz', self.step('restore', stops=True, what='monitor'))
 
     def test_a_machine_that_has_ats_is_not_overwritten(self):
         self.step('backup')

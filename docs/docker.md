@@ -153,7 +153,7 @@ sudo python3 docker/server.py restore machine          # everything, on a new sy
 
 The backup holds the sites' data and files, the PostgreSQL databases of ATS, ATS with its settings and keys, the tunnel, the old
 Monitor if there is one and the data of the Monitor in Docker. ATS and the Monitor stop while they are copied, your sites do not
-(those on a database of ATS wait a moment). It checks that every file opens, and ends with the command that copies the folder to your
+(those on a database of ATS wait a moment). It shows how far it is, reads every file back to check it, and ends with the command that copies the folder to your
 own computer. Packages (`venv`, `node_modules`) and Docker images are left out, because a deploy makes them again. A restore uses the
 newest backup in your home folder, or the one you name with `--backup FOLDER`, checks it first, and moves what it replaces to a folder
 in `/root`.
