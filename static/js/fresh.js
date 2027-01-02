@@ -9,7 +9,7 @@
     const ask = window.fetch.bind(window), SOON = 250, LATER = 4000;
     // Sent with POST, and change nothing that a page shows.
     const ONLY_LOOKS = /^\/api\/(manage\/(tables\/|repo\/inspect$|cloudflare\/accounts\/check$|cloudflare\/dns\/check$)|github\/(connect|poll)$|fleet\/refresh$|ai-sessions\/send$|alerts\/test$|mappings\/.+\/test$)/;
-    const ASIDE = /^\/api\/(auth\/|settings$|host$|manage\/jobs|servers\/[^/]+\/health$)/;       // asked for all the time, whatever the page
+    const ASIDE = /^\/api\/(auth\/|settings$|host$|manage\/jobs|ai-access\/pending$|keys\/waiting$|manage\/operations$|servers\/[^/]+\/health$)/;       // asked for all the time, whatever the page
     let done = 0, asked = 0, soon = 0, later = 0;
     const read = {}, followed = new Set();
 

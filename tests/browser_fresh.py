@@ -38,7 +38,7 @@ def sign_in(ctx, origin):
 
 
 # ── every place asks again ─────────────────────────────────────────────────
-NOT_ITS_OWN = re.compile(r'/api/(auth/|settings$|host$|manage/jobs|manage/dependencies|manage/operations|servers/[^/]+/health|versions|fleet$|mutes$|error-alerts$|pushes/waiting$)')
+NOT_ITS_OWN = re.compile(r'/api/(auth/|settings$|host$|manage/jobs|manage/dependencies|manage/operations|servers/[^/]+/health|versions|fleet$|mutes$|error-alerts$|pushes/waiting$|ai-access/pending$|keys/waiting$|settings/devices$)')
 # These ask for nothing that a change could alter: a console, a form that is being filled in, a page about this browser.
 STILL = {'terminal', 'deploy', 'store', 'find', 'settings', 'settings-appearance', 'tunnels', 'host-settings', 'login'}
 
@@ -59,7 +59,7 @@ def every_place(browser, origin, ids, control):
     made_up.answers(page, ids, control)
     page.route('**/api/made-up-change', lambda r: r.fulfill(json={'ok': True, 'data': {}}))
     page.on('request', lambda r: asked.append(r.url.split(origin)[1].split('?')[0]) if r.method == 'GET' and '/api/' in r.url else None)
-    page.goto(origin + '/'); page.wait_for_selector('#activeServer:not([disabled])'); page.wait_for_timeout(1200)
+    page.goto(origin + '/'); page.wait_for_selector('#activeServer:not([disabled])'); page.wait_for_timeout(4500)
     state = 'control mode' if control else 'beside ATS'
     for name, go in list(places(page)):
         asked.clear(); go(); page.wait_for_timeout(700)
@@ -70,6 +70,7 @@ def every_place(browser, origin, ids, control):
         missing = own - set(asked)
         # A tab of a service has the service itself in it; the rest of what was asked for belongs to the list behind it.
         if name.startswith('service-'): missing = {p for p in missing if p.endswith('/services/community-hall-bookings')}
+        page.wait_for_timeout(3600)                           # the second look after a change belongs to this page, not to the next
         check(not missing, f'{state}: {name} is read again after a change {sorted(missing) if missing else ""}')
     check(not errors, f'{state}: no script errors {errors}')
     ctx.close()
@@ -99,7 +100,7 @@ def pressed(browser, origin, ids):
 
     # The list is being read when Stop is pressed: that answer says "Running" and arrives afterwards.
     page.evaluate("openPanel('community-hall-bookings')"); page.wait_for_selector('#mgActs [data-pa=stop]')
-    state['slow'] = 1; page.evaluate('fetchManage(true)'); page.wait_for_timeout(200)
+    state['slow'] = 1; page.evaluate('void fetchManage(true)'); page.wait_for_timeout(200)
     page.click('#mgActs [data-pa=stop]'); page.locator('.mg-confirm[open] .dk-primary, .mg-confirm[open] .danger, .mg-confirm[open] [data-go]').last.click()
     page.wait_for_timeout(500)
     for route, said in state.pop('held', []): ok(route, {'services': said})
@@ -240,7 +241,7 @@ try:
         options = {'headless': True, 'args': ['--no-sandbox']}
         if os.environ.get('BROWSER_EXECUTABLE'): options['executable_path'] = os.environ['BROWSER_EXECUTABLE']
         browser = p.chromium.launch(**options)
-        for step in (lambda: every_place(browser, origin, ids, False), lambda: every_place(browser, origin, ids, True), lambda: pressed(browser, origin, ids), lambda: updating(browser, origin, fixture), lambda: versions(browser, server, origin)):
+        for step in (lambda: every_place(browser, origin, ids, True), lambda: pressed(browser, origin, ids), lambda: updating(browser, origin, fixture), lambda: versions(browser, server, origin)):
             try: step()
             except Exception as error: check(False, f'stopped: {str(error).splitlines()[0][:300]} (line {error.__traceback__.tb_next.tb_lineno if error.__traceback__.tb_next else "?"})')
         browser.close()

@@ -95,6 +95,12 @@ section of Settings needs a button with `data-settings` and `data-keywords` in `
 used less goes into a `.fold` with a `data-folds` button; tabs that stay in sight on a phone carry `data-main`. What is for administrators carries `data-admin`, and then
 it is in neither the menus nor the list of anyone else. `tests/browser_layout.py` opens everything from the menus and from the list.
 
+**The page is never older than the last change.** `static/js/fresh.js` sees every request that changes something, waits for its job when it
+has one, and then sends `ats-changed`: a page that shows data listens for it and reads again (`main.js` does it for the page that is open).
+A look that only reads but is a POST goes into `ONLY_LOOKS` there. What is shown only once, such as a new secret, carries `data-keep`, and
+nothing is drawn over what somebody is typing. Every answer says which version of the Monitor gave it, so an open page loads the next one
+by itself. `tests/browser_fresh.py` checks all of it on every page.
+
 ## How things look
 
 `static/css/rules.css` is the last stylesheet of every page and the only one that says how text looks: a page has titles, items, text, notes and so on, and each kind has one size, weight

@@ -486,7 +486,7 @@ async function fetchManage(force) {
     const first = !mg.loaded;
     if (first || force && mg.err) renderList();
     const statsReply = fetch('/api/stats').then(r => r.ok ? r.json() : null).catch(() => null);      // live usage + deploy totals
-    if (first && !mg.settings) loadSettings();                     // ready before anyone clicks Deploy service
+    if (force ? mg.settings : first && !mg.settings) loadSettings();                     // ready, and current, before anyone clicks Deploy service
     const [svc, jobs] = await Promise.all([GET('/services'), GET('/jobs')]);
     const stats = await statsReply;
     if (stats && Array.isArray(stats.services)) {
