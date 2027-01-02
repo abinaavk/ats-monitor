@@ -37,7 +37,7 @@ try:
             ctx.route('**/*', lambda route: (external.append(route.request.url), route.abort()) if not route.request.url.startswith(origin)
                       and 'fonts.g' not in route.request.url else route.continue_())
             if blocked:
-                ctx.route(origin + '/static/vendor/xterm.js', lambda route: route.abort())
+                ctx.route(origin + '/static/vendor/xterm.js*', lambda route: route.abort())
             page = ctx.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
             csrf = re.search(r'name="csrf_token" value="([^"]+)"', ctx.request.get(origin + '/login').text())[1]
             assert ctx.request.post(origin + '/login', form={'password': 'password', 'csrf_token': csrf}).ok
