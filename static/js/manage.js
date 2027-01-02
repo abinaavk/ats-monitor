@@ -10,6 +10,7 @@ const $ = id => document.getElementById(id);
 const qs = (sel, root = document) => root.querySelector(sel);
 const qsa = (sel, root = document) => [...root.querySelectorAll(sel)];
 const POLL_MS = 10000;
+const DEPS_MS = 10 * 60000;          // the host's tools start eight programs to answer, and change when someone installs one (which asks again)
 const HOST_RE = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 const NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const ENVKEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -496,7 +497,7 @@ async function fetchManage(force) {
         mg.services = mg.all.filter(s => !s.test_copy_of);          // a test copy is shown with its service
         $('mgDeployBtn').disabled = false;
         if (!mg.settings) loadSettings();
-        if (!mg.deps || Date.now() - mg.depsAt > 60000) loadDeps();
+        if (!mg.deps || force || Date.now() - mg.depsAt > DEPS_MS) loadDeps();
     } else {
         mg.err = svc;
         if (!mg.loaded) { renderDeps(); }

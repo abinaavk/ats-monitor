@@ -17,8 +17,11 @@ printed, and the backup can be read by your account alone. Standard library only
 the Monitor stops.
 """
 import argparse
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import glob
+import gzip
 import hashlib
 import json
 import os
@@ -31,6 +34,7 @@ import sqlite3
 import subprocess
 import sys
 import tarfile
+import tempfile
 import textwrap
 import time
 
@@ -41,24 +45,54 @@ SETTINGS, DATA, DATABASES, FILES, MONITOR = 'ats-settings.tgz', 'sites-data.tgz'
 WHAT = {SETTINGS: 'ATS, settings, tunnel', DATA: "The sites' data", DATABASES: 'All PostgreSQL databases', FILES: "The sites' files", MONITOR: 'The Monitor in Docker'}
 REBUILT = ('venv', '.venv', 'node_modules', '__pycache__')               # made again from the site's own lists
 SUMS = 'checksums.txt'
+PIECE = 4 * 1024 * 1024
 VOLUME = 'ats-monitor_data'
 POSTGRES = 'ats-postgres'                                                # the service and the folder ATS gives its PostgreSQL
 START = re.compile(r'argv\[\]=(\S*python\S*)(?:\s+-[A-Za-z]+)*\s+(\S+/app\.py)\s+--daemon')
 
 
 # ── what it prints ──────────────────────────────────────────────────────────
+# Plain marks: the Windows console shows a box for a tick.
 def line(mark, name, value=''):
+    working()
     width = (min(shutil.get_terminal_size().columns, 110) - 1 if sys.stdout.isatty() else 10 ** 6) - 40
     first, *more = textwrap.wrap(str(value), max(width, 20), break_long_words=False, break_on_hyphens=False) or ['']
-    print('\n'.join([f'  {mark} {name:<35} {first}'.rstrip(), *(' ' * 40 + x for x in more)]), flush=True)
+    print('\n'.join([f'  {mark:<2} {name:<34} {first}'.rstrip(), *(' ' * 40 + x for x in more)]), flush=True)
 
 
 def good(name, value=''):
-    line('✓', name, value)
+    line('OK', name, value)
 
 
 def bad(name, value=''):
-    line('✗', name, value)
+    line('X', name, value)
+
+
+def working(name=None, value=''):
+    """What is being done now, on one line that the next one takes the place of. Nothing when nobody watches."""
+    if sys.stdout.isatty():
+        width = min(shutil.get_terminal_size().columns, 110) - 1
+        print('\r\x1b[K' + (f'  .. {name:<34} {value}'.rstrip()[:width] if name else ''), end='', flush=True)
+
+
+class Progress:
+    """How far a long copy is: percent, size and about how long it still takes. At most once a second."""
+    def __init__(self, name, total):
+        self.name, self.total, self.began, self.shown, self.done = name, total, time.monotonic(), 0, 0
+
+    def add(self, number):
+        self.done += number
+        now = time.monotonic()
+        if now - self.shown < 1:
+            return
+        self.shown = now
+        text = size(self.done)
+        if self.total > self.done:
+            text = f'{100 * self.done // self.total}%, {text} of {size(self.total)}'
+            if now - self.began > 10:
+                left = (now - self.began) * (self.total - self.done) / self.done
+                text += f', about {max(1, round(left / 60))} min left' if left > 45 else ', almost done'
+        working(self.name, text)
 
 
 def many(number, thing):
@@ -166,7 +200,7 @@ def role(ats):
 def backups():
     """Backup folders in the home of this account, newest last."""
     home = user().pw_dir
-    return sorted((p for p in glob.glob(f'{glob.escape(home)}/*-backup-20*') if os.path.isfile(f'{p}/{SETTINGS}')), key=os.path.getmtime)
+    return sorted((p for p in glob.glob(f'{glob.escape(home)}/*-backup-20*') if os.path.isfile(f'{p}/{SETTINGS}') and os.path.isfile(f'{p}/{SUMS}')), key=os.path.getmtime)
 
 
 def look(args):
@@ -182,7 +216,7 @@ def look(args):
         line('!', 'Changed here', ', '.join(changed[:5]) if changed else f'{ahead} commits that are not on GitHub')
     old, new = old_monitor(), in_docker()
     if old:
-        line('✓' if old['active'] or new else '✗', 'Monitor outside Docker', f"{old['unit'].removesuffix('.service')}, {'running' if old['active'] else 'stopped'}, {version(old['folder'])}")
+        line('OK' if old['active'] or new else 'X', 'Monitor outside Docker', f"{old['unit'].removesuffix('.service')}, {'running' if old['active'] else 'stopped'}, {version(old['folder'])}")
     if new:
         for part, state in new.items():
             (good if state == 'healthy' else bad)(f'Docker Monitor, {part}', state)
@@ -201,20 +235,60 @@ def look(args):
         (good if free > 5 * 1024 ** 3 else bad)(f'Free on {path}', size(free))
     good('Sites in', ', '.join(site_folders(ats, disk)) or 'none')
     newest = backups()
-    line('✓' if newest else '-', 'Newest backup', newest[-1] if newest else 'none yet')
+    line('OK' if newest else '-', 'Newest backup', newest[-1] if newest else 'none yet')
 
 
 # ── backup ──────────────────────────────────────────────────────────────────
-def pack(target, paths, without=(), base='/'):
-    """A .tgz of these paths. 1 is "a file changed as we read it": the sites are running."""
-    names = Path(f'{target}.list')
+def pack(target, paths, without=(), base='/', progress=None):
+    """A .tgz of these paths, packed on all processors but one. Returns its checksum. tar says 1 for "a file changed as we read it": the
+    sites are running. Every piece is a gzip file of its own; tar and gzip read them one after another as a single one."""
+    names, digest = Path(f'{target}.list'), hashlib.sha256()
     names.write_bytes(b''.join(os.path.relpath(p, base).encode() + b'\0' for p in paths))
+    threads = max(1, (os.cpu_count() or 2) - 1)
     try:
-        done = run('tar', '-czf', str(target), *(f'--exclude={x}' for x in without), '-C', base, '--null', '-T', str(names), check=False, timeout=6 * 3600)
+        with tempfile.TemporaryFile() as said, open(target, 'wb') as out, ThreadPoolExecutor(threads) as pool:
+            tar = subprocess.Popen(['nice', '-n', '10', 'tar', '-cf', '-', *(f'--exclude={x}' for x in without), '-C', base, '--null', '-T', str(names)],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said)
+            waiting = deque()
+
+            def write():
+                packed = waiting.popleft().result()
+                digest.update(packed)
+                out.write(packed)
+            try:
+                while piece := tar.stdout.read(PIECE):
+                    waiting.append(pool.submit(gzip.compress, piece, 1, mtime=0))
+                    if progress:
+                        progress.add(len(piece))
+                    if len(waiting) > threads * 2:                       # no more in memory than what is being packed
+                        write()
+                while waiting:
+                    write()
+            except BaseException:
+                tar.kill()
+                raise
+            finally:
+                tar.stdout.close()
+                code = tar.wait()
+            said.seek(0)
+            problem = (said.read().decode('utf-8', 'replace').strip().splitlines() or ['no details'])[-1][:200]
+            out.flush()
+            os.fsync(out.fileno())
     finally:
         names.unlink()
-    if done.returncode not in (0, 1):
-        raise Stop(f'{target.name} could not be written: ' + (done.stderr.strip().splitlines() or ['no details'])[-1][:200])
+    if code not in (0, 1):
+        raise Stop(f'{target.name} could not be written: {problem}')
+    return digest.hexdigest()
+
+
+def checksum(path, progress=None):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as source:
+        for piece in iter(lambda: source.read(1 << 20), b''):
+            digest.update(piece)
+            if progress:
+                progress.add(len(piece))
+    return digest.hexdigest()
 
 
 def wait_active(*units, seconds=60):
@@ -275,13 +349,14 @@ def backup(args):
     say(f"Backup of {name}\n\n  Into:        {folder}\n  Site files:  {size(need)}\n  Free there:  {size(free)}")
     if need * 1.1 + 2 * 1024 ** 3 > free and not args.without_files:
         raise Stop('That may not fit. Make room, or leave the site files out with: sudo python3 docker/server.py backup --without-files')
-    confirm(f"Your sites keep running. ATS{' and the Monitor' if len(units) > 1 or new else ''} will stop for about a minute.", args.yes)
+    confirm(f"Your sites keep running. ATS{' and the Monitor' if len(units) > 1 or new else ''} will stop for about a minute.{' The site files take the longest.' if need > 5e9 else ''}", args.yes)
     say()
-    began, problems = time.time() - 2, []
+    began, problems, made = time.time() - 2, [], {}
     folder.mkdir(mode=0o700)
 
     def part(title, work):
         """One file of the backup. What goes wrong in one does not take the others away."""
+        working(title)
         try:
             good(title, work() or '')
         except (Stop, OSError, subprocess.SubprocessError, tarfile.TarError) as exc:
@@ -314,25 +389,26 @@ def backup(args):
         return many(len(found), 'database') if found else 'none here'
 
     def site_data():
-        made = [os.path.join(root, f) for root, _, files in os.walk(f'{disk}/backups') for f in files
+        found = [os.path.join(root, f) for root, _, files in os.walk(f'{disk}/backups') for f in files
                 if f == '.backup_key' or os.path.getmtime(os.path.join(root, f)) >= began]
-        if not [p for p in made if not p.endswith('.backup_key')]:
+        copies = [p for p in found if not p.endswith('.backup_key')]
+        if not copies:
             return 'no site keeps any'
-        pack(folder / DATA, made)
-        return f"{written(DATA)}, {many(len([p for p in made if not p.endswith('.backup_key')]), 'file')}"
+        made[DATA] = pack(folder / DATA, found, progress=Progress(WHAT[DATA], sum(map(os.path.getsize, found))))
+        return f"{written(DATA)}, {many(len(copies), 'file')}"
 
     def settings():
         with stopped(*units):
-            pack(folder / SETTINGS, settings_paths(ats, old), REBUILT)
+            made[SETTINGS] = pack(folder / SETTINGS, settings_paths(ats, old), REBUILT)
         return written(SETTINGS)
 
     def whole_postgres():
         with stopped(POSTGRES + '.service'):
-            pack(folder / DATABASES, [f'{disk}/{POSTGRES}'])
+            made[DATABASES] = pack(folder / DATABASES, [f'{disk}/{POSTGRES}'])
         return written(DATABASES)
 
     def files():
-        pack(folder / FILES, sites, skip)
+        made[FILES] = pack(folder / FILES, sites, skip, progress=Progress(WHAT[FILES], need))
         return written(FILES)
 
     def monitor():
@@ -350,7 +426,7 @@ def backup(args):
             raise Stop(f'copied, but the Monitor does not run again: {problem}')
         return written(MONITOR)
 
-    part('ATS copies the sites’ data', data)
+    part("ATS copies the sites' data", data)
     part('ATS copies the databases', databases)
     part(WHAT[DATA], site_data)
     part(WHAT[SETTINGS] + (', old Monitor' if old else ''), settings)
@@ -362,17 +438,18 @@ def backup(args):
         part(WHAT[MONITOR], monitor)
 
     def checked():
-        sums = []
-        for path in sorted(folder.glob('*.tgz')):
-            run('tar', '-tzf', str(path), timeout=3600)
-            digest = hashlib.sha256()
-            with open(path, 'rb') as source:
-                for piece in iter(lambda: source.read(1 << 20), b''):
-                    digest.update(piece)
-            sums.append(f'{digest.hexdigest()}  {path.name}\n')
+        files = sorted(folder.glob('*.tgz'))
+        sums, progress = [], Progress('Every file reads back', sum(p.stat().st_size for p in files))
+        for path in files:
+            digest = checksum(path, progress)                              # from the disk, against what was sent there
+            if path.name not in made:
+                run('tar', '-tzf', str(path), timeout=3600)
+            elif digest != made[path.name]:
+                raise Stop(f'{path.name} is not what was written. Is the disk all right?')
+            sums.append(f'{digest}  {path.name}\n')
         (folder / SUMS).write_text(''.join(sums))
         return many(len(sums), 'file')
-    part('Every file opens', checked)
+    part('Every file reads back', checked)
     for path in (folder, *folder.iterdir()):
         os.chown(path, me.pw_uid, me.pw_gid)
         path.chmod(0o700 if path == folder else 0o600)
@@ -452,12 +529,9 @@ def chosen(args, *needed):
         path = found / name
         if not path.is_file():
             raise Stop(f'{found} has no {name} ({WHAT[name]}). Nothing was changed.')
-        digest = hashlib.sha256()
-        with open(path, 'rb') as source:
-            for piece in iter(lambda: source.read(1 << 20), b''):
-                digest.update(piece)
-        if sums.get(name) not in (None, digest.hexdigest()):
+        if sums.get(name) not in (None, checksum(path, Progress('Checking the backup', path.stat().st_size))):
             raise Stop(f'{path} is damaged: its checksum differs. Nothing was changed.')
+    working()
     say(f'From the backup {found.name}')
     return found
 
@@ -531,7 +605,7 @@ def load_monitor(found):
         done = subprocess.run(['docker', 'run', '--rm', '-i', '--user', '0', '--entrypoint', 'sh', '-v', f'{VOLUME}:/data', 'ats-monitor', '-c',
                                'find /data -mindepth 1 -delete; tar -xzf - -C /data'], stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=1800)
     if done.returncode:
-        raise Stop('The Monitor’s data could not be put back: ' + done.stderr.decode('utf-8', 'replace').strip()[-200:])
+        raise Stop("The Monitor's data could not be put back: " + done.stderr.decode('utf-8', 'replace').strip()[-200:])
 
 
 def restore_monitor(args):
@@ -620,7 +694,12 @@ def main(argv=None):
         if os.geteuid() != 0:
             raise Stop('Run it as root: sudo python3 docker/server.py ' + args.action)
         {'look': look, 'backup': backup, 'update': update, 'join': join, 'restore': restore}[args.action](args)
+    except KeyboardInterrupt:
+        working()
+        print('\nStopped. ATS and the Monitor run as before; what was copied until now is not a complete backup.' if args.action == 'backup' else '\nStopped.', file=sys.stderr)
+        raise SystemExit(130) from None
     except (Stop, OSError, sqlite3.Error, subprocess.SubprocessError) as exc:
+        working()
         print(fitted(f'\n{exc}'), file=sys.stderr)
         raise SystemExit(1) from None
 
