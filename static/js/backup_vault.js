@@ -116,7 +116,7 @@
         const box = $('bvKeysBox');
         b.disabled = true;
         try {
-            const { keys } = await call('/keys', 'POST', {}), text = keyText(keys), pre = el('pre', 'mg-pre bv-keys', text);
+            const { keys } = await call('/keys', 'POST', {}), text = keyText(keys), pre = el('pre', 'mg-pre bv-keys', text); pre.dataset.keep = '';
             const failed = keys.filter(k => k.error);
             const file = button('Save as a file', () => atsSaveFile('ats-recovery-keys.txt', 'text/plain', text), 'term-btn');
             const copy = button('Copy', async () => { try { await navigator.clipboard.writeText(text); say('Copied. Paste it into your password manager.'); } catch { say('Copying was not allowed. Select the text instead.', true); } }, 'term-btn');

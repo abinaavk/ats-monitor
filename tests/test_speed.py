@@ -12,7 +12,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from flask import Flask, Response, jsonify, render_template_string
+from flask import Flask, Response, jsonify, render_template, render_template_string
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -196,6 +196,29 @@ print(json.dumps([app.systemd_states(iter(x)) for x in (['web', 'off', 'web'], [
 first = app._cpu_since_last_process(); import time; start = time.time(); again = app._cpu_since_last_process()
 print(json.dumps([0 <= first <= 100, again == first, time.time() - start < 0.2]))
 """
+
+
+class VersionTests(unittest.TestCase):
+    def test_every_answer_names_the_version_of_the_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for folder, name in (('templates', 'index.html'), ('static', 'a.js')):
+                (Path(tmp) / folder).mkdir()
+                (Path(tmp) / folder / name).write_text('{{ monitor_version }}')
+
+            def answers():
+                app = Flask('pages', root_path=tmp)
+                delivery.init_app(app)
+                app.add_url_rule('/', 'page', lambda: render_template('index.html'))
+                app.add_url_rule('/api/x', 'x', lambda: (jsonify(ok=False), 503))
+                page, answer, file = (app.test_client().get(path) for path in ('/', '/api/x', '/static/a.js'))
+                self.assertEqual(page.text, page.headers['X-Monitor-Version'])
+                self.assertNotIn('X-Monitor-Version', file.headers)                     # a file is kept by the browser, and would name an old one
+                file.close()
+                return answer.headers['X-Monitor-Version']
+            first = answers()
+            self.assertEqual(first, answers())                                          # a restart alone is no new version
+            (Path(tmp) / 'static' / 'a.js').write_text('let b;')
+            self.assertNotEqual(first, answers())
 
 
 class HostTests(unittest.TestCase):

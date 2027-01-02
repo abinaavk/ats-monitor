@@ -161,6 +161,8 @@
         });
         const zone = el('select', 'filter-input'); zone.setAttribute('aria-label', 'Domain');
         for (const z of status.zones) { const o = el('option', '', z.name); o.value = z.id; zone.append(o); }
+        const chosen = box.querySelector('.int-dnshead select')?.value;                    // read again: the domain that was open stays open
+        if (status.zones.some(z => z.id === chosen)) zone.value = chosen;
         const list = el('div', 'int-records'), total = el('span', 'st-muted');
         const add = el('form', 'int-add');
         add.innerHTML = '<select class="filter-input" aria-label="Type"><option>CNAME</option><option>A</option><option>AAAA</option><option>TXT</option></select>' +

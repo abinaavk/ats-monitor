@@ -57,6 +57,12 @@ class UpdateRuleTests(unittest.TestCase):
         behind = {'ats': self.commits[0][:7], 'update_waiting': {'ats': None}}
         self.assertEqual(reasons(behind, {'short': self.commits[2][:7], 'commit': self.commits[2]}), [])                     # follows another branch
 
+    def test_the_companion_that_comes_with_ats_is_not_compared_with_this_monitor(self):
+        mine = {'short': self.commits[2][:7], 'commit': self.commits[2]}
+        old = {'ats': 'aaaaaaa', 'companion': self.commits[0][:7]}
+        self.assertEqual(len(fleet_api.update_reasons(old, {}, mine, None, self.repo)), 1)                                     # an ATS that does not say
+        self.assertEqual(fleet_api.update_reasons(dict(old, update_waiting={'ats': None}), {}, mine, None, self.repo), [])     # Update would change nothing
+
     def test_unknown_and_legacy_versions_still_ask_for_the_update(self):
         self.assertEqual(fleet_api.update_reasons({}, {'short': 'abc1234'}, {}), ['ATS there cannot tell its version'])
         self.assertEqual(fleet_api.update_reasons({'legacy': True}, {'short': 'abc1234'}, {}), ['ATS there is too old to report its version'])
