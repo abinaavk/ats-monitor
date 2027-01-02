@@ -48,7 +48,7 @@ see('App settings', 'More has the settings of the app')
 for x in nodes():
     if re.search('App settings|^Pages$|Find a page|^Close$|^Activity$', x['text'] or x['content-desc']): print('   at', x['bounds'], x['class'], (x['text'] or x['content-desc'])[:40])
 tap('App settings.*'); time.sleep(3); shot('app-settings')
-see(r'ATS Monitor 1\.2\.0', 'the app says its version', 15)
+see(r'ATS Monitor 1\.2\.1', 'the app says its version', 15)
 adb('shell', 'input', 'keyevent', '4'); time.sleep(3); tap('^Close$', seconds=6); time.sleep(1)
 tap('Services'); time.sleep(5); shot('services'); print(words()[:50])
 tap('Terminal'); time.sleep(6); shot('terminal')

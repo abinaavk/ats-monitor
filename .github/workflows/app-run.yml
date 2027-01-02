@@ -20,7 +20,7 @@ jobs:
           - {n: d, img: 'system-images;android-35;google_apis;x86_64', gpu: '-gpu swangle_indirect', web: ''}
     steps:
       - uses: actions/checkout@v4
-        with: {path: app, ref: claude/android-release}
+        with: {path: app, ref: claude/app-dialogs}
       - uses: actions/checkout@v4
         with: {path: ats-monitor, ref: claude/fresh-after-changes, fetch-depth: 0}
       - uses: actions/checkout@v4
