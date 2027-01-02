@@ -420,7 +420,7 @@ function vwOverview(d) {
     spark('ovCpuSpark', h.cpu);
     if (d.ram) {
         vwSet('ov-ram-val', esc(vwPct(d.ram.pct)));
-        vwSet('ov-ram-detail', esc(`${d.ram.used} of ${d.ram.total} GB${!d.swap ? '' : d.swap.total > 0 ? ` · swap ${vwPct(d.swap.pct)} of ${vwNum(d.swap.total)} MB` : ' · no swap'}`));
+        vwSet('ov-ram-detail', esc(`${d.ram.used} of ${d.ram.total} GB${!d.swap ? '' : d.swap.total > 0 ? ` · swap ${vwPct(d.swap.pct)} of ${d.swap.total >= 1024 ? `${Math.round(d.swap.total / 102.4) / 10} GB` : `${vwNum(d.swap.total)} MB`}` : ' · no swap'}`));
         kpi('ov-ram-val', vwLevel(d.ram.pct, 75, 90) === 'bad' ? 'bad' : '');
         spark('ovRamSpark', h.ram);
     } else { vwSet('ov-ram-val', 'N/A'); vwSet('ov-ram-detail', 'psutil is not installed'); vwSet('ovRamSpark', ''); }

@@ -32,7 +32,7 @@ def service(i, name):
 SERVICES = [service(i, n) for i, n in enumerate(NAMES)]
 LIVE = [s for s in SERVICES if s['status'] == 'active']
 OVERVIEW = {'cloudflare': True, 'dns': True, 'internet': True, 'cores': 4, 'cpu': 12.4, 'load': [0.8, 0.9, 0.7], 'cpu_temp': {'celsius': 52.0, 'high': 95.0}, 'uptime': '12d 4h', 'timestamp': '18:57:11', 'mounts': [], 'smart': [{'device': 'sda', 'model': 'Crucial BX500', 'healthy': True}],
-            'ram': {'pct': 61.2, 'total': 15.6, 'used': 9.5}, 'swap': {'pct': 91.4, 'total': 4.0, 'used': 3.7}, 'tunnels': [{'name': 'home-tunnel', 'active': True}], 'db_exists': True, 'db_integrity': True, 'db_status': 'ok', 'db_path': '/srv/ats/home/ats.db',
+            'ram': {'pct': 61.2, 'total': 15.6, 'used': 9.5}, 'swap': {'pct': 91.4, 'total': 4096, 'used': 3744}, 'tunnels': [{'name': 'home-tunnel', 'active': True}], 'db_exists': True, 'db_integrity': True, 'db_status': 'ok', 'db_path': '/srv/ats/home/ats.db',
             'db_stats': {'backups': 88, 'deployments': 412, 'metrics_history': 44600, 'services': len(SERVICES)}, 'disk_root': {'path': '/', 'pct': 41.0, 'total': 238.0, 'used': 97.6}, 'disk_storage': {'path': '/mnt/storage', 'pct': 78.3, 'total': 916.0, 'used': 717.0},
             'disks': [{'path': '/', 'pct': 41.0, 'total': 238.0, 'used': 97.6}, {'path': '/mnt/storage', 'pct': 78.3, 'total': 916.0, 'used': 717.0}, {'path': '/boot/efi', 'pct': 6.1, 'total': 0.5, 'used': 0.03}], 'online': len(LIVE), 'total': len(SERVICES),
             'services': [{'name': s['name'], 'domain': s['domain'], 'port': s['port'], 'runtime': s['runtime'], 'state': s['status'], 'status': 'online' if s['status'] == 'active' else 'offline'} for s in SERVICES]}
